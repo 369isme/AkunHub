@@ -199,8 +199,13 @@ check('pilih negara proxy gratis (v1.1.23): main filter ProxyScrape per negara, 
 check('pilih negara proxy gratis (v1.1.23): modal ada dropdown negara + disimpan per akun', read('renderer/index.html').includes('fFreeCountry') && renderer.includes('freeCountry') && renderer.includes("country: acc.freeCountry"));
 check('VPN (v1.1.23): negara & wilayah VPN dipilih di aplikasi VPN, dijelaskan di modal', read('renderer/index.html').includes('Negara &amp; wilayah VPN dipilih di aplikasi VPN-nya'));
 
-check('versi package.json = 1.1.23', JSON.parse(read('package.json')).version === '1.1.23');
-check('APP_VERSION di main.js = 1.1.23', /APP_VERSION = '1.1.23'/.test(main));
+/* --- Tombol Cek Pembaruan benar-benar jalan (v1.1.24) --- */
+check('updater jalan (v1.1.24): repo dibaca dari app-update.yml seperti electron-updater, bukan hanya package.json', main.includes('app-update.yml') && main.includes('process.resourcesPath') && main.includes("pick('provider')"));
+check('updater jalan (v1.1.24): cadangan package.json saat dev + konstanta repo 369isme/AkunHub', main.includes('UPDATE_OWNER_FALLBACK') && main.includes("'369isme'") && main.includes("'AkunHub'"));
+check('updater jalan (v1.1.24): komentar penyebab bug (build dihapus dari package.json ter-install) tercatat', main.includes('PENYEBAB BUG v1.1.13'));
+
+check('versi package.json = 1.1.24', JSON.parse(read('package.json')).version === '1.1.24');
+check('APP_VERSION di main.js = 1.1.24', /APP_VERSION = '1.1.24'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
