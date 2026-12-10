@@ -18,7 +18,7 @@ function check(name, ok, detail) {
 function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
 
 /* --- 1. File inti ada --- */
-for (const f of ['package.json', 'main.js', 'preload.js', 'renderer/index.html', 'renderer/styles.css', 'renderer/renderer.js', 'renderer/services.js', 'renderer/logos.js', 'renderer/countries.js', 'renderer/presets.js', 'README.md']) {
+for (const f of ['package.json', 'main.js', 'preload.js', 'renderer/index.html', 'renderer/styles.css', 'renderer/renderer.js', 'renderer/services.js', 'renderer/logos.js', 'renderer/countries.js', 'renderer/presets.js', 'renderer/viewer-preload.js', 'README.md']) {
   check(`file ada: ${f}`, fs.existsSync(path.join(root, f)));
 }
 
@@ -261,8 +261,33 @@ check('preset v1.1.26: tidak ada status "Terhubung" di preset (layanan baru 0 ak
 check('preset v1.1.26: main mempertahankan slug null saat menyimpan (bukan jadi string kosong)', main.includes("s.slug === null ? null : String(s.slug"));
 check('preset v1.1.26: CSS preset ada (kotak, grup, item, tombol Tambah Semua)', read('renderer/styles.css').includes('.preset-box') && read('renderer/styles.css').includes('.preset-items') && read('renderer/styles.css').includes('.preset-add-all'));
 
-check('versi package.json = 1.1.26', JSON.parse(read('package.json')).version === '1.1.26');
-check('APP_VERSION di main.js = 1.1.26', /APP_VERSION = '1.1.26'/.test(main));
+/* --- Zoom di dalam akun: Ctrl+gulir + pill zoom + Ctrl +/- di view (v1.1.27) --- */
+const viewerPreload = read('renderer/viewer-preload.js');
+check('zoom v1.1.27: file viewer-preload.js ada', fs.existsSync(path.join(root, 'renderer', 'viewer-preload.js')));
+check('zoom v1.1.27: preload viewer terpasang di view akun', /preload: path\.join\(__dirname, 'renderer', 'viewer-preload\.js'\)/.test(main) && main.includes('partition,'));
+check('zoom v1.1.27: preload viewer terpasang di view browser (New Tab)', main.includes('partition: safePartition,'));
+check('zoom v1.1.27: preload viewer menangkap Ctrl+gulir (wheel + ctrlKey + preventDefault)', viewerPreload.includes("addEventListener('wheel'") && viewerPreload.includes('e.ctrlKey') && viewerPreload.includes('preventDefault') && viewerPreload.includes('viewer:zoom-step'));
+check('zoom v1.1.27: preload viewer meneruskan Ctrl +/- / Ctrl 0 ke main', viewerPreload.includes("addEventListener('keydown'") && viewerPreload.includes("'viewer:zoom-step'") && viewerPreload.includes("'viewer:zoom-reset'"));
+check('zoom v1.1.27: preload viewer hanya pakai ipcRenderer.send (tanpa akses Node lain)', viewerPreload.includes("require('electron')") && viewerPreload.includes('ipcRenderer.send') && !/require\(['"](node:|fs|path|child_process)/.test(viewerPreload));
+check('zoom v1.1.27: main punya IPC viewer:zoom-step + viewer:zoom-reset', main.includes("ipcMain.on('viewer:zoom-step'") && main.includes("ipcMain.on('viewer:zoom-reset'"));
+check('zoom v1.1.27: main menghitung langkah 0.1 dengan batas 0.5–1.5', main.includes('Math.round((cur + dir * 0.1) * 10) / 10') && main.includes('Math.min(1.5, Math.max(0.5,'));
+check('zoom v1.1.27: main memberitahu renderer lewat viewer:zoom-from-view', main.includes("mainWindow.webContents.send('viewer:zoom-from-view'"));
+check('zoom v1.1.27: preload utama expose onZoomFromView', read('preload.js').includes('onZoomFromView') && read('preload.js').includes('viewer:zoom-from-view'));
+check('zoom v1.1.27: renderer menyamakan zoomLevel saat event dari view datang', renderer.includes('onZoomFromView') && renderer.includes('zoomLevel = clampZoom(Math.round(data.factor * 100))'));
+check('zoom v1.1.27: markup pill zoom ada di address bar (di samping badge proxy)', html.includes('id="zoomPill"') && html.includes('id="zoomPillOut"') && html.includes('id="zoomPillLabel"') && html.includes('id="zoomPillIn"') && html.indexOf('id="zoomPill"') > html.indexOf('id="proxyBadge"'));
+check('zoom v1.1.27: pill zoom terhubung ke setZoom (− / + / klik % reset)', renderer.includes("$('#zoomPillOut')") && renderer.includes("$('#zoomPillIn')") && renderer.includes("$('#zoomPillLabel')") && renderer.includes('setZoom(100)'));
+check('zoom v1.1.27: applyZoom ikut mengubah label pill (satu sumber kebenaran)', renderer.includes("$('#zoomPillLabel')") && renderer.includes("pillLbl.textContent = zoomLevel + '%'"));
+check('zoom v1.1.27: Ctrl+gulir di dashboard / New Tab (wheel + ctrlKey di renderer)', renderer.includes("addEventListener('wheel'") && renderer.includes('e.ctrlKey') && renderer.includes('ZOOM_STEP : -ZOOM_STEP'));
+check('zoom v1.1.27: rentang/step zoom tidak berubah (50–150%, step 10%)', renderer.includes('ZOOM_MIN = 50, ZOOM_MAX = 150, ZOOM_STEP = 10'));
+check('zoom v1.1.27: zoom diterapkan saat tab akun baru dibuka (openAccount)', renderer.includes('applyWebZoom();') && /async function openAccount\(acc\)[\s\S]*?applyWebZoom\(\);\n\}/.test(renderer));
+check('zoom v1.1.27: zoom diterapkan saat tab browser baru dibuka', /async function openBrowserTabInternal[\s\S]*?applyWebZoom\(\);\n  return tab;\n\}/.test(renderer) && /async function openBrowserTabFromNewTab[\s\S]*?applyWebZoom\(\);\n\}/.test(renderer));
+check('zoom v1.1.27: zoom tetap diterapkan saat pindah tab (switchTab)', /async function switchTab\(tabId\)[\s\S]*?applyWebZoom\(\);/.test(renderer));
+check('zoom v1.1.27: view tetap tanpa nodeIntegration (hardening v1.1.5 tidak melemah)', (main.match(/nodeIntegration: false/g) || []).length >= 2 && !/nodeIntegration: true/.test(main));
+check('zoom v1.1.27: view tetap webSecurity true + allowRunningInsecureContent false', (main.match(/webSecurity: true/g) || []).length >= 2 && (main.match(/allowRunningInsecureContent: false/g) || []).length >= 2);
+check('zoom v1.1.27: CSS pill zoom ada (pill gelap, tombol toska, label persen)', read('renderer/styles.css').includes('.zoom-pill') && read('renderer/styles.css').includes('.zoom-pill-btn') && read('renderer/styles.css').includes('.zoom-pill-label'));
+
+check('versi package.json = 1.1.27', JSON.parse(read('package.json')).version === '1.1.27');
+check('APP_VERSION di main.js = 1.1.27', /APP_VERSION = '1.1.27'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
