@@ -318,6 +318,12 @@ check('tautan luar v1.1.29: navigasi ke situs lain dari tab akun dibuka di tab b
 check('tautan luar v1.1.29: main beri tahu renderer saat tab baru dibuat dari main (tab-opened)', main.includes("'viewer:tab-opened'") && read('preload.js').includes('onTabOpened') && renderer.includes('onTabOpened'));
 check('tautan luar v1.1.29: renderer tambah tab dari tab-opened + tampilkan viewer', /onTabOpened\(\(data\) => \{[\s\S]*?showViewer\(\)/.test(renderer) && renderer.includes('isBrowser: true'));
 check('tab v1.1.29: klik tab dari Dashboard menampilkan viewer (switchTab panggil showViewer)', /async function switchTab\(tabId\) \{[\s\S]*?if \(!t\.isNewTab\) showViewer\(\);/.test(renderer));
+/* v1.1.30: layanan kosong jadi grid rapi di Dashboard. */
+check('dashboard v1.1.30: layanan tanpa akun dikumpulkan jadi grid kotak kecil (bukan panel selebar layar)', /const emptyServices = \[\];[\s\S]*?emptyServices\.push\(svc\)/.test(renderer) && renderer.includes('empty-grid') && renderer.includes('empty-tile'));
+check('dashboard v1.1.30: klik kotak layanan kosong membuka tambah akun (data-add)', renderer.includes('empty-tile" data-add="'));
+check('dashboard v1.1.30: CSS grid layanan kosong (.empty-grid / .empty-tile)', styles.includes('.empty-grid') && styles.includes('.empty-tile'));
+check('dashboard v1.1.30: panel kosong lama (.empty-note) sudah dihapus', !renderer.includes('empty-note') && !styles.includes('.empty-note'));
+check('dashboard v1.1.30: README menyebut grid layanan kosong', read('README.md').includes('v1.1.30'));
 check('providers v1.1.28: preload mengekspos pingProvider/testCompatible/quitApp', read('preload.js').includes('pingProvider') && read('preload.js').includes('testCompatible') && read('preload.js').includes('quitApp'));
 check('providers v1.1.28: saveStore menyimpan combos + compatConfigs + logo', main.includes('clean.combos') && main.includes('clean.compatConfigs') && main.includes("logo: /^[a-z0-9._-]+"));
 check('providers v1.1.28: showViewer menyembunyikan #homeView (sidebar tidak ikut ke akun)', renderer.includes("function showViewer()") && renderer.includes("$('#homeView')") && renderer.includes('hv.style.display'));
@@ -364,8 +370,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.29', JSON.parse(read('package.json')).version === '1.1.29');
-check('APP_VERSION di main.js = 1.1.29', /APP_VERSION = '1.1.29'/.test(main));
+check('versi package.json = 1.1.30', JSON.parse(read('package.json')).version === '1.1.30');
+check('APP_VERSION di main.js = 1.1.30', /APP_VERSION = '1.1.30'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
