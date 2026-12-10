@@ -49,7 +49,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.22';
+const APP_VERSION = '1.1.23';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -194,10 +194,6 @@ function buildProxyRules(proxy) {
  * Peringatan jujur ada di UI: proxy publik lambat, bisa mati kapan
  * saja, dan pemiliknya bisa melihat lalu lintas — jangan dipakai
  * untuk hal sensitif. */
-const FREE_PROXY_SOURCES = [
-  'https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=all&ssl=all&anonymity=all',
-  'https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt',
-];
 async function fetchTextTimeout(url, ms) {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(ms) });
@@ -205,14 +201,22 @@ async function fetchTextTimeout(url, ms) {
     return await res.text();
   } catch (err) { return ''; }
 }
-async function findFreeProxy(serviceId, accountId) {
+async function findFreeProxy(serviceId, accountId, countryCode) {
+  /* v1.1.23: negara proxy gratis BISA DIPILIH user (kode ISO, mis. ID).
+   * ProxyScrape difilter per negara; kalau negara itu tidak ada proxy
+   * gratisnya, jujur gagal — JANGAN diam-diam pakai negara lain.
+   * Daftar cadangan GitHub tidak punya info negara, jadi hanya dipakai
+   * kalau negara = semua. Wilayah tidak bisa dipilih (API gratis tidak
+   * menyediakan filter wilayah) — wilayah dideteksi dari IP keluar. */
+  const countryParam = String(countryCode || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'all';
   const partition = partitionFor(serviceId, accountId);
   const ses = session.fromPartition(partition);
   let candidates = [];
-  for (const src of FREE_PROXY_SOURCES) {
-    const txt = await fetchTextTimeout(src, 15000);
-    const list = txt.split(/\r?\n/).map((s) => s.trim()).filter((s) => /^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(s));
-    if (list.length) { candidates = list; break; }
+  const txt = await fetchTextTimeout(`https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=${countryParam}&ssl=all&anonymity=all`, 15000);
+  candidates = txt.split(/\r?\n/).map((s) => s.trim()).filter((s) => /^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(s));
+  if (!candidates.length && countryParam === 'all') {
+    const fb = await fetchTextTimeout('https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', 15000);
+    candidates = fb.split(/\r?\n/).map((s) => s.trim()).filter((s) => /^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(s));
   }
   candidates = candidates.sort(() => Math.random() - 0.5).slice(0, 6);
   for (const cand of candidates) {
@@ -236,7 +240,9 @@ async function findFreeProxy(serviceId, accountId) {
     } catch (err) { /* kandidat mati — coba berikutnya */ }
   }
   try { await ses.setProxy({ proxyRules: '' }); } catch (err) { /* abaikan */ }
-  throw new Error('Tidak ada proxy gratis yang merespons. Coba lagi nanti.');
+  throw new Error(countryParam === 'all'
+    ? 'Tidak ada proxy gratis yang merespons. Coba lagi nanti.'
+    : 'Tidak ada proxy gratis untuk negara itu saat ini. Coba negara lain atau "Semua negara".');
 }
 
 /* ---------------- VPN sistem (v1.1.22) ----------------
@@ -872,7 +878,7 @@ ipcMain.handle('window:close', () => {
 
 ipcMain.handle('free-proxy:find', async (_event, payload) => {
   if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
-  return findFreeProxy(payload.serviceId, payload.accountId);
+  return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '');
 });
 
 ipcMain.handle('shell:open-external', async (_event, payload) => {

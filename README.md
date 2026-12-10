@@ -85,7 +85,9 @@ diubah (Muse = M biru, Chrome = logo umum full-colour, dst).
 
 **v1.1.4 (perbaikan):** tombol **× Tutup tab** di address bar dihapus — fungsinya sama persis dengan × di kelompok **— □ ×** dan × di tiap tab. Address bar sekarang hanya berisi ← → ⟳, kotak URL, — minimize tab, ⏻ logout, dan ↗ buka di tab baru.
 
-**v1.1.22 (baru): Tab ala Chrome + Proxy Gratis ON/OFF + VPN Sistem per akun.**
+**v1.1.23 (baru): Negara proxy gratis bisa dipilih.** Di Edit akun → Koneksi → Proxy Gratis, ada dropdown negara (mis. Indonesia, Singapura, Amerika) — proxy yang dicari hanya dari negara itu, dan kalau negara itu sedang tidak ada proxy gratisnya, AkunHub bilang jujur, tidak diam-diam pakai negara lain. Wilayah mengikuti proxy yang ketemu (dideteksi dari IP keluar). Untuk VPN: negara & wilayah dipilih di aplikasi VPN-nya (mis. di Proton VPN pilih server negara), bukan di AkunHub — sudah dijelaskan di modal.
+
+**v1.1.22: Tab ala Chrome + Proxy Gratis ON/OFF + VPN Sistem per akun.**
 - Tab seperti Chrome: **× di tiap tab** menutup tab itu, **+** menambah tab baru, **klik tengah** pada tab menutup tab, **Ctrl+W** menutup tab aktif, dan **× di pojok kanan atas menutup jendela** (bukan tab lagi). Hover × jadi merah seperti Chrome.
 - **Proxy Gratis per akun, ON/OFF sekali klik** (menu ••• akun atau Edit akun → Koneksi): saat dinyalakan, AkunHub mencari proxy publik gratis yang masih hidup dan mengujinya — hanya yang benar-benar merespons yang dipakai, negaranya dideteksi dari IP keluar. Matikan = kembali langsung. Jujur: proxy publik lambat, bisa mati kapan saja, dan pemiliknya bisa melihat lalu lintas — jangan dipakai untuk hal sensitif. AkunHub tidak punya server proxy sendiri.
 - **VPN Sistem per akun:** AkunHub tidak punya server VPN sendiri — mode ini berarti akun koneksi langsung supaya aplikasi VPN gratis di Windows (Proton VPN / Windscribe) yang bekerja; ada tombol untuk membuka situs resminya. Tidak ada label "VPN aktif" palsu.
