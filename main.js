@@ -49,7 +49,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.20';
+const APP_VERSION = '1.1.21';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
