@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; frame-src 'none'" />
+  <title>AkunHub</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ============ TAB STRIP (paling atas, seperti Chrome — v1.1.12) ============ -->
+    <div id="tabStrip">
+      <div id="tabsRow" role="tablist" aria-label="Tab akun"></div>
+      <button class="new-tab-btn" id="newTabBtn" title="Tab baru">+</button>
+      <span class="spacer"></span>
+      <div class="win-controls" aria-label="Kontrol jendela dan tab">
+        <button class="win-btn" id="winMinimize" title="Minimize jendela (ke taskbar)">—</button>
+        <button class="win-btn" id="winMaximize" title="Maksimalkan (jendela penuh sampai tepi layar)">□</button>
+        <button class="win-btn win-btn-close" id="winClose" title="Tutup tab">×</button>
+      </div>
+    </div>
+
+  <!-- ============ DASHBOARD ============ -->
+  <div class="wrap" id="dashboard">
+    <header class="brand">
+      <span class="mascot" id="mascot"></span>
+      <div>
+        <h1>AKUNHUB</h1>
+        <p class="tag">Semua Akun, Satu Tempat.</p>
+      </div>
+    </header>
+    <p class="license">Lisensi: <b>lifetime</b> &nbsp;·&nbsp; <span id="appVersion"></span></p>
+
+    <div class="toolbar">
+      <button class="icon-btn" id="hamburger" aria-label="Menu">☰</button>
+      <label class="search"><input id="search" type="search" placeholder="Cari akun..." autocomplete="off" /></label>
+      <button class="icon-btn" id="refresh" aria-label="Muat ulang daftar">⟳</button>
+      <button class="tabs-btn" id="showTabsBtn" style="display:none" title="Kembali ke tab yang sedang terbuka">Tab (0)</button>
+      <span class="zoom-control" role="group" aria-label="Zoom dashboard">
+        <button class="zoom-btn" id="zoomOutBtn" title="Zoom out (Ctrl -) — kartu mengecil, lebih banyak akun kelihatan">−</button>
+        <button class="zoom-label" id="zoomLabel" title="Zoom dashboard — klik untuk reset ke 100% (Ctrl 0)">100%</button>
+        <button class="zoom-btn" id="zoomInBtn" title="Zoom in (Ctrl +) — kartu membesar">+</button>
+      </span>
+      <button class="update-btn" id="checkUpdateBtn" title="Cek pembaruan AkunHub dari GitHub Releases">Cek Pembaruan</button>
+      <span class="update-status" id="updateStatus" aria-live="polite"></span>
+    </div>
+
+    <nav class="tabs" id="tabs" aria-label="Kategori layanan">
+      <button class="tab active" data-tab="ai">AI</button>
+      <button class="tab" data-tab="sosial">Media Sosial</button>
+      <button class="tab" data-tab="akun">Akun</button>
+    </nav>
+
+    <main class="groups" id="groups"></main>
+    <div class="no-result" id="noResult" style="display:none">Tidak ada akun yang cocok dengan pencarian.</div>
+
+    <footer>
+      Tombol <b>BUKA</b> membuka layanan <b>di dalam aplikasi ini</b>, dengan sesi
+      login sendiri per akun (partition terpisah). Klik kartu 1 Muse AI (email A)
+      akan membuka sesi email A, dan 2 Muse AI (email B) membuka sesi email B —
+      keduanya tidak saling campur dan tetap login setelah aplikasi ditutup.
+      Login dilakukan kamu sendiri di halaman resmi tiap layanan. Aplikasi ini
+      <b>tidak menyimpan password apa pun</b> dan tidak menampilkan status
+      login — label email di kartu hanya penanda, bukan bukti login.
+    </footer>
+  </div>
+
+  <!-- ============ VIEWER (tab seperti Chrome) ============ -->
+  <div id="viewer" style="display:none">
+    <div id="addressBar">
+      <input id="urlInput" type="text" placeholder="https://..." autocomplete="off" spellcheck="false" aria-label="Alamat URL" />
+      <span class="proxy-badge" id="proxyBadge" style="display:none" title="Proxy aktif untuk akun ini"></span>
+      <span class="spacer"></span>
+    </div>
+    <div class="viewer-note" id="viewerNote"></div>
+    <div id="newTabPage" style="display:none">
+      <h2>New Tab</h2>
+      <p class="nt-sub">Pilih akun untuk dibuka sebagai tab baru. Sesi tiap akun tetap terpisah.</p>
+      <label class="nt-search"><input id="newTabSearch" type="search" placeholder="Cari akun..." autocomplete="off" /></label>
+      <div id="newTabList"></div>
+      <button class="wide-btn nt-dashboard" id="newTabDashboard">← Kembali ke Daftar Akun</button>
+    </div>
+  </div>
+
+  <!-- Drawer -->
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-label="Menu samping">
+    <h2>AKUNHUB</h2>
+    <div class="sub">Semua Akun, Satu Tempat.</div>
+    <div class="stat"><span>Total layanan</span><b id="statServices">0</b></div>
+    <div class="stat"><span>Total akun</span><b id="statAccounts">0</b></div>
+    <div class="stat"><span>Favorit</span><b id="statFavs">0</b></div>
+    <div class="stat"><span>Lisensi</span><b>lifetime</b></div>
+    <div class="stat"><span>Data tersimpan di</span><b id="statPath" title="">Windows</b></div>
+    <button class="wide-btn" id="checkUpdate">Cek Update</button>
+    <button class="wide-btn" id="closeDrawer">Tutup Menu</button>
+    <p class="note">Versi Windows (Electron). Tiap akun memakai partition sesi
+    sendiri, jadi login A dan B tidak tercampur. Ketuk + untuk menambah akun,
+    bintang untuk favorit, dan menu titik tiga untuk edit, logout sesi, atau hapus.</p>
+  </aside>
+
+  <!-- Menu konteks -->
+  <div class="menu" id="menu" role="menu">
+    <button data-act="open">Buka di dalam aplikasi</button>
+    <button data-act="newtab">Buka di Tab Baru</button>
+    <button data-act="edit">Edit akun</button>
+    <button data-act="fav">Tandai favorit</button>
+    <button data-act="proxy">Nyalakan proxy</button>
+    <button data-act="logout">Logout sesi akun ini</button>
+    <button data-act="delete" class="danger">Hapus</button>
+  </div>
+
+  <!-- Modal tambah/edit/hapus -->
+  <div class="modal-scrim" id="modalScrim">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3 id="modalTitle">Tambah Akun</h3>
+      <p id="modalDesc"></p>
+      <div id="modalFields">
+        <label for="fName">Nama akun</label>
+        <input id="fName" type="text" placeholder="cth. 12 Muse AI" />
+        <label for="fEmail">Label email (penanda saja, opsional)</label>
+        <input id="fEmail" type="email" placeholder="cth. email@contoh.com" />
+        <label for="fUrl">URL layanan (kosongkan = URL bawaan layanan)</label>
+        <input id="fUrl" type="url" placeholder="https://..." />
+        <label for="fNote">Catatan (opsional)</label>
+        <input id="fNote" type="text" placeholder="cth. Akun untuk konten horror" />
+        <div class="proxy-box">
+          <label class="proxy-toggle"><input id="fProxyEnabled" type="checkbox" /> Aktifkan proxy untuk akun ini saja</label>
+          <label for="fProxyType">Jenis proxy</label>
+          <select id="fProxyType">
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+            <option value="socks5">SOCKS5</option>
+          </select>
+          <label for="fProxyHost">Host proxy</label>
+          <input id="fProxyHost" type="text" placeholder="cth. 127.0.0.1" autocomplete="off" />
+          <label for="fProxyPort">Port proxy</label>
+          <input id="fProxyPort" type="text" inputmode="numeric" placeholder="cth. 8080" autocomplete="off" />
+          <label for="fProxyCountrySearch">Negara proxy (label lokasi)</label>
+          <input id="fProxyCountrySearch" type="search" placeholder="Cari negara... (cth. Indonesia)" autocomplete="off" />
+          <select id="fProxyCountry" aria-label="Negara proxy"></select>
+          <label for="fProxyRegion">Wilayah</label>
+          <select id="fProxyRegion" aria-label="Wilayah proxy"></select>
+          <input id="fProxyRegionCustom" type="text" placeholder="Tulis wilayah sendiri..." autocomplete="off" style="display:none;margin-top:8px" />
+          <p class="field-note">Negara &amp; wilayah hanya label lokasi untuk proxy
+          milikmu sendiri — AkunHub <b>tidak menyediakan server
+          proxy</b>. Pilih "Indonesia — Jakarta" saja tidak membuat server
+          proxy di Jakarta; isi Host &amp; Port proxy kamu sendiri. Kalau
+          daftar wilayah negara itu belum ada, pilih "Wilayah lain / isi
+          sendiri".</p>
+          <p class="field-note">Proxy per akun: 1 Muse AI bisa pakai proxy A, 2 Muse AI
+          proxy B atau tanpa proxy. Proxy ber-username/password belum
+          didukung — jangan isi password di sini. Kalau proxy salah atau
+          tidak bisa dijangkau, halaman akun ini tidak akan terbuka.</p>
+        </div>
+        <p class="field-note">Aplikasi tidak meminta password. Login dilakukan nanti
+        di dalam aplikasi, di halaman resmi layanan tersebut.</p>
+      </div>
+      <div class="modal-row">
+        <button class="btn-cancel" id="modalCancel">Batal</button>
+        <button class="btn-ok" id="modalOk">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="logos.js"></script>
+  <script src="services.js"></script>
+  <script src="countries.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
