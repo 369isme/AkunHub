@@ -262,6 +262,7 @@ function render() {
   wrap.innerHTML = '';
   const q = state.query.trim().toLowerCase();
   let anyVisible = false;
+  const emptyServices = [];
   SERVICES.forEach((svc) => {
     if (svc.tab !== state.tab) return;
     /* v1.1.28: layanan yang dimatikan dari Providers tidak tampil
@@ -271,6 +272,9 @@ function render() {
       .filter((a) => a.serviceId === svc.id)
       .filter((a) => !q || (a.name + ' ' + (a.email || '') + ' ' + (a.note || '') + ' ' + svc.name).toLowerCase().includes(q));
     if (q && list.length === 0) return;
+    /* v1.1.30: layanan yang belum ada akun tidak dibuatkan panel
+     * selebar layar — dikumpulkan ke grid kotak kecil di bawah. */
+    if (list.length === 0) { emptyServices.push(svc); anyVisible = true; return; }
     anyVisible = true;
     const g = document.createElement('section');
     g.className = 'group' + (state.closed[svc.id] ? ' closed' : '');
@@ -283,11 +287,7 @@ function render() {
       + '<button class="add-btn" data-add="' + svc.id + '" aria-label="Tambah akun ' + esc(svc.name) + '">+</button>'
       + '<button class="chev" data-toggle="' + svc.id + '" aria-label="Ciutkan / bentangkan">▲</button>'
       + '</div>';
-    let body = '';
-    if (list.length === 0) {
-      body = '<div class="empty-note">Belum ada akun. Ketuk tombol + untuk menambah akun ' + esc(svc.name) + '.</div>';
-    } else {
-      body = '<div class="cards">' + list.map((a) => {
+    const body = '<div class="cards">' + list.map((a) => {
         const emailRow = a.email ? '<div class="card-email"><span>Label email: ' + esc(a.email) + '</span></div>' : '';
         const effPx = effectiveProxyOf(a);
         const proxyRow = effPx ? '<div class="card-proxy">' + esc(proxyStatusText(effPx)) + '</div>'
@@ -305,10 +305,29 @@ function render() {
           + '<button class="dots-btn" data-menu="' + a.id + '" aria-label="Menu akun">•••</button>'
           + '</div></article>';
       }).join('') + '</div>';
-    }
     g.innerHTML = head + body;
     wrap.appendChild(g);
   });
+  /* v1.1.30: layanan yang belum ada akun dikumpulkan jadi satu grid
+   * kotak kecil yang rapi (gaya kartu Providers, tapi lebih padat:
+   * logo + nama + 0/100 + tombol +). Klik kotak = tambah akun.
+   * Saat mencari, grid ini disembunyikan (layanan kosong memang
+   * tidak ikut hasil pencarian). */
+  if (!q && emptyServices.length) {
+    const sec = document.createElement('section');
+    sec.className = 'group empty-group';
+    sec.innerHTML = '<div class="group-head"><span class="gname">Layanan lain — belum ada akun</span><span class="gcount">' + emptyServices.length + ' layanan</span></div>'
+      + '<div class="empty-grid">' + emptyServices.map((svc) => {
+        return '<div class="empty-tile" data-add="' + svc.id + '" title="Tambah akun ' + esc(svc.name) + '">'
+          + '<span class="logo-tile sm">' + window.logoForService(svc) + '</span>'
+          + '<span class="empty-name">' + esc(svc.name) + '</span>'
+          + '<span class="empty-count">0/' + MAX + '</span>'
+          + (svc.custom ? '<button class="del-svc-btn" data-del-service="' + svc.id + '" title="Hapus layanan ' + esc(svc.name) + ' (hanya bisa kalau belum ada akun)">✕</button>' : '')
+          + '<span class="empty-add" aria-hidden="true">+</span>'
+          + '</div>';
+      }).join('') + '</div>';
+    wrap.appendChild(sec);
+  }
   $('#noResult').style.display = anyVisible ? 'none' : 'block';
   updateStats();
   bindCustomLogoFallbacks();
@@ -1592,7 +1611,7 @@ const I18N = {
     'nav.quota': 'Quota Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.29 — running',
+    'side.running': 'AkunHub v1.1.30 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1668,7 +1687,7 @@ const I18N = {
     'nav.quota': 'Pelacak Kuota', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.29 — berjalan',
+    'side.running': 'AkunHub v1.1.30 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -1833,7 +1852,7 @@ function applySidebarLabels() {
     el.textContent = t(el.dataset.i18n === 'nav.debug' ? 'nav.debug' : 'nav.system');
   });
   const sv = $('#sideVer');
-  if (sv) sv.textContent = 'v' + (appVersion || '1.1.29');
+  if (sv) sv.textContent = 'v' + (appVersion || '1.1.30');
   updateSideStatus();
 }
 function updateSideStatus() {
