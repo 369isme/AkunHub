@@ -1,0 +1,40 @@
+# Build & rilis AkunHub Windows secara otomatis (v1.1.13).
+# Cara pakai: push tag v* (misal v1.1.13) ke repo GitHub ini.
+# Actions akan build di Windows, lalu menerbitkan installer
+# (AkunHub-Setup-<versi>.exe) ke GitHub Releases.
+# Setelah itu, pengguna AkunHub v1.1.13+ tinggal klik "Update"
+# di dalam aplikasi — tidak perlu download zip manual lagi.
+name: Build & Release Windows
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependensi
+        run: npm install
+
+      - name: Verifikasi kode (lint + verify)
+        run: |
+          npm run lint
+          npm run verify
+
+      - name: Build & publish ke GitHub Releases
+        run: npx electron-builder --win --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
