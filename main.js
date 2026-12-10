@@ -49,7 +49,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.24';
+const APP_VERSION = '1.1.25';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -201,47 +201,94 @@ async function fetchTextTimeout(url, ms) {
     return await res.text();
   } catch (err) { return ''; }
 }
+/* Uji satu kandidat proxy di partisi SEMENTARA (bukan partisi akun).
+ * Partisi sementara penting: setProxy berlaku per sesi, jadi kalau
+ * beberapa kandidat diuji paralel di sesi yang sama, mereka saling
+ * menimpa proxy-nya. Partisi sementara membuat tiap uji terisolasi. */
+async function testFreeProxyCandidate(cand) {
+  const [host, port] = String(cand).split(':');
+  if (!host || !port) return null;
+  const tmp = session.fromPartition('tmp-proxy-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
+  try {
+    await tmp.setProxy({ proxyRules: `http://${host}:${port}` });
+    const ipRes = await tmp.net.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(5000) });
+    if (!ipRes.ok) return null;
+    const ipData = await ipRes.json();
+    if (!ipData || !ipData.ip) return null;
+    let country = ''; let countryName = ''; let region = '';
+    try {
+      const geoRes = await tmp.net.fetch(`http://ip-api.com/json/${encodeURIComponent(ipData.ip)}?fields=status,country,countryCode,regionName`, { signal: AbortSignal.timeout(5000) });
+      if (geoRes.ok) {
+        const g = await geoRes.json();
+        if (g && g.status === 'success') { country = g.countryCode || ''; countryName = g.country || ''; region = g.regionName || ''; }
+      }
+    } catch (err) { /* geo gagal = proxy tetap dipakai, negara tidak diketahui */ }
+    return { host, port: Number(port), type: 'http', exitIp: String(ipData.ip), country, countryName, region, free: true };
+  } catch (err) { return null; }
+}
 async function findFreeProxy(serviceId, accountId, countryCode) {
-  /* v1.1.23: negara proxy gratis BISA DIPILIH user (kode ISO, mis. ID).
-   * ProxyScrape difilter per negara; kalau negara itu tidak ada proxy
-   * gratisnya, jujur gagal — JANGAN diam-diam pakai negara lain.
-   * Daftar cadangan GitHub tidak punya info negara, jadi hanya dipakai
-   * kalau negara = semua. Wilayah tidak bisa dipilih (API gratis tidak
-   * menyediakan filter wilayah) — wilayah dideteksi dari IP keluar. */
+  /* v1.1.25: Proxy Gratis dirombak total — inilah perbaikan atas
+   * "Tidak ada proxy gratis yang merespons" (v1.1.22–v1.1.24).
+   * Penyebabnya: hanya 6 kandidat acak dari SATU daftar mentah
+   * (ProxyScrape) yang diuji satu per satu; daftar proxy gratis
+   * publik sebagian besar sudah mati, jadi 6 acak hampir pasti
+   * gagal semua. Perbaikan: (1) sumber UTAMA Geonode — memberi data
+   * kesehatan tiap proxy (terakhir dicek, latensi, uptime), jadi yang
+   * diuji duluan adalah yang paling segar & cepat; (2) sampai 30
+   * kandidat, bukan 6; (3) diuji paralel 5 sekaligus di partisi
+   * sementara (terisolasi), yang pertama hidup langsung dipakai.
+   * Negara tetap dihormati: kalau negara yang dipilih tidak ada
+   * proxy-nya, gagal jujur — JANGAN diam-diam pakai negara lain.
+   * Wilayah tidak bisa dipilih (API gratis tidak menyediakan filter
+   * wilayah) — wilayah dideteksi dari IP keluar. */
   const countryParam = String(countryCode || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'all';
   const partition = partitionFor(serviceId, accountId);
   const ses = session.fromPartition(partition);
+  const seen = new Set();
+  const addCand = (s) => {
+    const c = String(s || '').trim();
+    if (/^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(c) && !seen.has(c)) { seen.add(c); return c; }
+    return null;
+  };
   let candidates = [];
-  const txt = await fetchTextTimeout(`https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=${countryParam}&ssl=all&anonymity=all`, 15000);
-  candidates = txt.split(/\r?\n/).map((s) => s.trim()).filter((s) => /^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(s));
+  /* 1) Geonode — daftar sehat, urut terakhir dicek (paling segar dulu). */
+  try {
+    const geoUrl = 'https://proxylist.geonode.com/api/proxy-list?limit=100&page=1&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps'
+      + (countryParam !== 'all' ? '&country=' + countryParam : '');
+    const geoTxt = await fetchTextTimeout(geoUrl, 15000);
+    const geo = JSON.parse(geoTxt || '{"data":[]}');
+    const rows = Array.isArray(geo.data) ? geo.data : [];
+    for (const r of rows) {
+      if (!r || !r.ip || !r.port) continue;
+      if (r.protocols && !r.protocols.some((p) => p === 'http' || p === 'https')) continue;
+      if (typeof r.latency === 'number' && r.latency > 800) continue;
+      const c = addCand(r.ip + ':' + r.port);
+      if (c) candidates.push(c);
+      if (candidates.length >= 30) break;
+    }
+  } catch (err) { /* Geonode gagal — lanjut ke sumber berikut */ }
+  /* 2) ProxyScrape — daftar mentah, diacak. */
+  if (candidates.length < 10) {
+    const txt = await fetchTextTimeout(`https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=${countryParam}&ssl=all&anonymity=all`, 15000);
+    const list = txt.split(/\r?\n/).map((s) => s.trim()).sort(() => Math.random() - 0.5);
+    for (const s of list) { const c = addCand(s); if (c) candidates.push(c); if (candidates.length >= 30) break; }
+  }
+  /* 3) Daftar cadangan GitHub — hanya kalau negara = semua (tidak ada info negara). */
   if (!candidates.length && countryParam === 'all') {
     const fb = await fetchTextTimeout('https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', 15000);
-    candidates = fb.split(/\r?\n/).map((s) => s.trim()).filter((s) => /^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(s));
+    const list = fb.split(/\r?\n/).map((s) => s.trim()).sort(() => Math.random() - 0.5);
+    for (const s of list) { const c = addCand(s); if (c) candidates.push(c); if (candidates.length >= 30) break; }
   }
-  candidates = candidates.sort(() => Math.random() - 0.5).slice(0, 6);
-  for (const cand of candidates) {
-    const [host, port] = cand.split(':');
-    try {
-      await ses.setProxy({ proxyRules: `http://${host}:${port}` });
-      const ipRes = await ses.net.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(6000) });
-      if (!ipRes.ok) continue;
-      const ipData = await ipRes.json();
-      const exitIp = ipData && ipData.ip ? String(ipData.ip) : '';
-      if (!exitIp) continue;
-      let country = ''; let countryName = ''; let region = '';
-      try {
-        const geoRes = await ses.net.fetch(`http://ip-api.com/json/${encodeURIComponent(exitIp)}?fields=status,country,countryCode,regionName`, { signal: AbortSignal.timeout(6000) });
-        if (geoRes.ok) {
-          const g = await geoRes.json();
-          if (g && g.status === 'success') { country = g.countryCode || ''; countryName = g.country || ''; region = g.regionName || ''; }
-        }
-      } catch (err) { /* geo gagal = proxy tetap dipakai, negara tidak diketahui */ }
-      return { host, port: Number(port), type: 'http', exitIp, country, countryName, region, free: true };
-    } catch (err) { /* kandidat mati — coba berikutnya */ }
+  /* Uji paralel 5 sekaligus — yang pertama hidup langsung dipakai. */
+  for (let i = 0; i < candidates.length; i += 5) {
+    const batch = candidates.slice(i, i + 5);
+    const results = await Promise.all(batch.map((c) => testFreeProxyCandidate(c)));
+    const hit = results.find((r) => r);
+    if (hit) return hit;
   }
   try { await ses.setProxy({ proxyRules: '' }); } catch (err) { /* abaikan */ }
   throw new Error(countryParam === 'all'
-    ? 'Tidak ada proxy gratis yang merespons. Coba lagi nanti.'
+    ? 'Tidak ada proxy gratis yang merespons setelah menguji 30 kandidat. Coba lagi nanti, atau pakai Proxy Sendiri.'
     : 'Tidak ada proxy gratis untuk negara itu saat ini. Coba negara lain atau "Semua negara".');
 }
 

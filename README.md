@@ -85,7 +85,12 @@ diubah (Muse = M biru, Chrome = logo umum full-colour, dst).
 
 **v1.1.4 (perbaikan):** tombol **× Tutup tab** di address bar dihapus — fungsinya sama persis dengan × di kelompok **— □ ×** dan × di tiap tab. Address bar sekarang hanya berisi ← → ⟳, kotak URL, — minimize tab, ⏻ logout, dan ↗ buka di tab baru.
 
-**v1.1.24 (baru): Tombol Cek Pembaruan akhirnya benar-benar jalan — ini perbaikan terpenting.**
+**v1.1.25 (baru): Proxy Gratis dirombak total + menu ••• yang mentok sudah bisa digulir.**
+- Proxy Gratis dulu hanya menguji 6 kandidat acak dari satu daftar mentah (ProxyScrape) — dan daftar proxy gratis publik sebagian besar sudah mati, jadi hampir pasti gagal semua dengan pesan "Tidak ada proxy gratis yang merespons". Sekarang: sumber utama **Geonode** (memberi data kesehatan tiap proxy: terakhir dicek, latensi, uptime — yang paling segar & cepat diuji duluan), sampai **30 kandidat**, diuji **paralel 5 sekaligus** di partisi sementara yang terisolasi, dan ProxyScrape + daftar GitHub tetap jadi cadangan. Pesan gagalnya juga lebih membantu (menyebut sudah menguji 30 kandidat dan menyarankan Proxy Sendiri).
+- Menu ••• akun dulu dihitung dengan asumsi tinggi tetap 260px, padahal isinya sudah 10 tombol (~450px) — bawahnya lewat layar dan opsi VPN/Logout/Hapus tidak terjangkau. Sekarang posisi menu dihitung dari **tinggi & lebar aslinya**, dan kalau tetap tidak muat, menu bisa **digulir**.
+- **Cara dapatnya: tekan Cek Pembaruan di AkunHub v1.1.24** — ini sekaligus pembuktian tombol update yang sudah diperbaiki.
+
+**v1.1.24: Tombol Cek Pembaruan akhirnya benar-benar jalan — ini perbaikan terpenting.**
 - Akar masalahnya ditemukan: tombol update tidak pernah bisa jalan di build mana pun (v1.1.13–v1.1.23), karena AkunHub mengecek repo dari `package.json → build.publish` — padahal electron-builder **menghapus** field `build` dari package.json di aplikasi yang sudah di-install. Jadi di semua build ter-install, repo terbaca kosong dan tombol selalu bilang "repo GitHub belum disiapkan", padahal rilisnya ada.
 - Perbaikannya: AkunHub sekarang membaca repo dari `app-update.yml` — file yang sama dengan yang dibaca electron-updater — dengan cadangan package.json (saat dev) dan konstanta repo 369isme/AkunHub.
 - **Satu kali terakhir masih perlu install manual:** build yang kamu pakai sekarang (v1.1.19) membawa tombol update yang rusak itu, jadi v1.1.24 tidak bisa masuk lewat tombol. Download sekali installer v1.1.24 dari halaman Releases, install seperti biasa (akun & login TIDAK hilang — semua tersimpan terpisah di %APPDATA%\AkunHub), dan mulai dari v1.1.24 semua update berikutnya masuk lewat tombol **Cek Pembaruan**.
