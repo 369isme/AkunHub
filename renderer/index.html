@@ -16,7 +16,7 @@
       <div class="win-controls" aria-label="Kontrol jendela dan tab">
         <button class="win-btn" id="winMinimize" title="Minimize jendela (ke taskbar)">—</button>
         <button class="win-btn" id="winMaximize" title="Maksimalkan (jendela penuh sampai tepi layar)">□</button>
-        <button class="win-btn win-btn-close" id="winClose" title="Tutup tab">×</button>
+        <button class="win-btn win-btn-close" id="winClose" title="Tutup jendela (seperti Chrome)">×</button>
       </div>
     </div>
 
@@ -114,6 +114,8 @@
     <button data-act="edit">Edit akun</button>
     <button data-act="fav">Tandai favorit</button>
     <button data-act="proxy">Nyalakan proxy</button>
+    <button data-act="freeproxy">Proxy Gratis: OFF</button>
+    <button data-act="vpn">VPN Sistem: OFF</button>
     <button data-act="logout">Logout sesi akun ini</button>
     <button data-act="delete" class="danger">Hapus</button>
   </div>
@@ -168,6 +170,18 @@
         <label for="fNote">Catatan (opsional)</label>
         <input id="fNote" type="text" placeholder="cth. Akun untuk konten horror" />
         <div class="proxy-box">
+          <div class="conn-box">
+            <span class="conn-title">Koneksi akun ini</span>
+            <label class="conn-opt"><input type="radio" name="fConnMode" value="direct" /> Langsung (tanpa proxy / VPN)</label>
+            <label class="conn-opt"><input type="radio" name="fConnMode" value="free" /> Proxy Gratis — ON/OFF sekali klik</label>
+            <div class="conn-free-row"><label for="fFreeCountry">Negara proxy gratis</label><select id="fFreeCountry" aria-label="Negara proxy gratis"></select><button type="button" id="fFreeFindBtn">Cari proxy gratis</button></div>
+            <div class="conn-free-row"><span id="fFreeStatus">Belum ada proxy gratis — tekan "Cari proxy gratis".</span></div>
+            <p class="field-note">Proxy gratis = server publik milik orang lain: lambat, bisa mati kapan saja, dan pemiliknya bisa melihat lalu lintas. Jangan dipakai untuk hal sensitif. Akun tetap login di sesi sendiri. Negara proxy gratis dideteksi dari IP keluar saat diuji — bukan ditebak.</p>
+            <label class="conn-opt"><input type="radio" name="fConnMode" value="custom" /> Proxy Sendiri (isi host &amp; port di bawah)</label>
+            <label class="conn-opt"><input type="radio" name="fConnMode" value="vpn" /> VPN Sistem (aplikasi VPN di Windows)</label>
+            <p class="field-note">AkunHub <b>tidak punya server VPN sendiri</b>. Pilih VPN Sistem berarti akun ini koneksi langsung — jalankan aplikasi VPN gratis di Windows, semua akun otomatis lewat VPN itu. <b>Negara &amp; wilayah VPN dipilih di aplikasi VPN-nya</b> (mis. di Proton VPN pilih server negara), bukan di sini.</p>
+            <div class="conn-vpn-row"><button type="button" id="fVpnProtonBtn">Buka Proton VPN (gratis)</button><button type="button" id="fVpnWindBtn">Buka Windscribe (gratis)</button></div>
+          </div>
           <label class="proxy-toggle"><input id="fProxyEnabled" type="checkbox" /> Aktifkan proxy untuk akun ini saja</label>
           <label for="fProxyType">Jenis proxy</label>
           <select id="fProxyType">

@@ -250,11 +250,13 @@ function render() {
     } else {
       body = '<div class="cards">' + list.map((a) => {
         const emailRow = a.email ? '<div class="card-email"><span>Label email: ' + esc(a.email) + '</span></div>' : '';
-        const proxyRow = (a.proxy && a.proxy.enabled && a.proxy.host) ? '<div class="card-proxy">' + esc(proxyStatusText(a.proxy)) + '</div>'
-          + '<div class="card-proxy-sub">' + esc(a.proxy.type || 'http') + '://' + esc(a.proxy.host) + ':' + esc(String(a.proxy.port || '')) + '</div>' : '';
+        const effPx = effectiveProxyOf(a);
+        const proxyRow = effPx ? '<div class="card-proxy">' + esc(proxyStatusText(effPx)) + '</div>'
+          + '<div class="card-proxy-sub">' + esc(effPx.type || 'http') + '://' + esc(effPx.host) + ':' + esc(String(effPx.port || '')) + (effPx.exitIp ? ' • IP keluar: ' + esc(effPx.exitIp) : '') + '</div>'
+          : (connModeOf(a) === 'vpn' ? '<div class="card-vpn">⬢ VPN sistem — aktifkan di aplikasi VPN kamu</div>' : '');
         const noteRow = a.note ? '<div class="card-note">' + esc(a.note) + '</div>' : '';
         const lastRow = a.lastOpened ? '<div class="card-last">Terakhir dibuka: ' + esc(fmtLast(a.lastOpened)) + '</div>' : '';
-        const pxOn = !!(a.proxy && a.proxy.enabled && a.proxy.host);
+        const pxOn = !!effPx;
         return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '">' + '<div class="card-top"><span class="logo-tile sm">' + window.logoForService(svc) + '</span>'
           + '<span class="card-name">' + esc(a.name) + '</span>'
           + '<button class="star' + (a.fav ? ' on' : '') + '" data-fav="' + a.id + '" aria-label="Favorit">' + starSVG(a.fav) + '</button></div>'
@@ -292,27 +294,51 @@ function measureViewerTop() {
   if (window.istana && window.istana.setBounds) window.istana.setBounds(top);
 }
 
+/* Koneksi akun (v1.1.22): tiap akun punya SATU mode koneksi.
+ * 'direct' = langsung, 'custom' = proxy sendiri (host/port),
+ * 'free' = proxy gratis (dicari + diuji saat dinyalakan),
+ * 'vpn' = VPN sistem (aplikasi VPN di Windows; AkunHub tidak punya
+ * server VPN sendiri, jadi mode ini = koneksi langsung).
+ * Akun lama tanpa connMode: yang proxy-nya nyala dianggap 'custom'. */
+function connModeOf(acc) {
+  if (!acc) return 'direct';
+  if (acc.connMode === 'free' || acc.connMode === 'custom' || acc.connMode === 'vpn' || acc.connMode === 'direct') return acc.connMode;
+  return (acc.proxy && acc.proxy.enabled && acc.proxy.host) ? 'custom' : 'direct';
+}
+/* Proxy efektif akun: proxy gratis / proxy sendiri, atau null kalau
+ * akun itu langsung / VPN sistem. Dipakai kartu / tab / address bar
+ * dan saat membuka tab (openViewer). */
+function effectiveProxyOf(acc) {
+  if (!acc) return null;
+  const mode = connModeOf(acc);
+  if (mode === 'free' && acc.freeProxy && acc.freeProxy.host) {
+    return { enabled: true, type: acc.freeProxy.type || 'http', host: acc.freeProxy.host, port: acc.freeProxy.port, country: acc.freeProxy.country || '', countryName: acc.freeProxy.countryName || '', region: acc.freeProxy.region || '', exitIp: acc.freeProxy.exitIp || '', free: true };
+  }
+  if (mode === 'custom' && acc.proxy && acc.proxy.enabled && acc.proxy.host) return acc.proxy;
+  return null;
+}
 /* Proxy akun: kembalikan objek proxy kalau proxy akun ini NYALA
- * (enabled + host terisi), kalau tidak kembalikan null. Dipakai untuk
- * membedakan tampilan kartu / tab / address bar akun ber-proxy. */
+ * (proxy gratis atau proxy sendiri), kalau tidak kembalikan null.
+ * Dipakai untuk membedakan tampilan kartu / tab / address bar
+ * akun ber-proxy. */
 function proxyOfAccount(accId) {
   const a = accounts.find((x) => x.id === accId);
-  return (a && a.proxy && a.proxy.enabled && a.proxy.host) ? a.proxy : null;
+  return effectiveProxyOf(a);
 }
 function proxyLabel(px) {
-  /* Negara yang ditampilkan = negara yang dipilih user di pengaturan
-   * proxy akun itu (label saja, BUKAN hasil deteksi IP — AkunHub
-   * tidak mengecek IP publik server proxy). Kalau belum dipilih,
-   * tampilkan "Negara belum dipilih", jangan menebak negara. */
+  /* Proxy GRATIS: negara DIDETEKSI dari IP keluar saat proxy diuji
+   * (ip-api.com), jadi labelnya hasil cek nyata. Proxy SENDIRI:
+   * negara = label yang dipilih user (AkunHub tidak mengecek IP
+   * server proxy sendiri). Kalau belum ada, "Negara belum dipilih". */
   if (!px) return '';
   const place = px.countryName ? px.countryName + (px.region ? ' — ' + px.region : '') : 'Negara belum dipilih';
-  return 'Proxy • ' + place;
+  return (px.free ? 'Proxy gratis • ' : 'Proxy • ') + place;
 }
 function proxyStatusText(px) {
-  /* Baris status besar di kartu akun: "⬢ Proxy aktif → Indonesia — Jakarta". */
+  /* Baris status besar di kartu akun: "⬢ Proxy gratis aktif → Indonesia — Jakarta". */
   if (!px) return '';
   const place = px.countryName ? px.countryName + (px.region ? ' — ' + px.region : '') : 'Negara belum dipilih';
-  return '⬢ Proxy aktif → ' + place;
+  return '⬢ ' + (px.free ? 'Proxy gratis aktif' : 'Proxy aktif') + ' → ' + place;
 }
 
 function renderTabStrip() {
@@ -328,7 +354,8 @@ function renderTabStrip() {
     const px = t.isNewTab ? null : proxyOfAccount(t.accountId);
     if (px) el.className += ' tab-proxy';
     const pxBadge = px ? '<span class="tab-proxy-badge" title="' + esc(proxyStatusText(px)) + '">⬢ PROXY' + (px.country ? ' • ' + esc(px.country) : '') + '</span>' : '';
-    el.innerHTML = logo + '<span class="tab-label">' + esc(label) + '</span>' + pxBadge
+    const vpnBadge = (!t.isNewTab && !px && connModeOf(accounts.find((x) => x.id === t.accountId)) === 'vpn') ? '<span class="tab-vpn-badge" title="VPN sistem — aktifkan di aplikasi VPN kamu (AkunHub tidak punya server VPN sendiri)">⬢ VPN</span>' : '';
+    el.innerHTML = logo + '<span class="tab-label">' + esc(label) + '</span>' + pxBadge + vpnBadge
       + '<button class="tab-close" data-close-tab="' + t.tabId + '" aria-label="Tutup tab">×</button>';
     row.appendChild(el);
   });
@@ -477,7 +504,7 @@ async function openAccount(acc) {
     await switchTab(tabId);
     return;
   }
-  const res = await window.istana.openViewer({ serviceId: svc.id, accountId: acc.id, name: acc.name, url, proxy: acc.proxy || null });
+  const res = await window.istana.openViewer({ serviceId: svc.id, accountId: acc.id, name: acc.name, url, proxy: effectiveProxyOf(acc) });
   if (!res || !res.ok) { toast('Gagal membuka akun: ' + (res && res.error ? res.error : 'kesalahan tidak diketahui')); return; }
   const tab = {
     tabId: res.tabId || tabId, accountId: acc.id, serviceId: svc.id,
@@ -635,7 +662,7 @@ async function openCurrentPageInNewTab() {
   await openBrowserTabInternal({
     url, partition: partitionName(t.serviceId, t.accountId),
     name: t.name, serviceId: t.serviceId, accountId: t.accountId,
-    proxy: acc ? (acc.proxy || null) : null,
+    proxy: acc ? effectiveProxyOf(acc) : null,
   });
 }
 
@@ -649,6 +676,14 @@ async function openAccountInNewTab(acc) {
   });
 }
 
+/* v1.1.22: klik tengah pada tab menutup tab itu (seperti Chrome). */
+$('#tabsRow').addEventListener('auxclick', async (e) => {
+  if (e.button !== 1) return;
+  const tabEl = e.target.closest('.chrome-tab');
+  if (!tabEl || !tabEl.dataset.tab) return;
+  e.preventDefault();
+  await closeTab(tabEl.dataset.tab);
+});
 $('#tabsRow').addEventListener('click', async (e) => {
   const closeBtn = e.target.closest('[data-close-tab]');
   if (closeBtn) { e.stopPropagation(); await closeTab(closeBtn.dataset.closeTab); return; }
@@ -801,9 +836,10 @@ $('#winMaximize').addEventListener('click', async () => {
   if (r) updateMaximizeIcon(!!r.maximized);
 });
 $('#winClose').addEventListener('click', async () => {
-  // × di kelompok — □ × menutup TAB AKTIF, bukan aplikasinya.
-  if (activeTabId) await closeTab(activeTabId);
-  else await closeViewer();
+  /* v1.1.22: × di pojok kanan atas menutup JENDELA (seperti Chrome),
+   * bukan tab. Tab ditutup lewat × di tab itu sendiri, Ctrl+W,
+   * klik tengah pada tab, atau menu ••• akun. */
+  await window.istana.closeWindow();
 });
 if (window.istana && window.istana.onMaximizeChanged) {
   window.istana.onMaximizeChanged((data) => {
@@ -924,6 +960,66 @@ $('#addServiceBtn').addEventListener('click', openServiceModal);
 /* ---------------- Modal tambah / edit / hapus ---------------- */
 /* Proxy per akun (v1.1): hanya enabled/type/host/port yang disimpan.
  * TIDAK ADA password proxy di form ini — proxy ber-auth belum didukung. */
+/* Koneksi akun di modal (v1.1.22): 4 mode — langsung / proxy gratis /
+ * proxy sendiri / VPN sistem. pendingFreeProxy = hasil "Cari proxy
+ * gratis" di modal ini, baru disimpan saat Simpan ditekan. */
+let pendingFreeProxy = null;
+function connModeFromForm() {
+  const sel = document.querySelector('input[name="fConnMode"]:checked');
+  return sel ? sel.value : 'direct';
+}
+function fillConnForm(acc) {
+  const mode = connModeOf(acc);
+  document.querySelectorAll('input[name="fConnMode"]').forEach((r) => { r.checked = r.value === mode; });
+  pendingFreeProxy = acc && acc.freeProxy ? acc.freeProxy : null;
+  /* v1.1.23: negara proxy gratis bisa dipilih (daftar negara yang sama
+   * dengan proxy sendiri). "Semua negara" = biarkan yang ketemu saja. */
+  const sel = $('#fFreeCountry');
+  if (sel) {
+    const cur = (acc && acc.freeCountry) || '';
+    sel.innerHTML = '';
+    const all = document.createElement('option');
+    all.value = ''; all.textContent = '— Semua negara (yang ketemu saja) —';
+    sel.appendChild(all);
+    (window.COUNTRIES || []).forEach((c) => {
+      const o = document.createElement('option');
+      o.value = c.code; o.textContent = c.name + ' (' + c.code + ')';
+      sel.appendChild(o);
+    });
+    sel.value = cur;
+  }
+  updateFreeStatus();
+}
+function updateFreeStatus() {
+  const el = $('#fFreeStatus');
+  if (!el) return;
+  if (pendingFreeProxy && pendingFreeProxy.host) {
+    const place = pendingFreeProxy.countryName ? pendingFreeProxy.countryName + (pendingFreeProxy.region ? ' — ' + pendingFreeProxy.region : '') : 'Negara tidak diketahui';
+    el.textContent = 'Proxy gratis siap: ' + pendingFreeProxy.host + ':' + pendingFreeProxy.port + ' → ' + place + (pendingFreeProxy.exitIp ? ' (IP keluar ' + pendingFreeProxy.exitIp + ')' : '');
+  } else {
+    el.textContent = 'Belum ada proxy gratis — tekan "Cari proxy gratis".';
+  }
+}
+async function findFreeProxyForModal() {
+  if (!modalCtx || !modalCtx.account) { toast('Buka dulu Edit akun untuk akun ini.'); return; }
+  const btn = $('#fFreeFindBtn');
+  if (btn) btn.disabled = true;
+  const countrySel = $('#fFreeCountry');
+  const country = countrySel ? countrySel.value : '';
+  const countryName = country ? ((window.COUNTRIES || []).find((c) => c.code === country) || {}).name || country : 'semua negara';
+  toast('Mencari proxy gratis ' + (country ? 'di ' + countryName : '') + ' yang masih hidup…');
+  try {
+    const found = await window.istana.findFreeProxy({ serviceId: modalCtx.account.serviceId, accountId: modalCtx.account.id, country });
+    pendingFreeProxy = found;
+    document.querySelectorAll('input[name="fConnMode"]').forEach((r) => { r.checked = r.value === 'free'; });
+    updateFreeStatus();
+    toast('Proxy gratis ketemu: ' + (found.countryName || 'negara tidak diketahui') + ' — tekan Simpan untuk memakai.');
+  } catch (err) {
+    toast('Proxy gratis gagal: ' + (err && err.message ? err.message : 'tidak ada yang merespons'));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 function proxyFromForm() {
   const enabled = $('#fProxyEnabled').checked;
   const type = $('#fProxyType').value || 'http';
@@ -1030,6 +1126,7 @@ function openModal(ctx) {
       $('#fName').value = nextName(ctx.service);
       $('#fEmail').value = ''; $('#fUrl').value = ''; $('#fNote').value = '';
       fillProxyForm(null);
+      fillConnForm(null);
     } else {
       title.textContent = 'Edit Akun';
       desc.textContent = ctx.service.name;
@@ -1038,6 +1135,7 @@ function openModal(ctx) {
       $('#fUrl').value = ctx.account.url || '';
       $('#fNote').value = ctx.account.note || '';
       fillProxyForm(ctx.account.proxy);
+      fillConnForm(ctx.account);
     }
   }
   $('#modalScrim').classList.add('show');
@@ -1045,6 +1143,9 @@ function openModal(ctx) {
 }
 function closeModal() { $('#modalScrim').classList.remove('show'); modalCtx = null; }
 $('#modalCancel').addEventListener('click', closeModal);
+$('#fFreeFindBtn').addEventListener('click', findFreeProxyForModal);
+$('#fVpnProtonBtn').addEventListener('click', () => window.istana.openExternal('https://protonvpn.com/free-vpn'));
+$('#fVpnWindBtn').addEventListener('click', () => window.istana.openExternal('https://windscribe.com/'));
 $('#modalScrim').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeModal(); });
 $('#modalOk').addEventListener('click', async () => {
   if (!modalCtx) return;
@@ -1064,12 +1165,14 @@ $('#modalOk').addEventListener('click', async () => {
     if (urlVal && !/^https:\/\//i.test(urlVal)) { toast('URL harus diawali https://'); return; }
     const proxy = proxyFromForm();
     if (!proxy) return;
+    const connMode = connModeFromForm();
     accounts.push({
       id: nextId(svc.id), serviceId: svc.id,
       name: $('#fName').value.trim() || nextName(svc),
       email: $('#fEmail').value.trim(), note: $('#fNote').value.trim(),
       url: urlVal, fav: false, lastOpened: '', createdAt: new Date().toISOString(),
-      proxy,
+      proxy, connMode, freeProxy: connMode === 'free' ? pendingFreeProxy : null,
+      freeCountry: ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '',
     });
     await persist();
     toast('Akun ditambahkan ke ' + svc.name);
@@ -1089,6 +1192,9 @@ $('#modalOk').addEventListener('click', async () => {
     modalCtx.account.url = urlVal;
     modalCtx.account.note = $('#fNote').value.trim();
     modalCtx.account.proxy = proxy;
+    modalCtx.account.connMode = connModeFromForm();
+    if (modalCtx.account.connMode === 'free') modalCtx.account.freeProxy = pendingFreeProxy;
+    modalCtx.account.freeCountry = ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '';
     await persist();
     // Nama baru langsung menjalar ke tab viewer yang sedang terbuka
     // (tanpa membuat tab baru) dan ke daftar New Tab.
@@ -1097,9 +1203,9 @@ $('#modalOk').addEventListener('click', async () => {
       openTab.name = newName;
       if (!openTab.title || openTab.title === oldName) openTab.title = newName;
       renderTabStrip();
-      // Proxy baru langsung dipakai: terapkan ke partition tab itu
+      // Koneksi baru langsung dipakai: terapkan ke partition tab itu
       // saja, lalu tab dimuat ulang oleh main process.
-      await window.istana.setProxy({ tabId: openTab.tabId, proxy });
+      await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(modalCtx.account) });
     }
     if (activeTab() && activeTab().isNewTab) renderNewTabList();
     toast('Akun diperbarui');
@@ -1115,6 +1221,8 @@ function showMenu(x, y, acc) {
   menuCtx = acc;
   menuEl.querySelector('[data-act="fav"]').textContent = acc.fav ? 'Hapus dari favorit' : 'Tandai favorit';
   menuEl.querySelector('[data-act="proxy"]').textContent = (acc.proxy && acc.proxy.enabled) ? 'Matikan proxy' : 'Nyalakan proxy';
+  menuEl.querySelector('[data-act="freeproxy"]').textContent = connModeOf(acc) === 'free' ? 'Proxy Gratis: ON — matikan' : 'Proxy Gratis: OFF — nyalakan';
+  menuEl.querySelector('[data-act="vpn"]').textContent = connModeOf(acc) === 'vpn' ? 'VPN Sistem: ON — matikan' : 'VPN Sistem: OFF — nyalakan';
   menuEl.classList.add('show');
   menuEl.style.left = Math.max(8, Math.min(x, window.innerWidth - 240)) + 'px';
   menuEl.style.top = Math.max(8, Math.min(y, window.innerHeight - 260)) + 'px';
@@ -1136,6 +1244,45 @@ menuEl.addEventListener('click', async (e) => {
   }
   else if (act === 'edit') openModal({ mode: 'edit', service: svc, account: acc });
   else if (act === 'fav') { acc.fav = !acc.fav; await persist(); render(); }
+  else if (act === 'freeproxy') {
+    /* v1.1.22: Proxy Gratis ON/OFF sekali klik. ON = cari proxy
+     * publik yang masih hidup, uji, lalu pakai untuk akun ini saja.
+     * OFF = kembali langsung (tanpa proxy). */
+    if (connModeOf(acc) === 'free') {
+      acc.connMode = 'direct'; acc.freeProxy = null;
+      await persist(); render(); renderTabStrip();
+      const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
+      if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
+      toast('Proxy gratis dimatikan untuk akun ini.');
+    } else {
+      toast('Mencari proxy gratis yang masih hidup…');
+      try {
+        const found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country: acc.freeCountry || '' });
+        acc.connMode = 'free'; acc.freeProxy = found;
+        await persist(); render(); renderTabStrip();
+        const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
+        if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) });
+        toast('Proxy gratis aktif → ' + (found.countryName || 'negara tidak diketahui') + (found.region ? ' — ' + found.region : '') + '.');
+      } catch (err) {
+        toast('Proxy gratis gagal: ' + (err && err.message ? err.message : 'tidak ada yang merespons'));
+      }
+    }
+  }
+  else if (act === 'vpn') {
+    /* v1.1.22: VPN Sistem ON/OFF. ON = koneksi langsung (tanpa
+     * proxy) supaya aplikasi VPN di Windows yang bekerja; AkunHub
+     * tidak punya server VPN sendiri dan tidak berpura-pura aktif. */
+    if (connModeOf(acc) === 'vpn') {
+      acc.connMode = 'direct';
+      toast('VPN Sistem dimatikan untuk akun ini (kembali langsung).');
+    } else {
+      acc.connMode = 'vpn';
+      toast('VPN Sistem dipilih. Jalankan aplikasi VPN gratis di Windows (mis. Proton VPN / Windscribe) — akun ini ikut lewat VPN itu. Atur di Edit akun untuk membuka situsnya.');
+    }
+    await persist(); render(); renderTabStrip();
+    const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
+    if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
+  }
   else if (act === 'proxy') {
     // Toggle cepat proxy akun ini (tanpa buka modal panjang).
     const p = acc.proxy || { enabled: false, type: 'http', host: '', port: '' };
