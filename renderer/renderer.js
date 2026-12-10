@@ -131,7 +131,7 @@ function fitLayout() {
 let fitTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(fitTimer);
-  fitTimer = setTimeout(fitLayout, 120);
+  fitTimer = setTimeout(() => { fitLayout(); layoutViewer(); }, 120);
 });
 
 let state = { tab: 'ai', query: '', closed: {} };
@@ -341,6 +341,8 @@ function renderTabStrip() {
    * jendela dikecilkan dan tab strip bergeser). */
   const activeEl = row.querySelector('.chrome-tab.active');
   if (activeEl) activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  /* v1.1.21: jaga viewer tetap di bawah tab strip. */
+  layoutViewer();
 }
 
 function updateAddressBar() {
@@ -389,6 +391,19 @@ function showViewer() {
   updateTabsButton();
   // Kalau kembali dari dashboard, tampilkan lagi view tab aktif.
   if (activeTabId) window.istana.activateTab(activeTabId);
+  layoutViewer();
+}
+
+/* v1.1.21: viewer (address bar + halaman tab) mulai DI BAWAH tab strip,
+ * bukan menutupinya. Dulu #viewer fixed inset:0 sehingga menutupi
+ * tab strip — begitu masuk ke akun Muse, tombol + — □ × di pojok
+ * kanan atas hilang dan tab tidak bisa ditutup. Sekarang top viewer
+ * mengikuti tinggi tab strip, jadi strip selalu kelihatan. */
+function layoutViewer() {
+  const strip = document.querySelector('#tabStrip');
+  const v = $('#viewer');
+  if (!strip || !v) return;
+  v.style.setProperty('--viewer-top', strip.offsetHeight + 'px');
   measureViewerTop();
 }
 
