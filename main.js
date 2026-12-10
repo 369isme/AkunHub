@@ -54,7 +54,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.31';
+const APP_VERSION = '1.1.32';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -109,6 +109,36 @@ let activeTabId = null;
 /** Jarak atas WebContentsView = tinggi tab strip + address bar + catatan.
  *  Diperbarui renderer lewat IPC 'viewer:set-bounds' setelah mengukur. */
 let viewerTop = 116;
+
+/* ------------------------------------------------------------------ */
+/*  Tab Tidur — hemat memori/CPU (v1.1.32)                             */
+/*  Tiap tab yang terbuka adalah satu WebContentsView Chromium penuh   */
+/*  yang menjalankan muse.ai dll — makin banyak tab terbuka, makin     */
+/*  berat aplikasi ("lemot"). Tab yang sudah lama tidak aktif          */
+/*  "ditidurkan": view-nya di-destroy (memori/CPU bebas), tapi TAB-nya */
+/*  tetap di strip dan PARTITION-nya tetap ada — sesi login hidup di   */
+/*  partition (cookie/storage di disk), bukan di view. Klik tab tidur  */
+/*  = view dibuat ulang dengan partition yang sama, halaman dimuat     */
+/*  lagi, user tetap login. Tidak ada angka/status palsu: yang         */
+/*  ditampilkan hanya tanda ☾ di tab yang memang sedang tidur.         */
+/* ------------------------------------------------------------------ */
+const SLEEP_CHECK_MS = 60000; /* periksa tiap 1 menit */
+const SLEEP_MINUTES_MIN = 0; /* 0 = tidak pernah tidur otomatis */
+const SLEEP_MINUTES_MAX = 120;
+const SLEEP_MINUTES_DEFAULT = 15;
+let sleepMinutes = SLEEP_MINUTES_DEFAULT;
+let sleepTimer = null;
+function clampSleepMinutes(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return SLEEP_MINUTES_DEFAULT;
+  return Math.min(SLEEP_MINUTES_MAX, Math.max(SLEEP_MINUTES_MIN, Math.round(n)));
+}
+function loadSleepSetting() {
+  try {
+    const s = loadStore();
+    if (s && s.settings && s.settings.tabSleepMinutes != null) sleepMinutes = clampSleepMinutes(s.settings.tabSleepMinutes);
+  } catch (err) { /* pakai default 15 menit */ }
+}
 
 /* ------------------------------------------------------------------ */
 /*  Partition                                                          */
@@ -335,7 +365,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.31' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.32' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -629,6 +659,9 @@ function createMainWindow() {
 
 app.whenReady().then(() => {
   migrateLegacyUserData();
+  /* v1.1.32: baca pengaturan Tab Tidur + jalankan timer pemeriksa. */
+  loadSleepSetting();
+  startSleepTimer();
   createMainWindow();
   /* Cek update otomatis saat dibuka (diam-diam; memberi tahu hanya
    * kalau ada update / ada masalah). */
@@ -724,11 +757,29 @@ function setupAutoUpdater() {
   autoUpdater.on('error', (err) => sendUpdateStatus('error', { message: 'Gagal cek update: ' + (err && err.message ? err.message : 'tidak ada internet / rilis belum diterbitkan.') }));
   return true;
 }
+const UPDATE_CHECK_TIMEOUT_MS = 30000; /* v1.1.32: batas waktu cek update */
 async function checkForUpdates() {
   if (!autoUpdater) return { ok: false, error: 'Auto-update tidak tersedia di build ini.' };
   if (!isUpdateConfigured()) return { ok: false, error: 'Belum bisa cek update — repo GitHub belum disiapkan (lihat UPDATE_REPO.md).' };
   try {
-    await autoUpdater.checkForUpdates();
+    /* v1.1.32: batas waktu — tanpa ini, kalau jaringan menggantung
+     * (mis. TLS dicegat / GitHub lambat), tombol Cek Pembaruan macet
+     * selamanya di "Mengecek…" dan tidak pernah memberi hasil. */
+    let timer;
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout ' + (UPDATE_CHECK_TIMEOUT_MS / 1000) + ' detik')), UPDATE_CHECK_TIMEOUT_MS); });
+    const result = await Promise.race([autoUpdater.checkForUpdates(), timeout]);
+    clearTimeout(timer);
+    if (result === null || result === undefined) {
+      /* electron-updater: di build dev (belum di-package, isPackaged=false)
+       * checkForUpdates() langsung resolve null TANPA event apa pun —
+       * kalau dibiarkan, tombol Cek Pembaruan macet selamanya di
+       * "Mengecek…" karena renderer menunggu event yang tak pernah datang.
+       * Di build ter-install ini tidak terjadi (updater selalu mengirim
+       * event update-available / update-not-available / error). */
+      const msg = 'Cek update hanya tersedia di aplikasi yang sudah ter-install (build ini dijalankan dari source).';
+      sendUpdateStatus('error', { message: msg });
+      return { ok: false, error: msg };
+    }
     return { ok: true };
   } catch (err) {
     const msg = 'Gagal cek update: ' + (err && err.message ? err.message : 'tidak ada internet / rilis belum diterbitkan.');
@@ -753,6 +804,50 @@ ipcMain.handle('update:install', () => {
 /*  Viewer multi-tab (satu WebContentsView per tab akun)               */
 /* ------------------------------------------------------------------ */
 
+/* Buat (atau buat ulang) WebContentsView untuk satu tab — dipakai saat
+ * tab pertama dibuka (openViewer/openBrowserTab) dan saat tab tidur
+ * dibangunkan (wakeTab). Partition SELALU tab.partition, jadi sesi
+ * login tidak pernah tercampur atau hilang. Proxy diterapkan SEBELUM
+ * view dibuat, oleh pemanggil (applyProxy). */
+function createViewForTab(tab) {
+  hardenSession(tab.partition);
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: tab.partition,
+      /* v1.1.27: preload viewer — hanya meneruskan Ctrl+gulir dan
+       * Ctrl +/- / Ctrl 0 ke main (zoom di dalam akun). Tidak mengubah
+       * hardening apa pun: contextIsolation/nodeIntegration/sandbox/
+       * webSecurity tetap seperti di atas. */
+      preload: path.join(__dirname, 'renderer', 'viewer-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+      /* v1.1.32: throttle timer/rAF halaman yang tersembunyi — tab
+       * latar tidak boleh makan CPU diam-diam. */
+      backgroundThrottling: true,
+    },
+  });
+  tab.view = view;
+  attachTabEvents(tab.tabId, tab);
+
+  // Popup (mis. jendela login Google) dibuka di view tab ini,
+  // supaya tetap memakai partition/sesi akun ini, bukan jendela baru.
+  view.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
+    if (!String(popupUrl).startsWith('https:')) return { action: 'deny' };
+    try {
+      view.webContents.loadURL(popupUrl);
+    } catch (err) {
+      console.error('[viewer] gagal membuka popup di view:', err.message);
+    }
+    return { action: 'deny' };
+  });
+  return view;
+}
+
 function applyBoundsToActive() {
   if (!mainWindow) return;
   const tab = activeTabId ? views.get(activeTabId) : null;
@@ -761,10 +856,12 @@ function applyBoundsToActive() {
   tab.view.setBounds({ x: 0, y: viewerTop, width: w, height: Math.max(0, h - viewerTop) });
 }
 
-/** Sembunyikan semua view dari jendela utama (tanpa destroy). */
+/** Sembunyikan semua view dari jendela utama (tanpa destroy). Tab tidur
+ *  tidak punya view (sudah di-destroy saat tidur) — dilewati. */
 function hideAllViews() {
   if (!mainWindow) return;
   for (const tab of views.values()) {
+    if (!tab.view) continue;
     try {
       mainWindow.contentView.removeChildView(tab.view);
     } catch (err) {
@@ -773,18 +870,27 @@ function hideAllViews() {
   }
 }
 
-/** Tampilkan view tab aktif, sembunyikan yang lain. */
-function activateTab(tabId) {
+/** Tampilkan view tab aktif, sembunyikan yang lain. Tab tidur
+ *  dibangunkan dulu (view dibuat ulang dengan partition yang sama). */
+async function activateTab(tabId) {
   if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
   // tabId kosong / 'newtab' / tidak dikenal = New Tab: tidak ada view.
   if (!tabId || !views.has(tabId)) {
+    /* v1.1.32: tab yang ditinggalkan mulai dihitung masa tidak aktifnya. */
+    if (activeTabId && views.has(activeTabId)) views.get(activeTabId).lastActiveAt = Date.now();
     hideAllViews();
     activeTabId = tabId && views.has(tabId) ? tabId : null;
     return { ok: true, activeTabId, tabId: activeTabId };
   }
+  const target = views.get(tabId);
+  if (target.sleeping) await wakeTab(tabId);
+  if (activeTabId && activeTabId !== tabId && views.has(activeTabId)) {
+    views.get(activeTabId).lastActiveAt = Date.now();
+  }
   hideAllViews();
   const tab = views.get(tabId);
   activeTabId = tabId;
+  tab.lastActiveAt = Date.now();
   mainWindow.contentView.addChildView(tab.view);
   applyBoundsToActive();
   sendTabUpdate(tabId);
@@ -793,7 +899,7 @@ function activateTab(tabId) {
 
 function sendTabUpdate(tabId) {
   const tab = views.get(tabId);
-  if (!tab || !mainWindow || mainWindow.isDestroyed()) return;
+  if (!tab || !tab.view || !mainWindow || mainWindow.isDestroyed()) return;
   try {
     const wc = tab.view.webContents;
     mainWindow.webContents.send('viewer:tab-updated', {
@@ -871,17 +977,21 @@ function attachTabEvents(tabId, tab) {
 function closeTab(tabId) {
   const tab = views.get(tabId);
   if (!tab) return { ok: true, activeTabId, existed: false };
-  if (mainWindow) {
-    try {
-      mainWindow.contentView.removeChildView(tab.view);
-    } catch (err) {
-      /* sudah dilepas, abaikan */
+  /* v1.1.32: tab tidur tidak punya view — tidak ada yang dilepas /
+   * di-destroy, cukup hapus catatannya. */
+  if (tab.view) {
+    if (mainWindow) {
+      try {
+        mainWindow.contentView.removeChildView(tab.view);
+      } catch (err) {
+        /* sudah dilepas, abaikan */
+      }
     }
-  }
-  try {
-    tab.view.webContents.destroy();
-  } catch (err) {
-    /* sudah hancur, abaikan */
+    try {
+      tab.view.webContents.destroy();
+    } catch (err) {
+      /* sudah hancur, abaikan */
+    }
   }
   views.delete(tabId);
   // Kalau tab yang ditutup adalah tab aktif, aktifkan tab lain yang tersisa.
@@ -899,6 +1009,80 @@ function closeAllTabs() {
   for (const tabId of [...views.keys()]) closeTab(tabId);
   activeTabId = null;
   return { ok: true };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Tab Tidur — tidur / bangun / timer (v1.1.32)                       */
+/* ------------------------------------------------------------------ */
+
+function notifySleepState(tabId, sleeping) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try { mainWindow.webContents.send('viewer:tab-sleep-state', { tabId, sleeping }); } catch (err) { /* abaikan */ }
+}
+
+/* Tidurkan SATU tab latar: view di-destroy, tab + partition tetap.
+ * Tab aktif tidak boleh ditidurkan (harus pindah dulu). */
+function sleepTab(tabId) {
+  const tab = views.get(tabId);
+  if (!tab) return { ok: false, error: 'Tab tidak ditemukan.' };
+  if (tabId === activeTabId) return { ok: false, error: 'Tab yang sedang aktif tidak bisa ditidurkan.' };
+  if (tab.sleeping || !tab.view) return { ok: true, slept: false, already: true };
+  if (mainWindow) {
+    try { mainWindow.contentView.removeChildView(tab.view); } catch (err) { /* abaikan */ }
+  }
+  try { tab.view.webContents.destroy(); } catch (err) { /* abaikan */ }
+  tab.view = null;
+  tab.sleeping = true;
+  tab.sleepAt = new Date().toISOString();
+  notifySleepState(tabId, true);
+  return { ok: true, slept: true };
+}
+
+/* Bangunkan tab tidur: buat view baru dengan partition yang sama,
+ * terapkan proxy akunnya, muat ulang halaman terakhirnya. */
+async function wakeTab(tabId) {
+  const tab = views.get(tabId);
+  if (!tab) return { ok: false, error: 'Tab tidak ditemukan.' };
+  if (!tab.sleeping || tab.view) return { ok: true, woken: false };
+  await applyProxy(tab.partition, tab.proxy);
+  createViewForTab(tab);
+  tab.sleeping = false;
+  tab.sleepAt = null;
+  tab.lastActiveAt = Date.now();
+  tab.view.webContents.loadURL(tab.currentUrl || tab.url);
+  notifySleepState(tabId, false);
+  return { ok: true, woken: true };
+}
+
+/* Tidurkan semua tab latar sekarang (aksi manual dari Settings /
+ * menu •••). Mengembalikan jumlah tab yang benar-benar ditidurkan. */
+function sleepBackgroundTabs() {
+  let slept = 0;
+  for (const tabId of [...views.keys()]) {
+    if (tabId === activeTabId) continue;
+    const r = sleepTab(tabId);
+    if (r && r.slept) slept += 1;
+  }
+  return { ok: true, slept };
+}
+
+/* Pemeriksaan berkala: tab yang tidak aktif lebih lama dari batas
+ * tidur otomatis. Tab aktif tidak pernah ditidurkan. */
+function checkTabSleep() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!sleepMinutes || sleepMinutes <= 0) return;
+  const limitMs = sleepMinutes * 60 * 1000;
+  const now = Date.now();
+  for (const [tabId, tab] of views) {
+    if (tabId === activeTabId || tab.sleeping || !tab.view) continue;
+    const idleMs = now - (tab.lastActiveAt || now);
+    if (idleMs >= limitMs) sleepTab(tabId);
+  }
+}
+function startSleepTimer() {
+  if (sleepTimer) return;
+  sleepTimer = setInterval(checkTabSleep, SLEEP_CHECK_MS);
+  if (sleepTimer && typeof sleepTimer.unref === 'function') sleepTimer.unref();
 }
 
 async function openViewer({ serviceId, accountId, name, url, proxy }) {
@@ -919,7 +1103,7 @@ async function openViewer({ serviceId, accountId, name, url, proxy }) {
     existing.name = name || existing.name;
     // Terapkan ulang proxy akun ini (mis. baru diubah di modal Edit).
     await applyProxy(existing.partition, proxy);
-    activateTab(tabId);
+    await activateTab(tabId);
     return { ok: true, tabId, partition: existing.partition, existing: true };
   }
 
@@ -927,25 +1111,9 @@ async function openViewer({ serviceId, accountId, name, url, proxy }) {
   hardenSession(partition);
   // Proxy diterapkan ke partition akun INI SAJA, sebelum halaman dimuat.
   await applyProxy(partition, proxy);
-  const view = new WebContentsView({
-    webPreferences: {
-      partition,
-      /* v1.1.27: preload viewer — hanya meneruskan Ctrl+gulir dan
-       * Ctrl +/- / Ctrl 0 ke main (zoom di dalam akun). Tidak mengubah
-       * hardening apa pun: contextIsolation/nodeIntegration/sandbox/
-       * webSecurity tetap seperti di atas. */
-      preload: path.join(__dirname, 'renderer', 'viewer-preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      spellcheck: false,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      webviewTag: false,
-    },
-  });
   const tab = {
-    view,
+    tabId,
+    view: null,
     serviceId,
     accountId,
     name,
@@ -954,24 +1122,16 @@ async function openViewer({ serviceId, accountId, name, url, proxy }) {
     title: name,
     currentUrl: target.toString(),
     proxy: proxy || null,
+    /* v1.1.32: Tab Tidur — kapan terakhir aktif + sedang tidur/tidak. */
+    lastActiveAt: Date.now(),
+    sleeping: false,
+    sleepAt: null,
   };
   views.set(tabId, tab);
-  attachTabEvents(tabId, tab);
+  createViewForTab(tab);
 
-  // Popup (mis. jendela login Google) dibuka di view tab ini,
-  // supaya tetap memakai partition/sesi akun ini, bukan jendela baru.
-  view.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
-    if (!String(popupUrl).startsWith('https:')) return { action: 'deny' };
-    try {
-      view.webContents.loadURL(popupUrl);
-    } catch (err) {
-      console.error('[viewer] gagal membuka popup di view:', err.message);
-    }
-    return { action: 'deny' };
-  });
-
-  activateTab(tabId);
-  view.webContents.loadURL(target.toString());
+  await activateTab(tabId);
+  tab.view.webContents.loadURL(target.toString());
 
   return { ok: true, tabId, partition, existing: false };
 }
@@ -1004,23 +1164,9 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
   await applyProxy(safePartition, proxy);
   browserTabCounter += 1;
   const tabId = `tab-browser-${browserTabCounter}`;
-  const view = new WebContentsView({
-    webPreferences: {
-      partition: safePartition,
-      /* v1.1.27: preload viewer — sama seperti view akun (zoom di dalam
-       * tab browser internal). Hardening tetap dipertahankan. */
-      preload: path.join(__dirname, 'renderer', 'viewer-preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      spellcheck: false,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      webviewTag: false,
-    },
-  });
   const tab = {
-    view,
+    tabId,
+    view: null,
     serviceId: serviceId || 'browser',
     accountId: accountId || 'browser',
     name: name || target.hostname,
@@ -1029,20 +1175,17 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
     title: name || target.hostname,
     currentUrl: target.toString(),
     isBrowser: true,
+    /* v1.1.32: proxy disimpan supaya tab tidur bisa dibangunkan
+     * dengan proxy yang sama; lastActiveAt/sleeping untuk Tab Tidur. */
+    proxy: proxy || null,
+    lastActiveAt: Date.now(),
+    sleeping: false,
+    sleepAt: null,
   };
   views.set(tabId, tab);
-  attachTabEvents(tabId, tab);
-  view.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
-    if (!String(popupUrl).startsWith('https:')) return { action: 'deny' };
-    try {
-      view.webContents.loadURL(popupUrl);
-    } catch (err) {
-      console.error('[viewer] gagal membuka popup di view:', err.message);
-    }
-    return { action: 'deny' };
-  });
-  activateTab(tabId);
-  view.webContents.loadURL(target.toString());
+  createViewForTab(tab);
+  await activateTab(tabId);
+  tab.view.webContents.loadURL(target.toString());
   /* v1.1.29: tab yang dibuat dari main (tautan luar dari tab akun)
    * harus muncul di tab strip renderer — kirim event tab-opened.
    * Tab dari IPC renderer (openBrowserTabInternal) tidak perlu
@@ -1078,6 +1221,9 @@ ipcMain.handle('store:load', () => loadStore());
 
 ipcMain.handle('store:save', (_event, data) => {
   if (!data || typeof data !== 'object') throw new Error('Data tidak valid.');
+  /* v1.1.32: pengaturan Tab Tidur ikut tersimpan — perbarui nilai
+   * timer di memori supaya tidak perlu restart aplikasi. */
+  if (data.settings && data.settings.tabSleepMinutes != null) sleepMinutes = clampSleepMinutes(data.settings.tabSleepMinutes);
   return saveStore(data);
 });
 
@@ -1160,9 +1306,15 @@ ipcMain.handle('viewer:set-proxy', async (_event, payload) => {
   const r = await applyProxy(tab.partition, proxy);
   if (!r.ok) return r;
   tab.proxy = proxy || null;
-  tab.view.webContents.reload();
+  /* v1.1.32: tab tidur tidak punya view — proxy tersimpan di tab,
+   * diterapkan saat tab dibangunkan (wakeTab). */
+  if (tab.view) tab.view.webContents.reload();
   return { ok: true, rules: r.rules };
 });
+
+/* v1.1.32: Tab Tidur — tidur manual per tab / semua tab latar. */
+ipcMain.handle('viewer:sleep-tab', (_event, tabId) => sleepTab(String(tabId || '')));
+ipcMain.handle('viewer:sleep-background', () => sleepBackgroundTabs());
 
 ipcMain.handle('viewer:open-browser-tab', async (_event, payload) => openBrowserTab(payload || {}));
 
@@ -1182,7 +1334,11 @@ ipcMain.handle('viewer:navigate', (_event, payload) => {
     return { ok: false, error: 'URL tidak valid.' };
   }
   if (target.protocol !== 'https:') return { ok: false, error: 'Hanya URL https yang diizinkan.' };
-  tab.view.webContents.loadURL(target.toString());
+  /* v1.1.32: tab tidur tidak punya view — URL baru dicatat, dimuat
+   * saat tab dibangunkan. */
+  tab.currentUrl = target.toString();
+  tab.url = target.toString();
+  if (tab.view) tab.view.webContents.loadURL(target.toString());
   return { ok: true };
 });
 
@@ -1201,7 +1357,7 @@ ipcMain.handle('viewer:close', () => {
 
 ipcMain.handle('viewer:refresh', (_event, payload) => {
   const { tab } = resolveTab(payload);
-  if (tab) tab.view.webContents.reload();
+  if (tab && tab.view) tab.view.webContents.reload();
   return { ok: true };
 });
 
@@ -1211,6 +1367,9 @@ ipcMain.handle('viewer:set-zoom', (_event, payload) => {
    * jadi login tiap akun tetap terpisah. */
   const { tab } = resolveTab(payload);
   if (!tab) return { ok: false, error: 'Tab tidak ditemukan.' };
+  /* v1.1.32: tab tidur tidak punya view — zoom diterapkan lagi oleh
+   * renderer (applyWebZoom) saat tab dibangunkan. */
+  if (!tab.view) return { ok: true, sleeping: true };
   const f = Number(payload && payload.factor);
   if (!Number.isFinite(f) || f < 0.5 || f > 1.5) return { ok: false, error: 'Faktor zoom harus 0.5-1.5.' };
   try { tab.view.webContents.setZoomFactor(f); } catch (err) { return { ok: false, error: err.message }; }
@@ -1260,7 +1419,7 @@ ipcMain.on('viewer:zoom-reset', (event) => {
 
 ipcMain.handle('viewer:back', (_event, payload) => {
   const { tab } = resolveTab(payload);
-  if (tab && tab.view.webContents.canGoBack()) {
+  if (tab && tab.view && tab.view.webContents.canGoBack()) {
     tab.view.webContents.goBack();
     return { ok: true, wentBack: true };
   }
@@ -1269,7 +1428,7 @@ ipcMain.handle('viewer:back', (_event, payload) => {
 
 ipcMain.handle('viewer:go-forward', (_event, payload) => {
   const { tab } = resolveTab(payload);
-  if (tab && tab.view.webContents.canGoForward()) {
+  if (tab && tab.view && tab.view.webContents.canGoForward()) {
     tab.view.webContents.goForward();
     return { ok: true, wentForward: true };
   }
@@ -1287,7 +1446,9 @@ ipcMain.handle('viewer:logout', async (_event, payload) => {
       storages: ['cookies', 'localstorage', 'sessionstorage', 'indexdb', 'caches'],
     });
     await ses.clearCache();
-    tab.view.webContents.loadURL(tab.url);
+    /* v1.1.32: tab tidur tidak punya view — sesi sudah dihapus dari
+     * partition; halaman dimuat lagi saat tab dibangunkan. */
+    if (tab.view) tab.view.webContents.loadURL(tab.url);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err.message };

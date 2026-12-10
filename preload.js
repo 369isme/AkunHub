@@ -54,6 +54,12 @@ contextBridge.exposeInMainWorld('istana', {
   onZoomFromView: (callback) => {
     ipcRenderer.on('viewer:zoom-from-view', (_event, data) => callback(data));
   },
+  /* v1.1.32: Tab Tidur — tidur manual + status tidur dari main. */
+  sleepTab: (tabId) => ipcRenderer.invoke('viewer:sleep-tab', tabId),
+  sleepBackgroundTabs: () => ipcRenderer.invoke('viewer:sleep-background'),
+  onTabSleepState: (callback) => {
+    ipcRenderer.on('viewer:tab-sleep-state', (_event, data) => callback(data));
+  },
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
