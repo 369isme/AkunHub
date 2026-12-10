@@ -45,11 +45,11 @@
 
 'use strict';
 
-const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStorage, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.17';
+const APP_VERSION = '1.1.20';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -310,6 +310,21 @@ function loadWindowedBounds() {
   } catch (err) { /* belum ada / rusak, pakai default */ }
   return null;
 }
+/* v1.1.18: jendela tidak boleh "nyangkut" di luar layar. Kalau posisi/
+ * ukuran tersimpan membuat bar atas (tab strip dengan + — □ ×) tidak
+ * kelihatan — mis. jendela tergeser ke atas atau lebih sempit dari
+ * layar sehingga wallpaper laptop kelihatan di kanan — posisi dan
+ * ukuran dipaksa masuk ke dalam area kerja layar utama. */
+function clampBoundsToScreen(b) {
+  try {
+    const wa = screen.getPrimaryDisplay().workArea;
+    const width = Math.min(b.width, wa.width);
+    const height = Math.min(b.height, wa.height);
+    const x = Math.max(wa.x, Math.min(Number.isFinite(b.x) ? b.x : wa.x, wa.x + wa.width - 200));
+    const y = Math.max(wa.y, Math.min(Number.isFinite(b.y) ? b.y : wa.y, wa.y + wa.height - 120));
+    return { x, y, width, height };
+  } catch (err) { return b; }
+}
 function saveWindowedBounds(bounds) {
   if (!bounds) return;
   try {
@@ -321,7 +336,7 @@ function saveWindowedBounds(bounds) {
 
 function createMainWindow() {
   const savedBounds = loadWindowedBounds();
-  if (savedBounds) windowedBounds = savedBounds;
+  if (savedBounds) windowedBounds = clampBoundsToScreen(savedBounds);
   mainWindow = new BrowserWindow({
     width: savedBounds ? savedBounds.width : 1280,
     height: savedBounds ? savedBounds.height : 860,
