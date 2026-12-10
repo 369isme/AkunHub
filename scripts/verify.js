@@ -439,7 +439,7 @@ check('migrasi: menyalin accounts.json + folder Partitions', main.includes('copy
 check('migrasi: TIDAK menghapus folder lama (tanpa rm/unlink)', !/rmSync|unlinkSync|rmdirSync/.test(main));
 check('migrasi: hanya jalan kalau data baru belum ada + data lama ada', main.includes("fs.existsSync(newStore)") && main.includes("fs.existsSync(legacyStore)"));
 check('migrasi: dipanggil sebelum jendela utama dibuat', main.indexOf('migrateLegacyUserData()') < main.indexOf('createMainWindow()') && main.indexOf('migrateLegacyUserData()') > 0);
-check('README: menyebut nama lama + cara migrasi', /sebelumnya bernama/i.test(read('README.md')) && read('README.md').includes('Istana Virtual') && read('README.md').includes('AkunHub-Setup-1.1.12.exe'));
+check('README: menyebut nama lama + cara migrasi', (/sebelumnya bernama/i.test(read('README.md')) || /previously named/i.test(read('README.md'))) && read('README.md').includes('Istana Virtual') && read('README.md').includes('AkunHub-Setup-1.1.12.exe'));
 check('renderer navigasi address bar hanya https', renderer.includes("navigateFromAddressBar") && renderer.includes('/^https:\\/\\//'));
 check('CSS punya style tab strip + address bar + new tab', read('renderer/styles.css').includes('#tabStrip') && read('renderer/styles.css').includes('#addressBar') && read('renderer/styles.css').includes('#newTabPage') && read('renderer/styles.css').includes('.chrome-tab.active'));
 check('modal Edit bisa di-scroll: max-height + #modalFields overflow-y auto (tombol Simpan tidak terpotong)', read('renderer/styles.css').includes('max-height:calc(100dvh - 36px)') && read('renderer/styles.css').includes('#modalFields') && read('renderer/styles.css').includes('overflow-y:auto'));
