@@ -49,7 +49,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.23';
+const APP_VERSION = '1.1.24';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -493,11 +493,18 @@ app.on('window-all-closed', () => {
 
 /* ------------------------------------------------------------------ */
 /*  Auto-update via GitHub Releases (v1.1.13)                          */
-/*  Satu-satunya tempat konfigurasi repo: package.json ->               */
-/*  build.publish { provider: github, owner, repo }.                   */
-/*  Repo sudah dikonfigurasi: github.com/369isme/AkunHub
- *  (diganti dari 369isme-create di v1.1.15 setelah user mengganti nama akun GitHub, lihat UPDATE_REPO.md). */
-/*  Update HANYA mengganti file program; data akun & sesi login       */
+/*  PENYEBAB BUG v1.1.13–v1.1.23 (ditemukan v1.1.24): isUpdateConfigured
+ *  dulu membaca package.json -> build.publish. Tapi electron-builder
+ *  MENGHAPUS field "build" dari package.json di aplikasi yang sudah
+ *  di-install ("'build' in the application package.json is not
+ *  supported since 3.0") — jadi di SEMUA build ter-install, owner/repo
+ *  terbaca kosong dan tombol Cek Pembaruan selalu bilang repo belum
+ *  disiapkan, padahal rilisnya ada. electron-updater sendiri TIDAK
+ *  membaca package.json — dia membaca app-update.yml yang dibuat
+ *  electron-builder di folder resources. Jadi v1.1.24 membaca sumber
+ *  yang SAMA dengan electron-updater: app-update.yml dulu, lalu
+ *  package.json (saat dev), lalu konstanta repo ini sebagai cadangan.
+ *  Update HANYA mengganti file program; data akun & sesi login       */
 /*  di %APPDATA%\\AkunHub TIDAK disentuh dan TIDAK dihapus.           */
 /*  Jujur: kalau repo belum disiapkan / belum ada rilis / tidak ada    */
 /*  internet, cek update mengembalikan pesan gagal — tidak pernah      */
@@ -506,13 +513,34 @@ app.on('window-all-closed', () => {
 let autoUpdater = null;
 try { ({ autoUpdater } = require('electron-updater')); } catch (err) { autoUpdater = null; }
 let updateAvailableInfo = null;
+/* Repo update AkunHub — dipakai hanya sebagai cadangan terakhir kalau
+ * app-update.yml maupun package.json tidak terbaca. */
+const UPDATE_OWNER_FALLBACK = '369isme';
+const UPDATE_REPO_FALLBACK = 'AkunHub';
 function updateRepoConfig() {
+  /* 1) app-update.yml — inilah yang dibaca electron-updater di aplikasi
+   * ter-install (process.resourcesPath/app-update.yml). */
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const ymlPath = path.join(process.resourcesPath, 'app-update.yml');
+    const yml = fs.readFileSync(ymlPath, 'utf8');
+    const pick = (key) => {
+      const m = yml.match(new RegExp('^' + key + ':\\s*(.+)$', 'm'));
+      return m ? String(m[1]).trim().replace(/^['"]|['"]$/g, '') : '';
+    };
+    if (pick('provider') === 'github' && pick('owner') && pick('repo')) {
+      return { owner: pick('owner'), repo: pick('repo') };
+    }
+  } catch (err) { /* belum ter-install / dev — lanjut ke cadangan */ }
+  /* 2) package.json -> build.publish (hanya ada saat dev / sebelum di-build). */
   try {
     const pkg = require('./package.json');
     const pub = pkg && pkg.build && pkg.build.publish;
     if (pub && pub.provider === 'github') return { owner: pub.owner || '', repo: pub.repo || '' };
   } catch (err) { /* abaikan */ }
-  return { owner: '', repo: '' };
+  /* 3) Cadangan terakhir: konstanta repo AkunHub sendiri. */
+  return { owner: UPDATE_OWNER_FALLBACK, repo: UPDATE_REPO_FALLBACK };
 }
 function isUpdateConfigured() {
   const c = updateRepoConfig();
