@@ -1,0 +1,65 @@
+{
+  "author": "AkunHub",
+  "build": {
+    "appId": "id.akunhub.app",
+    "copyright": "Copyright © AkunHub",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "package.json",
+      "build/icon.ico",
+      "build/icon.png"
+    ],
+    "nsis": {
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "oneClick": false,
+      "shortcutName": "AkunHub"
+    },
+    "productName": "AkunHub",
+    "win": {
+      "artifactName": "AkunHub-Setup-${version}.${ext}",
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "nsis"
+        }
+      ]
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "369isme-create",
+      "repo": "AkunHub"
+    }
+  },
+  "description": "AkunHub — pengelola banyak akun AI, media sosial, dan email di Windows. Tiap akun dibuka di dalam aplikasi dengan sesi terpisah (partition Electron sendiri).",
+  "devDependencies": {
+    "electron": "^34.5.0",
+    "electron-builder": "^25.1.8"
+  },
+  "license": "MIT",
+  "main": "main.js",
+  "name": "akunhub-windows",
+  "private": true,
+  "scripts": {
+    "build": "electron-builder --win --x64",
+    "build:portable": "electron-builder --win --x64 --config.win.target=portable",
+    "dev": "electron .",
+    "lint": "node --check main.js && node --check preload.js && node --check renderer/renderer.js && node --check renderer/services.js && node --check renderer/logos.js && node --check renderer/countries.js && node --check scripts/verify.js",
+    "pack": "electron-builder --win --x64 --dir",
+    "start": "electron .",
+    "verify": "node scripts/verify.js"
+  },
+  "version": "1.1.14",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

@@ -1,0 +1,109 @@
+# UPDATE-CARA-PAKAI.md — Update AkunHub otomatis seperti Play Store
+
+Mulai v1.1.13, AkunHub punya tombol **Cek Pembaruan** di toolbar dashboard (dekat kontrol zoom − 100% +). Kalau ada versi baru, tinggal klik **Update** di aplikasi, lalu **Restart & Install**. Tidak perlu lagi download zip, ekstrak, dan PowerShell manual — **untuk update berikutnya**.
+
+Tapi tombol itu **belum bisa bekerja sebelum langkah 1–4 di bawah selesai**. Jujur: sekarang belum ada repo GitHub, belum ada rilis yang diterbitkan, dan v1.1.13 belum ter-install di PC kamu.
+
+---
+
+## 1. Buat repo GitHub baru
+
+1. Buka https://github.com/new (login dengan akun GitHub kamu).
+2. **Repository name:** `AkunHub`.
+3. Pilih **Public** (disarankan — lihat catatan di bawah).
+4. Jangan centang "Add a README file" (kode sudah ada README-nya).
+5. Klik **Create repository**.
+
+**Catatan jujur tentang Public vs Private:**
+
+- **Public (disarankan):** auto-update bekerja tanpa token tambahan. Tapi kode sumber AkunHub bisa dilihat siapa saja.
+- **Private:** kode tidak bisa dilihat orang, tapi auto-update butuh token GitHub tambahan di tiap PC dan lebih rumit — tidak disarankan untuk tahap ini.
+
+## 2. Ganti owner/repo placeholder
+
+Di folder proyek ini, buka **`package.json`**, cari `"build"` → `"publish"`:
+
+```json
+"publish": { "provider": "github", "owner": "369isme-create", "repo": "AkunHub" }
+```
+
+Sudah diganti di v1.1.14: `owner` sekarang **`369isme-create`**, repo **`AkunHub`** (https://github.com/369isme-create/AkunHub). Tidak perlu diganti lagi.
+
+## 3. Push kode + tag, tunggu Actions selesai
+
+Di PowerShell, dari folder proyek:
+
+```
+git init
+git add .
+git commit -m "AkunHub v1.1.14"
+git branch -M main
+git remote add origin https://github.com/369isme-create/AkunHub.git
+git push -u origin main
+git tag v1.1.14
+git push origin v1.1.14
+```
+
+(Repo sudah dibuat: https://github.com/369isme-create/AkunHub — publik, masih kosong.)
+
+Lalu buka tab **Actions** di repo GitHub kamu dan tunggu workflow **"Build & Release Windows"** selesai (hijau ✓). Setelah itu buka tab **Releases** — harus ada rilis **v1.1.14** dengan file `AkunHub-Setup-1.1.14.exe`.
+
+Kalau Actions merah ✗, klik workflow-nya dan baca log langkah yang gagal.
+
+## 4. Install v1.1.14 secara MANUAL sekali terakhir
+
+Versi AkunHub yang sekarang ada di PC kamu (v1.1.13) **sudah punya auto-updater, tapi masih berisi placeholder repo yang salah**, jadi update ke v1.1.14 ini masih harus manual sekali terakhir — download zip, ekstrak, `npm install`, `npm run build`, install.
+
+Perintahnya (download dulu zip v1.1.14 sampai selesai):
+
+```
+Stop-Process -Name "AkunHub" -Force -ErrorAction SilentlyContinue
+Expand-Archive -Path "$env:USERPROFILE\Downloads\akunhub-windows-v1.1.14.zip" -DestinationPath "$env:USERPROFILE\Downloads\akunhub-v1.1.14" -Force
+cd "$env:USERPROFILE\Downloads\akunhub-v1.1.14\istana-virtual-windows"
+npm install
+npm run build
+start dist\AkunHub-Setup-1.1.14.exe
+```
+
+Akun dan sesi login kamu aman: data tetap di `%APPDATA%\AkunHub` dan tidak dihapus saat install/update.
+
+
+## File apa saja yang ikut di-push (git-ready)
+
+Folder proyek ini sudah git-ready. Yang di-push ke repo:
+
+- `main.js`, `preload.js`, `renderer/` (semua file UI + logo)
+- `package.json`, `package-lock.json`
+- `scripts/verify.js`, `README.md`, `UPDATE_REPO.md`, `UPDATE-CARA-PAKAI.md`
+- `build/icon.png`, `build/icon.ico`
+- `.github/workflows/build-release.yml` (workflow Actions)
+- `.gitignore`
+
+Yang **TIDAK** ikut di-push (sudah dikecualikan `.gitignore`):
+
+- `node_modules/` — di-install ulang dengan `npm install` di tiap mesin
+- `dist/` — hasil build installer, dibuat ulang dengan `npm run build`
+- `*.log`
+
+Jadi cukup `git add .` dari folder proyek — file yang tidak boleh ikut sudah otomatis terlewat.
+
+## 5. Cara rilis versi berikutnya (v1.1.14 dst.)
+
+1. Naikkan versi di `package.json` (dan di `main.js` `APP_VERSION`).
+2. Commit + push ke repo.
+3. Buat tag baru: `git tag v1.1.14` lalu `git push origin v1.1.14`.
+4. Tunggu Actions selesai — installer muncul di Releases.
+5. Di AkunHub, klik **Cek Pembaruan** → kalau ada update, klik **Update** (tunggu download 100%) → klik **Restart & Install**. Selesai, aplikasi restart dengan versi baru.
+
+## Cara pakai tombol Update (setelah langkah 1–4 selesai)
+
+| Tampilan | Artinya |
+|---|---|
+| `AkunHub sudah versi terbaru (v1.1.14).` | Tidak ada update. |
+| `Update tersedia v1.1.14` + tombol **Update** | Ada versi baru — klik **Update** untuk mengunduh. |
+| `Mengunduh update… 45%` | Sedang download, tunggu sampai 100%. |
+| `Update v1.1.14 sudah diunduh` + tombol **Restart & Install** | Klik itu — aplikasi restart dan update terpasang. |
+| `Belum bisa cek update — repo GitHub belum disiapkan` | Repo/rilis belum ada di GitHub, atau konfigurasi repo di `package.json` kosong. |
+| `Gagal cek update: ...` | Tidak ada internet, atau rilis belum diterbitkan. |
+
+Aplikasi juga mengecek update sendiri secara diam-diam setiap kali dibuka — memberi tahu hanya kalau ada update.

@@ -1,0 +1,44 @@
+/**
+ * Preload — jembatan aman antara renderer dan main process.
+ * Renderer TIDAK mendapat akses Node / Electron langsung.
+ * Yang diekspos hanya API yang dibutuhkan, lewat contextBridge.
+ * v1.1: tambah API tab (activateTab / closeTab / navigate / goForward)
+ * dan event viewer:tab-updated (URL & judul tab berubah).
+ */
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('istana', {
+  loadStore: () => ipcRenderer.invoke('store:load'),
+  saveStore: (data) => ipcRenderer.invoke('store:save', data),
+  appInfo: () => ipcRenderer.invoke('app:info'),
+  openViewer: (payload) => ipcRenderer.invoke('viewer:open', payload),
+  activateTab: (tabId) => ipcRenderer.invoke('viewer:activate-tab', tabId),
+  closeTab: (tabId) => ipcRenderer.invoke('viewer:close-tab', tabId),
+  navigateViewer: (payload) => ipcRenderer.invoke('viewer:navigate', payload),
+  goForwardViewer: (payload) => ipcRenderer.invoke('viewer:go-forward', payload),
+  setBounds: (top) => ipcRenderer.invoke('viewer:set-bounds', top),
+  closeViewer: () => ipcRenderer.invoke('viewer:close'),
+  refreshViewer: (payload) => ipcRenderer.invoke('viewer:refresh', payload),
+  backViewer: (payload) => ipcRenderer.invoke('viewer:back', payload),
+  openBrowserTab: (payload) => ipcRenderer.invoke('viewer:open-browser-tab', payload),
+  setProxy: (payload) => ipcRenderer.invoke('viewer:set-proxy', payload),
+  setZoomFactor: (payload) => ipcRenderer.invoke('viewer:set-zoom', payload),
+  minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
+  toggleMaximize: () => ipcRenderer.invoke('window:maximize-toggle'),
+  onMaximizeChanged: (callback) => {
+    ipcRenderer.on('window:maximize-changed', (_event, data) => callback(data));
+  },
+  logoutViewer: (payload) => ipcRenderer.invoke('viewer:logout', payload),
+  confirm: (message) => ipcRenderer.invoke('viewer:confirm', message),
+  onTabUpdated: (callback) => {
+    ipcRenderer.on('viewer:tab-updated', (_event, data) => callback(data));
+  },
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateStatus: (callback) => {
+    ipcRenderer.on('update:status', (_event, data) => callback(data));
+  },
+});

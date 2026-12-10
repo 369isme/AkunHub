@@ -1,0 +1,881 @@
+/**
+ * AkunHub — Windows (Electron) v1.1.10
+ * ============================================
+ * Inti aplikasi ini adalah ISOLASI SESI PER AKUN.
+ *
+ * Setiap akun mendapat partition Electron-nya sendiri, misal:
+ *   1 Muse AI  ->  persist:muse-muse-01
+ *   2 Muse AI  ->  persist:muse-muse-02
+ *   1 Gmail    ->  persist:gmail-gmail-01
+ *
+ * Partition = penyimpanan (cookie, localStorage, cache, sesi login)
+ * yang terpisah di disk, di bawah folder userData Windows:
+ *   %APPDATA%\AkunHub\Partitions\persist-<layanan>-<akun>
+ *
+ * Akibatnya:
+ *  - Login email A di 1 Muse AI tidak pernah tercampur dengan email B
+ *    di 2 Muse AI, karena keduanya memakai cookie yang berbeda.
+ *  - Menutup lalu membuka lagi aplikasi tidak membuat logout: sesi
+ *    tersimpan di partition itu sampai user menekan "Logout akun ini".
+ *  - Logout / hapus sesi satu akun tidak mengganggu akun lain.
+ *
+ * v1.1 — TAB SEPERTI CHROME:
+ *  - Viewer tidak lagi satu WebContentsView global. Main process
+ *    mengelola BANYAK WebContentsView sekaligus dalam sebuah Map
+ *    (satu view per tab akun). Pindah tab = sembunyikan view lain,
+ *    tampilkan view tab aktif. Tutup tab = destroy view itu saja.
+ *  - Tab "New Tab" TIDAK punya WebContentsView: isinya halaman
+ *    sederhana di renderer (daftar cepat akun).
+ *  - Setiap tab akun tetap memakai partition-nya sendiri
+ *    (persist:<serviceId>-<accountId>). Tidak pernah ada partition
+ *    bersama. Partition tidak pernah diturunkan dari nama atau alamat surel.
+ *
+ * Aplikasi ini TIDAK PERNAH meminta, mengirim, atau menyimpan
+ * password/kredensial apa pun. Login dilakukan user sendiri di dalam
+ * WebContentsView, di halaman resmi tiap layanan (muse.ai, Google, dll).
+ * Yang disimpan aplikasi hanyalah daftar akun: nama, label email
+ * (hanya teks penanda, BUKAN bukti login), catatan, favorit, dan
+ * waktu terakhir dibuka — di accounts.json di folder userData.
+ *
+ * Tidak ada status "Terhubung" palsu: kartu akun TIDAK menampilkan
+ * status login. Yang ditampilkan hanya label email (jika user mengisinya)
+ * dan "Terakhir dibuka". Apakah suatu akun sedang login atau tidak
+ * hanya bisa dilihat di dalam halaman layanan itu sendiri.
+ */
+
+'use strict';
+
+const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStorage } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+
+const APP_VERSION = '1.1.14';
+const MAX_ACCOUNTS_PER_SERVICE = 100;
+
+// Nama aplikasi (menentukan folder userData Windows:
+// %APPDATA%\AkunHub\accounts.json dan ...\Partitions\...).
+app.setName('AkunHub');
+
+/* ------------------------------------------------------------------ */
+/*  Migrasi data dari nama lama (v1.0.0 = "Istana Virtual")            */
+/* ------------------------------------------------------------------ */
+
+// Di v1.0.0 data tersimpan di %APPDATA%\Istana Virtual\ (accounts.json
+// + Partitions\). Kalau app.setName diganti begitu saja, folder userData
+// baru jadi %APPDATA%\AkunHub\ dan data lama tidak terbaca — akun dan
+// sesi login akan terlihat hilang. Karena itu, saat pertama kali jalan
+// sebagai AkunHub, salin data lama ke folder baru (COPY, folder lama
+// dibiarkan sebagai cadangan, TIDAK dihapus). Dijalankan SEBELUM
+// loadStore / sebelum viewer pertama dibuka.
+const LEGACY_APP_NAME = 'Istana Virtual';
+
+function migrateLegacyUserData() {
+  const newDir = app.getPath('userData');
+  const newStore = path.join(newDir, 'accounts.json');
+  if (fs.existsSync(newStore)) return { migrated: false, reason: 'data baru sudah ada' };
+  const legacyDir = path.join(path.dirname(newDir), LEGACY_APP_NAME);
+  const legacyStore = path.join(legacyDir, 'accounts.json');
+  if (!fs.existsSync(legacyStore)) return { migrated: false, reason: 'tidak ada data lama' };
+  try {
+    fs.mkdirSync(newDir, { recursive: true });
+    fs.copyFileSync(legacyStore, newStore);
+    const legacyPartitions = path.join(legacyDir, 'Partitions');
+    if (fs.existsSync(legacyPartitions)) {
+      fs.cpSync(legacyPartitions, path.join(newDir, 'Partitions'), { recursive: true });
+    }
+    console.log('[migrasi] Data lama dari "%APPDATA%\\Istana Virtual" disalin ke "%APPDATA%\\AkunHub". Folder lama dibiarkan sebagai cadangan (tidak dihapus).');
+    return { migrated: true };
+  } catch (err) {
+    console.error('[migrasi] GAGAL menyalin data lama:', err.message);
+    return { migrated: false, reason: err.message };
+  }
+}
+
+let mainWindow = null;
+/**
+ * Semua tab akun yang sedang terbuka.
+ * Map<tabId, { view, serviceId, accountId, name, url, partition, title, currentUrl }>
+ * tabId stabil per akun: `tab-<serviceId>-<accountId>`, misal `tab-muse-muse-01`.
+ * Satu akun = satu tab = satu view = satu partition. Akun yang sama
+ * tidak pernah diduplikasi: openViewer mengaktifkan tab lamanya.
+ */
+const views = new Map();
+let activeTabId = null;
+/** Jarak atas WebContentsView = tinggi tab strip + address bar + catatan.
+ *  Diperbarui renderer lewat IPC 'viewer:set-bounds' setelah mengukur. */
+let viewerTop = 116;
+
+/* ------------------------------------------------------------------ */
+/*  Partition                                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Nama partition yang stabil untuk satu akun. Stabil = tidak memakai
+ * email/nama (bisa diubah user), melainkan id akun yang tidak berubah
+ * sejak akun dibuat, misal "muse-01".
+ */
+function partitionFor(serviceId, accountId) {
+  const safe = String(`${serviceId}-${accountId}`).replace(/[^a-zA-Z0-9_-]/g, '-');
+  return `persist:${safe}`;
+}
+
+function tabIdFor(serviceId, accountId) {
+  return `tab-${serviceId}-${accountId}`;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Pengerasan keamanan (v1.1.10) — tidak ada keamanan "tak terbatas",  */
+/*  tapi ini lapisan maksimal yang praktis untuk aplikasi lokal:       */
+/*  - Izin perangkat (kamera/mik/lokasi/notifikasi/dll) DITOLAK semua  */
+/*    di tiap partition — situs tidak bisa minta akses perangkat.      */
+/*  - Navigasi di tab hanya https — http/file/data: diblokir.          */
+/*  - Popup hanya https, tidak pernah membuka jendela / webview baru.  */
+/*  - Download file berbahaya (.exe/.msi/.bat/.ps1/dll/dll) diblokir.   */
+/*  - accounts.json dienkripsi pakai safeStorage OS (DPAPI Windows)    */
+/*    kalau tersedia; kalau tidak, tetap tersimpan seperti biasa.       */
+/* ------------------------------------------------------------------ */
+
+const hardenedSessions = new Set();
+const DANGEROUS_DOWNLOAD = /\.(exe|msi|bat|cmd|ps1|psm1|vbs|js|scr|com|dll|sys|reg)$/i;
+function hardenSession(partition) {
+  if (hardenedSessions.has(partition)) return;
+  hardenedSessions.add(partition);
+  const ses = session.fromPartition(partition);
+  try { ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false)); } catch (err) { /* abaikan */ }
+  try { if (typeof ses.setPermissionCheckHandler === 'function') ses.setPermissionCheckHandler(() => false); } catch (err) { /* abaikan */ }
+  ses.on('will-download', (_event, item) => {
+    const name = String(item.getFilename() || '');
+    if (DANGEROUS_DOWNLOAD.test(name)) {
+      console.warn('[keamanan] Download berbahaya diblokir:', name);
+      item.cancel();
+    }
+  });
+}
+
+app.on('web-contents-created', (_event, contents) => {
+  /* Jangan pernah izinkan <webview> menempel dan jangan pernah buka
+   * jendela baru dari konten web — popup ditangani per-view di bawah. */
+  contents.on('will-attach-webview', (e) => e.preventDefault());
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+});
+
+/* ------------------------------------------------------------------ */
+/*  Proxy per akun (v1.1)                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Terapkan proxy untuk SATU partition/akun saja — TIDAK PERNAH untuk
+ * session global/default. Dipanggil SEBELUM loadURL saat tab dibuka,
+ * dan saat pengaturan proxy akun diubah.
+ * proxy = { enabled, type: 'http'|'https'|'socks5', host, port }.
+ * Password proxy TIDAK PERNAH disimpan / dipakai di sini: proxy
+ * ber-username/password belum didukung di v1.1.
+ * Kalau proxy dimatikan / tidak valid -> mode direct (tanpa proxy).
+ * Kalau proxy salah / host tidak terjangkau, halaman gagal dimuat
+ * seperti biasa — aplikasi tidak menampilkan status "Proxy terhubung".
+ */
+function buildProxyRules(proxy) {
+  if (!proxy || !proxy.enabled) return null;
+  const host = String(proxy.host || '').trim();
+  const port = Number(proxy.port);
+  if (!host || /[\s/:]/.test(host) || !Number.isInteger(port) || port < 1 || port > 65535) return null;
+  if (proxy.type === 'socks5') return `socks5://${host}:${port}`;
+  return `http=${host}:${port};https=${host}:${port}`;
+}
+
+async function applyProxy(partition, proxy) {
+  const ses = session.fromPartition(partition);
+  const rules = buildProxyRules(proxy);
+  try {
+    if (rules) await ses.setProxy({ proxyRules: rules });
+    else await ses.setProxy({ mode: 'direct' });
+    return { ok: true, rules: rules || 'direct' };
+  } catch (err) {
+    console.error('[proxy] gagal menerapkan proxy untuk', partition, err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Penyimpanan lokal (hanya metadata akun, tanpa kredensial)          */
+/* ------------------------------------------------------------------ */
+
+const FORBIDDEN_KEYS = ['password', 'pass', 'token', 'secret', 'cookie', 'credential', 'apiKey', 'apikey'];
+
+function storePath() {
+  return path.join(app.getPath('userData'), 'accounts.json');
+}
+
+function loadStore() {
+  try {
+    const raw = fs.readFileSync(storePath(), 'utf8');
+    let data = JSON.parse(raw);
+    /* Format baru v1.1.10: { encrypted: true, data: "<base64>" } —
+     * didekripsi pakai safeStorage OS (DPAPI di Windows). Format lama
+     * (JSON biasa) tetap dibaca supaya instalasi lama tidak rusak. */
+    if (data && data.encrypted && typeof data.data === 'string') {
+      try {
+        if (safeStorage.isEncryptionAvailable()) {
+          const plain = safeStorage.decryptString(Buffer.from(data.data, 'base64'));
+          data = JSON.parse(plain);
+        } else {
+          console.warn('[store] accounts.json terenkripsi tapi safeStorage tidak tersedia di OS ini.');
+          return { version: 1, accounts: [] };
+        }
+      } catch (err) {
+        console.error('[store] gagal mendekripsi accounts.json:', err.message);
+        return { version: 1, accounts: [] };
+      }
+    }
+    if (data && typeof data === 'object' && Array.isArray(data.accounts)) return data;
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error('[store] gagal membaca accounts.json:', err.message);
+  }
+  return { version: 1, accounts: [] };
+}
+
+function saveStore(data) {
+  // Pertahanan berlapis: buang field kredensial apa pun sebelum disimpan.
+  const clean = {
+    version: 1,
+    accounts: (data.accounts || []).map((a) => {
+      const out = {};
+      for (const [k, v] of Object.entries(a)) {
+        if (FORBIDDEN_KEYS.includes(k.toLowerCase())) continue;
+        out[k] = v;
+      }
+      return out;
+    }),
+  };
+  /* v1.1.10: pertahankan pengaturan (zoom dashboard) yang sudah tersimpan,
+   * atau pakai yang baru dikirim renderer — selalu dikunci 50-150%. */
+  let settings = {};
+  try { const prev = loadStore(); if (prev && typeof prev.settings === 'object') settings = { ...prev.settings }; } catch (err) { /* abaikan */ }
+  if (data.settings && typeof data.settings === 'object') settings = { ...settings, ...data.settings };
+  const z = Number(settings.zoom);
+  settings.zoom = Number.isFinite(z) ? Math.min(150, Math.max(50, Math.round(z / 10) * 10)) : 100;
+  clean.settings = settings;
+  fs.mkdirSync(path.dirname(storePath()), { recursive: true });
+  /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
+   * file accounts.json di disk tidak lagi bisa dibaca langsung.
+   * Kalau safeStorage tidak tersedia (mis. Linux tanpa keyring),
+   * simpan seperti biasa supaya aplikasi tetap jalan. */
+  let text = JSON.stringify(clean, null, 2);
+  try {
+    if (safeStorage.isEncryptionAvailable()) {
+      text = JSON.stringify({ encrypted: true, data: safeStorage.encryptString(JSON.stringify(clean)).toString('base64') });
+    }
+  } catch (err) {
+    console.warn('[store] enkripsi safeStorage gagal, simpan tanpa enkripsi:', err.message);
+  }
+  fs.writeFileSync(storePath(), text, 'utf8');
+  return clean;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Jendela utama                                                      */
+/* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/*  Ukuran/posisi jendela windowed (v1.1.11)                              */
+/*  Supaya Restore kembali ke ukuran & posisi semula persis seperti      */
+/*  sebelum dimaksimalkan, bukan ukuran acak. Disimpan di userData       */
+/*  (window-state.json) supaya tetap sama saat aplikasi dibuka lagi.     */
+/* ------------------------------------------------------------------ */
+let windowedBounds = null;
+function windowStatePath() { return path.join(app.getPath('userData'), 'window-state.json'); }
+function loadWindowedBounds() {
+  try {
+    const d = JSON.parse(fs.readFileSync(windowStatePath(), 'utf8'));
+    if (d && Number.isFinite(d.width) && Number.isFinite(d.height) && d.width >= 1024 && d.height >= 640) return d;
+  } catch (err) { /* belum ada / rusak, pakai default */ }
+  return null;
+}
+function saveWindowedBounds(bounds) {
+  if (!bounds) return;
+  try {
+    fs.mkdirSync(path.dirname(windowStatePath()), { recursive: true });
+    fs.writeFileSync(windowStatePath(), JSON.stringify({ x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }), 'utf8');
+    windowedBounds = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+  } catch (err) { /* abaikan */ }
+}
+
+function createMainWindow() {
+  const savedBounds = loadWindowedBounds();
+  if (savedBounds) windowedBounds = savedBounds;
+  mainWindow = new BrowserWindow({
+    width: savedBounds ? savedBounds.width : 1280,
+    height: savedBounds ? savedBounds.height : 860,
+    x: savedBounds && Number.isFinite(savedBounds.x) ? savedBounds.x : undefined,
+    y: savedBounds && Number.isFinite(savedBounds.y) ? savedBounds.y : undefined,
+    minWidth: 1024,
+    minHeight: 640,
+    title: 'AkunHub',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    /* v1.1.12: frameless — bar judul Windows (yang bertuliskan AkunHub
+     * di atas tab strip) dihapus supaya tampilannya penuh seperti
+     * Chrome: tab strip jadi elemen paling atas. Nama AkunHub tetap
+     * jadi nama jendela/aplikasi & ikon taskbar. Kontrol — □ × ada
+     * di tab strip (bukan di bar OS lagi), drag lewat area kosong
+     * tab strip. */
+    frame: false,
+    autoHideMenuBar: true,
+    backgroundColor: '#070b10',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+    },
+  });
+  hardenSession('');
+
+  mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+
+  mainWindow.on('close', () => {
+    /* Simpan ukuran/posisi windowed terakhir (bukan saat maksimal). */
+    try { if (mainWindow && !mainWindow.isMaximized()) saveWindowedBounds(mainWindow.getBounds()); } catch (err) { /* abaikan */ }
+  });
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+    views.clear();
+    activeTabId = null;
+  });
+
+  // Jika ukuran jendela berubah, kirim ulang bounds ke view tab aktif.
+  mainWindow.on('resize', () => {
+    applyBoundsToActive();
+  });
+
+  // Teruskan status maximize ke renderer supaya ikon □ berubah
+  // jadi ikon restore (dua kotak) saat jendela sudah maximize.
+  mainWindow.on('maximize', () => {
+    try { mainWindow.webContents.send('window:maximize-changed', { maximized: true }); } catch (err) { /* abaikan */ }
+  });
+  mainWindow.on('unmaximize', () => {
+    /* Pulihkan ukuran/posisi windowed yang tersimpan sebelum maximize,
+     * supaya kembali persis seperti semula (bukan ukuran acak). */
+    try { if (windowedBounds) mainWindow.setBounds(windowedBounds); } catch (err) { /* abaikan */ }
+    try { mainWindow.webContents.send('window:maximize-changed', { maximized: false }); } catch (err) { /* abaikan */ }
+  });
+}
+
+app.whenReady().then(() => {
+  migrateLegacyUserData();
+  createMainWindow();
+  /* Cek update otomatis saat dibuka (diam-diam; memberi tahu hanya
+   * kalau ada update / ada masalah). */
+  if (mainWindow) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      if (setupAutoUpdater()) setTimeout(() => { checkForUpdates(); }, 3000);
+    });
+  }
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+/* ------------------------------------------------------------------ */
+/*  Auto-update via GitHub Releases (v1.1.13)                          */
+/*  Satu-satunya tempat konfigurasi repo: package.json ->               */
+/*  build.publish { provider: github, owner, repo }.                   */
+/*  Repo sudah dikonfigurasi: github.com/369isme-create/AkunHub
+ *  (diganti dari placeholder di v1.1.14, lihat UPDATE_REPO.md). */
+/*  Update HANYA mengganti file program; data akun & sesi login       */
+/*  di %APPDATA%\\AkunHub TIDAK disentuh dan TIDAK dihapus.           */
+/*  Jujur: kalau repo belum disiapkan / belum ada rilis / tidak ada    */
+/*  internet, cek update mengembalikan pesan gagal — tidak pernah      */
+/*  mengklaim update berhasil kalau belum.                             */
+/* ------------------------------------------------------------------ */
+let autoUpdater = null;
+try { ({ autoUpdater } = require('electron-updater')); } catch (err) { autoUpdater = null; }
+let updateAvailableInfo = null;
+function updateRepoConfig() {
+  try {
+    const pkg = require('./package.json');
+    const pub = pkg && pkg.build && pkg.build.publish;
+    if (pub && pub.provider === 'github') return { owner: pub.owner || '', repo: pub.repo || '' };
+  } catch (err) { /* abaikan */ }
+  return { owner: '', repo: '' };
+}
+function isUpdateConfigured() {
+  const c = updateRepoConfig();
+  return !!(c.owner && c.repo);
+}
+function sendUpdateStatus(state, extra) {
+  if (!mainWindow) return;
+  try { mainWindow.webContents.send('update:status', Object.assign({ state }, extra || {})); } catch (err) { /* abaikan */ }
+}
+function setupAutoUpdater() {
+  if (!autoUpdater) { sendUpdateStatus('unavailable', { message: 'Auto-update tidak tersedia di build ini.' }); return false; }
+  if (!isUpdateConfigured()) {
+    sendUpdateStatus('not-configured', { message: 'Belum bisa cek update — repo GitHub belum disiapkan (lihat UPDATE_REPO.md).' });
+    return false;
+  }
+  autoUpdater.autoDownload = false; /* download hanya setelah user klik Update */
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.on('update-available', (info) => {
+    updateAvailableInfo = info;
+    sendUpdateStatus('available', { version: info && info.version });
+  });
+  autoUpdater.on('update-not-available', () => sendUpdateStatus('up-to-date', { version: APP_VERSION }));
+  autoUpdater.on('download-progress', (prog) => sendUpdateStatus('downloading', { percent: Math.round((prog && prog.percent) || 0) }));
+  autoUpdater.on('update-downloaded', (info) => sendUpdateStatus('downloaded', { version: info && info.version }));
+  autoUpdater.on('error', (err) => sendUpdateStatus('error', { message: 'Gagal cek update: ' + (err && err.message ? err.message : 'tidak ada internet / rilis belum diterbitkan.') }));
+  return true;
+}
+async function checkForUpdates() {
+  if (!autoUpdater) return { ok: false, error: 'Auto-update tidak tersedia di build ini.' };
+  if (!isUpdateConfigured()) return { ok: false, error: 'Belum bisa cek update — repo GitHub belum disiapkan (lihat UPDATE_REPO.md).' };
+  try {
+    await autoUpdater.checkForUpdates();
+    return { ok: true };
+  } catch (err) {
+    const msg = 'Gagal cek update: ' + (err && err.message ? err.message : 'tidak ada internet / rilis belum diterbitkan.');
+    sendUpdateStatus('error', { message: msg });
+    return { ok: false, error: msg };
+  }
+}
+ipcMain.handle('update:check', () => checkForUpdates());
+ipcMain.handle('update:download', async () => {
+  if (!autoUpdater || !updateAvailableInfo) return { ok: false, error: 'Belum ada update yang tersedia untuk diunduh.' };
+  try { await autoUpdater.downloadUpdate(); return { ok: true }; }
+  catch (err) { return { ok: false, error: 'Gagal mengunduh update: ' + (err && err.message ? err.message : 'tidak ada internet.') }; }
+});
+ipcMain.handle('update:install', () => {
+  if (!autoUpdater) return { ok: false, error: 'Auto-update tidak tersedia di build ini.' };
+  if (!updateAvailableInfo) return { ok: false, error: 'Belum ada update yang sudah diunduh untuk di-install.' };
+  autoUpdater.quitAndInstall(false, true);
+  return { ok: true };
+});
+
+/* ------------------------------------------------------------------ */
+/*  Viewer multi-tab (satu WebContentsView per tab akun)               */
+/* ------------------------------------------------------------------ */
+
+function applyBoundsToActive() {
+  if (!mainWindow) return;
+  const tab = activeTabId ? views.get(activeTabId) : null;
+  if (!tab || !tab.view) return;
+  const [w, h] = mainWindow.getContentSize();
+  tab.view.setBounds({ x: 0, y: viewerTop, width: w, height: Math.max(0, h - viewerTop) });
+}
+
+/** Sembunyikan semua view dari jendela utama (tanpa destroy). */
+function hideAllViews() {
+  if (!mainWindow) return;
+  for (const tab of views.values()) {
+    try {
+      mainWindow.contentView.removeChildView(tab.view);
+    } catch (err) {
+      /* view memang tidak terpasang, abaikan */
+    }
+  }
+}
+
+/** Tampilkan view tab aktif, sembunyikan yang lain. */
+function activateTab(tabId) {
+  if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
+  // tabId kosong / 'newtab' / tidak dikenal = New Tab: tidak ada view.
+  if (!tabId || !views.has(tabId)) {
+    hideAllViews();
+    activeTabId = tabId && views.has(tabId) ? tabId : null;
+    return { ok: true, activeTabId, tabId: activeTabId };
+  }
+  hideAllViews();
+  const tab = views.get(tabId);
+  activeTabId = tabId;
+  mainWindow.contentView.addChildView(tab.view);
+  applyBoundsToActive();
+  sendTabUpdate(tabId);
+  return { ok: true, activeTabId, tabId };
+}
+
+function sendTabUpdate(tabId) {
+  const tab = views.get(tabId);
+  if (!tab || !mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    const wc = tab.view.webContents;
+    mainWindow.webContents.send('viewer:tab-updated', {
+      tabId,
+      url: tab.currentUrl || tab.url,
+      title: tab.title || tab.name,
+      canGoBack: wc.canGoBack(),
+      canGoForward: wc.canGoForward(),
+    });
+  } catch (err) {
+    console.error('[viewer] gagal mengirim tab-updated:', err.message);
+  }
+}
+
+function attachTabEvents(tabId, tab) {
+  const wc = tab.view.webContents;
+  const update = (url) => {
+    if (url) tab.currentUrl = url;
+    sendTabUpdate(tabId);
+  };
+  /* Hanya https yang boleh dinavigasi di tab — http/file/data: diblokir,
+   * supaya situs tidak bisa mengalihkan tab ke halaman tidak aman. */
+  wc.on('will-navigate', (e, url) => {
+    if (!String(url).startsWith('https:')) e.preventDefault();
+  });
+  wc.on('did-navigate', (_e, url) => update(url));
+  wc.on('did-navigate-in-page', (_e, url) => update(url));
+  wc.on('page-title-updated', (_e, title) => {
+    if (title) tab.title = title;
+    sendTabUpdate(tabId);
+  });
+  wc.on('did-finish-load', () => update(wc.getURL()));
+}
+
+function closeTab(tabId) {
+  const tab = views.get(tabId);
+  if (!tab) return { ok: true, activeTabId, existed: false };
+  if (mainWindow) {
+    try {
+      mainWindow.contentView.removeChildView(tab.view);
+    } catch (err) {
+      /* sudah dilepas, abaikan */
+    }
+  }
+  try {
+    tab.view.webContents.destroy();
+  } catch (err) {
+    /* sudah hancur, abaikan */
+  }
+  views.delete(tabId);
+  // Kalau tab yang ditutup adalah tab aktif, aktifkan tab lain yang tersisa.
+  if (activeTabId === tabId) {
+    const remaining = [...views.keys()];
+    activeTabId = null;
+    if (remaining.length > 0) {
+      activateTab(remaining[remaining.length - 1]);
+    }
+  }
+  return { ok: true, activeTabId, existed: true };
+}
+
+function closeAllTabs() {
+  for (const tabId of [...views.keys()]) closeTab(tabId);
+  activeTabId = null;
+  return { ok: true };
+}
+
+async function openViewer({ serviceId, accountId, name, url, proxy }) {
+  if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
+  if (!serviceId || !accountId || !url) return { ok: false, error: 'Data akun tidak lengkap.' };
+  let target;
+  try {
+    target = new URL(url);
+  } catch (err) {
+    return { ok: false, error: 'URL layanan tidak valid.' };
+  }
+  if (target.protocol !== 'https:') return { ok: false, error: 'Hanya URL https yang diizinkan.' };
+
+  const tabId = tabIdFor(serviceId, accountId);
+  // Akun yang sama sudah terbuka: aktifkan tab lamanya, jangan duplikat.
+  if (views.has(tabId)) {
+    const existing = views.get(tabId);
+    existing.name = name || existing.name;
+    // Terapkan ulang proxy akun ini (mis. baru diubah di modal Edit).
+    await applyProxy(existing.partition, proxy);
+    activateTab(tabId);
+    return { ok: true, tabId, partition: existing.partition, existing: true };
+  }
+
+  const partition = partitionFor(serviceId, accountId);
+  hardenSession(partition);
+  // Proxy diterapkan ke partition akun INI SAJA, sebelum halaman dimuat.
+  await applyProxy(partition, proxy);
+  const view = new WebContentsView({
+    webPreferences: {
+      partition,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+    },
+  });
+  const tab = {
+    view,
+    serviceId,
+    accountId,
+    name,
+    url: target.toString(),
+    partition,
+    title: name,
+    currentUrl: target.toString(),
+    proxy: proxy || null,
+  };
+  views.set(tabId, tab);
+  attachTabEvents(tabId, tab);
+
+  // Popup (mis. jendela login Google) dibuka di view tab ini,
+  // supaya tetap memakai partition/sesi akun ini, bukan jendela baru.
+  view.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
+    if (!String(popupUrl).startsWith('https:')) return { action: 'deny' };
+    try {
+      view.webContents.loadURL(popupUrl);
+    } catch (err) {
+      console.error('[viewer] gagal membuka popup di view:', err.message);
+    }
+    return { action: 'deny' };
+  });
+
+  activateTab(tabId);
+  view.webContents.loadURL(target.toString());
+
+  return { ok: true, tabId, partition, existing: false };
+}
+
+let browserTabCounter = 0;
+/**
+ * Tab browser internal (v1.1, pengganti "Buka di Chrome" eksternal).
+ * Membuka URL sebagai tab BARU di dalam aplikasi, memakai partition
+ * yang diberikan — partition akun yang sama (sesi login tetap sama)
+ * atau 'persist:browser' untuk tab dari New Tab kosong.
+ * TIDAK PERNAH melempar ke browser luar. Partition akun Muse/Gmail
+ * tidak pernah dicampur dengan partition browser umum.
+ */
+async function openBrowserTab({ url, partition, name, serviceId, accountId, proxy }) {
+  if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
+  if (!url) return { ok: false, error: 'URL tidak ada.' };
+  let target;
+  try {
+    target = new URL(url);
+  } catch (err) {
+    return { ok: false, error: 'URL tidak valid.' };
+  }
+  if (target.protocol !== 'https:') return { ok: false, error: 'Hanya URL https yang diizinkan.' };
+  const safePartition = /^persist:[a-zA-Z0-9_-]+$/.test(String(partition || ''))
+    ? String(partition)
+    : 'persist:browser';
+  // Tab browser dari akun memakai proxy akun itu; tab dari New Tab
+  // kosong memakai direct (applyProxy tanpa proxy = direct).
+  hardenSession(safePartition);
+  await applyProxy(safePartition, proxy);
+  browserTabCounter += 1;
+  const tabId = `tab-browser-${browserTabCounter}`;
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: safePartition,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+    },
+  });
+  const tab = {
+    view,
+    serviceId: serviceId || 'browser',
+    accountId: accountId || 'browser',
+    name: name || target.hostname,
+    url: target.toString(),
+    partition: safePartition,
+    title: name || target.hostname,
+    currentUrl: target.toString(),
+    isBrowser: true,
+  };
+  views.set(tabId, tab);
+  attachTabEvents(tabId, tab);
+  view.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
+    if (!String(popupUrl).startsWith('https:')) return { action: 'deny' };
+    try {
+      view.webContents.loadURL(popupUrl);
+    } catch (err) {
+      console.error('[viewer] gagal membuka popup di view:', err.message);
+    }
+    return { action: 'deny' };
+  });
+  activateTab(tabId);
+  view.webContents.loadURL(target.toString());
+  return { ok: true, tabId, partition: safePartition };
+}
+
+/** Ambil tab dari payload: { tabId } atau string tabId, atau tab aktif. */
+function resolveTab(payload) {
+  if (typeof payload === 'string' && views.has(payload)) return { tabId: payload, tab: views.get(payload) };
+  if (payload && typeof payload === 'object' && payload.tabId && views.has(payload.tabId)) {
+    return { tabId: payload.tabId, tab: views.get(payload.tabId) };
+  }
+  if (activeTabId && views.has(activeTabId)) return { tabId: activeTabId, tab: views.get(activeTabId) };
+  return { tabId: null, tab: null };
+}
+
+/* ------------------------------------------------------------------ */
+/*  IPC                                                                */
+/* ------------------------------------------------------------------ */
+
+ipcMain.handle('store:load', () => loadStore());
+
+ipcMain.handle('store:save', (_event, data) => {
+  if (!data || typeof data !== 'object') throw new Error('Data tidak valid.');
+  return saveStore(data);
+});
+
+ipcMain.handle('app:info', () => ({
+  version: APP_VERSION,
+  platform: process.platform,
+  userDataPath: app.getPath('userData'),
+  // v1.1.13: update lewat GitHub Releases (electron-updater).
+  // Kalau repo belum disiapkan, update:check mengembalikan pesan jujur.
+  updateServer: 'github',
+}));
+
+ipcMain.handle('window:minimize', () => {
+  // Minimize JENDELA ke taskbar (bukan minimize tab — itu urusan renderer).
+  if (mainWindow) mainWindow.minimize();
+  return { ok: true };
+});
+
+ipcMain.handle('window:maximize-toggle', () => {
+  // □ maximize / restore JENDELA (bukan tab). Klik sekali maximize
+  // (mengisi layar sampai tepi, bar judul TETAP kelihatan — BUKAN
+  // fullscreen F11 yang menyembunyikan bar judul), klik lagi kembali
+  // ke ukuran semula. TIDAK PERNAH pakai setFullScreen di sini.
+  if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
+  if (mainWindow.isMaximized()) {
+    mainWindow.unmaximize();
+    try { if (windowedBounds) mainWindow.setBounds(windowedBounds); } catch (err) { /* abaikan */ }
+  } else {
+    try { saveWindowedBounds(mainWindow.getBounds()); } catch (err) { /* abaikan */ }
+    mainWindow.maximize();
+  }
+  const maximized = mainWindow.isMaximized();
+  try { mainWindow.webContents.send('window:maximize-changed', { maximized }); } catch (err) { /* abaikan */ }
+  return { ok: true, maximized };
+});
+
+ipcMain.handle('viewer:open', async (_event, payload) => openViewer(payload));
+
+ipcMain.handle('viewer:set-proxy', async (_event, payload) => {
+  // Ubah proxy tab aktif (dari modal Edit / toggle cepat menu •••):
+  // terapkan ke partition tab itu saja, lalu muat ulang halamannya
+  // supaya proxy baru dipakai.
+  const { tab } = resolveTab(payload);
+  if (!tab) return { ok: false, error: 'Tab tidak ditemukan.' };
+  const proxy = payload && typeof payload === 'object' ? payload.proxy : null;
+  const r = await applyProxy(tab.partition, proxy);
+  if (!r.ok) return r;
+  tab.proxy = proxy || null;
+  tab.view.webContents.reload();
+  return { ok: true, rules: r.rules };
+});
+
+ipcMain.handle('viewer:open-browser-tab', async (_event, payload) => openBrowserTab(payload || {}));
+
+ipcMain.handle('viewer:activate-tab', (_event, tabId) => activateTab(tabId));
+
+ipcMain.handle('viewer:close-tab', (_event, tabId) => closeTab(tabId));
+
+ipcMain.handle('viewer:navigate', (_event, payload) => {
+  const { tab } = resolveTab(payload);
+  if (!tab) return { ok: false, error: 'Tab tidak ditemukan.' };
+  const raw = payload && typeof payload === 'object' ? payload.url : null;
+  if (!raw) return { ok: false, error: 'URL tidak ada.' };
+  let target;
+  try {
+    target = new URL(raw);
+  } catch (err) {
+    return { ok: false, error: 'URL tidak valid.' };
+  }
+  if (target.protocol !== 'https:') return { ok: false, error: 'Hanya URL https yang diizinkan.' };
+  tab.view.webContents.loadURL(target.toString());
+  return { ok: true };
+});
+
+ipcMain.handle('viewer:set-bounds', (_event, top) => {
+  const t = Number(top);
+  if (Number.isFinite(t) && t >= 40 && t <= 260) viewerTop = Math.round(t);
+  applyBoundsToActive();
+  return { ok: true, top: viewerTop };
+});
+
+ipcMain.handle('viewer:close', () => {
+  // Kompatibilitas lama: tutup tab aktif (kalau ada), kalau tidak ada tutup semua.
+  if (activeTabId) return closeTab(activeTabId);
+  return closeAllTabs();
+});
+
+ipcMain.handle('viewer:refresh', (_event, payload) => {
+  const { tab } = resolveTab(payload);
+  if (tab) tab.view.webContents.reload();
+  return { ok: true };
+});
+
+ipcMain.handle('viewer:set-zoom', (_event, payload) => {
+  /* Zoom isi tab aktif (webview Muse dll): setZoomFactor per
+   * WebContents — tidak menyentuh partition/sesi akun mana pun,
+   * jadi login tiap akun tetap terpisah. */
+  const { tab } = resolveTab(payload);
+  if (!tab) return { ok: false, error: 'Tab tidak ditemukan.' };
+  const f = Number(payload && payload.factor);
+  if (!Number.isFinite(f) || f < 0.5 || f > 1.5) return { ok: false, error: 'Faktor zoom harus 0.5-1.5.' };
+  try { tab.view.webContents.setZoomFactor(f); } catch (err) { return { ok: false, error: err.message }; }
+  return { ok: true, factor: f };
+});
+
+ipcMain.handle('viewer:back', (_event, payload) => {
+  const { tab } = resolveTab(payload);
+  if (tab && tab.view.webContents.canGoBack()) {
+    tab.view.webContents.goBack();
+    return { ok: true, wentBack: true };
+  }
+  return { ok: true, wentBack: false };
+});
+
+ipcMain.handle('viewer:go-forward', (_event, payload) => {
+  const { tab } = resolveTab(payload);
+  if (tab && tab.view.webContents.canGoForward()) {
+    tab.view.webContents.goForward();
+    return { ok: true, wentForward: true };
+  }
+  return { ok: true, wentForward: false };
+});
+
+ipcMain.handle('viewer:logout', async (_event, payload) => {
+  // Logout SATU akun ini saja: hapus cookie + storage di partition-nya.
+  // Akun lain memakai partition lain, jadi tidak terganggu.
+  const { tab } = resolveTab(payload);
+  if (!tab) return { ok: false, error: 'Tidak ada akun yang sedang dibuka.' };
+  const ses = session.fromPartition(tab.partition);
+  try {
+    await ses.clearStorageData({
+      storages: ['cookies', 'localstorage', 'sessionstorage', 'indexdb', 'caches'],
+    });
+    await ses.clearCache();
+    tab.view.webContents.loadURL(tab.url);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('viewer:confirm', async (_event, message) => {
+  const result = await dialog.showMessageBox(mainWindow, {
+    type: 'question',
+    buttons: ['Batal', 'Ya, lanjutkan'],
+    defaultId: 0,
+    cancelId: 0,
+    title: 'AkunHub',
+    message: String(message || 'Lanjutkan?'),
+  });
+  return { confirmed: result.response === 1 };
+});
+
+module.exports = { partitionFor, MAX_ACCOUNTS_PER_SERVICE, migrateLegacyUserData, LEGACY_APP_NAME };
