@@ -134,12 +134,18 @@ check('proxy v1.1.12: negara proxy SENDIRI dari label pilihan user (countryName)
 check('zoom: kontrol − / persentase / + ada di toolbar dashboard (bukan bar atas)', html.includes('id="zoomOutBtn"') && html.includes('id="zoomInBtn"') && html.includes('id="zoomLabel"'));
 check('zoom: rentang 50-150% langkah 10% default 100%', renderer.includes('ZOOM_MIN = 50') && renderer.includes('ZOOM_MAX = 150') && renderer.includes('ZOOM_STEP = 10') && renderer.includes('let zoomLevel = 100'));
 check('zoom: zoom hanya ubah ukuran kartu, jumlah kolom mengikuti baris per kolom (v1.1.18)', !read('renderer/styles.css').includes('repeat(4,1fr)') && read('renderer/styles.css').includes('grid-auto-flow:column'));
-check('zoom: level tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel, rowsPerColumn }') && renderer.includes('data.settings.zoom') && main.includes('settings.zoom'));
+check('zoom: level tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang }') && renderer.includes('data.settings.zoom') && main.includes('settings.zoom'));
 check('zoom: shortcut Ctrl + / Ctrl - / Ctrl 0', renderer.includes("e.key === '+'") && renderer.includes("e.key === '-'") && renderer.includes("e.key === '0'"));
 check('zoom: isi tab aktif ikut di-zoom via setZoomFactor (per WebContents, bukan partition)', main.includes("'viewer:set-zoom'") && main.includes('setZoomFactor') && read('preload.js').includes('setZoomFactor'));
 check('v1.1.12: address bar bersih — tidak ada tombol ← → ⟳, —, ⏻, ↗ (hanya kotak URL + lencana proxy)', !html.includes('id="navBack"') && !html.includes('id="navForward"') && !html.includes('id="navRefresh"') && !html.includes('id="minimizeTab"') && !html.includes('id="viewerLogout"') && !html.includes('id="viewerOpenTab"') && html.includes('id="urlInput"') && html.includes('id="proxyBadge"'));
-check('renderer tidak menampilkan "Terhubung" (di luar komentar)', !/Terhubung/.test(stripComments(renderer)) && !/Terhubung/.test(html));
-check('renderer tidak punya input password', !/type="password"/.test(html) && !/password/i.test(stripComments(renderer)));
+/* v1.1.28: "Terhubung" BOLEH muncul hanya sebagai status endpoint
+ * kompatibel HASIL TES NYATA (kamus I18N + pesan tes) — bukan status
+ * login akun / provider. Semua kemunculan sah dicatat di sini. */
+const legitTerhubung = ["'common.connected': 'Terhubung'", '<b>Terhubung</b> hanya setelah tes nyata berhasil', "'compat.testOk': 'Terhubung"];
+let scrubbedRenderer = stripComments(renderer);
+for (const s of legitTerhubung) scrubbedRenderer = scrubbedRenderer.split(s).join('');
+check('renderer tidak menampilkan "Terhubung" palsu (hanya status kompatibel hasil tes nyata)', !/Terhubung/.test(scrubbedRenderer) && !/Terhubung/.test(html));
+check('renderer tidak punya input password akun (hanya field API Key kompatibel yang ter-mask)', (function(){ const pw = html.match(/<input[^>]*type="password"[^>]*>/g) || []; return pw.length === 1 && pw[0].includes('id="fCompatKey"') && !/password/i.test(stripComments(renderer)); })());
 check('renderer memakai window.istana (preload), bukan Node langsung', renderer.includes('window.istana.') && !/require\(['"]electron/.test(renderer));
 check('BUKA memanggil openViewer (di dalam aplikasi)', renderer.includes('openViewer'));
 check('Cek Update jujur (tanpa server update)', renderer.includes('Tidak ada server update'));
@@ -151,7 +157,7 @@ check('tambah layanan: slug CapCut = capcut, URL logo = cdn.simpleicons.org/capc
 check('tambah layanan: logo layanan tambahan pakai <img> CDN, bukan glyph bawaan', read('renderer/logos.js').includes('cdn.simpleicons.org') && read('renderer/logos.js').includes('customLogoUrl') && read('renderer/logos.js').includes('logoForService'));
 check('tambah layanan: logo gagal dimuat diganti ubin huruf awal (bukan kotak kosong)', read('renderer/renderer.js').includes('bindCustomLogoFallbacks') && read('renderer/logos.js').includes('letterTile'));
 check('tambah layanan: CSP mengizinkan gambar dari cdn.simpleicons.org', html.includes('https://cdn.simpleicons.org'));
-check('tambah layanan: layanan tambahan disimpan di store (customServices) + digabung ke katalog', renderer.includes('customServices') && renderer.includes('mergeServices') && renderer.includes('customServices });'));
+check('tambah layanan: layanan tambahan disimpan di store (customServices) + digabung ke katalog', renderer.includes('customServices') && renderer.includes('mergeServices') && renderer.includes('customServices, combos, compatConfigs });'));
 check('tambah layanan: main menyimpan customServices (hanya field aman, URL harus https)', main.includes('customServices') && main.includes("tab: ['ai', 'sosial', 'akun'].includes(s.tab)"));
 check('tambah layanan: URL layanan ditebak dari nama yang dikenal (CapCut -> capcut.com)', renderer.includes('KNOWN_URLS') && renderer.includes("'capcut': 'https://www.capcut.com'"));
 check('tambah layanan: layanan tambahan bisa dihapus (tombol ✕ di grup, diblokir kalau masih ada akun)', renderer.includes('data-del-service') && renderer.includes('deleteCustomService') && renderer.includes('Hapus dulu semua akun'));
@@ -215,17 +221,17 @@ check('proxy gratis v1.1.25: pesan gagal menyebut 30 kandidat & saran Proxy Send
 check('menu v1.1.25: CSS max-height + overflow-y auto supaya bisa digulir', read('renderer/styles.css').includes('max-height:min(78vh,560px)') && read('renderer/styles.css').includes('overflow-y:auto'));
 check('menu v1.1.25: posisi dihitung dari tinggi & lebar ASLI menu, bukan angka tetap 260', read('renderer/renderer.js').includes('menuEl.offsetHeight') && read('renderer/renderer.js').includes('menuEl.offsetWidth'));
 
-/* --- Preset Tambah Layanan: 38 provider MAAM (v1.1.26) --- */
+/* --- Preset Tambah Layanan: 40 provider MAAM (v1.1.26, +2 di v1.1.28) --- */
 /* Satu sumber data: renderer/presets.js (disalin dari katalog terverifikasi).
  * slug string = logo Simple Icons SUDAH terverifikasi ada; slug null =
  * SUDAH terverifikasi TIDAK ada — langsung ubin huruf, jangan ditebak. */
 vm.runInContext(read('renderer/presets.js'), sandbox);
 const PRESETS = sandbox.window.PRESET_PROVIDERS;
 const PRESET_SECTIONS = sandbox.window.PRESET_SECTIONS;
-check('preset v1.1.26: jumlah preset = 38', PRESETS.length === 38, `dapat ${PRESETS.length}`);
+check('preset v1.1.26: jumlah preset = 40', PRESETS.length === 40, `dapat ${PRESETS.length}`);
 check('preset v1.1.26: 4 grup (OAuth/Gratis/API Key/Kompatibel API Key)', JSON.stringify(PRESET_SECTIONS) === JSON.stringify(['OAuth', 'Gratis', 'API Key', 'Kompatibel API Key']), (PRESET_SECTIONS || []).join(', '));
 const presetBySection = (sec) => PRESETS.filter((p) => p.section === sec).length;
-check('preset v1.1.26: OAuth 7, Gratis 4, API Key 26, Kompatibel API Key 1', presetBySection('OAuth') === 7 && presetBySection('Gratis') === 4 && presetBySection('API Key') === 26 && presetBySection('Kompatibel API Key') === 1, `OAuth ${presetBySection('OAuth')}, Gratis ${presetBySection('Gratis')}, API Key ${presetBySection('API Key')}, Kompatibel ${presetBySection('Kompatibel API Key')}`);
+check('preset v1.1.26: OAuth 7, Gratis 4, API Key 28, Kompatibel API Key 1', presetBySection('OAuth') === 7 && presetBySection('Gratis') === 4 && presetBySection('API Key') === 28 && presetBySection('Kompatibel API Key') === 1, `OAuth ${presetBySection('OAuth')}, Gratis ${presetBySection('Gratis')}, API Key ${presetBySection('API Key')}, Kompatibel ${presetBySection('Kompatibel API Key')}`);
 check('preset v1.1.26: semua URL https', PRESETS.every((p) => p.url.startsWith('https://')));
 check('preset v1.1.26: nama preset unik', new Set(PRESETS.map((p) => p.name.toLowerCase())).size === PRESETS.length);
 check('preset v1.1.26: tidak ada preset bernama Gemini/ChatGPT/Claude (sudah ada di bawaan)', !PRESETS.some((p) => ['gemini', 'chatgpt', 'claude'].includes(p.name.toLowerCase())));
@@ -235,18 +241,32 @@ check('preset v1.1.26: Anthropic pakai console.anthropic.com (beda dari Claude)'
 check('preset v1.1.26: Claude Code ada dan beda dari Claude', (function(){ const p = PRESETS.find((x) => x.name === 'Claude Code'); return !!p && p.url !== 'https://claude.ai'; })());
 const withLogo = PRESETS.filter((p) => typeof p.slug === 'string' && p.slug);
 const noLogo = PRESETS.filter((p) => p.slug === null);
-check('preset v1.1.26: 19 preset berlogo, 19 tanpa logo (slug null)', withLogo.length === 19 && noLogo.length === 19, `berlogo ${withLogo.length}, tanpa logo ${noLogo.length}`);
-check('preset v1.1.26: preset berlogo → customLogoUrl = CDN Simple Icons', withLogo.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug }) === 'https://cdn.simpleicons.org/' + p.slug));
-check('preset v1.1.26: preset tanpa logo → customLogoUrl kosong (bukan tebakan CDN)', noLogo.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug }) === ''));
-check('preset v1.1.26: preset tanpa logo → logoForService = ubin huruf awal', noLogo.every((p) => { const h = sandbox.window.logoForService({ name: p.name, slug: p.slug, custom: true }); return h.includes('letter-tile') && !h.includes('<img'); }));
-check('preset v1.1.26: preset berlogo → logoForService = <img> CDN', withLogo.every((p) => { const h = sandbox.window.logoForService({ name: p.name, slug: p.slug, custom: true }); return h.includes('<img') && h.includes('cdn.simpleicons.org/' + p.slug); }));
+check('preset v1.1.26: 21 preset berlogo, 19 tanpa logo (slug null)', withLogo.length === 21 && noLogo.length === 19, `berlogo ${withLogo.length}, tanpa logo ${noLogo.length}`);
+/* v1.1.28: logo ASLI lokal untuk ke-40 preset (aset di
+ * renderer/assets/providers/) — 16 dari Simple Icons, 17 dari
+ * situs resmi provider, OpenAI dari glyph resmi di logos.js.
+ * CDN hanya cadangan untuk layanan yang diketik manual. */
+check('logo v1.1.28: ke-40 preset punya field logo', PRESETS.every((p) => typeof p.logo === 'string' && !!p.logo), PRESETS.filter((p) => !p.logo).map((p) => p.name).join(', ') || 'semua ada');
+check('logo v1.1.28: file aset logo ada di disk untuk ke-40 preset', PRESETS.every((p) => fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', p.logo))), PRESETS.filter((p) => !fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', p.logo))).map((p) => p.name).join(', ') || 'semua ada');
+check('logo v1.1.28: LOCAL_PROVIDER_LOGOS mencakup ke-40 nama preset', PRESETS.every((p) => sandbox.window.localProviderLogo(p.name) === p.logo), PRESETS.filter((p) => sandbox.window.localProviderLogo(p.name) !== p.logo).map((p) => p.name).join(', ') || 'semua cocok');
+check('logo v1.1.28: customLogoUrl preset = aset lokal (bukan CDN)', PRESETS.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug, logo: p.logo, custom: true }) === 'assets/providers/' + p.logo));
+check('logo v1.1.28: preset tanpa logo Simple Icons pun dapat aset lokal (bukan huruf awal)', noLogo.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug, logo: p.logo, custom: true }) === 'assets/providers/' + p.logo));
+check('logo v1.1.28: logoForService preset = <img> aset lokal', PRESETS.every((p) => { const h = sandbox.window.logoForService({ name: p.name, slug: p.slug, logo: p.logo, custom: true }); return h.includes('<img') && h.includes('assets/providers/' + p.logo); }));
+check('logo v1.1.28: nama file logo jahat ditolak (path traversal)', sandbox.window.customLogoUrl({ name: 'X', slug: 'x', logo: '../muse.png', custom: true }) === 'https://cdn.simpleicons.org/x');
+check('logo v1.1.28: 33 file aset logo di renderer/assets/providers', fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length === 33, String(fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length));
 check('preset v1.1.26: id preset unik & tidak bentrok dengan id bawaan', (function(){ const ids = PRESETS.map((p) => sandbox.window.presetServiceId(p.name)); const builtin = new Set(SERVICES.map((s) => s.id)); return new Set(ids).size === ids.length && ids.every((id) => !builtin.has(id) && id.startsWith('custom-')); })());
 check('preset v1.1.26: id Google AI Studio & NanoBanana beda (slug logo sama)', sandbox.window.presetServiceId('Google AI Studio') !== sandbox.window.presetServiceId('NanoBanana'));
 /* KNOWN_URLS: mengetik nama preset manual harus terisi URL resminya. */
 const knownUrlsSrc = renderer.match(/const KNOWN_URLS = (\{[\s\S]*?\r?\n\});/);
 const knownUrls = knownUrlsSrc ? vm.runInNewContext('(' + knownUrlsSrc[1] + ')') : {};
-check('preset v1.1.26: KNOWN_URLS berisi ke-38 nama preset + URL resminya', PRESETS.every((p) => knownUrls[p.name.toLowerCase()] === p.url), PRESETS.filter((p) => knownUrls[p.name.toLowerCase()] !== p.url).map((p) => p.name).join(', ') || 'semua cocok');
-check('preset v1.1.26: KNOWN_SLUGS berisi ke-19 slug logo preset', withLogo.every((p) => sandbox.window.simpleIconSlug(p.name) === p.slug), withLogo.filter((p) => sandbox.window.simpleIconSlug(p.name) !== p.slug).map((p) => p.name).join(', ') || 'semua cocok');
+check('preset v1.1.26: KNOWN_URLS berisi ke-40 nama preset + URL resminya', PRESETS.every((p) => knownUrls[p.name.toLowerCase()] === p.url), PRESETS.filter((p) => knownUrls[p.name.toLowerCase()] !== p.url).map((p) => p.name).join(', ') || 'semua cocok');
+check('preset v1.1.26: KNOWN_SLUGS berisi ke-21 slug logo preset', withLogo.every((p) => sandbox.window.simpleIconSlug(p.name) === p.slug), withLogo.filter((p) => sandbox.window.simpleIconSlug(p.name) !== p.slug).map((p) => p.name).join(', ') || 'semua cocok');
+/* v1.1.28: 2 preset yang ketinggalan dari screenshot Providers MAAM (dulu 38, kini 40). */
+check('preset v1.1.28: Minimax (China) ada — konsol China platform.minimax.cn, logo minimax', (function(){ const p = PRESETS.find((x) => x.name === 'Minimax (China)'); return !!p && p.section === 'API Key' && p.url === 'https://platform.minimax.cn/' && p.slug === 'minimax'; })());
+check('preset v1.1.28: Alibaba (API Key) ada — konsol Bailian, logo alibabacloud', (function(){ const p = PRESETS.find((x) => x.name === 'Alibaba'); return !!p && p.section === 'API Key' && p.url === 'https://bailian.console.aliyun.com/' && p.slug === 'alibabacloud'; })());
+check('preset v1.1.28: Minimax (China) id-nya beda dari Minimax Coding (boleh berbagi slug logo)', sandbox.window.presetServiceId('Minimax (China)') !== sandbox.window.presetServiceId('Minimax Coding'));
+check('preset v1.1.28: Alibaba / Alibaba Intl / Alibaba Chat id-nya masing-masing beda', (function(){ const ids = ['Alibaba', 'Alibaba Intl', 'Alibaba Chat'].map((n) => sandbox.window.presetServiceId(n)); return new Set(ids).size === 3; })());
+check('preset v1.1.28: urutan sesuai screenshot — Minimax (China) setelah Minimax Coding, Alibaba sebelum Alibaba Intl', (function(){ const names = PRESETS.map((p) => p.name); return names.indexOf('Minimax (China)') === names.indexOf('Minimax Coding') + 1 && names.indexOf('Alibaba') === names.indexOf('Alibaba Intl') - 1; })());
 /* UI + logika Tambah Semua (cek sumber, karena renderer butuh DOM). */
 check('preset v1.1.26: modal punya kotak preset + daftar + tombol Tambah Semua', html.includes('id="presetList"') && html.includes('id="presetAddAllBtn"') && html.includes('preset-box'));
 check('preset v1.1.26: presets.js dimuat sebelum renderer.js', html.indexOf('src="presets.js"') > 0 && html.indexOf('src="presets.js"') < html.indexOf('src="renderer.js"'));
@@ -260,6 +280,41 @@ check('preset v1.1.26: tombol Tambah Semua nonaktif kalau semua preset sudah ada
 check('preset v1.1.26: tidak ada status "Terhubung" di preset (layanan baru 0 akun)', !/Terhubung/.test(read('renderer/presets.js')) && renderer.includes('mulai dari 0 akun'));
 check('preset v1.1.26: main mempertahankan slug null saat menyimpan (bukan jadi string kosong)', main.includes("s.slug === null ? null : String(s.slug"));
 check('preset v1.1.26: CSS preset ada (kotak, grup, item, tombol Tambah Semua)', read('renderer/styles.css').includes('.preset-box') && read('renderer/styles.css').includes('.preset-items') && read('renderer/styles.css').includes('.preset-add-all'));
+
+/* --- Layar Providers + menu utama (v1.1.28) --- */
+/* Satu sidebar kiri = menu utama; halaman-halamannya berfungsi
+ * nyata; TIDAK ADA status/angka/endpooint palsu. */
+const styles = read('renderer/styles.css');
+const sideItems = ['dashboard', 'endpoint', 'providers', 'proxy-pools', 'combos', 'usage', 'quota', 'mitm', 'cli', 'log', 'settings', 'shutdown'];
+check('providers v1.1.28: html punya #homeView + sidebar + 10 halaman', html.includes('id="homeView"') && html.includes('id="mainSidebar"') && html.includes('id="homeContent"') && ['endpoint', 'providers', 'proxy-pools', 'combos', 'usage', 'quota', 'mitm', 'cli', 'log', 'settings'].every((p) => html.includes('id="page-' + p + '"')));
+check('providers v1.1.28: sidebar punya 12 item menu (dashboard..shutdown)', sideItems.every((p) => html.includes('data-page="' + p + '"')));
+check('providers v1.1.28: modal endpoint kompatibel ada (nama/base URL/key/tes/simpan)', html.includes('id="compatModalScrim"') && html.includes('id="fCompatName"') && html.includes('id="fCompatBaseUrl"') && html.includes('id="fCompatKey"') && html.includes('id="compatTestBtn"') && html.includes('id="compatSave"'));
+check('providers v1.1.28: renderer punya navigasi + semua render halaman', ['function showHomePage(', 'function renderProvidersPage(', 'function renderEndpointPage(', 'function renderProxyPoolsPage(', 'function renderCombosPage(', 'function renderUsagePage(', 'function renderQuotaPage(', 'function renderMitmPage(', 'function renderCliPage(', 'function renderLogPage(', 'function renderSettingsPage('].every((f) => renderer.includes(f)));
+check('providers v1.1.28: kartu provider = komponen preset + status akun jujur (N akun, bukan status koneksi palsu)', renderer.includes('function providerCardHTML(') && renderer.includes('function fmtAccounts(') && !/1 Connected/.test(stripComments(renderer)));
+check('providers v1.1.28: Test All pakai ping main (tes keterjangkauan nyata)', renderer.includes('function testAllSection(') && renderer.includes('window.istana.pingProvider(') && renderer.includes('function testEndpoint('));
+check('providers v1.1.28: TIDAK ada endpoint localhost (AkunHub bukan router lokal)', (function(){ const m = renderer.match(/const PROVIDER_ENDPOINTS = (\{[\s\S]*?\r?\n\});/); if (!m) return false; const obj = vm.runInNewContext('(' + m[1] + ')'); return Object.values(obj).every((v) => !/localhost|127\.0\.0\.1/.test(String(v))); })());
+check('providers v1.1.28: Endpoint jujur — halaman bilang AkunHub bukan router lokal', renderer.includes('BUKAN router AI lokal') || renderer.includes('is NOT a local AI router'));
+check('providers v1.1.28: MITM hanya penjelasan (tanpa tombol/kontrol)', (function(){ const m = renderer.match(/function renderMitmPage\(\) \{([\s\S]*?)\n\}/); return !!m && !m[1].includes('<button') && !m[1].includes('data-prov-act'); })());
+check('providers v1.1.28: Quota Tracker jujur (tidak bisa membaca kuota, tanpa angka karangan)', renderer.includes('tidak bisa membaca kuota') && renderer.includes('common.openSite'));
+check('providers v1.1.28: Usage hanya statistik akun nyata', renderer.includes('function renderUsagePage(') && renderer.includes('Statistik akun AkunHub') && !/token|Token/.test(renderer.match(/function renderUsagePage\(\) \{([\s\S]*?)\n\}/)?.[1] || ''));
+check('providers v1.1.28: Proxy Pools toggle proxy akun yang sama seperti menu •••', renderer.includes('function renderProxyPoolsPage(') && renderer.includes('function togglePoolProxy(') && renderer.includes('data-prov-act="proxy-toggle"'));
+check('providers v1.1.28: Combos tersimpan + buka combo membuka akun tiap layanan', renderer.includes('function renderCombosPage(') && renderer.includes('async function openCombo(') && renderer.includes('async function saveCombo('));
+check('providers v1.1.28: Console Log nyata + bisa dibersihkan', renderer.includes('function logEvent(') && renderer.includes('APP_LOG') && renderer.includes('data-prov-act="log-clear"'));
+check('providers v1.1.28: CLI Tools hanya info (salin perintah + buka docs, tanpa auto-install)', renderer.includes('const CLI_TOOLS') && renderer.includes('data-prov-act="cli-copy"') && renderer.includes('data-prov-act="cli-docs"') && !renderer.includes('child_process'));
+check('providers v1.1.28: bahasa EN/ID untuk layar ini (kamus I18N)', renderer.includes('const I18N') && renderer.includes("'nav.dashboard': 'Dashboard'") && renderer.includes("'nav.dashboard': 'Beranda'"));
+check('providers v1.1.28: status Terhubung kompatibel HANYA setelah tes berhasil', renderer.includes("status = r && r.ok ? 'connected' : 'failed'") && renderer.includes("c.status = r && r.ok ? 'connected' : 'failed'"));
+check('providers v1.1.28: main punya handler ping/test-compatible/quit + DOC_URLS', main.includes("ipcMain.handle('providers:ping'") && main.includes("ipcMain.handle('providers:test-compatible'") && main.includes("ipcMain.handle('app:quit'") && main.includes('const DOC_URLS') && main.includes('function pingUrl(') && main.includes('function testCompatible('));
+/* v1.1.28 perbaikan pasca smoke test (15 gagal — 12 ekspektasi tes, 3 produk). */
+check('providers v1.1.28: seksi Endpoint Kompatibel disembunyikan saat kosong (halaman = 4 seksi seperti foto)', renderer.includes('if (compatConfigs.length) {') && renderer.includes("esc(t('common.compatTitle'))"));
+check('providers v1.1.28: Test All ping paralel (bukan satu-satu)', renderer.includes('Promise.allSettled(items.map((p) => window.istana.pingProvider(p.url)))'));
+check('providers v1.1.28: toggle provider render optimistis (render dulu, baru simpan)', /render\(\);\r?\n\s+renderProvidersPage\(\);\r?\n\s+await persist\(\);/.test(renderer));
+check('providers v1.1.28: ping/tes/daftar proxy pakai net.fetch Electron (bukan global fetch yang gagal di TLS MITM)', main.includes("net } = require('electron')") && (main.match(/await net\.fetch\(/g) || []).length >= 3 && !/await fetch\(/.test(main.replace(/await tmp\.net\.fetch\(/g, '')));
+check('providers v1.1.28: preload mengekspos pingProvider/testCompatible/quitApp', read('preload.js').includes('pingProvider') && read('preload.js').includes('testCompatible') && read('preload.js').includes('quitApp'));
+check('providers v1.1.28: saveStore menyimpan combos + compatConfigs + logo', main.includes('clean.combos') && main.includes('clean.compatConfigs') && main.includes("logo: /^[a-z0-9._-]+"));
+check('providers v1.1.28: showViewer menyembunyikan #homeView (sidebar tidak ikut ke akun)', renderer.includes("function showViewer()") && renderer.includes("$('#homeView')") && renderer.includes('hv.style.display'));
+check('providers v1.1.28: tampilan akun v1.1.27 utuh (pill zoom + preload tetap)', html.includes('id="zoomPill"') && html.includes('id="tabStrip"') && html.includes('id="addressBar"'));
+check('providers v1.1.28: CSS menu utama ada (home, sidebar, kartu, tabel)', styles.includes('#homeView') && styles.includes('.side-item') && styles.includes('.prov-card') && styles.includes('.home-page') && styles.includes('.prov-table') && styles.includes('.side-label'));
+check('providers v1.1.28: README menyebut layar Providers + logo asli ke-40', read('README.md').includes('Providers') && read('README.md').includes('40'));
 
 /* --- Zoom di dalam akun: Ctrl+gulir + pill zoom + Ctrl +/- di view (v1.1.27) --- */
 const viewerPreload = read('renderer/viewer-preload.js');
@@ -286,8 +341,22 @@ check('zoom v1.1.27: view tetap tanpa nodeIntegration (hardening v1.1.5 tidak me
 check('zoom v1.1.27: view tetap webSecurity true + allowRunningInsecureContent false', (main.match(/webSecurity: true/g) || []).length >= 2 && (main.match(/allowRunningInsecureContent: false/g) || []).length >= 2);
 check('zoom v1.1.27: CSS pill zoom ada (pill gelap, tombol toska, label persen)', read('renderer/styles.css').includes('.zoom-pill') && read('renderer/styles.css').includes('.zoom-pill-btn') && read('renderer/styles.css').includes('.zoom-pill-label'));
 
-check('versi package.json = 1.1.27', JSON.parse(read('package.json')).version === '1.1.27');
-check('APP_VERSION di main.js = 1.1.27', /APP_VERSION = '1.1.27'/.test(main));
+/* --- Mode gelap / mode terang (v1.1.28) --- */
+const css = read('renderer/styles.css');
+check('tema v1.1.28: tombol alih tema ada di toolbar dashboard (id themeToggleBtn, label Terang/gelap)', html.includes('id="themeToggleBtn"') && html.includes('Terang') && html.includes('gelap') && html.indexOf('id="themeToggleBtn"') > html.indexOf('id="zoomOutBtn"') && html.indexOf('id="themeToggleBtn"') < html.indexOf('id="checkUpdateBtn"'));
+check('tema v1.1.28: renderer punya state tema + applyTheme + setTheme', renderer.includes("let theme = 'dark'") && renderer.includes('function applyTheme()') && renderer.includes('async function setTheme('));
+check('tema v1.1.28: tema diterapkan lewat data-theme di <html>', renderer.includes('document.documentElement.dataset.theme'));
+check('tema v1.1.28: tema tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang }') && renderer.includes('data.settings.theme'));
+check('tema v1.1.28: tombol tema dihubungkan ke setTheme (klik = ganti tema)', renderer.includes("$('#themeToggleBtn')") && renderer.includes("setTheme(theme === 'dark' ? 'light' : 'dark')"));
+check('tema v1.1.28: CSS punya override tema terang (html[data-theme="light"])', css.includes('html[data-theme="light"]'));
+check('tema v1.1.28: tema terang mendefinisikan ulang warna utama (latar, teks, kartu)', /html\[data-theme="light"\][\s\S]*?--bg:#e9eef2/.test(css) && /html\[data-theme="light"\][\s\S]*?--text:#16222b/.test(css) && /html\[data-theme="light"\][\s\S]*?--card:#ffffff/.test(css));
+check('tema v1.1.28: tema gelap tidak berubah (nilai :root tetap seperti semula)', css.includes('--bg:#070b10') && css.includes('--text:#eef4f6') && css.includes('--card:#10161d') && css.includes('--surface:#141b23'));
+check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar blok tema)', !/#141b23|#122029|#0d141c|#0b1219|#111922|#0d161d/.test(css.replace(/:root\{[\s\S]*?\r?\n\}/, '').replace(/html\[data-theme="light"\]\{[\s\S]*?\r?\n\}/, '')));
+check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
+check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
+
+check('versi package.json = 1.1.28', JSON.parse(read('package.json')).version === '1.1.28');
+check('APP_VERSION di main.js = 1.1.28', /APP_VERSION = '1.1.28'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
