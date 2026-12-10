@@ -28,8 +28,8 @@ vm.createContext(sandbox);
 vm.runInContext(read('renderer/services.js'), sandbox);
 const SERVICES = sandbox.window.SERVICES;
 const SEED = sandbox.window.SEED_ACCOUNTS;
-check('jumlah layanan = 19', SERVICES.length === 19, `dapat ${SERVICES.length}`);
-check('layanan AI = 9', SERVICES.filter((s) => s.tab === 'ai').length === 9);
+check('jumlah layanan = 20', SERVICES.length === 20, `dapat ${SERVICES.length}`);
+check('layanan AI = 10', SERVICES.filter((s) => s.tab === 'ai').length === 10);
 check('layanan Media Sosial = 5', SERVICES.filter((s) => s.tab === 'sosial').length === 5);
 check('layanan Akun = 5', SERVICES.filter((s) => s.tab === 'akun').length === 5);
 const sosial = SERVICES.filter((s) => s.tab === 'sosial').map((s) => s.id);
@@ -161,7 +161,7 @@ check('tambah layanan: layanan tambahan disimpan di store (customServices) + dig
 check('tambah layanan: main menyimpan customServices (hanya field aman, URL harus https)', main.includes('customServices') && main.includes("tab: ['ai', 'sosial', 'akun'].includes(s.tab)"));
 check('tambah layanan: URL layanan ditebak dari nama yang dikenal (CapCut -> capcut.com)', renderer.includes('KNOWN_URLS') && renderer.includes("'capcut': 'https://www.capcut.com'"));
 check('tambah layanan: layanan tambahan bisa dihapus (tombol ✕ di grup, diblokir kalau masih ada akun)', renderer.includes('data-del-service') && renderer.includes('deleteCustomService') && renderer.includes('Hapus dulu semua akun'));
-check('tambah layanan: katalog bawaan tetap 19 (layanan tambahan hanya runtime, bukan hardcode)', SERVICES.length === 19);
+check('tambah layanan: katalog bawaan tetap 20 (layanan tambahan hanya runtime, bukan hardcode)', SERVICES.length === 20);
 
 /* --- 6. Tab seperti Chrome (v1.1) --- */
 /* --- Urutan ke bawah per kolom (v1.1.18) --- */
@@ -324,6 +324,11 @@ check('dashboard v1.1.30: klik kotak layanan kosong membuka tambah akun (data-ad
 check('dashboard v1.1.30: CSS grid layanan kosong (.empty-grid / .empty-tile)', styles.includes('.empty-grid') && styles.includes('.empty-tile'));
 check('dashboard v1.1.30: panel kosong lama (.empty-note) sudah dihapus', !renderer.includes('empty-note') && !styles.includes('.empty-note'));
 check('dashboard v1.1.30: README menyebut grid layanan kosong', read('README.md').includes('v1.1.30'));
+/* v1.1.31: layanan n8n. */
+check('layanan v1.1.31: n8n ada di katalog layanan (tab AI, app.n8n.cloud)', SERVICES.some((s) => s.id === 'n8n' && s.tab === 'ai' && s.name === 'n8n' && s.url === 'https://app.n8n.cloud'));
+check('layanan v1.1.31: logo n8n asli (glyph Simple Icons + case logoSVG)', read('renderer/logos.js').includes('n8n:"M4.8 16.8') && read('renderer/logos.js').includes('case "n8n"'));
+check('layanan v1.1.31: KNOWN_URLS menebak n8n', renderer.includes("'n8n': 'https://app.n8n.cloud'"));
+check('layanan v1.1.31: README menyebut n8n', read('README.md').includes('v1.1.31'));
 check('providers v1.1.28: preload mengekspos pingProvider/testCompatible/quitApp', read('preload.js').includes('pingProvider') && read('preload.js').includes('testCompatible') && read('preload.js').includes('quitApp'));
 check('providers v1.1.28: saveStore menyimpan combos + compatConfigs + logo', main.includes('clean.combos') && main.includes('clean.compatConfigs') && main.includes("logo: /^[a-z0-9._-]+"));
 check('providers v1.1.28: showViewer menyembunyikan #homeView (sidebar tidak ikut ke akun)', renderer.includes("function showViewer()") && renderer.includes("$('#homeView')") && renderer.includes('hv.style.display'));
@@ -370,8 +375,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.30', JSON.parse(read('package.json')).version === '1.1.30');
-check('APP_VERSION di main.js = 1.1.30', /APP_VERSION = '1.1.30'/.test(main));
+check('versi package.json = 1.1.31', JSON.parse(read('package.json')).version === '1.1.31');
+check('APP_VERSION di main.js = 1.1.31', /APP_VERSION = '1.1.31'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
