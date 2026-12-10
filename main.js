@@ -49,7 +49,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.26';
+const APP_VERSION = '1.1.27';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -784,6 +784,11 @@ async function openViewer({ serviceId, accountId, name, url, proxy }) {
   const view = new WebContentsView({
     webPreferences: {
       partition,
+      /* v1.1.27: preload viewer — hanya meneruskan Ctrl+gulir dan
+       * Ctrl +/- / Ctrl 0 ke main (zoom di dalam akun). Tidak mengubah
+       * hardening apa pun: contextIsolation/nodeIntegration/sandbox/
+       * webSecurity tetap seperti di atas. */
+      preload: path.join(__dirname, 'renderer', 'viewer-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -856,6 +861,9 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
   const view = new WebContentsView({
     webPreferences: {
       partition: safePartition,
+      /* v1.1.27: preload viewer — sama seperti view akun (zoom di dalam
+       * tab browser internal). Hardening tetap dipertahankan. */
+      preload: path.join(__dirname, 'renderer', 'viewer-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -1033,6 +1041,47 @@ ipcMain.handle('viewer:set-zoom', (_event, payload) => {
   if (!Number.isFinite(f) || f < 0.5 || f > 1.5) return { ok: false, error: 'Faktor zoom harus 0.5-1.5.' };
   try { tab.view.webContents.setZoomFactor(f); } catch (err) { return { ok: false, error: err.message }; }
   return { ok: true, factor: f };
+});
+
+/* --- Zoom dari dalam akun (v1.1.27) -------------------------------- */
+/* Cari tab dari webContents pengirim — dipakai IPC viewer preload
+ * (Ctrl+gulir / Ctrl +/- di dalam halaman layanan). */
+function tabByWebContents(wc) {
+  if (!wc) return null;
+  for (const [tabId, tab] of views) {
+    if (tab && tab.view && tab.view.webContents === wc) return { tabId, tab };
+  }
+  return null;
+}
+/* Ubah faktor zoom view pengirim sebesar satu langkah (0.1 = 10%),
+ * batas 0.5–1.5 — SAMA dengan rentang/step zoom dashboard. Faktor
+ * dihitung dari getZoomFactor() view itu sendiri supaya tidak bentrok
+ * dengan zoomLevel renderer. Setelah diubah, renderer diberitahu lewat
+ * 'viewer:zoom-from-view' supaya zoomLevel + label pill ikut berubah
+ * (satu sumber kebenaran tetap zoomLevel di renderer). */
+function stepViewZoom(sender, dir) {
+  const found = tabByWebContents(sender);
+  if (!found || !mainWindow || mainWindow.isDestroyed()) return;
+  const wc = found.tab.view.webContents;
+  const cur = wc.getZoomFactor();
+  const next = Math.min(1.5, Math.max(0.5, Math.round((cur + dir * 0.1) * 10) / 10));
+  if (next === cur) return; /* sudah di batas — jangan spam renderer */
+  try { wc.setZoomFactor(next); } catch (err) { return; }
+  mainWindow.webContents.send('viewer:zoom-from-view', { factor: next, tabId: found.tabId });
+}
+function resetViewZoom(sender) {
+  const found = tabByWebContents(sender);
+  if (!found || !mainWindow || mainWindow.isDestroyed()) return;
+  const wc = found.tab.view.webContents;
+  if (wc.getZoomFactor() === 1) return;
+  try { wc.setZoomFactor(1); } catch (err) { return; }
+  mainWindow.webContents.send('viewer:zoom-from-view', { factor: 1, tabId: found.tabId });
+}
+ipcMain.on('viewer:zoom-step', (event, dir) => {
+  stepViewZoom(event.sender, Number(dir) >= 0 ? 1 : -1);
+});
+ipcMain.on('viewer:zoom-reset', (event) => {
+  resetViewZoom(event.sender);
 });
 
 ipcMain.handle('viewer:back', (_event, payload) => {

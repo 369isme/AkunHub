@@ -38,6 +38,12 @@ contextBridge.exposeInMainWorld('istana', {
   onTabUpdated: (callback) => {
     ipcRenderer.on('viewer:tab-updated', (_event, data) => callback(data));
   },
+  /* v1.1.27: zoom diubah dari dalam akun (Ctrl+gulir / Ctrl +/- di
+   * viewer preload) — main memberitahu renderer supaya zoomLevel +
+   * label pill ikut berubah. */
+  onZoomFromView: (callback) => {
+    ipcRenderer.on('viewer:zoom-from-view', (_event, data) => callback(data));
+  },
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),
   installUpdate: () => ipcRenderer.invoke('update:install'),

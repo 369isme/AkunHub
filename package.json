@@ -54,12 +54,12 @@
     "build": "electron-builder --win --x64",
     "build:portable": "electron-builder --win --x64 --config.win.target=portable",
     "dev": "electron .",
-    "lint": "node --check main.js && node --check preload.js && node --check renderer/renderer.js && node --check renderer/services.js && node --check renderer/logos.js && node --check renderer/countries.js && node --check renderer/presets.js && node --check scripts/verify.js",
+    "lint": "node --check main.js && node --check preload.js && node --check renderer/renderer.js && node --check renderer/services.js && node --check renderer/logos.js && node --check renderer/countries.js && node --check renderer/presets.js && node --check renderer/viewer-preload.js && node --check scripts/verify.js",
     "pack": "electron-builder --win --x64 --dir",
     "start": "electron .",
     "verify": "node scripts/verify.js"
   },
-  "version": "1.1.26",
+  "version": "1.1.27",
   "dependencies": {
     "electron-updater": "^6.8.11"
   }
