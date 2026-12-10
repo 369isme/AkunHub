@@ -54,7 +54,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.28';
+const APP_VERSION = '1.1.29';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -335,7 +335,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.28' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.29' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -808,6 +808,32 @@ function sendTabUpdate(tabId) {
   }
 }
 
+/* v1.1.29: "situs yang sama" = hostname sama atau subdomain dari
+ * hostname itu (muse.ai ↔ www.muse.ai). Situs lain = tab baru. */
+function isSameSite(a, b) {
+  try {
+    const ha = new URL(a).hostname.toLowerCase();
+    const hb = new URL(b).hostname.toLowerCase();
+    return ha === hb || ha.endsWith('.' + hb) || hb.endsWith('.' + ha);
+  } catch (err) {
+    return false;
+  }
+}
+
+/* v1.1.29: buka URL situs luar di tab browser internal BARU dengan
+ * partition akun yang sama (sesi login tetap), lalu beri tahu
+ * renderer supaya tab-nya muncul di tab strip. Dipakai saat tab akun
+ * mau dinavigasi ke situs lain (will-navigate). */
+function openExternalInNewTab(tab, url) {
+  let host = url;
+  try { host = new URL(url).hostname; } catch (err) { /* pakai URL mentah */ }
+  openBrowserTab({
+    url, partition: tab.partition, name: host,
+    serviceId: tab.serviceId, accountId: tab.accountId, proxy: tab.proxy,
+    notify: true,
+  }).catch((err) => console.error('[viewer] gagal membuka tautan luar di tab baru:', err.message));
+}
+
 function attachTabEvents(tabId, tab) {
   const wc = tab.view.webContents;
   const update = (url) => {
@@ -817,7 +843,21 @@ function attachTabEvents(tabId, tab) {
   /* Hanya https yang boleh dinavigasi di tab — http/file/data: diblokir,
    * supaya situs tidak bisa mengalihkan tab ke halaman tidak aman. */
   wc.on('will-navigate', (e, url) => {
-    if (!String(url).startsWith('https:')) e.preventDefault();
+    if (!String(url).startsWith('https:')) { e.preventDefault(); return; }
+    /* v1.1.29: navigasi ke SITUS LAIN (mis. Pengaturan Muse →
+     * "Akun Meta" ke accountscenter.meta.com) dibuka di tab baru
+     * dengan partition akun yang sama — sesi tetap login — supaya
+     * tab akun tidak "hilang" ke situs luar (dulu tab langsung
+     * pindah dan tidak ada tombol kembali). Navigasi di situs yang
+     * sama (termasuk subdomain, mis. muse.ai ↔ www.muse.ai) tetap
+     * di tab ini. Redirect server (302, mis. kembali dari login
+     * Google) tidak lewat will-navigate, jadi alur login tetap
+     * mendarat di tab yang benar. */
+    const current = tab.currentUrl || tab.url || '';
+    if (current && !isSameSite(current, url)) {
+      e.preventDefault();
+      openExternalInNewTab(tab, url);
+    }
   });
   wc.on('did-navigate', (_e, url) => update(url));
   wc.on('did-navigate-in-page', (_e, url) => update(url));
@@ -945,7 +985,7 @@ let browserTabCounter = 0;
  * TIDAK PERNAH melempar ke browser luar. Partition akun Muse/Gmail
  * tidak pernah dicampur dengan partition browser umum.
  */
-async function openBrowserTab({ url, partition, name, serviceId, accountId, proxy }) {
+async function openBrowserTab({ url, partition, name, serviceId, accountId, proxy, notify }) {
   if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
   if (!url) return { ok: false, error: 'URL tidak ada.' };
   let target;
@@ -1003,6 +1043,20 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
   });
   activateTab(tabId);
   view.webContents.loadURL(target.toString());
+  /* v1.1.29: tab yang dibuat dari main (tautan luar dari tab akun)
+   * harus muncul di tab strip renderer — kirim event tab-opened.
+   * Tab dari IPC renderer (openBrowserTabInternal) tidak perlu
+   * (renderer sudah membuat tab-nya dari jawaban IPC). */
+  if (notify && mainWindow) {
+    try {
+      mainWindow.webContents.send('viewer:tab-opened', {
+        tabId, name: tab.name, url: target.toString(), title: tab.title,
+        serviceId: tab.serviceId, accountId: tab.accountId, isBrowser: true,
+      });
+    } catch (err) {
+      console.error('[viewer] gagal mengirim tab-opened:', err.message);
+    }
+  }
   return { ok: true, tabId, partition: safePartition };
 }
 

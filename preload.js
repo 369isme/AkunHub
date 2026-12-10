@@ -43,6 +43,11 @@ contextBridge.exposeInMainWorld('istana', {
   onTabUpdated: (callback) => {
     ipcRenderer.on('viewer:tab-updated', (_event, data) => callback(data));
   },
+  /* v1.1.29: tab baru yang dibuat dari main process (tautan ke situs
+   * luar dari tab akun) — renderer menambahkannya ke tab strip. */
+  onTabOpened: (callback) => {
+    ipcRenderer.on('viewer:tab-opened', (_event, data) => callback(data));
+  },
   /* v1.1.27: zoom diubah dari dalam akun (Ctrl+gulir / Ctrl +/- di
    * viewer preload) — main memberitahu renderer supaya zoomLevel +
    * label pill ikut berubah. */
