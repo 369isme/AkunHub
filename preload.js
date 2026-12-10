@@ -27,6 +27,9 @@ contextBridge.exposeInMainWorld('istana', {
   setZoomFactor: (payload) => ipcRenderer.invoke('viewer:set-zoom', payload),
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximize: () => ipcRenderer.invoke('window:maximize-toggle'),
+  closeWindow: () => ipcRenderer.invoke('window:close'),
+  findFreeProxy: (payload) => ipcRenderer.invoke('free-proxy:find', payload),
+  openExternal: (url) => ipcRenderer.invoke('shell:open-external', { url }),
   onMaximizeChanged: (callback) => {
     ipcRenderer.on('window:maximize-changed', (_event, data) => callback(data));
   },

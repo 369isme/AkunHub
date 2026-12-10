@@ -45,11 +45,11 @@
 
 'use strict';
 
-const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStorage, screen, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.21';
+const APP_VERSION = '1.1.22';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -182,6 +182,73 @@ function buildProxyRules(proxy) {
   if (proxy.type === 'socks5') return `socks5://${host}:${port}`;
   return `http=${host}:${port};https=${host}:${port}`;
 }
+
+/* ---------------- Proxy gratis (v1.1.22) ----------------
+ * AkunHub TIDAK PUNYA server proxy sendiri. "Proxy Gratis" mengambil
+ * daftar proxy publik gratis (ProxyScrape, cadangan daftar GitHub
+ * TheSpeedX), lalu MENGUJI tiap kandidat lewat partition akun itu:
+ * hanya proxy yang benar-benar merespons (ipify mengembalikan IP)
+ * yang dipakai. Negara/wilayah proxy gratis DIDETEKSI dari IP keluar
+ * lewat ip-api.com — bukan label yang ditebak. Kalau tidak ada yang
+ * merespons, kembalikan error jujur dan partition kembali direct.
+ * Peringatan jujur ada di UI: proxy publik lambat, bisa mati kapan
+ * saja, dan pemiliknya bisa melihat lalu lintas — jangan dipakai
+ * untuk hal sensitif. */
+const FREE_PROXY_SOURCES = [
+  'https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=all&ssl=all&anonymity=all',
+  'https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt',
+];
+async function fetchTextTimeout(url, ms) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(ms) });
+    if (!res.ok) return '';
+    return await res.text();
+  } catch (err) { return ''; }
+}
+async function findFreeProxy(serviceId, accountId) {
+  const partition = partitionFor(serviceId, accountId);
+  const ses = session.fromPartition(partition);
+  let candidates = [];
+  for (const src of FREE_PROXY_SOURCES) {
+    const txt = await fetchTextTimeout(src, 15000);
+    const list = txt.split(/\r?\n/).map((s) => s.trim()).filter((s) => /^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(s));
+    if (list.length) { candidates = list; break; }
+  }
+  candidates = candidates.sort(() => Math.random() - 0.5).slice(0, 6);
+  for (const cand of candidates) {
+    const [host, port] = cand.split(':');
+    try {
+      await ses.setProxy({ proxyRules: `http://${host}:${port}` });
+      const ipRes = await ses.net.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(6000) });
+      if (!ipRes.ok) continue;
+      const ipData = await ipRes.json();
+      const exitIp = ipData && ipData.ip ? String(ipData.ip) : '';
+      if (!exitIp) continue;
+      let country = ''; let countryName = ''; let region = '';
+      try {
+        const geoRes = await ses.net.fetch(`http://ip-api.com/json/${encodeURIComponent(exitIp)}?fields=status,country,countryCode,regionName`, { signal: AbortSignal.timeout(6000) });
+        if (geoRes.ok) {
+          const g = await geoRes.json();
+          if (g && g.status === 'success') { country = g.countryCode || ''; countryName = g.country || ''; region = g.regionName || ''; }
+        }
+      } catch (err) { /* geo gagal = proxy tetap dipakai, negara tidak diketahui */ }
+      return { host, port: Number(port), type: 'http', exitIp, country, countryName, region, free: true };
+    } catch (err) { /* kandidat mati — coba berikutnya */ }
+  }
+  try { await ses.setProxy({ proxyRules: '' }); } catch (err) { /* abaikan */ }
+  throw new Error('Tidak ada proxy gratis yang merespons. Coba lagi nanti.');
+}
+
+/* ---------------- VPN sistem (v1.1.22) ----------------
+ * AkunHub TIDAK PUNYA server VPN sendiri — tidak ada tombol yang
+ * berpura-pura menyalakan VPN. Mode "VPN Sistem" berarti akun itu
+ * koneksi langsung (tanpa proxy), supaya aplikasi VPN gratis di
+ * Windows (mis. Proton VPN / Windscribe) yang menjalankannya.
+ * openExternal hanya mengizinkan dua situs resmi VPN gratis itu. */
+const VPN_PROVIDER_URLS = [
+  'https://protonvpn.com/free-vpn',
+  'https://windscribe.com/',
+];
 
 async function applyProxy(partition, proxy) {
   const ses = session.fromPartition(partition);
@@ -793,6 +860,26 @@ ipcMain.handle('window:maximize-toggle', () => {
   const maximized = mainWindow.isMaximized();
   try { mainWindow.webContents.send('window:maximize-changed', { maximized }); } catch (err) { /* abaikan */ }
   return { ok: true, maximized };
+});
+
+ipcMain.handle('window:close', () => {
+  /* v1.1.22: × di pojok kanan atas menutup JENDELA (seperti Chrome),
+   * bukan tab. Tab ditutup lewat × di tab itu sendiri, Ctrl+W,
+   * klik tengah pada tab, atau menu ••• akun. */
+  if (mainWindow) mainWindow.close();
+  return { ok: true };
+});
+
+ipcMain.handle('free-proxy:find', async (_event, payload) => {
+  if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
+  return findFreeProxy(payload.serviceId, payload.accountId);
+});
+
+ipcMain.handle('shell:open-external', async (_event, payload) => {
+  const url = String((payload && payload.url) || '');
+  if (!VPN_PROVIDER_URLS.some((u) => url === u || url.startsWith(u.split('/').slice(0, 3).join('/') + '/'))) throw new Error('URL tidak diizinkan.');
+  await shell.openExternal(url);
+  return { ok: true };
 });
 
 ipcMain.handle('viewer:open', async (_event, payload) => openViewer(payload));

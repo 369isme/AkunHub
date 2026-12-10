@@ -85,7 +85,12 @@ diubah (Muse = M biru, Chrome = logo umum full-colour, dst).
 
 **v1.1.4 (perbaikan):** tombol **× Tutup tab** di address bar dihapus — fungsinya sama persis dengan × di kelompok **— □ ×** dan × di tiap tab. Address bar sekarang hanya berisi ← → ⟳, kotak URL, — minimize tab, ⏻ logout, dan ↗ buka di tab baru.
 
-**v1.1.21 (baru): Tab strip tidak hilang lagi saat masuk ke akun.** Dulu begitu akun Muse dibuka, halaman tab menutupi tab strip — tombol **+ — □ ×** di pojok kanan atas hilang dan tab tidak bisa ditutup. Sekarang halaman tab mulai di bawah tab strip, jadi tab strip (dengan × di tiap tab dan × di pojok kanan atas untuk menutup tab aktif) selalu kelihatan, baik di dashboard maupun di dalam akun.
+**v1.1.22 (baru): Tab ala Chrome + Proxy Gratis ON/OFF + VPN Sistem per akun.**
+- Tab seperti Chrome: **× di tiap tab** menutup tab itu, **+** menambah tab baru, **klik tengah** pada tab menutup tab, **Ctrl+W** menutup tab aktif, dan **× di pojok kanan atas menutup jendela** (bukan tab lagi). Hover × jadi merah seperti Chrome.
+- **Proxy Gratis per akun, ON/OFF sekali klik** (menu ••• akun atau Edit akun → Koneksi): saat dinyalakan, AkunHub mencari proxy publik gratis yang masih hidup dan mengujinya — hanya yang benar-benar merespons yang dipakai, negaranya dideteksi dari IP keluar. Matikan = kembali langsung. Jujur: proxy publik lambat, bisa mati kapan saja, dan pemiliknya bisa melihat lalu lintas — jangan dipakai untuk hal sensitif. AkunHub tidak punya server proxy sendiri.
+- **VPN Sistem per akun:** AkunHub tidak punya server VPN sendiri — mode ini berarti akun koneksi langsung supaya aplikasi VPN gratis di Windows (Proton VPN / Windscribe) yang bekerja; ada tombol untuk membuka situs resminya. Tidak ada label "VPN aktif" palsu.
+
+**v1.1.21: Tab strip tidak hilang lagi saat masuk ke akun.** Dulu begitu akun Muse dibuka, halaman tab menutupi tab strip — tombol **+ — □ ×** di pojok kanan atas hilang dan tab tidak bisa ditutup. Sekarang halaman tab mulai di bawah tab strip, jadi tab strip (dengan × di tiap tab dan × di pojok kanan atas untuk menutup tab aktif) selalu kelihatan, baik di dashboard maupun di dalam akun.
 
 **v1.1.20: Status update hanya muncul kalau memang ada update.** Bar status di sebelah tombol **Cek Pembaruan** sekarang dibiarkan kosong kalau tidak ada update, repo belum diatur, atau aplikasi sudah versi terbaru — hasilnya hanya muncul sebentar sebagai toast, dan hanya kalau kamu yang menekan tombolnya (bukan dari pengecekan otomatis saat aplikasi dibuka). Kalau memang ada update, bar status tetap tampil: "Update tersedia vX — klik Update", lalu progress download %, lalu "Restart & Install".
 
