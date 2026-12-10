@@ -126,6 +126,14 @@
       <h3>Tambah Layanan</h3>
       <p>Ketik nama layanan — logonya dicari otomatis. Berlaku untuk semua layanan yang kamu tambah.</p>
       <div id="modalFields">
+        <div class="preset-box">
+          <span class="preset-title">Preset siap pakai — ketuk untuk mengisi otomatis</span>
+          <div id="presetList"></div>
+          <button type="button" class="btn-ok preset-add-all" id="presetAddAllBtn">+ Tambah Semua (38)</button>
+          <p class="field-note">Preset dari daftar provider MAAM (38 layanan AI).
+          Layanan yang ditambahkan mulai dari 0 akun. Logo yang tidak
+          tersedia di Simple Icons tampil huruf awal — bukan logo palsu.</p>
+        </div>
         <div class="svc-preview-row">
           <span class="logo-tile" id="svcLogoPreview"><span class="letter-tile">?</span></span>
           <span class="svc-preview-note" id="svcLogoNote">Ketik nama layanan untuk melihat preview logonya.</span>
@@ -225,6 +233,7 @@
   <script src="logos.js"></script>
   <script src="services.js"></script>
   <script src="countries.js"></script>
+  <script src="presets.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

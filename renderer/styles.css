@@ -214,3 +214,23 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .del-svc-btn:hover{color:#ff6b6b;border-color:#ff6b6b}
 .svc-preview-row{display:flex;align-items:center;gap:12px;margin:4px 0 8px}
 .svc-preview-note{font-size:13px;color:var(--muted);line-height:1.5}
+
+/* --- Preset Tambah Layanan v1.1.26: 38 provider siap pakai --- */
+.preset-box{border:1px solid var(--line2);border-radius:12px;padding:12px;margin:2px 0 14px;background:#0d161d}
+.preset-title{display:block;font-size:13px;font-weight:700;color:var(--text);margin-bottom:10px}
+.preset-group{margin-bottom:10px}
+.preset-group:last-of-type{margin-bottom:6px}
+.preset-group-title{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.preset-group-title span{font-weight:400}
+.preset-items{display:flex;flex-wrap:wrap;gap:6px}
+.preset-item{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:4px 9px 4px 4px;border:1px solid var(--line2);border-radius:20px;background:#111922;color:var(--text);font-size:12.5px;cursor:pointer}
+.preset-item:hover{border-color:var(--teal)}
+.preset-item .preset-logo{width:22px;height:22px;border-radius:50%;flex:0 0 auto}
+.preset-item .preset-logo .letter-tile{font-size:11px;border-radius:50%}
+.preset-item .preset-logo img{border-radius:50%}
+.preset-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preset-check{color:var(--teal);font-weight:800;flex:0 0 auto}
+.preset-item.preset-added{opacity:.75}
+.preset-add-all{width:100%;margin:4px 0 8px;border-radius:11px;padding:10px;font-size:14px;font-weight:700;min-height:42px}
+.preset-add-all:disabled{opacity:.55;cursor:default}
+.preset-box .field-note{margin:0}

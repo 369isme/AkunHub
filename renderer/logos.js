@@ -138,6 +138,17 @@ var KNOWN_SLUGS = {
   'obs': 'obsstudio', 'obs studio': 'obsstudio', 'kdenlive': 'kdenlive',
   'davinci': 'davinciresolve', 'filmora': 'wondersharefilmora',
   'kinemaster': 'kinemaster', 'vn': 'vn', 'alight motion': 'alightmotion',
+  /* v1.1.26: 19 preset yang logonya SUDAH terverifikasi ada di Simple Icons.
+   * Nama-nama preset TANPA logo (Antigravity, OpenAI, Groq, dsb.) sengaja
+   * TIDAK ada di sini — mengetiknya tetap jatuh ke ubin huruf awal. */
+  'claude code': 'claudecode', 'github copilot': 'githubcopilot',
+  'cursor ide': 'cursor', 'cline': 'cline', 'qwen code': 'qwen',
+  'gemini cli': 'googlegemini', 'openrouter': 'openrouter', 'kimi': 'kimi',
+  'minimax coding': 'minimax', 'deepseek': 'deepseek',
+  'alibaba intl': 'alibabacloud', 'anthropic': 'anthropic',
+  'google ai studio': 'googlegemini', 'mistral': 'mistralai',
+  'perplexity': 'perplexity', 'nvidia nim': 'nvidia', 'deepgram': 'deepgram',
+  'nanobanana': 'googlegemini', 'alibaba chat': 'alibabacloud',
 };
 function simpleIconSlug(name) {
   var key = String(name || '').toLowerCase().trim();
@@ -148,6 +159,11 @@ function simpleIconSlug(name) {
 }
 function customLogoUrl(svc) {
   if (svc.logoUrl && /^https:\/\//i.test(svc.logoUrl)) return svc.logoUrl;
+  /* v1.1.26: slug null = preset yang SUDAH diverifikasi TIDAK punya logo
+   * Simple Icons — langsung ubin huruf, jangan tebak URL CDN yang pasti
+   * 404. (slug ''/tidak ada = belum diketahui, tetap ditebak dari nama
+   * seperti layanan yang diketik manual.) */
+  if (svc.slug === null) return '';
   var slug = svc.slug || simpleIconSlug(svc.name);
   return slug ? 'https://cdn.simpleicons.org/' + slug : '';
 }

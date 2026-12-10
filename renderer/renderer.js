@@ -873,6 +873,42 @@ const KNOWN_URLS = {
   'asana': 'https://asana.com', 'airtable': 'https://airtable.com',
   'midjourney': 'https://www.midjourney.com', 'runway': 'https://runwayml.com',
   'kling': 'https://kling.ai', 'x': 'https://x.com', 'twitter': 'https://x.com',
+  /* v1.1.26: 38 preset dari video MAAM — mengetik nama ini manual pun
+   * langsung terisi URL resminya. "Gemini" sengaja TIDAK ada di sini:
+   * preset-nya bernama "Google AI Studio" (aistudio.google.com) karena
+   * Gemini sudah ada di layanan bawaan. */
+  'claude code': 'https://claude.com/product/claude-code',
+  'antigravity': 'https://antigravity.google/',
+  'openai codex': 'https://openai.com/codex/',
+  'github copilot': 'https://github.com/features/copilot',
+  'cursor ide': 'https://cursor.com/', 'kilo code': 'https://kilocode.ai/',
+  'cline': 'https://cline.bot/', 'iflow ai': 'https://www.iflow.cn/',
+  'qwen code': 'https://qwen.ai/',
+  'gemini cli': 'https://github.com/google-gemini/gemini-cli',
+  'kiro ai': 'https://kiro.dev/', 'openrouter': 'https://openrouter.ai/',
+  'glm coding': 'https://www.bigmodel.cn/',
+  'glm (china)': 'https://open.bigmodel.cn/',
+  'kimi': 'https://www.kimi.com/', 'minimax coding': 'https://www.minimax.io/',
+  'deepseek': 'https://platform.deepseek.com/',
+  'alibaba intl': 'https://modelstudio.console.alibabacloud.com/',
+  'anthropic': 'https://console.anthropic.com/',
+  'openai': 'https://platform.openai.com/',
+  'google ai studio': 'https://aistudio.google.com/',
+  'groq': 'https://console.groq.com/', 'xai (grok)': 'https://console.x.ai/',
+  'mistral': 'https://console.mistral.ai/',
+  'perplexity': 'https://www.perplexity.ai/',
+  'together ai': 'https://api.together.ai/',
+  'fireworks ai': 'https://fireworks.ai/',
+  'cerebras': 'https://cloud.cerebras.ai/',
+  'cohere': 'https://dashboard.cohere.com/',
+  'nvidia nim': 'https://build.nvidia.com/', 'nebius ai': 'https://nebius.com/',
+  'siliconflow': 'https://www.siliconflow.cn/',
+  'hyperbolic': 'https://hyperbolic.xyz/',
+  'deepgram': 'https://console.deepgram.com/',
+  'assemblyai': 'https://www.assemblyai.com/',
+  'nanobanana': 'https://aistudio.google.com/',
+  'chutes ai': 'https://chutes.ai/',
+  'alibaba chat': 'https://www.alibabacloud.com/',
 };
 function svcPreviewUrl() {
   const logoUrl = $('#fSvcLogoUrl').value.trim();
@@ -903,6 +939,7 @@ function openServiceModal() {
   $('#fSvcUrl').value = '';
   $('#fSvcLogoUrl').value = '';
   updateSvcPreview();
+  renderPresetList();
   $('#serviceModalScrim').classList.add('show');
   setTimeout(() => $('#fSvcName').focus(), 60);
 }
@@ -928,6 +965,10 @@ $('#serviceModalOk').addEventListener('click', async () => {
   if (!/^https:\/\//i.test(url)) { toast('Isi URL layanan diawali https:// (cth. https://www.capcut.com).'); return; }
   const logoUrl = $('#fSvcLogoUrl').value.trim();
   if (logoUrl && !/^https:\/\//i.test(logoUrl)) { toast('URL logo harus diawali https:// (atau kosongkan).'); return; }
+  /* v1.1.26: nama layanan tidak boleh duplikat (bandingkan tanpa huruf
+   * besar/kecil) — menekan preset yang sudah ada lalu Simpan tidak
+   * membuat layanan kedua dengan nama sama. */
+  if (SERVICES.some((s) => s.name.toLowerCase() === name.toLowerCase())) { toast('Layanan "' + name + '" sudah ada — tidak ditambahkan lagi.'); return; }
   const tab = $('#fSvcTab').value || 'akun';
   const slug = window.simpleIconSlug(name);
   let base = 'custom-' + (slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
@@ -940,6 +981,72 @@ $('#serviceModalOk').addEventListener('click', async () => {
   render();
   toast('Layanan "' + name + '" ditambahkan — logonya mengikuti nama yang kamu isi.');
 });
+/* ---------------- Preset Tambah Layanan (v1.1.26) ---------------- */
+/* 38 provider dari video MAAM (renderer/presets.js = satu sumber data).
+ * Ketuk preset → form terisi otomatis (nama, kategori AI, URL, preview
+ * logo). "Tambah Semua" menambahkan yang belum ada saja — yang sudah
+ * ada di-skip, jadi menekannya dua kali tidak membuat duplikat.
+ * Layanan baru mulai dari 0 akun, tanpa status apa pun. */
+function presetAlreadyAdded(p) {
+  return SERVICES.some((s) => s.name.toLowerCase() === p.name.toLowerCase())
+    || SERVICES.some((s) => s.id === window.presetServiceId(p.name));
+}
+function renderPresetList() {
+  const box = $('#presetList');
+  if (!box || !window.PRESET_PROVIDERS) return;
+  let out = '';
+  for (const section of window.PRESET_SECTIONS) {
+    const items = window.PRESET_PROVIDERS.filter((p) => p.section === section);
+    if (!items.length) continue;
+    out += '<div class="preset-group"><div class="preset-group-title">' + esc(section) + ' <span>(' + items.length + ')</span></div><div class="preset-items">';
+    for (const p of items) {
+      const added = presetAlreadyAdded(p);
+      const logo = window.logoForService({ name: p.name, slug: p.slug, custom: true });
+      out += '<button type="button" class="preset-item' + (added ? ' preset-added' : '') + '" data-preset-name="' + esc(p.name) + '" title="' + esc(p.name + ' — ' + p.url) + '">'
+        + '<span class="logo-tile sm preset-logo">' + logo + '</span>'
+        + '<span class="preset-name">' + esc(p.name) + '</span>'
+        + (added ? '<span class="preset-check" title="Sudah ada di daftar layanan">✓</span>' : '')
+        + '</button>';
+    }
+    out += '</div></div>';
+  }
+  box.innerHTML = out;
+  bindCustomLogoFallbacks();
+  const missing = window.PRESET_PROVIDERS.filter((p) => !presetAlreadyAdded(p)).length;
+  const allBtn = $('#presetAddAllBtn');
+  if (allBtn) {
+    allBtn.textContent = missing > 0 ? '+ Tambah Semua (' + missing + ' belum ada)' : '✓ Semua preset sudah ada';
+    allBtn.disabled = missing === 0;
+  }
+}
+function fillPresetForm(p) {
+  $('#fSvcName').value = p.name;
+  $('#fSvcTab').value = 'ai';
+  $('#fSvcUrl').value = p.url;
+  $('#fSvcLogoUrl').value = '';
+  updateSvcPreview();
+}
+$('#presetList').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-preset-name]');
+  if (!btn) return;
+  const p = window.PRESET_PROVIDERS.find((x) => x.name === btn.dataset.presetName);
+  if (p) fillPresetForm(p);
+});
+async function addAllPresets() {
+  let added = 0, skipped = 0;
+  for (const p of window.PRESET_PROVIDERS) {
+    if (presetAlreadyAdded(p)) { skipped += 1; continue; }
+    customServices.push({ id: window.presetServiceId(p.name), name: p.name, url: p.url, tab: 'ai', slug: p.slug, logoUrl: '', custom: true });
+    added += 1;
+  }
+  if (!added) { toast('Semua preset sudah ada — tidak ada yang ditambahkan.'); return; }
+  mergeServices();
+  await persist();
+  render();
+  renderPresetList();
+  toast(added + ' layanan ditambahkan dari preset' + (skipped ? ' (' + skipped + ' sudah ada, dilewati)' : '') + ' — masing-masing mulai dari 0 akun.');
+}
+$('#presetAddAllBtn').addEventListener('click', addAllPresets);
 async function deleteCustomService(svcId) {
   const svc = customServices.find((s) => s.id === svcId);
   if (!svc) return;
