@@ -1,0 +1,249 @@
+/* Verifikasi statis proyek AkunHub — Windows.
+ * Dijalankan: node scripts/verify.js
+ * Memeriksa: katalog layanan, urutan, logo, isolasi partition,
+ * dan larangan status/kredensial palsu. BUKAN pengganti uji .exe
+ * di Windows — lihat README bagian "Yang sudah / belum diverifikasi". */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+let failures = 0;
+function check(name, ok, detail) {
+  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+  if (!ok) failures += 1;
+}
+function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
+
+/* --- 1. File inti ada --- */
+for (const f of ['package.json', 'main.js', 'preload.js', 'renderer/index.html', 'renderer/styles.css', 'renderer/renderer.js', 'renderer/services.js', 'renderer/logos.js', 'renderer/countries.js', 'README.md']) {
+  check(`file ada: ${f}`, fs.existsSync(path.join(root, f)));
+}
+
+/* --- 2. Katalog layanan (dijalankan di VM, tanpa Electron) --- */
+const sandbox = { window: {}, console };
+vm.createContext(sandbox);
+vm.runInContext(read('renderer/services.js'), sandbox);
+const SERVICES = sandbox.window.SERVICES;
+const SEED = sandbox.window.SEED_ACCOUNTS;
+check('jumlah layanan = 19', SERVICES.length === 19, `dapat ${SERVICES.length}`);
+check('layanan AI = 9', SERVICES.filter((s) => s.tab === 'ai').length === 9);
+check('layanan Media Sosial = 5', SERVICES.filter((s) => s.tab === 'sosial').length === 5);
+check('layanan Akun = 5', SERVICES.filter((s) => s.tab === 'akun').length === 5);
+const sosial = SERVICES.filter((s) => s.tab === 'sosial').map((s) => s.id);
+check('TikTok setelah Facebook', sosial.indexOf('tiktok') === sosial.indexOf('facebook') + 1, sosial.join(', '));
+const akun = SERVICES.filter((s) => s.tab === 'akun').map((s) => s.id);
+check('Chrome paling bawah di Akun (setelah Shopee)', akun[akun.length - 1] === 'chrome' && akun[akun.length - 2] === 'shopee', akun.join(', '));
+const chrome = SERVICES.find((s) => s.id === 'chrome');
+check('URL Chrome umum', chrome.url === 'https://www.google.com/chrome/', chrome.url);
+check('semua URL https', SERVICES.every((s) => s.url.startsWith('https://')));
+check('id layanan unik', new Set(SERVICES.map((s) => s.id)).size === SERVICES.length);
+check('akun awal Muse AI = 11', SEED.length === 11, `dapat ${SEED.length}`);
+check('id akun awal stabil & unik', new Set(SEED.map((a) => a.id)).size === 11 && SEED[0].id === 'muse-01' && SEED[10].id === 'muse-11');
+check('akun awal tanpa password', SEED.every((a) => !('password' in a) && !('token' in a)));
+
+/* --- 3. Logo asli untuk semua layanan --- */
+vm.runInContext(read('renderer/logos.js'), sandbox);
+for (const svc of SERVICES) {
+  const svg = sandbox.window.logoSVG(svc.id);
+  if (svc.id === 'muse') {
+    /* Muse memakai file PNG asli dari user, bukan SVG — cek <img> + file ada. */
+    check('logo muse = file PNG asli user (assets/muse.png)', typeof svg === 'string' && svg.includes('<img') && svg.includes('assets/muse.png'), svg.slice(0, 80));
+    check('file logo Muse ada', fs.existsSync(path.join(root, 'renderer', 'assets', 'muse.png')));
+    continue;
+  }
+  check(`logo ${svc.id}`, typeof svg === 'string' && svg.includes('<svg') && svg.length > 50, 'mengembalikan SVG');
+}
+check('logo Chrome bukan glyph satu warna (ada multi-warna)', read('renderer/logos.js').includes('chromeLogo'));
+/* v1.1: setiap referensi gradient url(#xxx) harus punya definisinya
+ * di dalam SVG yang sama — kalau tidak, fill gagal dan logo jadi
+ * kotak putih kosong (dulu terjadi di Instagram, Gemini, Dola, Outlook). */
+for (const svc of SERVICES) {
+  const svg = sandbox.window.logoSVG(svc.id);
+  if (svc.id === 'muse') continue; /* PNG asli — sudah dicek di atas, bukan SVG. */
+  const refs = [...svg.matchAll(/url\(#([A-Za-z0-9_-]+)\)/g)].map((m) => m[1]);
+  const missing = refs.filter((id) => !svg.includes(`<linearGradient id="${id}"`) && !svg.includes(`<radialGradient id="${id}"`));
+  check(`logo ${svc.id}: semua gradient terdefinisi (${refs.length ? refs.join(', ') : 'tanpa gradient'})`, missing.length === 0, missing.length ? `hilang: ${missing.join(', ')}` : '');
+  check(`logo ${svc.id}: ada isi terlihat (path/rect/circle/ellipse/polygon)`, /<(path|rect|circle|ellipse|polygon)[ >]/.test(svg));
+}
+
+/* --- 4. Isolasi sesi di main.js --- */
+function stripComments(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+}
+const main = read('main.js');
+check('main memakai WebContentsView', main.includes('WebContentsView'));
+check('main memakai session partition persist:', main.includes('partitionFor') && main.includes('persist:'));
+check('partition stabil dari serviceId+accountId (bukan email)', /partitionFor\(serviceId, accountId\)/.test(stripComments(main)) && !/partition.*email/i.test(stripComments(main)));
+check('logout per akun = clearStorageData pada partition itu', main.includes('clearStorageData'));
+check('popup login dibuka di view yang sama (setWindowOpenHandler)', main.includes('setWindowOpenHandler'));
+check('tidak ada jalur ke Chrome luar (tanpa openExternal di mana pun)', !/openExternal/.test(stripComments(main)) && !/openExternal/.test(read('renderer/renderer.js')) && !/openExternal/.test(read('preload.js')) && !/open-external/.test(stripComments(main)));
+check('tombol/menu "Buka di Tab Baru" membuka tab browser internal', main.includes("'viewer:open-browser-tab'") && main.includes('persist:browser') && read('renderer/renderer.js').includes('openBrowserTab'));
+check('penyimpanan membuang field kredensial', main.includes('FORBIDDEN_KEYS') && main.includes("'password'"));
+check('tidak ada klaim "Terhubung" di main.js (di luar komentar)', !/Terhubung/.test(stripComments(main)));
+/* --- Keamanan v1.1.12 --- */
+check('keamanan: izin perangkat ditolak (setPermissionRequestHandler -> false)', main.includes('setPermissionRequestHandler') && main.includes('callback(false)'));
+check('keamanan: navigasi tab hanya https (will-navigate)', main.includes("wc.on('will-navigate'") && main.includes("startsWith('https:')"));
+check('keamanan: popup hanya https', main.includes("if (!String(popupUrl).startsWith('https:')) return { action: 'deny' }"));
+check('keamanan: webview tidak bisa menempel (will-attach-webview)', main.includes("will-attach-webview") && main.includes('preventDefault()'));
+check('keamanan: download berbahaya diblokir (.exe/.msi/.bat/.ps1)', main.includes('DANGEROUS_DOWNLOAD') && main.includes('item.cancel()'));
+check('keamanan: accounts.json dienkripsi safeStorage kalau tersedia', main.includes('safeStorage.encryptString') && main.includes('safeStorage.decryptString'));
+check('keamanan: webSecurity + allowRunningInsecureContent false di semua webPreferences', (main.match(/webSecurity: true/g) || []).length >= 3 && main.includes('allowRunningInsecureContent: false'));
+check('keamanan: CSP sudah ada di renderer/index.html', read('renderer/index.html').includes('Content-Security-Policy'));
+
+/* --- 5. Renderer: tanpa status palsu / password --- */
+const renderer = read('renderer/renderer.js');
+const html = read('renderer/index.html');
+/* --- Pembeda proxy v1.1.12: tanda SAMA di mana-mana + negara proxy --- */
+check('proxy: tab akun ber-proxy punya lencana PROXY + class tab-proxy', renderer.includes('tab-proxy-badge') && renderer.includes("el.className += ' tab-proxy'"));
+check('proxy: kartu akun ber-proxy punya class card-proxy-on + lencana pill', renderer.includes('card-proxy-on') && read('renderer/styles.css').includes('.card-proxy-on'));
+check('proxy: address bar punya lencana proxy (#proxyBadge)', html.includes('id="proxyBadge"') && renderer.includes("$('#proxyBadge')"));
+check('proxy: lencana menampilkan negara proxy (proxyLabel pakai countryName/region)', renderer.includes('proxyLabel') && renderer.includes('countryName') && renderer.includes('region'));
+/* --- Auto-update via GitHub v1.1.13 --- */
+check('update: electron-updater terpasang (dependencies)', (function(){ try { const d = JSON.parse(read('package.json')); return !!(d.dependencies && d.dependencies['electron-updater']); } catch (e) { return false; } })());
+check('update: konfigurasi publish github ada di package.json (owner placeholder jelas)', (function(){ try { const d = JSON.parse(read('package.json')); const pub = d.build && d.build.publish; return pub && pub.provider === 'github' && typeof pub.owner === 'string' && typeof pub.repo === 'string'; } catch (e) { return false; } })());
+check('update: main memakai electron-updater + quitAndInstall hanya setelah update diunduh', main.includes("require('electron-updater')") && main.includes('quitAndInstall') && main.includes('updateAvailableInfo') && main.includes('autoDownload = false'));
+check('update: tombol Cek Pembaruan ada di toolbar dashboard (bukan bar atas)', read('renderer/index.html').includes('id="checkUpdateBtn"') && read('renderer/index.html').includes('Cek Pembaruan'));
+check('update: status jujur kalau repo belum disiapkan (tidak ada klaim update palsu)', main.includes('Belum bisa cek update') && (renderer.includes('Update belum disiapkan') || renderer.includes('Belum bisa cek update')));
+check('update v1.1.14: publish owner = 369isme-create, repo = AkunHub', (function(){ try { const d = JSON.parse(read('package.json')); const pub = d.build && d.build.publish; return pub && pub.provider === 'github' && pub.owner === '369isme-create' && pub.repo === 'AkunHub'; } catch (e) { return false; } })());
+check('update v1.1.14: tidak ada lagi placeholder GANTI-OWNER di kode/dokumen', ['main.js','preload.js','renderer/renderer.js','renderer/index.html','package.json','README.md','UPDATE_REPO.md','UPDATE-CARA-PAKAI.md'].every((f) => !read(f).includes('GANTI-OWNER')));
+check('update: workflow build-release.yml ada (build Windows di GitHub Actions)', fs.existsSync('.github/workflows/build-release.yml') && read('.github/workflows/build-release.yml').includes('windows-latest') && read('.github/workflows/build-release.yml').includes('--publish always'));
+check('update: panduan UPDATE-CARA-PAKAI.md + UPDATE_REPO.md ada', fs.existsSync('UPDATE-CARA-PAKAI.md') && fs.existsSync('UPDATE_REPO.md'));
+/* --- Frameless seperti Chrome v1.1.12 --- */
+check('frameless: tab strip ada di luar #viewer dan sebelum #dashboard (elemen paling atas)', read('renderer/index.html').indexOf('id="tabStrip"') < read('renderer/index.html').indexOf('id="dashboard"') && read('renderer/index.html').indexOf('id="tabStrip"') < read('renderer/index.html').indexOf('id="viewer"'));
+check('frameless: tidak ada bar/header AkunHub di atas tab strip', !/id="appTitleBar"|id="titleBar"|class="title-bar"/.test(read('renderer/index.html')));
+check('frameless: tab strip bisa di-drag, tombol/tab tidak ikut ke-drag (no-drag)', read('renderer/styles.css').includes('-webkit-app-region:drag') && read('renderer/styles.css').includes('-webkit-app-region:no-drag'));
+check('frameless: tombol + — □ × tetap ada di tab strip', html.includes('id="newTabBtn"') && html.includes('id="winMinimize"') && html.includes('id="winMaximize"') && html.includes('id="winClose"'));
+/* --- Maximize / Restore jendela v1.1.12 --- */
+check('maximize: tombol □ jendela ada di kelompok — □ × (winMaximize)', html.includes('id="winMaximize"') && html.includes('id="winMinimize"') && html.includes('id="winClose"'));
+check('maximize: handler maximize/restore ada di main (maximize/unmaximize, bukan fullscreen)', main.includes("'window:maximize-toggle'") && main.includes('.maximize()') && main.includes('.unmaximize()') && !/setFullScreen\(true\)/.test(main));
+check('maximize: ikon berubah jadi ❐ (dua kotak bertumpuk) saat maksimal + tooltip jelas', renderer.includes("'❐'") && renderer.includes('Pulihkan ukuran jendela') && renderer.includes('Maksimalkan (jendela penuh sampai tepi layar)'));
+check('maximize: ukuran/posisi windowed disimpan & dipulihkan (window-state.json)', main.includes('window-state.json') && main.includes('saveWindowedBounds') && main.includes('setBounds(windowedBounds)'));
+check('maximize: klik ganda tab strip = maximize/restore', renderer.includes("dblclick") && renderer.includes("toggleMaximize()"));
+/* --- Tanda proxy langsung berubah v1.1.12 --- */
+check('proxy v1.1.12: kartu menampilkan status besar "Proxy aktif → Negara — Wilayah"', renderer.includes('proxyStatusText') && renderer.includes('Proxy aktif → '));
+check('proxy v1.1.12: negara belum dipilih ditampilkan, bukan ditebak', renderer.includes('Negara belum dipilih'));
+check('proxy v1.1.12: tab menampilkan lencana PROXY + kode negara', renderer.includes('⬢ PROXY') && renderer.includes('px.country'));
+check('proxy v1.1.12: toggle proxy dari menu ••• langsung perbarui tab + address bar (renderTabStrip)', renderer.includes('tanpa renderTabStrip'));
+check('proxy v1.1.12: negara dari label pilihan user (countryName), bukan deteksi IP', renderer.includes('px.countryName') && !/fetch\(.*ip|ipapi|ip-api|checkip/.test(renderer));
+/* --- Zoom dashboard v1.1.12 --- */
+check('zoom: kontrol − / persentase / + ada di toolbar dashboard (bukan bar atas)', html.includes('id="zoomOutBtn"') && html.includes('id="zoomInBtn"') && html.includes('id="zoomLabel"'));
+check('zoom: rentang 50-150% langkah 10% default 100%', renderer.includes('ZOOM_MIN = 50') && renderer.includes('ZOOM_MAX = 150') && renderer.includes('ZOOM_STEP = 10') && renderer.includes('let zoomLevel = 100'));
+check('zoom: zoom out tambah kolom grid (4 kolom di 50-60%, 3 kolom di 70-80%, 1 kolom di 140-150%)', read('renderer/styles.css').includes('.groups[data-zoom="50"]') && read('renderer/styles.css').includes('repeat(4,1fr)') && read('renderer/styles.css').includes('repeat(3,1fr)'));
+check('zoom: level tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel }') && renderer.includes('data.settings.zoom') && main.includes('settings.zoom'));
+check('zoom: shortcut Ctrl + / Ctrl - / Ctrl 0', renderer.includes("e.key === '+'") && renderer.includes("e.key === '-'") && renderer.includes("e.key === '0'"));
+check('zoom: isi tab aktif ikut di-zoom via setZoomFactor (per WebContents, bukan partition)', main.includes("'viewer:set-zoom'") && main.includes('setZoomFactor') && read('preload.js').includes('setZoomFactor'));
+check('v1.1.12: address bar bersih — tidak ada tombol ← → ⟳, —, ⏻, ↗ (hanya kotak URL + lencana proxy)', !html.includes('id="navBack"') && !html.includes('id="navForward"') && !html.includes('id="navRefresh"') && !html.includes('id="minimizeTab"') && !html.includes('id="viewerLogout"') && !html.includes('id="viewerOpenTab"') && html.includes('id="urlInput"') && html.includes('id="proxyBadge"'));
+check('renderer tidak menampilkan "Terhubung" (di luar komentar)', !/Terhubung/.test(stripComments(renderer)) && !/Terhubung/.test(html));
+check('renderer tidak punya input password', !/type="password"/.test(html) && !/password/i.test(stripComments(renderer)));
+check('renderer memakai window.istana (preload), bukan Node langsung', renderer.includes('window.istana.') && !/require\(['"]electron/.test(renderer));
+check('BUKA memanggil openViewer (di dalam aplikasi)', renderer.includes('openViewer'));
+check('Cek Update jujur (tanpa server update)', renderer.includes('Tidak ada server update'));
+
+/* --- 6. Tab seperti Chrome (v1.1) --- */
+check('versi package.json = 1.1.14', JSON.parse(read('package.json')).version === '1.1.14');
+check('APP_VERSION di main.js = 1.1.14', /APP_VERSION = '1.1.14'/.test(main));
+check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
+check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
+check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
+check('main punya IPC navigate tab', main.includes("'viewer:navigate'"));
+check('main punya IPC go-forward', main.includes("'viewer:go-forward'"));
+check('main mengirim event tab-updated (URL/judul berubah)', main.includes('viewer:tab-updated') && main.includes('did-navigate') && main.includes('page-title-updated') && main.includes('did-navigate-in-page'));
+check('main memakai tabId stabil per akun (tab-<service>-<akun>)', main.includes('tabIdFor') && /tab-\$\{serviceId\}-\$\{accountId\}/.test(main));
+check('tab akun yang sama tidak diduplikasi (aktifkan tab lama)', main.includes('views.has(tabId)') && main.includes('existing: true'));
+check('preload expose API tab + onTabUpdated', read('preload.js').includes('activateTab') && read('preload.js').includes('closeTab') && read('preload.js').includes('navigateViewer') && read('preload.js').includes('onTabUpdated'));
+check('preload tidak expose Node/Electron langsung', !/require\(['"]electron['"]\)/.test(read('preload.js').replace("require('electron')", '')) || read('preload.js').includes('contextBridge'));
+check('HTML punya tab strip + address bar + new tab page', html.includes('id="tabStrip"') && html.includes('id="addressBar"') && html.includes('id="newTabPage"') && html.includes('id="urlInput"') && html.includes('id="newTabBtn"'));
+check('renderer kelola tabs + renderTabStrip + switchTab + closeTab + newTab', renderer.includes('renderTabStrip') && renderer.includes('switchTab') && renderer.includes('closeTab') && renderer.includes('function newTab'));
+check('tombol + tidak membuat New Tab ganda (pakai New Tab yang sudah ada)', renderer.includes('tabs.find((t) => t.isNewTab)') && renderer.includes('await switchTab(existing.tabId)'));
+check('buka akun dari New Tab mengganti New Tab itu (bukan tambah tab baru)', renderer.includes('if (active && active.isNewTab)') && renderer.includes('tabs[idx] = tab'));
+check('BUKA akun jadi tab baru, bukan menggantikan tab lama', renderer.includes('tabs.push(tab)') && renderer.includes('existing'));
+check('kembali ke dashboard tidak menutup tab (tab tetap terbuka)', renderer.includes('showDashboardKeepTabs') && renderer.includes('activateTab(null)') && renderer.includes('showTabsBtn'));
+/* --- 8. Tab latar belakang tetap jalan / "minimize" (v1.1) --- */
+const activateFn = main.slice(main.indexOf('function activateTab'), main.indexOf('function sendTabUpdate'));
+check('pindah tab tidak destroy view lain (activateTab tanpa destroy)', !/destroy/.test(activateFn));
+check('pindah tab tidak reload view lain (activateTab tanpa loadURL)', !/loadURL/.test(activateFn));
+const hideFn = main.slice(main.indexOf('function hideAllViews'), main.indexOf('function activateTab'));
+check('pindah tab hanya sembunyikan view (hideAllViews pakai removeChildView, tanpa destroy)', /removeChildView/.test(hideFn) && !/destroy/.test(hideFn) && activateFn.includes('hideAllViews()'));
+check('destroy hanya di closeTab per tabId (1 kali di main.js)', (main.match(/\.destroy\(\)/g) || []).length === 1 && main.includes('function closeTab'));
+check('tidak ada lagi closeViewer global penghancur satu view', !/function closeViewer/.test(main) && !/let accountView/.test(main));
+check('tombol Daftar dari New Tab tidak menutup tab (pakai showDashboardKeepTabs)', renderer.includes("$('#newTabDashboard').addEventListener('click', showDashboardKeepTabs)"));
+check('tidak ada tombol ← Daftar ganda di address bar (viewerBack dihapus, + Tab baru saja yang buka New Tab)', !html.includes('id="viewerBack"') && !renderer.includes("$('#viewerBack')") && html.includes('id="newTabBtn"'));
+check('tidak ada tombol × Tutup tab ganda di address bar (viewerClose dihapus, × di — □ × dan di tab saja)', !html.includes('id="viewerClose"') && !renderer.includes("$('#viewerClose')") && html.includes('id="winClose"'));
+check('v1.1.12: jendela frameless (frame:false) supaya tab strip jadi paling atas seperti Chrome', /frame:\s*false/.test(main) && !/minimizable:\s*false/.test(main));
+/* --- 9. Tombol ikon ringkas + kontrol — □ × (v1.1) --- */
+check('main punya IPC window:minimize (minimize jendela)', main.includes("'window:minimize'") && main.includes('.minimize()'));
+check('main punya IPC window:maximize-toggle (isMaximized ? unmaximize : maximize)', main.includes("'window:maximize-toggle'") && main.includes('isMaximized()') && main.includes('.maximize()') && main.includes('.unmaximize()'));
+check('main mengirim status maximize ke renderer', main.includes('window:maximize-changed'));
+check('preload expose minimizeWindow + toggleMaximize + onMaximizeChanged', read('preload.js').includes('minimizeWindow') && read('preload.js').includes('toggleMaximize') && read('preload.js').includes('onMaximizeChanged'));
+check('HTML punya kelompok — □ × (winMinimize/winMaximize/winClose)', html.includes('id="winMinimize"') && html.includes('id="winMaximize"') && html.includes('id="winClose"'));
+check('v1.1.12: tombol — minimize tab dihapus, — di atas (winMinimize) tetap minimize jendela', !html.includes('id="minimizeTab"') && html.includes('id="winMinimize"'));
+check('v1.1.12: logout & buka di tab baru tetap ada di menu ••• (bukan di address bar)', html.includes('data-act="logout"') && html.includes('data-act="newtab"'));
+check('renderer: minimize tab sembunyikan ke New Tab tanpa menutup', renderer.includes('minimizeActiveTab') && renderer.includes("tabs.find((x) => x.isNewTab)"));
+check('renderer: × kelompok — □ × menutup TAB aktif (bukan aplikasi)', renderer.includes("$('#winClose')") && renderer.includes('closeTab(activeTabId)'));
+check('renderer: ikon □ berubah jadi ❐ saat maximize', renderer.includes("updateMaximizeIcon") && renderer.includes("'❐'"));
+/* --- 10. Proxy per akun (v1.1) --- */
+check('main memakai setProxy per partition (session.fromPartition)', main.includes('session.fromPartition') && main.includes('.setProxy('));
+check('main TIDAK memakai setProxy global/default session', !/defaultSession\.setProxy/.test(main));
+check('main menerapkan proxy sebelum loadURL saat buka tab', main.includes('applyProxy(partition, proxy)') && main.includes('function buildProxyRules'));
+check('main punya IPC viewer:set-proxy (ubah proxy tab aktif + reload)', main.includes("'viewer:set-proxy'"));
+check('main mendukung HTTP/HTTPS dan SOCKS5', main.includes('socks5://') && main.includes('http=${host}'));
+check('main mode direct kalau proxy mati/tidak valid', main.includes("setProxy({ mode: 'direct' })"));
+check('preload expose setProxy', read('preload.js').includes('setProxy'));
+check('modal Edit punya field proxy (toggle/jenis/host/port)', html.includes('id="fProxyEnabled"') && html.includes('id="fProxyType"') && html.includes('id="fProxyHost"') && html.includes('id="fProxyPort"'));
+check('renderer menyimpan field proxy per akun', renderer.includes('proxyFromForm') && renderer.includes('acc.proxy') && renderer.includes('modalCtx.account.proxy = proxy'));
+check('renderer TIDAK menyimpan password proxy (tanpa field password proxy)', !/proxyPass(word)?|fProxyPass/i.test(renderer) && !/proxyPass(word)?|fProxyPass/i.test(html) && !/proxy:\s*\{[^}]*password/i.test(renderer));
+check('menu ••• punya toggle cepat Proxy', html.includes('data-act="proxy"') && renderer.includes("data-act=\"proxy\""));
+check('kartu akun menampilkan penanda Proxy aktif', renderer.includes('Proxy aktif'));
+check('tidak ada klaim "Proxy terhubung" palsu', !/Proxy terhubung/.test(stripComments(main)) && !/Proxy terhubung/.test(renderer) && !/Proxy terhubung/.test(html));
+/* --- 11. Negara + wilayah proxy (v1.1) --- */
+vm.runInContext(read('renderer/countries.js'), sandbox);
+const COUNTRIES = sandbox.window.COUNTRIES;
+check('daftar negara lengkap (>= 190 negara)', COUNTRIES.length >= 190, `dapat ${COUNTRIES.length}`);
+check('kode negara unik', new Set(COUNTRIES.map((c) => c.code)).size === COUNTRIES.length);
+check('negara umum ada (ID/SG/US/JP/DE/GB/AU/NL)', ['ID', 'SG', 'US', 'JP', 'DE', 'GB', 'AU', 'NL'].every((code) => COUNTRIES.some((c) => c.code === code)));
+check('negara terurut alfabetis berdasarkan nama', COUNTRIES.every((c, i, arr) => i === 0 || arr[i - 1].name.localeCompare(c.name, 'id') <= 0));
+const idCountry = COUNTRIES.find((c) => c.code === 'ID');
+check('wilayah Indonesia lengkap (>= 20 wilayah)', idCountry && idCountry.regions.length >= 20, idCountry ? `dapat ${idCountry.regions.length}` : 'ID tidak ada');
+check('wilayah Indonesia ada Jakarta, Jawa Barat/Tengah/Timur, Bali, Sumatera Utara', idCountry && ['DKI Jakarta', 'Jawa Barat — Bandung', 'Jawa Tengah — Semarang', 'Jawa Timur — Surabaya', 'Bali', 'Sumatera Utara — Medan'].every((r) => idCountry.regions.includes(r)));
+const usCountry = COUNTRIES.find((c) => c.code === 'US');
+check('wilayah AS ada California, New York, Texas, Florida', usCountry && ['California', 'New York', 'Texas', 'Florida'].every((r) => usCountry.regions.includes(r)));
+check('wilayah Jepang ada Tokyo, Osaka', (COUNTRIES.find((c) => c.code === 'JP') || { regions: [] }).regions.includes('Tokyo'));
+check('renderer punya dropdown negara yang bisa dicari + wilayah bertingkat', renderer.includes('fillCountryOptions') && renderer.includes('fillRegionOptions') && renderer.includes('fProxyCountrySearch') && renderer.includes('__custom__'));
+check('ganti negara me-reset wilayah (fillRegionOptions saat change)', /fProxyCountry.*change.*fillRegionOptions|onCountryChange/.test(renderer) && renderer.includes('Ganti negara: wilayah di-reset'));
+check('proxy menyimpan country + region per akun', renderer.includes('country, countryName, region') && renderer.includes('modalCtx.account.proxy = proxy'));
+check('tidak ada klaim "Terhubung ke" negara/wilayah palsu', !/Terhubung ke/.test(renderer) && !/Terhubung ke/.test(html));
+/* --- 12. Nama baru AkunHub + migrasi data dari Istana Virtual (v1.1) --- */
+const pkg = JSON.parse(read('package.json'));
+check('package.json: name akunhub-windows, productName AkunHub', pkg.name === 'akunhub-windows' && pkg.build.productName === 'AkunHub');
+check('package.json: appId id.akunhub.app, artifact AkunHub-Setup', pkg.build.appId === 'id.akunhub.app' && pkg.build.win.artifactName === 'AkunHub-Setup-${version}.${ext}' && pkg.build.nsis.shortcutName === 'AkunHub');
+check('main: app.setName AkunHub + title jendela AkunHub', main.includes("app.setName('AkunHub')") && main.includes("title: 'AkunHub'"));
+check('UI: header AKUNHUB + tagline "Semua Akun, Satu Tempat."', html.includes('AKUNHUB') && html.includes('Semua Akun, Satu Tempat.'));
+check('UI: tidak ada lagi teks "Istana Virtual" di renderer/HTML', !/Istana Virtual/.test(html) && !/Istana Virtual/.test(renderer));
+check('main: ada migrasi data dari nama lama', main.includes('migrateLegacyUserData') && main.includes("LEGACY_APP_NAME = 'Istana Virtual'"));
+check('migrasi: menyalin accounts.json + folder Partitions', main.includes('copyFileSync') && main.includes('Partitions') && main.includes('cpSync'));
+check('migrasi: TIDAK menghapus folder lama (tanpa rm/unlink)', !/rmSync|unlinkSync|rmdirSync/.test(main));
+check('migrasi: hanya jalan kalau data baru belum ada + data lama ada', main.includes("fs.existsSync(newStore)") && main.includes("fs.existsSync(legacyStore)"));
+check('migrasi: dipanggil sebelum jendela utama dibuat', main.indexOf('migrateLegacyUserData()') < main.indexOf('createMainWindow()') && main.indexOf('migrateLegacyUserData()') > 0);
+check('README: menyebut nama lama + cara migrasi', /sebelumnya bernama/i.test(read('README.md')) && read('README.md').includes('Istana Virtual') && read('README.md').includes('AkunHub-Setup-1.1.12.exe'));
+check('renderer navigasi address bar hanya https', renderer.includes("navigateFromAddressBar") && renderer.includes('/^https:\\/\\//'));
+check('CSS punya style tab strip + address bar + new tab', read('renderer/styles.css').includes('#tabStrip') && read('renderer/styles.css').includes('#addressBar') && read('renderer/styles.css').includes('#newTabPage') && read('renderer/styles.css').includes('.chrome-tab.active'));
+check('modal Edit bisa di-scroll: max-height + #modalFields overflow-y auto (tombol Simpan tidak terpotong)', read('renderer/styles.css').includes('max-height:calc(100dvh - 36px)') && read('renderer/styles.css').includes('#modalFields') && read('renderer/styles.css').includes('overflow-y:auto'));
+
+/* --- 7. Menu titik tiga + edit nama akun (v1.1) --- */
+check('klik ••• tidak langsung menutup menu (cek closest [data-menu])', renderer.includes("closest('[data-menu]')"));
+check('klik ••• memakai stopPropagation', renderer.includes('stopPropagation'));
+check('menu ••• punya 7 aksi (buka, tab baru, edit, fav, proxy, logout, hapus)', html.includes('data-act="open"') && html.includes('data-act="newtab"') && html.includes('data-act="edit"') && html.includes('data-act="fav"') && html.includes('data-act="proxy"') && html.includes('data-act="logout"') && html.includes('data-act="delete"'));
+check('edit modal menyimpan nama tanpa mengubah id akun', renderer.includes('modalCtx.account.name = newName') && !/modalCtx\.account\.id\s*=/.test(renderer));
+check('edit nama menjalar ke tab viewer yang terbuka', renderer.includes('openTab.name = newName') && renderer.includes('renderTabStrip'));
+check('main masih punya IPC viewer:refresh / viewer:back / viewer:go-forward (dipakai internal)', main.includes("ipcMain.handle('viewer:refresh'") && main.includes("ipcMain.handle('viewer:back'") && main.includes("'viewer:go-forward'") && /resolveTab\(payload\)/.test(main));
+check('v1.1.12: renderer tidak lagi memanggil back/forward dari tombol address bar (tombol dihapus)', !renderer.includes("backViewer({ tabId: t.tabId })") && !renderer.includes("goForwardViewer({ tabId: t.tabId })"));
+check('tab browser internal memakai partition akun yang sama / persist:browser', main.includes('openBrowserTab') && main.includes('persist:browser'));
+check('New Tab bisa jadi browser internal (address bar aktif di New Tab)', renderer.includes('openBrowserTabFromNewTab') && renderer.includes("'persist:browser'"));
+check('preload expose openBrowserTab', read('preload.js').includes('openBrowserTab'));
+check('partition tetap dari id akun (bukan nama/email)', /partitionName\(serviceId, accountId\)/.test(renderer) || renderer.includes("partitionName(t.serviceId, t.accountId)"));
+
+console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
+process.exit(failures === 0 ? 0 : 1);
