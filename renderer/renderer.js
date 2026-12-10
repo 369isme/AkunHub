@@ -1224,8 +1224,17 @@ function showMenu(x, y, acc) {
   menuEl.querySelector('[data-act="freeproxy"]').textContent = connModeOf(acc) === 'free' ? 'Proxy Gratis: ON — matikan' : 'Proxy Gratis: OFF — nyalakan';
   menuEl.querySelector('[data-act="vpn"]').textContent = connModeOf(acc) === 'vpn' ? 'VPN Sistem: ON — matikan' : 'VPN Sistem: OFF — nyalakan';
   menuEl.classList.add('show');
-  menuEl.style.left = Math.max(8, Math.min(x, window.innerWidth - 240)) + 'px';
-  menuEl.style.top = Math.max(8, Math.min(y, window.innerHeight - 260)) + 'px';
+  /* v1.1.25: menu ••• TIDAK BISA digulir & mentok (dilaporkan user).
+   * Penyebab: posisi menu dihitung dengan asumsi tinggi tetap 260px,
+   * padahal menu kini berisi 10 tombol (~450px) — bawahnya lewat
+   * layar dan opsi VPN/Logout/Hapus tidak terjangkau. Perbaikan:
+   * ukur tinggi & lebar ASLI menu setelah ditampilkan, lalu jepit
+   * supaya seluruh menu muat di layar; kalau tetap tidak muat,
+   * CSS max-height + overflow-y:auto membuatnya bisa digulir. */
+  const menuH = menuEl.offsetHeight || 260;
+  const menuW = menuEl.offsetWidth || 240;
+  menuEl.style.left = Math.max(8, Math.min(x, window.innerWidth - menuW - 8)) + 'px';
+  menuEl.style.top = Math.max(8, Math.min(y, window.innerHeight - menuH - 8)) + 'px';
 }
 menuEl.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
