@@ -106,7 +106,7 @@ check('update: electron-updater terpasang (dependencies)', (function(){ try { co
 check('update: konfigurasi publish github ada di package.json (owner placeholder jelas)', (function(){ try { const d = JSON.parse(read('package.json')); const pub = d.build && d.build.publish; return pub && pub.provider === 'github' && typeof pub.owner === 'string' && typeof pub.repo === 'string'; } catch (e) { return false; } })());
 check('update: main memakai electron-updater + quitAndInstall hanya setelah update diunduh', main.includes("require('electron-updater')") && main.includes('quitAndInstall') && main.includes('updateAvailableInfo') && main.includes('autoDownload = false'));
 check('update: tombol Cek Pembaruan ada di toolbar dashboard (bukan bar atas)', read('renderer/index.html').includes('id="checkUpdateBtn"') && read('renderer/index.html').includes('Cek Pembaruan'));
-check('update: status jujur kalau repo belum disiapkan (tidak ada klaim update palsu)', main.includes('Belum bisa cek update') && (renderer.includes('Update belum disiapkan') || renderer.includes('Belum bisa cek update')));
+check('update: status jujur kalau repo belum disiapkan (tidak ada klaim update palsu)', main.includes('Belum bisa cek update') && renderer.includes("if (updateCheckByUser) toast(data.message"));
 check('update v1.1.17: publish owner = 369isme, repo = AkunHub', (function(){ try { const d = JSON.parse(read('package.json')); const pub = d.build && d.build.publish; return pub && pub.provider === 'github' && pub.owner === '369isme' && pub.repo === 'AkunHub'; } catch (e) { return false; } })());
 check('update v1.1.17: build.publish.releaseType = "release" (supaya publish ke release yang sudah ada, bukan draft)', (function(){ try { const d = JSON.parse(read('package.json')); const pub = d.build && d.build.publish; return pub && pub.releaseType === 'release'; } catch (e) { return false; } })());
 check('update v1.1.17: tidak ada lagi owner lama 369isme-create di konfigurasi aktif', !read('package.json').includes('369isme-create') && !read('UPDATE-CARA-PAKAI.md').includes('github.com/369isme-create/AkunHub.git') && !read('UPDATE_REPO.md').includes('"owner": "369isme-create"'));
@@ -133,8 +133,8 @@ check('proxy v1.1.12: negara dari label pilihan user (countryName), bukan deteks
 /* --- Zoom dashboard v1.1.12 --- */
 check('zoom: kontrol − / persentase / + ada di toolbar dashboard (bukan bar atas)', html.includes('id="zoomOutBtn"') && html.includes('id="zoomInBtn"') && html.includes('id="zoomLabel"'));
 check('zoom: rentang 50-150% langkah 10% default 100%', renderer.includes('ZOOM_MIN = 50') && renderer.includes('ZOOM_MAX = 150') && renderer.includes('ZOOM_STEP = 10') && renderer.includes('let zoomLevel = 100'));
-check('zoom: zoom out tambah kolom grid (4 kolom di 50-60%, 3 kolom di 70-80%, 1 kolom di 140-150%)', read('renderer/styles.css').includes('.groups[data-zoom="50"]') && read('renderer/styles.css').includes('repeat(4,1fr)') && read('renderer/styles.css').includes('repeat(3,1fr)'));
-check('zoom: level tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel }') && renderer.includes('data.settings.zoom') && main.includes('settings.zoom'));
+check('zoom: zoom hanya ubah ukuran kartu, jumlah kolom mengikuti baris per kolom (v1.1.18)', !read('renderer/styles.css').includes('repeat(4,1fr)') && read('renderer/styles.css').includes('grid-auto-flow:column'));
+check('zoom: level tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel, rowsPerColumn }') && renderer.includes('data.settings.zoom') && main.includes('settings.zoom'));
 check('zoom: shortcut Ctrl + / Ctrl - / Ctrl 0', renderer.includes("e.key === '+'") && renderer.includes("e.key === '-'") && renderer.includes("e.key === '0'"));
 check('zoom: isi tab aktif ikut di-zoom via setZoomFactor (per WebContents, bukan partition)', main.includes("'viewer:set-zoom'") && main.includes('setZoomFactor') && read('preload.js').includes('setZoomFactor'));
 check('v1.1.12: address bar bersih — tidak ada tombol ← → ⟳, —, ⏻, ↗ (hanya kotak URL + lencana proxy)', !html.includes('id="navBack"') && !html.includes('id="navForward"') && !html.includes('id="navRefresh"') && !html.includes('id="minimizeTab"') && !html.includes('id="viewerLogout"') && !html.includes('id="viewerOpenTab"') && html.includes('id="urlInput"') && html.includes('id="proxyBadge"'));
@@ -158,8 +158,30 @@ check('tambah layanan: layanan tambahan bisa dihapus (tombol ✕ di grup, diblok
 check('tambah layanan: katalog bawaan tetap 19 (layanan tambahan hanya runtime, bukan hardcode)', SERVICES.length === 19);
 
 /* --- 6. Tab seperti Chrome (v1.1) --- */
-check('versi package.json = 1.1.17', JSON.parse(read('package.json')).version === '1.1.17');
-check('APP_VERSION di main.js = 1.1.17', /APP_VERSION = '1.1.17'/.test(main));
+/* --- Urutan ke bawah per kolom (v1.1.18) --- */
+check('urutan ke bawah (v1.1.18): .cards pakai grid-auto-flow:column dengan baris dari --card-rows', read('renderer/styles.css').includes('grid-auto-flow:column') && read('renderer/styles.css').includes('grid-template-rows:repeat(var(--card-rows,4),auto)'));
+check('urutan ke bawah (v1.1.18): grid tetap di tengah (justify-content:center)', read('renderer/styles.css').includes('justify-content:center'));
+check('urutan ke bawah (v1.1.18): kontrol Baris ↓ ada di toolbar dashboard', html.includes('id="rowsMinusBtn"') && html.includes('id="rowsPlusBtn"') && html.includes('id="rowsLabel"'));
+check('urutan ke bawah (v1.1.18): default 4 baris, rentang 2-12', renderer.includes('let rowsPerColumn = 4') && renderer.includes('ROWS_MIN = 2') && renderer.includes('ROWS_MAX = 12'));
+check('urutan ke bawah (v1.1.18): jumlah baris tersimpan di settings dan dimuat lagi', renderer.includes('rowsPerColumn') && renderer.includes('data.settings.rowsPerColumn') && renderer.includes('--card-rows'));
+check('tutup tab (v1.1.18): tombol × di tiap tab lebih besar dan jelas (28px)', read('renderer/styles.css').includes('.tab-close') && read('renderer/styles.css').includes('width:28px'));
+check('tutup tab (v1.1.18): menu ••• akun punya "Tutup tab akun ini"', html.includes('data-act="closetab"') && renderer.includes("act === 'closetab'"));
+check('tutup tab (v1.1.18): Ctrl+W menutup tab aktif', renderer.includes("e.key === 'w'") && renderer.includes('closeTab(activeTabId)'));
+check('jendela (v1.1.18): posisi/ukuran tersimpan dijepit ke layar supaya bar atas tidak hilang', main.includes('clampBoundsToScreen') && main.includes('getPrimaryDisplay') && main.includes('workArea'));
+
+/* --- Ikut mengecil, tetap kelihatan (v1.1.19) --- */
+check('ikut mengecil (v1.1.19): toolbar dashboard bisa membungkus (flex-wrap) supaya kontrol tidak terpotong', read('renderer/styles.css').includes('.toolbar{display:flex;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap}'));
+check('ikut mengecil (v1.1.19): fitLayout batasi kolom supaya kartu tetap cukup lebar saat jendela dikecilkan', renderer.includes('function fitLayout()') && renderer.includes('maxCols') && renderer.includes("g.style.setProperty('--card-rows'"));
+check('ikut mengecil (v1.1.19): fitLayout jalan saat render dan saat jendela di-resize', renderer.includes('fitLayout();') && renderer.includes("window.addEventListener('resize'"));
+check('ikut mengecil (v1.1.19): tab aktif digeser ke tampilan di tab strip', renderer.includes('scrollIntoView'));
+
+/* --- Status update hanya muncul kalau ada update (v1.1.20) --- */
+check('status update (v1.1.20): bar status kosong kalau repo belum diatur / sudah terbaru', renderer.includes("st.textContent = '';") && renderer.includes('updateCheckByUser'));
+check('status update (v1.1.20): status tetap tampil saat update tersedia / mengunduh / sudah diunduh', renderer.includes("st.textContent = 'Update tersedia v'") && renderer.includes("st.textContent = 'Update v'"));
+check('status update (v1.1.20): hasil tanpa update hanya jadi toast kalau user yang menekan Cek Pembaruan', renderer.includes("if (updateCheckByUser) toast("));
+
+check('versi package.json = 1.1.20', JSON.parse(read('package.json')).version === '1.1.20');
+check('APP_VERSION di main.js = 1.1.20', /APP_VERSION = '1.1.20'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
