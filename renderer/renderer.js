@@ -71,6 +71,10 @@ function applyZoom() {
   }
   const lbl = $('#zoomLabel');
   if (lbl) lbl.textContent = zoomLevel + '%';
+  /* v1.1.27: pill zoom di address bar ikut berubah — satu sumber
+   * kebenaran tetap zoomLevel, apa pun jalur zoom-nya. */
+  const pillLbl = $('#zoomPillLabel');
+  if (pillLbl) pillLbl.textContent = zoomLevel + '%';
   applyWebZoom();
 }
 function applyWebZoom() {
@@ -528,6 +532,9 @@ async function openAccount(acc) {
   showViewer();
   renderTabStrip();
   render();
+  /* v1.1.27: tab akun baru ikut level zoom yang sedang aktif —
+   * sebelumnya faktor zoom tidak diterapkan saat tab pertama dibuka. */
+  applyWebZoom();
 }
 
 async function closeTab(tabId) {
@@ -599,6 +606,20 @@ if (window.istana && window.istana.onTabUpdated) {
   });
 }
 
+/* v1.1.27: zoom diubah dari dalam akun (Ctrl+gulir / Ctrl +/- di
+ * viewer preload, dihitung main dari getZoomFactor view). Samakan
+ * zoomLevel + label pill, lalu simpan. applyZoom() memanggil
+ * applyWebZoom() dengan faktor yang SAMA — idempotent, tidak looping
+ * kembali ke main. */
+if (window.istana && window.istana.onZoomFromView) {
+  window.istana.onZoomFromView((data) => {
+    if (!data || !Number.isFinite(data.factor)) return;
+    zoomLevel = clampZoom(Math.round(data.factor * 100));
+    applyZoom();
+    persist();
+  });
+}
+
 function navigateFromAddressBar() {
   const t = activeTab();
   if (!t) return;
@@ -633,6 +654,8 @@ async function openBrowserTabInternal({ url, partition, name, serviceId, account
   showViewer();
   renderTabStrip();
   measureViewerTop();
+  /* v1.1.27: tab browser baru ikut level zoom yang sedang aktif. */
+  applyWebZoom();
   return tab;
 }
 
@@ -652,6 +675,8 @@ async function openBrowserTabFromNewTab(url) {
   showViewer();
   renderTabStrip();
   measureViewerTop();
+  /* v1.1.27: tab browser baru ikut level zoom yang sedang aktif. */
+  applyWebZoom();
 }
 
 async function openCurrentPageInNewTab() {
@@ -704,6 +729,17 @@ $('#urlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') navig
 /* Kontrol zoom dashboard: tombol − / + / label (klik = reset 100%). */
 $('#zoomOutBtn').addEventListener('click', () => setZoom(zoomLevel - ZOOM_STEP));
 $('#zoomInBtn').addEventListener('click', () => setZoom(zoomLevel + ZOOM_STEP));
+/* v1.1.27: pill zoom di address bar — klik − / + / klik % (reset). */
+$('#zoomPillOut').addEventListener('click', () => setZoom(zoomLevel - ZOOM_STEP));
+$('#zoomPillIn').addEventListener('click', () => setZoom(zoomLevel + ZOOM_STEP));
+$('#zoomPillLabel').addEventListener('click', () => setZoom(100));
+/* v1.1.27: Ctrl+gulir di dashboard / New Tab (seperti Chrome):
+ * gulir ke atas membesar, ke bawah mengecil. */
+document.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  setZoom(zoomLevel + (e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP));
+}, { passive: false });
 /* Kontrol baris per kolom (v1.1.18): − / + / label (klik = reset 4). */
 $('#rowsMinusBtn').addEventListener('click', () => setRows(rowsPerColumn - 1));
 $('#rowsPlusBtn').addEventListener('click', () => setRows(rowsPerColumn + 1));

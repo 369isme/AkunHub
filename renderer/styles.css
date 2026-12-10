@@ -60,6 +60,14 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .zoom-btn:hover{background:#122029}
 .zoom-label{min-width:52px;text-align:center;color:var(--text);font-size:13px;font-weight:700;border-radius:999px;padding:6px 4px}
 .zoom-label:hover{background:#122029}
+/* Pill zoom di address bar (v1.1.27) — selalu terlihat saat tab akun
+ * aktif, gaya sama dengan kontrol zoom dashboard (pill gelap membulat,
+ * tombol −/+ toska, persen putih). */
+.zoom-pill{flex:0 0 auto;display:flex;align-items:center;gap:2px;background:#141b23;border:1px solid #1b2530;border-radius:999px;padding:3px}
+.zoom-pill-btn{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--teal);font-size:17px;line-height:1}
+.zoom-pill-btn:hover{background:#122029}
+.zoom-pill-label{min-width:48px;text-align:center;color:var(--text);font-size:13px;font-weight:700;border-radius:999px;padding:5px 4px}
+.zoom-pill-label:hover{background:#122029}
 @media (max-width:560px){.cards{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none}}
 .rows-control{margin-left:0}
 .rows-caption{font-size:12px;color:var(--muted);padding:0 4px 0 8px;white-space:nowrap}

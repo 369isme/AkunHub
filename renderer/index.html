@@ -77,6 +77,12 @@
     <div id="addressBar">
       <input id="urlInput" type="text" placeholder="https://..." autocomplete="off" spellcheck="false" aria-label="Alamat URL" />
       <span class="proxy-badge" id="proxyBadge" style="display:none" title="Proxy aktif untuk akun ini"></span>
+      <!-- v1.1.27: pill zoom — selalu terlihat saat tab akun aktif, di samping badge proxy -->
+      <span class="zoom-pill" id="zoomPill" role="group" aria-label="Zoom halaman akun">
+        <button class="zoom-pill-btn" id="zoomPillOut" title="Zoom out (Ctrl -)">−</button>
+        <button class="zoom-pill-label" id="zoomPillLabel" title="Zoom halaman — klik untuk reset ke 100% (Ctrl 0)">100%</button>
+        <button class="zoom-pill-btn" id="zoomPillIn" title="Zoom in (Ctrl +)">+</button>
+      </span>
       <span class="spacer"></span>
     </div>
     <div class="viewer-note" id="viewerNote"></div>
