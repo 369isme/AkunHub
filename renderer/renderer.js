@@ -4,9 +4,32 @@
 'use strict';
 
 /* global window, document */
-const SERVICES = window.SERVICES;
+let SERVICES = window.SERVICES.slice();
 const MAX = window.MAX_ACCOUNTS;
 const SEED = window.SEED_ACCOUNTS;
+/* --- Tambah Layanan (v1.1.17): layanan tambahan user, disimpan di store. --- */
+let customServices = []; // {id, name, url, tab, slug, logoUrl, custom:true}
+function mergeServices() {
+  SERVICES = window.SERVICES.slice().concat(customServices);
+}
+function bindCustomLogoFallbacks() {
+  /* Logo layanan tambahan dimuat dari CDN (Simple Icons). Kalau gagal
+   * (slug tidak ada / offline), ganti <img> dengan ubin huruf awal —
+   * jangan biarkan kotak kosong. Inline onerror tidak dipakai (CSP). */
+  document.querySelectorAll('img.custom-logo').forEach((img) => {
+    if (img.dataset.bound) return;
+    img.dataset.bound = '1';
+    img.addEventListener('error', () => {
+      const name = img.dataset.serviceName || '?';
+      const span = document.createElement('span');
+      span.className = 'letter-tile';
+      span.textContent = String(name).trim().charAt(0).toUpperCase() || '?';
+      img.replaceWith(span);
+    });
+    /* Gambar yang sudah gagal sebelum listener dipasang (cached error). */
+    if (img.complete && img.naturalWidth === 0) img.dispatchEvent(new Event('error'));
+  });
+}
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,6 +137,11 @@ async function loadAccounts() {
     if (data && Array.isArray(data.accounts) && data.accounts.length > 0) {
       accounts = data.accounts;
       if (data.settings) zoomLevel = clampZoom(data.settings.zoom);
+      /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
+      if (Array.isArray(data.customServices)) {
+        customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
+        mergeServices();
+      }
       applyZoom();
       return;
     }
@@ -123,7 +151,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel } }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel }, customServices }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -157,10 +185,11 @@ function render() {
     const g = document.createElement('section');
     g.className = 'group' + (state.closed[svc.id] ? ' closed' : '');
     const head = '<div class="group-head">'
-      + '<span class="logo-tile">' + window.logoSVG(svc.id) + '</span>'
+      + '<span class="logo-tile">' + window.logoForService(svc) + '</span>'
       + '<span class="gname">' + esc(svc.name) + '</span>'
       + '<span class="gcount">' + list.length + '/' + MAX + '</span>'
       + '<span class="spacer"></span>'
+      + (svc.custom ? '<button class="del-svc-btn" data-del-service="' + svc.id + '" title="Hapus layanan ' + esc(svc.name) + ' (hanya bisa kalau belum ada akun)">✕</button>' : '')
       + '<button class="add-btn" data-add="' + svc.id + '" aria-label="Tambah akun ' + esc(svc.name) + '">+</button>'
       + '<button class="chev" data-toggle="' + svc.id + '" aria-label="Ciutkan / bentangkan">▲</button>'
       + '</div>';
@@ -175,7 +204,7 @@ function render() {
         const noteRow = a.note ? '<div class="card-note">' + esc(a.note) + '</div>' : '';
         const lastRow = a.lastOpened ? '<div class="card-last">Terakhir dibuka: ' + esc(fmtLast(a.lastOpened)) + '</div>' : '';
         const pxOn = !!(a.proxy && a.proxy.enabled && a.proxy.host);
-        return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '">' + '<div class="card-top"><span class="logo-tile sm">' + window.logoSVG(svc.id) + '</span>'
+        return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '">' + '<div class="card-top"><span class="logo-tile sm">' + window.logoForService(svc) + '</span>'
           + '<span class="card-name">' + esc(a.name) + '</span>'
           + '<button class="star' + (a.fav ? ' on' : '') + '" data-fav="' + a.id + '" aria-label="Favorit">' + starSVG(a.fav) + '</button></div>'
           + emailRow + proxyRow + noteRow + lastRow
@@ -190,6 +219,7 @@ function render() {
   });
   $('#noResult').style.display = anyVisible ? 'none' : 'block';
   updateStats();
+  bindCustomLogoFallbacks();
 }
 
 function updateStats() {
@@ -241,7 +271,7 @@ function renderTabStrip() {
     el.setAttribute('role', 'tab');
     el.dataset.tab = t.tabId;
     const label = t.isNewTab ? 'New Tab' : (t.title || t.name);
-    const logo = t.isNewTab ? '<span class="tab-logo">＋</span>' : '<span class="tab-logo">' + window.logoSVG(t.serviceId) + '</span>';
+    const logo = t.isNewTab ? '<span class="tab-logo">＋</span>' : '<span class="tab-logo">' + window.logoForService(svcById(t.serviceId)) + '</span>';
     const px = t.isNewTab ? null : proxyOfAccount(t.accountId);
     if (px) el.className += ' tab-proxy';
     const pxBadge = px ? '<span class="tab-proxy-badge" title="' + esc(proxyStatusText(px)) + '">⬢ PROXY' + (px.country ? ' • ' + esc(px.country) : '') + '</span>' : '';
@@ -253,6 +283,7 @@ function renderTabStrip() {
   if (nt) nt.style.display = (activeTab() && activeTab().isNewTab) ? 'block' : 'none';
   updateTabsButton();
   updateAddressBar();
+  bindCustomLogoFallbacks();
 }
 
 function updateAddressBar() {
@@ -353,13 +384,14 @@ function renderNewTabList() {
   list.innerHTML = filtered.map((a) => {
     const svc = svcById(a.serviceId);
     return '<button class="nt-item" data-nt-open="' + a.id + '">'
-      + '<span class="logo-tile sm">' + window.logoSVG(a.serviceId) + '</span>'
+      + '<span class="logo-tile sm">' + window.logoForService(svcById(a.serviceId)) + '</span>'
       + '<span class="nt-name">' + esc(a.name) + '</span>'
       + '<span class="nt-svc">' + esc(svc ? svc.name : '') + '</span>'
       + (a.email ? '<span class="nt-email">' + esc(a.email) + '</span>' : '')
       + (proxyOfAccount(a.id) ? '<span class="tab-proxy-badge" title="' + esc(proxyLabel(proxyOfAccount(a.id))) + '">⬢ PROXY</span>' : '')
       + '</button>';
   }).join('');
+  bindCustomLogoFallbacks();
 }
 
 async function openAccount(acc) {
@@ -690,6 +722,112 @@ if (window.istana && window.istana.onMaximizeChanged) {
 
 window.addEventListener('resize', () => { if (activeTabId) measureViewerTop(); });
 
+/* ---------------- Tambah Layanan (v1.1.17) ---------------- */
+/* Ketik nama layanan (mis. CapCut) → URL ditebak dari daftar yang
+ * dikenal, logo dicari otomatis dari Simple Icons dan langsung
+ * di-preview. Berlaku untuk SEMUA layanan yang ditambah, bukan
+ * cuma CapCut. Kalau nama tidak dikenal: URL wajib diisi sendiri,
+ * logo akan tampil huruf awal kalau CDN tidak punya logonya. */
+const KNOWN_URLS = {
+  'capcut': 'https://www.capcut.com', 'canva': 'https://www.canva.com',
+  'notion': 'https://www.notion.so', 'figma': 'https://www.figma.com',
+  'discord': 'https://discord.com', 'telegram': 'https://web.telegram.org',
+  'whatsapp': 'https://web.whatsapp.com', 'spotify': 'https://open.spotify.com',
+  'netflix': 'https://www.netflix.com', 'zoom': 'https://zoom.us',
+  'slack': 'https://slack.com', 'trello': 'https://trello.com',
+  'dropbox': 'https://www.dropbox.com', 'google drive': 'https://drive.google.com',
+  'drive': 'https://drive.google.com', 'pinterest': 'https://www.pinterest.com',
+  'linkedin': 'https://www.linkedin.com', 'github': 'https://github.com',
+  'gitlab': 'https://gitlab.com', 'reddit': 'https://www.reddit.com',
+  'twitch': 'https://www.twitch.tv', 'vimeo': 'https://vimeo.com',
+  'soundcloud': 'https://soundcloud.com', 'evernote': 'https://evernote.com',
+  'asana': 'https://asana.com', 'airtable': 'https://airtable.com',
+  'midjourney': 'https://www.midjourney.com', 'runway': 'https://runwayml.com',
+  'kling': 'https://kling.ai', 'x': 'https://x.com', 'twitter': 'https://x.com',
+};
+function svcPreviewUrl() {
+  const logoUrl = $('#fSvcLogoUrl').value.trim();
+  if (/^https:\/\//i.test(logoUrl)) return logoUrl;
+  const name = $('#fSvcName').value.trim();
+  if (!name) return '';
+  return window.customLogoUrl({ name, slug: window.simpleIconSlug(name) });
+}
+function updateSvcPreview() {
+  const prev = $('#svcLogoPreview');
+  const note = $('#svcLogoNote');
+  const name = $('#fSvcName').value.trim();
+  if (!name) { prev.innerHTML = '<span class="letter-tile">?</span>'; note.textContent = 'Ketik nama layanan untuk melihat preview logonya.'; return; }
+  const url = svcPreviewUrl();
+  prev.innerHTML = '<img class="custom-logo" data-service-name="' + esc(name) + '" src="' + esc(url) + '" alt="" />';
+  const img = prev.querySelector('img');
+  img.addEventListener('load', () => { note.textContent = 'Logo ditemukan otomatis untuk "' + name + '".'; });
+  img.addEventListener('error', () => {
+    prev.innerHTML = window.letterTile(name);
+    note.textContent = 'Logo "' + name + '" tidak ditemukan otomatis — akan tampil huruf awal, atau isi URL logo sendiri di bawah.';
+  });
+  if (img.complete && img.naturalWidth === 0) img.dispatchEvent(new Event('error'));
+  if (img.complete && img.naturalWidth > 0) note.textContent = 'Logo ditemukan otomatis untuk "' + name + '".';
+}
+function openServiceModal() {
+  $('#fSvcName').value = '';
+  $('#fSvcTab').value = 'akun';
+  $('#fSvcUrl').value = '';
+  $('#fSvcLogoUrl').value = '';
+  updateSvcPreview();
+  $('#serviceModalScrim').classList.add('show');
+  setTimeout(() => $('#fSvcName').focus(), 60);
+}
+function closeServiceModal() { $('#serviceModalScrim').classList.remove('show'); }
+$('#fSvcName').addEventListener('input', function onSvcName() {
+  const name = this.value.trim();
+  const urlInput = $('#fSvcUrl');
+  /* URL ditebak dari nama — hanya kalau kolom URL masih kosong,
+   * supaya URL yang sudah diketik user tidak tertimpa. */
+  if (!urlInput.value.trim() && name) {
+    const guess = KNOWN_URLS[name.toLowerCase()];
+    if (guess) urlInput.value = guess;
+  }
+  updateSvcPreview();
+});
+$('#fSvcLogoUrl').addEventListener('input', updateSvcPreview);
+$('#serviceModalCancel').addEventListener('click', closeServiceModal);
+$('#serviceModalScrim').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeServiceModal(); });
+$('#serviceModalOk').addEventListener('click', async () => {
+  const name = $('#fSvcName').value.trim();
+  if (!name) { toast('Isi nama layanan dulu (cth. CapCut).'); return; }
+  const url = $('#fSvcUrl').value.trim();
+  if (!/^https:\/\//i.test(url)) { toast('Isi URL layanan diawali https:// (cth. https://www.capcut.com).'); return; }
+  const logoUrl = $('#fSvcLogoUrl').value.trim();
+  if (logoUrl && !/^https:\/\//i.test(logoUrl)) { toast('URL logo harus diawali https:// (atau kosongkan).'); return; }
+  const tab = $('#fSvcTab').value || 'akun';
+  const slug = window.simpleIconSlug(name);
+  let base = 'custom-' + (slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+  let id = base, n = 2;
+  while (SERVICES.some((s) => s.id === id)) { id = base + '-' + n; n += 1; }
+  customServices.push({ id, name, url, tab, slug, logoUrl, custom: true });
+  mergeServices();
+  await persist();
+  closeServiceModal();
+  render();
+  toast('Layanan "' + name + '" ditambahkan — logonya mengikuti nama yang kamu isi.');
+});
+async function deleteCustomService(svcId) {
+  const svc = customServices.find((s) => s.id === svcId);
+  if (!svc) return;
+  if (accounts.some((a) => a.serviceId === svcId)) {
+    toast('Hapus dulu semua akun "' + svc.name + '" sebelum menghapus layanannya.');
+    return;
+  }
+  const c = await window.istana.confirm('Hapus layanan "' + svc.name + '" dari daftar?');
+  if (!c || !c.confirmed) return;
+  customServices = customServices.filter((s) => s.id !== svcId);
+  mergeServices();
+  await persist();
+  render();
+  toast('Layanan "' + svc.name + '" dihapus.');
+}
+$('#addServiceBtn').addEventListener('click', openServiceModal);
+
 /* ---------------- Modal tambah / edit / hapus ---------------- */
 /* Proxy per akun (v1.1): hanya enabled/type/host/port yang disimpan.
  * TIDAK ADA password proxy di form ini — proxy ber-auth belum didukung. */
@@ -948,6 +1086,8 @@ document.addEventListener('click', (e) => {
 
 /* ---------------- Delegasi dashboard ---------------- */
 $('#groups').addEventListener('click', (e) => {
+  const delSvc = e.target.closest('[data-del-service]');
+  if (delSvc) { e.stopPropagation(); deleteCustomService(delSvc.dataset.delService); return; }
   const add = e.target.closest('[data-add]');
   if (add) { openModal({ mode: 'add', service: svcById(add.dataset.add) }); return; }
   const tog = e.target.closest('[data-toggle]');

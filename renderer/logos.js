@@ -113,3 +113,58 @@ function logoSVG(key){
 }
 
 window.logoSVG = logoSVG;
+
+/* ============ Tambah Layanan (v1.1.17): logo otomatis ============ */
+/* Layanan yang ditambah user (mis. CapCut) tidak punya glyph di atas.
+ * Logonya diambil otomatis dari Simple Icons (CDN gratis, logo resmi):
+ * ketik nama → slug → https://cdn.simpleicons.org/<slug>.
+ * Kalau slug tidak ada di Simple Icons, gambar gagal dimuat dan
+ * renderer menggantinya dengan ubin huruf awal (lihat
+ * bindCustomLogoFallbacks di renderer.js) — bukan kotak kosong.
+ * URL logo sendiri (opsional, https) menang atas CDN. */
+var KNOWN_SLUGS = {
+  'capcut': 'capcut', 'canva': 'canva', 'notion': 'notion', 'figma': 'figma',
+  'discord': 'discord', 'telegram': 'telegram', 'whatsapp': 'whatsapp',
+  'spotify': 'spotify', 'netflix': 'netflix', 'zoom': 'zoom', 'slack': 'slack',
+  'trello': 'trello', 'dropbox': 'dropbox', 'google drive': 'googledrive',
+  'drive': 'googledrive', 'chatgpt': 'openai', 'openai': 'openai',
+  'midjourney': 'midjourney', 'runway': 'runway', 'kling': 'kling',
+  'pinterest': 'pinterest', 'linkedin': 'linkedin', 'x': 'x', 'twitter': 'x',
+  'github': 'github', 'gitlab': 'gitlab', 'bitbucket': 'bitbucket',
+  'reddit': 'reddit', 'snapchat': 'snapchat', 'twitch': 'twitch',
+  'vimeo': 'vimeo', 'dailymotion': 'dailymotion', 'soundcloud': 'soundcloud',
+  'pocket': 'getpocket', 'evernote': 'evernote', 'asana': 'asana',
+  'airtable': 'airtable', 'monday': 'mondaydotcom', 'clickup': 'clickup',
+  'obs': 'obsstudio', 'obs studio': 'obsstudio', 'kdenlive': 'kdenlive',
+  'davinci': 'davinciresolve', 'filmora': 'wondersharefilmora',
+  'kinemaster': 'kinemaster', 'vn': 'vn', 'alight motion': 'alightmotion',
+};
+function simpleIconSlug(name) {
+  var key = String(name || '').toLowerCase().trim();
+  if (KNOWN_SLUGS[key]) return KNOWN_SLUGS[key];
+  var slug = key.normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '').trim();
+  return slug;
+}
+function customLogoUrl(svc) {
+  if (svc.logoUrl && /^https:\/\//i.test(svc.logoUrl)) return svc.logoUrl;
+  var slug = svc.slug || simpleIconSlug(svc.name);
+  return slug ? 'https://cdn.simpleicons.org/' + slug : '';
+}
+function letterTile(name) {
+  var ch = String(name || '?').trim().charAt(0).toUpperCase() || '?';
+  return '<span class="letter-tile" aria-hidden="true">' + ch + '</span>';
+}
+function logoForService(svc) {
+  if (!svc) return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#fff"/></svg>';
+  if (!svc.custom) return logoSVG(svc.id);
+  var url = customLogoUrl(svc);
+  if (!url) return letterTile(svc.name);
+  /* onerror TIDAK dipakai di sini (CSP memblokir inline handler) —
+   * fallback dipasang lewat JS setelah render (bindCustomLogoFallbacks). */
+  return '<img class="custom-logo" data-service-name="' + String(svc.name).replace(/"/g, '') + '" src="' + url + '" alt="' + String(svc.name).replace(/"/g, '') + '" />';
+}
+window.simpleIconSlug = simpleIconSlug;
+window.customLogoUrl = customLogoUrl;
+window.letterTile = letterTile;
+window.logoForService = logoForService;

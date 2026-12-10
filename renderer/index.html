@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; frame-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://cdn.simpleicons.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; frame-src 'none'" />
   <title>AkunHub</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -35,6 +35,7 @@
       <button class="icon-btn" id="hamburger" aria-label="Menu">☰</button>
       <label class="search"><input id="search" type="search" placeholder="Cari akun..." autocomplete="off" /></label>
       <button class="icon-btn" id="refresh" aria-label="Muat ulang daftar">⟳</button>
+      <button class="tabs-btn" id="addServiceBtn" title="Tambah layanan baru — ketik nama, logo muncul otomatis">+ Tambah Layanan</button>
       <button class="tabs-btn" id="showTabsBtn" style="display:none" title="Kembali ke tab yang sedang terbuka">Tab (0)</button>
       <span class="zoom-control" role="group" aria-label="Zoom dashboard">
         <button class="zoom-btn" id="zoomOutBtn" title="Zoom out (Ctrl -) — kartu mengecil, lebih banyak akun kelihatan">−</button>
@@ -108,6 +109,41 @@
     <button data-act="proxy">Nyalakan proxy</button>
     <button data-act="logout">Logout sesi akun ini</button>
     <button data-act="delete" class="danger">Hapus</button>
+  </div>
+
+  <!-- Modal tambah layanan (v1.1.17) -->
+  <div class="modal-scrim" id="serviceModalScrim">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3>Tambah Layanan</h3>
+      <p>Ketik nama layanan — logonya dicari otomatis. Berlaku untuk semua layanan yang kamu tambah.</p>
+      <div id="modalFields">
+        <div class="svc-preview-row">
+          <span class="logo-tile" id="svcLogoPreview"><span class="letter-tile">?</span></span>
+          <span class="svc-preview-note" id="svcLogoNote">Ketik nama layanan untuk melihat preview logonya.</span>
+        </div>
+        <label for="fSvcName">Nama layanan</label>
+        <input id="fSvcName" type="text" placeholder="cth. CapCut" autocomplete="off" />
+        <label for="fSvcTab">Kategori</label>
+        <select id="fSvcTab">
+          <option value="ai">AI</option>
+          <option value="sosial">Media Sosial</option>
+          <option value="akun" selected>Akun</option>
+        </select>
+        <label for="fSvcUrl">URL layanan</label>
+        <input id="fSvcUrl" type="url" placeholder="https://www.capcut.com" autocomplete="off" />
+        <label for="fSvcLogoUrl">URL logo sendiri (opsional)</label>
+        <input id="fSvcLogoUrl" type="url" placeholder="https://... (kosongkan = logo otomatis)" autocomplete="off" />
+        <p class="field-note">Logo diambil otomatis dari Simple Icons (logo resmi).
+        Kalau logo tidak ditemukan, layanan tetap tersimpan dan tampil huruf
+        awalnya — atau isi URL logo sendiri di atas. Layanan tambahan
+        tersimpan di akun kamu dan bisa dihapus lewat tombol ✕ di grupnya
+        (hanya kalau belum ada akun di layanan itu).</p>
+      </div>
+      <div class="modal-row">
+        <button class="btn-cancel" id="serviceModalCancel">Batal</button>
+        <button class="btn-ok" id="serviceModalOk">Simpan Layanan</button>
+      </div>
+    </div>
   </div>
 
   <!-- Modal tambah/edit/hapus -->
