@@ -204,8 +204,19 @@ check('updater jalan (v1.1.24): repo dibaca dari app-update.yml seperti electron
 check('updater jalan (v1.1.24): cadangan package.json saat dev + konstanta repo 369isme/AkunHub', main.includes('UPDATE_OWNER_FALLBACK') && main.includes("'369isme'") && main.includes("'AkunHub'"));
 check('updater jalan (v1.1.24): komentar penyebab bug (build dihapus dari package.json ter-install) tercatat', main.includes('PENYEBAB BUG v1.1.13'));
 
-check('versi package.json = 1.1.24', JSON.parse(read('package.json')).version === '1.1.24');
-check('APP_VERSION di main.js = 1.1.24', /APP_VERSION = '1.1.24'/.test(main));
+/* --- Proxy Gratis benar-benar dicari sampai ketemu (v1.1.25) --- */
+check('proxy gratis v1.1.25: sumber utama Geonode (data kesehatan: lastChecked, latensi)', main.includes('proxylist.geonode.com') && main.includes('sort_by=lastChecked'));
+check('proxy gratis v1.1.25: sampai 30 kandidat, bukan 6', main.includes('candidates.length >= 30'));
+check('proxy gratis v1.1.25: uji paralel 5 sekaligus di partisi sementara (terisolasi)', main.includes('testFreeProxyCandidate') && main.includes('tmp-proxy-') && main.includes('Promise.all(batch.map'));
+check('proxy gratis v1.1.25: ProxyScrape & GitHub tetap jadi cadangan', main.includes('api.proxyscrape.com') && main.includes('TheSpeedX/PROXY-List'));
+check('proxy gratis v1.1.25: pesan gagal menyebut 30 kandidat & saran Proxy Sendiri', main.includes('menguji 30 kandidat'));
+
+/* --- Menu ••• bisa digulir & tidak mentok (v1.1.25) --- */
+check('menu v1.1.25: CSS max-height + overflow-y auto supaya bisa digulir', read('renderer/styles.css').includes('max-height:min(78vh,560px)') && read('renderer/styles.css').includes('overflow-y:auto'));
+check('menu v1.1.25: posisi dihitung dari tinggi & lebar ASLI menu, bukan angka tetap 260', read('renderer/renderer.js').includes('menuEl.offsetHeight') && read('renderer/renderer.js').includes('menuEl.offsetWidth'));
+
+check('versi package.json = 1.1.25', JSON.parse(read('package.json')).version === '1.1.25');
+check('APP_VERSION di main.js = 1.1.25', /APP_VERSION = '1.1.25'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
