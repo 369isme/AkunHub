@@ -91,6 +91,31 @@ async function setZoom(z, save = true) {
   if (save) await persist();
 }
 
+/* --- Tema gelap / terang (v1.1.28): hanya UI AkunHub sendiri.
+ * Gelap = tampilan sekarang (bawaan). Terang = seluruh permukaan
+ * UI AkunHub (dashboard, kartu, tab strip, address bar, modal,
+ * drawer, menu, toast, New Tab) jadi terang lewat variabel CSS
+ * di html[data-theme="light"]. Halaman akun di dalam view TIDAK
+ * ikut — itu halaman layanan pihak ketiga. Pilihan tersimpan di
+ * store settings seperti zoom dan rowsPerColumn. */
+let theme = 'dark';
+function applyTheme() {
+  const t = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  const btn = $('#themeToggleBtn');
+  if (btn) {
+    btn.textContent = t === 'dark' ? '☀ Terang' : '☾ Gelap';
+    btn.title = t === 'dark'
+      ? 'Ganti ke mode terang — tema saat ini: gelap'
+      : 'Ganti ke mode gelap — tema saat ini: terang';
+  }
+}
+async function setTheme(t, save = true) {
+  theme = t === 'light' ? 'light' : 'dark';
+  applyTheme();
+  if (save) await persist();
+}
+
 /* --- Urutan ke bawah per kolom (v1.1.18) --- */
 /* Kartu diurutkan 1,2,3,4 ke bawah kolom 1, lalu lanjut kolom 2, dst.
  * Jumlah baris per kolom diatur user (default 4, 2-12) dan tersimpan. */
@@ -135,7 +160,7 @@ function fitLayout() {
 let fitTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(fitTimer);
-  fitTimer = setTimeout(() => { fitLayout(); layoutViewer(); }, 120);
+  fitTimer = setTimeout(() => { fitLayout(); layoutViewer(); layoutHome(); }, 120);
 });
 
 let state = { tab: 'ai', query: '', closed: {} };
@@ -190,7 +215,14 @@ async function loadAccounts() {
       if (data.settings) {
         zoomLevel = clampZoom(data.settings.zoom);
         if (data.settings.rowsPerColumn != null) rowsPerColumn = clampRows(data.settings.rowsPerColumn);
+        if (data.settings.theme === 'light' || data.settings.theme === 'dark') theme = data.settings.theme;
+        /* v1.1.28: menu utama Providers — provider yang dimatikan,
+         * bahasa layar Providers, combo, dan endpoint kompatibel. */
+        if (Array.isArray(data.settings.disabledServices)) disabledServices = data.settings.disabledServices.filter((x) => typeof x === 'string');
+        if (data.settings.providersLang === 'id' || data.settings.providersLang === 'en') providersLang = data.settings.providersLang;
       }
+      if (Array.isArray(data.combos)) combos = data.combos.filter((c) => c && c.id && c.name && Array.isArray(c.serviceIds));
+      if (Array.isArray(data.compatConfigs)) compatConfigs = data.compatConfigs.filter((c) => c && c.id && c.name && c.baseUrl);
       /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
       if (Array.isArray(data.customServices)) {
         customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
@@ -198,15 +230,17 @@ async function loadAccounts() {
       }
       applyZoom();
       applyRows();
+      applyTheme();
       return;
     }
   } catch (e) { console.error('gagal memuat penyimpanan:', e); }
   accounts = SEED.map((a) => ({ ...a }));
+  applyTheme();
   await persist();
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn }, customServices }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang }, customServices, combos, compatConfigs }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -232,6 +266,9 @@ function render() {
   let anyVisible = false;
   SERVICES.forEach((svc) => {
     if (svc.tab !== state.tab) return;
+    /* v1.1.28: layanan yang dimatikan dari Providers tidak tampil
+     * di dashboard (bisa diaktifkan lagi dari Providers/Settings). */
+    if (disabledServices.includes(svc.id)) return;
     const list = accounts
       .filter((a) => a.serviceId === svc.id)
       .filter((a) => !q || (a.name + ' ' + (a.email || '') + ' ' + (a.note || '') + ' ' + svc.name).toLowerCase().includes(q));
@@ -285,6 +322,7 @@ function updateStats() {
   $('#statServices').textContent = SERVICES.length;
   $('#statAccounts').textContent = accounts.length;
   $('#statFavs').textContent = accounts.filter((a) => a.fav).length;
+  updateSideStatus();
 }
 
 /* ---------------- Viewer tab (v1.1, seperti Chrome) ---------------- */
@@ -417,7 +455,11 @@ function updateAddressBar() {
 }
 
 function showViewer() {
-  $('#dashboard').style.display = 'none';
+  /* v1.1.28: yang disembunyikan adalah SELURUH tampilan menu utama
+   * (#homeView = sidebar + dashboard/halaman) — viewer Chrome
+   * v1.1.27 tampil TANPA sidebar, persis seperti sebelumnya. */
+  const hv = $('#homeView');
+  if (hv) hv.style.display = 'none';
   $('#viewer').style.display = 'flex';
   updateTabsButton();
   // Kalau kembali dari dashboard, tampilkan lagi view tab aktif.
@@ -567,7 +609,7 @@ async function closeViewer() {
   tabs = [];
   activeTabId = null;
   $('#viewer').style.display = 'none';
-  $('#dashboard').style.display = '';
+  showHome();
   updateTabsButton();
   render();
 }
@@ -578,7 +620,7 @@ async function closeViewer() {
 async function showDashboardKeepTabs() {
   await window.istana.activateTab(null);
   $('#viewer').style.display = 'none';
-  $('#dashboard').style.display = '';
+  showHome();
   updateTabsButton();
   render();
 }
@@ -744,6 +786,8 @@ document.addEventListener('wheel', (e) => {
 $('#rowsMinusBtn').addEventListener('click', () => setRows(rowsPerColumn - 1));
 $('#rowsPlusBtn').addEventListener('click', () => setRows(rowsPerColumn + 1));
 $('#rowsLabel').addEventListener('click', () => setRows(4));
+/* Tema gelap / terang (v1.1.28): tombol di toolbar dashboard. */
+$('#themeToggleBtn').addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
 
 /* ---------------- Update otomatis via GitHub (v1.1.13) ---------------- */
 /* Tombol di toolbar dashboard (bukan di bar atas + — □ ×).
@@ -799,6 +843,11 @@ function setUpdateUI(state, data) {
     btn.textContent = 'Cek Pembaruan'; updateAction = 'check';
   }
   if (state !== 'checking') updateCheckByUser = false;
+  /* v1.1.28: hasil cek update masuk Console Log (event nyata). */
+  if (state === 'available') logEvent('Cek update: tersedia v' + (data.version || ''));
+  else if (state === 'up-to-date') logEvent('Cek update: sudah versi terbaru');
+  else if (state === 'downloaded') logEvent('Update v' + (data.version || '') + ' sudah diunduh');
+  else if (state === 'error') logEvent('Cek update gagal: ' + (data.message || ''));
 }
 $('#checkUpdateBtn').addEventListener('click', async () => {
   updateCheckByUser = true;
@@ -909,7 +958,7 @@ const KNOWN_URLS = {
   'asana': 'https://asana.com', 'airtable': 'https://airtable.com',
   'midjourney': 'https://www.midjourney.com', 'runway': 'https://runwayml.com',
   'kling': 'https://kling.ai', 'x': 'https://x.com', 'twitter': 'https://x.com',
-  /* v1.1.26: 38 preset dari video MAAM — mengetik nama ini manual pun
+  /* v1.1.26 (+2 di v1.1.28): 40 preset dari screenshot Providers MAAM — mengetik nama ini manual pun
    * langsung terisi URL resminya. "Gemini" sengaja TIDAK ada di sini:
    * preset-nya bernama "Google AI Studio" (aistudio.google.com) karena
    * Gemini sudah ada di layanan bawaan. */
@@ -925,7 +974,9 @@ const KNOWN_URLS = {
   'glm coding': 'https://www.bigmodel.cn/',
   'glm (china)': 'https://open.bigmodel.cn/',
   'kimi': 'https://www.kimi.com/', 'minimax coding': 'https://www.minimax.io/',
+  'minimax (china)': 'https://platform.minimax.cn/',
   'deepseek': 'https://platform.deepseek.com/',
+  'alibaba': 'https://bailian.console.aliyun.com/',
   'alibaba intl': 'https://modelstudio.console.alibabacloud.com/',
   'anthropic': 'https://console.anthropic.com/',
   'openai': 'https://platform.openai.com/',
@@ -1016,9 +1067,10 @@ $('#serviceModalOk').addEventListener('click', async () => {
   closeServiceModal();
   render();
   toast('Layanan "' + name + '" ditambahkan — logonya mengikuti nama yang kamu isi.');
+  logEvent('Layanan ditambahkan: ' + name);
 });
 /* ---------------- Preset Tambah Layanan (v1.1.26) ---------------- */
-/* 38 provider dari video MAAM (renderer/presets.js = satu sumber data).
+/* 40 provider dari screenshot Providers MAAM (renderer/presets.js = satu sumber data).
  * Ketuk preset → form terisi otomatis (nama, kategori AI, URL, preview
  * logo). "Tambah Semua" menambahkan yang belum ada saja — yang sudah
  * ada di-skip, jadi menekannya dua kali tidak membuat duplikat.
@@ -1030,18 +1082,24 @@ function presetAlreadyAdded(p) {
 function renderPresetList() {
   const box = $('#presetList');
   if (!box || !window.PRESET_PROVIDERS) return;
+  /* v1.1.28: judul bagian seperti halaman Providers di foto
+   * (OAuth Providers, Free Providers, dst.) — isi tetap data preset. */
+  const SECTION_TITLES = { 'OAuth': 'OAuth Providers', 'Gratis': 'Free Providers', 'API Key': 'API Key Providers', 'Kompatibel API Key': 'API Key Compatible Providers' };
   let out = '';
   for (const section of window.PRESET_SECTIONS) {
     const items = window.PRESET_PROVIDERS.filter((p) => p.section === section);
     if (!items.length) continue;
-    out += '<div class="preset-group"><div class="preset-group-title">' + esc(section) + ' <span>(' + items.length + ')</span></div><div class="preset-items">';
+    out += '<div class="preset-group"><div class="preset-group-title">' + esc(SECTION_TITLES[section] || section) + ' <span>(' + items.length + ')</span></div><div class="preset-items">';
     for (const p of items) {
       const added = presetAlreadyAdded(p);
       const logo = window.logoForService({ name: p.name, slug: p.slug, custom: true });
+      /* Status JUJUR (v1.1.28): "0 akun" kalau belum ditambahkan,
+       * "✓ Sudah ada" kalau sudah — bukan status koneksi palsu. */
+      const status = added ? '✓ Sudah ada' : '0 akun';
       out += '<button type="button" class="preset-item' + (added ? ' preset-added' : '') + '" data-preset-name="' + esc(p.name) + '" title="' + esc(p.name + ' — ' + p.url) + '">'
-        + '<span class="logo-tile sm preset-logo">' + logo + '</span>'
-        + '<span class="preset-name">' + esc(p.name) + '</span>'
-        + (added ? '<span class="preset-check" title="Sudah ada di daftar layanan">✓</span>' : '')
+        + '<span class="logo-tile preset-logo">' + logo + '</span>'
+        + '<span class="preset-text"><span class="preset-name">' + esc(p.name) + '</span>'
+        + '<span class="preset-status' + (added ? ' added' : '') + '">' + status + '</span></span>'
         + '</button>';
     }
     out += '</div></div>';
@@ -1072,7 +1130,7 @@ async function addAllPresets() {
   let added = 0, skipped = 0;
   for (const p of window.PRESET_PROVIDERS) {
     if (presetAlreadyAdded(p)) { skipped += 1; continue; }
-    customServices.push({ id: window.presetServiceId(p.name), name: p.name, url: p.url, tab: 'ai', slug: p.slug, logoUrl: '', custom: true });
+    customServices.push({ id: window.presetServiceId(p.name), name: p.name, url: p.url, tab: 'ai', slug: p.slug, logo: p.logo || '', logoUrl: '', custom: true });
     added += 1;
   }
   if (!added) { toast('Semua preset sudah ada — tidak ada yang ditambahkan.'); return; }
@@ -1297,6 +1355,7 @@ $('#modalOk').addEventListener('click', async () => {
     const deletedId = modalCtx.account.id;
     accounts = accounts.filter((a) => a.id !== deletedId);
     await persist();
+    logEvent('Akun dihapus: ' + modalCtx.account.name + ' (' + svc.name + ')');
     // Kalau akun yang dihapus sedang terbuka di tab, tutup tab itu.
     const openTab = tabs.find((t) => !t.isNewTab && t.accountId === deletedId);
     if (openTab) await closeTab(openTab.tabId);
@@ -1318,6 +1377,7 @@ $('#modalOk').addEventListener('click', async () => {
       freeCountry: ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '',
     });
     await persist();
+    logEvent('Akun ditambahkan ke ' + svc.name);
     toast('Akun ditambahkan ke ' + svc.name);
   } else {
     const urlVal = $('#fUrl').value.trim();
@@ -1339,6 +1399,7 @@ $('#modalOk').addEventListener('click', async () => {
     if (modalCtx.account.connMode === 'free') modalCtx.account.freeProxy = pendingFreeProxy;
     modalCtx.account.freeCountry = ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '';
     await persist();
+    logEvent('Akun diubah: ' + newName + ' (' + svc.name + ')');
     // Nama baru langsung menjalar ke tab viewer yang sedang terbuka
     // (tanpa membuat tab baru) dan ke daftar New Tab.
     const openTab = tabs.find((t) => !t.isNewTab && t.accountId === modalCtx.account.id);
@@ -1532,7 +1593,943 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { hideMenu(); closeModal(); closeDrawerFn(); }
 });
 
-/* ---------------- Init ---------------- */
+/* ============ LAYAR PROVIDERS + MENU UTAMA (v1.1.28) ============ */
+/* Satu sidebar kiri untuk seluruh menu utama (gaya foto Endpoint
+ * Proxy v0.3.40). Sidebar + halaman-halaman ini HANYA hidup di
+ * tampilan menu utama (#homeView). Saat akun dibuka, showViewer()
+ * menyembunyikan #homeView dan menampilkan viewer Chrome v1.1.27
+ * TANPA sidebar — perilaku viewer/tab/address-bar/zoom tidak
+ * diubah satu baris pun. Semua fungsi di sini BENAR-BENAR jalan:
+ * tidak ada tombol pajangan, tidak ada status/angka palsu. */
+let homePage = 'dashboard';
+let providersLang = 'en'; /* label layar ini mengikuti foto (English); bisa diganti ke Bahasa Indonesia */
+let disabledServices = []; /* id layanan yang dimatikan dari Providers — disembunyikan dari dashboard */
+let combos = []; /* {id, name, serviceIds[]} */
+let compatConfigs = []; /* {id, name, baseUrl, apiKey, kind, status, lastTested} */
+let provTestResults = {}; /* nama provider -> {ok, status, ms, error} */
+let provTestingSection = null;
+let APP_LOG = []; /* log sesi ini saja (in-memory) */
+let comboEditingId = null;
+let compatKind = 'anthropic';
+let compatEditingId = null;
+
+/* --- Kamus bahasa layar Providers (English = seperti foto) --- */
+const I18N = {
+  en: {
+    'nav.dashboard': 'Dashboard', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
+    'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
+    'nav.quota': 'Quota Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
+    'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
+    'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
+    'side.running': 'AkunHub v1.1.28 — running',
+    'side.services': 'services', 'side.accounts': 'accounts',
+    'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
+    'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
+    'page.proxyPools.title': 'Proxy Pools', 'page.proxyPools.sub': 'Proxies installed on your accounts — toggle them here, just like in Edit Account.',
+    'page.combos.title': 'Combos', 'page.combos.sub': 'A combo is a named set of services. Open a combo to open the first account of each service in it.',
+    'page.usage.title': 'Usage', 'page.usage.sub': 'Real AkunHub account statistics — no token or API numbers, AkunHub does not measure those.',
+    'page.quota.title': 'Quota Tracker', 'page.quota.sub': 'AkunHub cannot read provider quotas without an API key — check your quota on the provider site.',
+    'page.mitm.title': 'MITM', 'page.mitm.sub': 'Man-in-the-middle proxying is NOT available in AkunHub — on purpose.',
+    'page.cli.title': 'CLI Tools', 'page.cli.sub': 'Official command-line tools. Commands are for copying only — AkunHub never installs anything by itself.',
+    'page.log.title': 'Console Log', 'page.log.sub': 'Real app events from this session.',
+    'page.settings.title': 'Settings', 'page.settings.sub': 'The same AkunHub settings as the dashboard toolbar.',
+    'common.back': 'Back to Dashboard', 'common.testAll': 'Test All', 'common.test': 'Test',
+    'common.open': 'Open', 'common.openSite': 'Open provider site', 'common.copy': 'Copy', 'common.copied': 'Copied',
+    'common.docs': 'Open docs', 'common.clear': 'Clear', 'common.save': 'Save', 'common.cancel': 'Cancel',
+    'common.delete': 'Delete', 'common.edit': 'Edit', 'common.createCombo': '+ Create Combo',
+    'common.addAnthropic': '+ Add Anthropic Compatible', 'common.addOpenAI': '+ Add OpenAI Compatible',
+    'common.compatTitle': 'Compatible Endpoints', 'common.theme': 'Theme', 'common.rows': 'Rows per column',
+    'common.zoom': 'Zoom', 'common.language': 'Language', 'common.disabled': 'Disabled providers',
+    'common.noDisabled': 'No providers are disabled.',
+    'common.reachable': 'Reachable', 'common.noResponse': 'No response', 'common.untested': 'Not tested',
+    'common.connected': 'Connected', 'common.testFailed': 'Test failed',
+    'endpoint.note': '<b>AkunHub is NOT a local AI router.</b> This page does not provide a localhost endpoint for Claude Code or Codex — there is no local server here. It lists the official API base URL of each provider and tests whether that server responds (a reachability test, not an API login). Providers marked “—” are OAuth/CLI tools with no public API endpoint.',
+    'endpoint.colProvider': 'Provider', 'endpoint.colBase': 'Base URL', 'endpoint.colStatus': 'Status',
+    'endpoint.noApi': '— (OAuth/CLI, no public API endpoint)',
+    'providers.compatNote': 'A compatible endpoint is an OpenAI- or Anthropic-compatible API you add yourself (own server or another provider). Status becomes <b>Connected</b> only after a real test succeeds.',
+    'providers.compatEmpty': 'No compatible endpoints yet. Add one with the buttons below.',
+    'proxyPools.empty': 'No proxy is installed on any account yet. Set a proxy in Edit Account (own proxy) or turn on Free Proxy from the ••• menu — it will appear here.',
+    'proxyPools.colAccount': 'Account', 'proxyPools.colService': 'Service', 'proxyPools.colMode': 'Mode',
+    'proxyPools.colServer': 'Server', 'proxyPools.colPlace': 'Country / Region',
+    'combos.empty': 'No combos yet. A combo groups services together so you can open them all at once.',
+    'combos.namePh': 'Combo name, e.g. Kerja Pagi', 'combos.pick': 'Pick services for this combo:',
+    'combos.open': 'Open combo', 'combos.services': 'services',
+    'usage.note': 'AkunHub account statistics — counted from your saved accounts.',
+    'usage.totalServices': 'Total services', 'usage.totalAccounts': 'Total accounts', 'usage.favs': 'Favorites',
+    'usage.withAccounts': 'Services with accounts', 'usage.colService': 'Service', 'usage.colCat': 'Category',
+    'usage.colCount': 'Accounts', 'usage.catAI': 'AI', 'usage.catSosial': 'Social', 'usage.catAkun': 'Account',
+    'quota.note': '<b>AkunHub cannot read quotas.</b> Providers only show quota on their own site after login — AkunHub never invents quota numbers or percentages. Open the provider site to check the real quota of each account.',
+    'quota.colAccount': 'Account', 'quota.colService': 'Service', 'quota.colEmail': 'Email label',
+    'mitm.note1': '<b>MITM (man-in-the-middle) is not available in AkunHub.</b> Intercepting and decrypting HTTPS traffic would break TLS security and the app hardening (HTTPS-only navigation, webSecurity on). AkunHub will not do that.',
+    'mitm.note2': 'What AkunHub does instead: <b>per-account proxy</b> — each account can use its own proxy server (own proxy or free proxy), set in Edit Account or the ••• menu. The proxy sees traffic at the network level like any normal proxy, without breaking TLS.',
+    'cli.note': 'Install commands are shown for copying. <b>AkunHub never runs them by itself</b> — paste the command in your own terminal. “Open docs” opens the official documentation in your browser.',
+    'cli.colTool': 'Tool', 'cli.colCmd': 'Install command',
+    'log.empty': 'No events yet in this session.',
+    'log.note': 'Log of this session only — it is kept in memory and cleared when the app closes.',
+    'settings.themeNote': 'Same theme as the dashboard toolbar (dark is the default).',
+    'settings.rowsNote': 'Cards per column, going down — same as the “Baris ↓” control.',
+    'settings.zoomNote': 'Dashboard zoom, 50–150%.',
+    'settings.langNote': 'Language of this Providers screen only (dashboard stays in Bahasa Indonesia).',
+    'compat.titleAnthropic': 'Add Anthropic Compatible', 'compat.titleOpenAI': 'Add OpenAI Compatible',
+    'compat.desc': 'An endpoint compatible with the Anthropic / OpenAI API. The key is stored encrypted on this device (OS safeStorage, same as accounts.json) and is only sent to the base URL you enter, when you press Test.',
+    'compat.name': 'Name', 'compat.base': 'Base URL', 'compat.key': 'API Key',
+    'compat.test': 'Test Connection', 'compat.saved': 'Compatible endpoint saved.',
+    'compat.testOk': 'Connected — server answered 200 with a valid response.',
+    'compat.testFail': 'Test failed',
+    'shutdown.confirm': 'Close AkunHub now?',
+    'toast.testSummary': 'Test finished',
+    'toast.reachableOf': 'reachable',
+    'toast.proxyOn': 'Proxy turned on for this account.',
+    'toast.proxyOff': 'Proxy turned off for this account.',
+    'toast.comboSaved': 'Combo saved.', 'toast.comboDeleted': 'Combo deleted.',
+    'toast.comboOpened': 'Combo opened.',
+    'toast.compatDeleted': 'Compatible endpoint deleted.',
+    'toast.needProxy': 'Set the proxy host & port in Edit Account first.',
+    'toast.searchingFree': 'Looking for a live free proxy…',
+    'toast.freeOk': 'Free proxy active → ',
+    'toast.freeFail': 'Free proxy failed: ',
+    'toast.freeOff': 'Free proxy turned off for this account.',
+    'toast.lang': 'Language: English',
+  },
+  id: {
+    'nav.dashboard': 'Beranda', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
+    'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
+    'nav.quota': 'Pelacak Kuota', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
+    'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
+    'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
+    'side.running': 'AkunHub v1.1.28 — berjalan',
+    'side.services': 'layanan', 'side.accounts': 'akun',
+    'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
+    'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
+    'page.proxyPools.title': 'Proxy Pools', 'page.proxyPools.sub': 'Proxy yang terpasang di akun-akun kamu — nyalakan/matikan di sini, sama seperti di Edit Akun.',
+    'page.combos.title': 'Combos', 'page.combos.sub': 'Combo adalah sekumpulan layanan bernama. Buka combo untuk membuka akun pertama tiap layanan di dalamnya.',
+    'page.usage.title': 'Penggunaan', 'page.usage.sub': 'Statistik akun AkunHub yang nyata — tanpa angka token/API, AkunHub tidak mengukur itu.',
+    'page.quota.title': 'Pelacak Kuota', 'page.quota.sub': 'AkunHub tidak bisa membaca kuota provider tanpa API key — cek kuota di situs provider.',
+    'page.mitm.title': 'MITM', 'page.mitm.sub': 'Proxy man-in-the-middle TIDAK tersedia di AkunHub — disengaja.',
+    'page.cli.title': 'Perkakas CLI', 'page.cli.sub': 'Perkakas baris perintah resmi. Perintah hanya untuk disalin — AkunHub tidak pernah memasang apa pun sendiri.',
+    'page.log.title': 'Log Konsol', 'page.log.sub': 'Event aplikasi nyata dari sesi ini.',
+    'page.settings.title': 'Pengaturan', 'page.settings.sub': 'Pengaturan AkunHub yang sama seperti toolbar dashboard.',
+    'common.back': 'Kembali ke Dashboard', 'common.testAll': 'Test All', 'common.test': 'Tes',
+    'common.open': 'Buka', 'common.openSite': 'Buka situs provider', 'common.copy': 'Salin', 'common.copied': 'Disalin',
+    'common.docs': 'Buka dokumentasi', 'common.clear': 'Bersihkan', 'common.save': 'Simpan', 'common.cancel': 'Batal',
+    'common.delete': 'Hapus', 'common.edit': 'Ubah', 'common.createCombo': '+ Buat Combo',
+    'common.addAnthropic': '+ Add Anthropic Compatible', 'common.addOpenAI': '+ Add OpenAI Compatible',
+    'common.compatTitle': 'Endpoint Kompatibel', 'common.theme': 'Tema', 'common.rows': 'Baris per kolom',
+    'common.zoom': 'Zoom', 'common.language': 'Bahasa', 'common.disabled': 'Provider yang dimatikan',
+    'common.noDisabled': 'Tidak ada provider yang dimatikan.',
+    'common.reachable': 'Terjangkau', 'common.noResponse': 'Tidak merespons', 'common.untested': 'Belum dites',
+    'common.connected': 'Terhubung', 'common.testFailed': 'Tes gagal',
+    'endpoint.note': '<b>AkunHub BUKAN router AI lokal.</b> Halaman ini tidak menyediakan endpoint localhost untuk Claude Code atau Codex — tidak ada server lokal di sini. Halaman ini menampilkan base URL API resmi tiap provider dan mengetes apakah server itu merespons (tes keterjangkauan, bukan login API). Provider bertanda “—” adalah perkakas OAuth/CLI tanpa endpoint API publik.',
+    'endpoint.colProvider': 'Provider', 'endpoint.colBase': 'Base URL', 'endpoint.colStatus': 'Status',
+    'endpoint.noApi': '— (OAuth/CLI, tanpa endpoint API publik)',
+    'providers.compatNote': 'Endpoint kompatibel adalah API yang kompatibel dengan Anthropic / OpenAI yang kamu tambah sendiri (server sendiri atau provider lain). Status menjadi <b>Terhubung</b> hanya setelah tes nyata berhasil.',
+    'providers.compatEmpty': 'Belum ada endpoint kompatibel. Tambah lewat tombol di bawah.',
+    'proxyPools.empty': 'Belum ada proxy terpasang di akun mana pun. Atur proxy di Edit Akun (proxy sendiri) atau nyalakan Proxy Gratis dari menu ••• — nanti muncul di sini.',
+    'proxyPools.colAccount': 'Akun', 'proxyPools.colService': 'Layanan', 'proxyPools.colMode': 'Mode',
+    'proxyPools.colServer': 'Server', 'proxyPools.colPlace': 'Negara / Wilayah',
+    'combos.empty': 'Belum ada combo. Combo mengelompokkan layanan supaya bisa dibuka sekaligus.',
+    'combos.namePh': 'Nama combo, cth. Kerja Pagi', 'combos.pick': 'Pilih layanan untuk combo ini:',
+    'combos.open': 'Buka combo', 'combos.services': 'layanan',
+    'usage.note': 'Statistik akun AkunHub — dihitung dari akun yang tersimpan.',
+    'usage.totalServices': 'Total layanan', 'usage.totalAccounts': 'Total akun', 'usage.favs': 'Favorit',
+    'usage.withAccounts': 'Layanan yang dipakai', 'usage.colService': 'Layanan', 'usage.colCat': 'Kategori',
+    'usage.colCount': 'Akun', 'usage.catAI': 'AI', 'usage.catSosial': 'Media Sosial', 'usage.catAkun': 'Akun',
+    'quota.note': '<b>AkunHub tidak bisa membaca kuota.</b> Provider hanya menampilkan kuota di situsnya sendiri setelah login — AkunHub tidak pernah mengarang angka atau persen kuota. Buka situs provider untuk melihat kuota asli tiap akun.',
+    'quota.colAccount': 'Akun', 'quota.colService': 'Layanan', 'quota.colEmail': 'Label email',
+    'mitm.note1': '<b>MITM (man-in-the-middle) tidak tersedia di AkunHub.</b> Menyadap dan mendekripsi lalu lintas HTTPS akan merusak keamanan TLS dan hardening aplikasi (navigasi HTTPS-only, webSecurity aktif). AkunHub tidak akan melakukan itu.',
+    'mitm.note2': 'Yang AkunHub lakukan sebagai gantinya: <b>proxy per akun</b> — tiap akun bisa memakai server proxy sendiri (proxy sendiri atau proxy gratis), diatur di Edit Akun atau menu •••. Proxy melihat lalu lintas di level jaringan seperti proxy biasa, tanpa merusak TLS.',
+    'cli.note': 'Perintah instal hanya untuk disalin. <b>AkunHub tidak pernah menjalankannya sendiri</b> — tempel perintah itu di terminal kamu sendiri. “Buka dokumentasi” membuka dokumentasi resmi di browser.',
+    'cli.colTool': 'Perkakas', 'cli.colCmd': 'Perintah instal',
+    'log.empty': 'Belum ada event di sesi ini.',
+    'log.note': 'Log sesi ini saja — disimpan di memori dan hilang saat aplikasi ditutup.',
+    'settings.themeNote': 'Tema yang sama seperti toolbar dashboard (gelap adalah bawaan).',
+    'settings.rowsNote': 'Kartu per kolom, ke bawah — sama seperti kontrol “Baris ↓”.',
+    'settings.zoomNote': 'Zoom dashboard, 50–150%.',
+    'settings.langNote': 'Bahasa layar Providers ini saja (dashboard tetap Bahasa Indonesia).',
+    'compat.titleAnthropic': 'Add Anthropic Compatible', 'compat.titleOpenAI': 'Add OpenAI Compatible',
+    'compat.desc': 'Endpoint yang kompatibel dengan API Anthropic / OpenAI. Key disimpan terenkripsi di perangkat ini (safeStorage OS, sama seperti accounts.json) dan hanya dikirim ke base URL yang kamu isi, saat menekan Tes.',
+    'compat.name': 'Nama', 'compat.base': 'Base URL', 'compat.key': 'API Key',
+    'compat.test': 'Tes Koneksi', 'compat.saved': 'Endpoint kompatibel disimpan.',
+    'compat.testOk': 'Terhubung — server menjawab 200 dengan respons valid.',
+    'compat.testFail': 'Tes gagal',
+    'shutdown.confirm': 'Tutup AkunHub sekarang?',
+    'toast.testSummary': 'Tes selesai',
+    'toast.reachableOf': 'terjangkau',
+    'toast.proxyOn': 'Proxy dinyalakan untuk akun ini.',
+    'toast.proxyOff': 'Proxy dimatikan untuk akun ini.',
+    'toast.comboSaved': 'Combo disimpan.', 'toast.comboDeleted': 'Combo dihapus.',
+    'toast.comboOpened': 'Combo dibuka.',
+    'toast.compatDeleted': 'Endpoint kompatibel dihapus.',
+    'toast.needProxy': 'Atur dulu host & port proxy di Edit Akun.',
+    'toast.searchingFree': 'Mencari proxy gratis yang masih hidup…',
+    'toast.freeOk': 'Proxy gratis aktif → ',
+    'toast.freeFail': 'Proxy gratis gagal: ',
+    'toast.freeOff': 'Proxy gratis dimatikan untuk akun ini.',
+    'toast.lang': 'Bahasa: Indonesia',
+  },
+};
+function t(key) {
+  const dict = I18N[providersLang] || I18N.en;
+  return dict[key] != null ? dict[key] : (I18N.en[key] || key);
+}
+function fmtAccounts(n) {
+  if (providersLang === 'id') return n === 0 ? 'Belum ada akun' : n + ' akun';
+  return n === 0 ? 'No accounts' : n + (n === 1 ? ' account' : ' accounts');
+}
+
+/* --- Log aplikasi nyata (in-memory, sesi ini saja) --- */
+function logEvent(msg) {
+  APP_LOG.push({ t: new Date().toISOString(), msg: String(msg) });
+  if (APP_LOG.length > 200) APP_LOG.splice(0, APP_LOG.length - 200);
+  if (homePage === 'log') renderLogPage();
+}
+
+/* --- Base URL API resmi tiap preset (untuk halaman Endpoint).
+ * '' = tidak ada endpoint API publik (perkakas OAuth/CLI). */
+const PROVIDER_ENDPOINTS = {
+  'Claude Code': '', 'Antigravity': '', 'OpenAI Codex': '', 'GitHub Copilot': '',
+  'Cursor IDE': '', 'Kilo Code': '', 'Cline': '', 'iFlow AI': '',
+  'Qwen Code': 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+  'Gemini CLI': '', 'Kiro AI': '',
+  'OpenRouter': 'https://openrouter.ai/api/v1',
+  'GLM Coding': 'https://open.bigmodel.cn/api/paas/v4',
+  'GLM (China)': 'https://open.bigmodel.cn/api/paas/v4',
+  'Kimi': 'https://api.moonshot.ai/v1',
+  'Minimax Coding': 'https://api.minimax.chat/v1',
+  'Minimax (China)': 'https://api.minimax.chat/v1',
+  'DeepSeek': 'https://api.deepseek.com/v1',
+  'Alibaba': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+  'Alibaba Intl': 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+  'Anthropic': 'https://api.anthropic.com/v1',
+  'OpenAI': 'https://api.openai.com/v1',
+  'Google AI Studio': 'https://generativelanguage.googleapis.com/v1beta',
+  'Groq': 'https://api.groq.com/openai/v1',
+  'xAI (Grok)': 'https://api.x.ai/v1',
+  'Mistral': 'https://api.mistral.ai/v1',
+  'Perplexity': 'https://api.perplexity.ai',
+  'Together AI': 'https://api.together.xyz/v1',
+  'Fireworks AI': 'https://api.fireworks.ai/inference/v1',
+  'Cerebras': 'https://api.cerebras.ai/v1',
+  'Cohere': 'https://api.cohere.com/v1',
+  'NVIDIA NIM': 'https://integrate.api.nvidia.com/v1',
+  'Nebius AI': 'https://api.studio.nebius.com/v1',
+  'SiliconFlow': 'https://api.siliconflow.cn/v1',
+  'Hyperbolic': 'https://api.hyperbolic.xyz/v1',
+  'Deepgram': 'https://api.deepgram.com/v1',
+  'AssemblyAI': 'https://api.assemblyai.com/v2',
+  'NanoBanana': 'https://generativelanguage.googleapis.com/v1beta',
+  'Chutes AI': 'https://llm.chutes.ai/v1',
+  'Alibaba Chat': 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+};
+
+/* --- Perkakas CLI resmi (hanya info + tautan, tanpa auto-install) --- */
+const CLI_TOOLS = [
+  { name: 'Claude Code', cmd: 'npm install -g @anthropic-ai/claude-code', docs: 'https://code.claude.com/docs/en/overview' },
+  { name: 'OpenAI Codex', cmd: 'npm install -g @openai/codex', docs: 'https://developers.openai.com/codex/' },
+  { name: 'Gemini CLI', cmd: 'npm install -g @google/gemini-cli', docs: 'https://geminicli.com/docs/' },
+  { name: 'Qwen Code', cmd: 'npm install -g @qwen-code/qwen-code', docs: 'https://github.com/QwenLM/qwen-code' },
+  { name: 'Kilo Code', cmd: '— (ekstensi VS Code)', docs: 'https://kilocode.ai/docs' },
+  { name: 'Cline', cmd: '— (ekstensi VS Code)', docs: 'https://docs.cline.bot/' },
+  { name: 'OpenCode', cmd: 'npm install -g opencode-ai', docs: 'https://opencode.ai/docs/' },
+];
+
+/* ---------------- Navigasi menu utama ---------------- */
+function layoutHome() {
+  const hv = $('#homeView');
+  const strip = document.querySelector('#tabStrip');
+  if (!hv) return;
+  hv.style.height = Math.max(200, window.innerHeight - (strip ? strip.offsetHeight : 48)) + 'px';
+}
+function showHome() {
+  const hv = $('#homeView');
+  if (!hv) return;
+  $('#viewer').style.display = 'none';
+  hv.style.display = 'flex';
+  layoutHome();
+}
+function applySidebarLabels() {
+  const map = {
+    dashboard: 'nav.dashboard', endpoint: 'nav.endpoint', providers: 'nav.providers',
+    'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
+    quota: 'nav.quota', mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
+    settings: 'nav.settings', shutdown: 'nav.shutdown',
+  };
+  document.querySelectorAll('#sideNav .side-item').forEach((b) => {
+    const k = map[b.dataset.page];
+    if (k) { const s = b.querySelector('span'); if (s) s.textContent = t(k); }
+  });
+  document.querySelectorAll('#sideNav .side-label').forEach((el) => {
+    el.textContent = t(el.dataset.i18n === 'nav.debug' ? 'nav.debug' : 'nav.system');
+  });
+  const sv = $('#sideVer');
+  if (sv) sv.textContent = 'v' + (appVersion || '1.1.28');
+  updateSideStatus();
+}
+function updateSideStatus() {
+  const el = $('#sideStatus');
+  if (!el) return;
+  el.textContent = t('side.running') + ' • ' + SERVICES.length + ' ' + t('side.services') + ' • ' + accounts.length + ' ' + t('side.accounts');
+}
+function showHomePage(page) {
+  if (page === 'shutdown') { shutdownApp(); return; }
+  homePage = page;
+  document.querySelectorAll('#sideNav .side-item').forEach((b) => b.classList.toggle('active', b.dataset.page === page));
+  const dash = $('#dashboard');
+  if (dash) dash.style.display = page === 'dashboard' ? '' : 'none';
+  document.querySelectorAll('.home-page').forEach((s) => { s.style.display = s.id === 'page-' + page ? '' : 'none'; });
+  if (page === 'providers') renderProvidersPage();
+  else if (page === 'endpoint') renderEndpointPage();
+  else if (page === 'proxy-pools') renderProxyPoolsPage();
+  else if (page === 'combos') renderCombosPage();
+  else if (page === 'usage') renderUsagePage();
+  else if (page === 'quota') renderQuotaPage();
+  else if (page === 'mitm') renderMitmPage();
+  else if (page === 'cli') renderCliPage();
+  else if (page === 'log') renderLogPage();
+  else if (page === 'settings') renderSettingsPage();
+  else if (page === 'dashboard') render();
+  showHome();
+}
+async function shutdownApp() {
+  const c = await window.istana.confirm(t('shutdown.confirm'));
+  if (!c || !c.confirmed) return;
+  try { await window.istana.quitApp(); } catch (e) { /* abaikan */ }
+}
+$('#sideNav').addEventListener('click', (e) => {
+  const b = e.target.closest('.side-item');
+  if (!b) return;
+  showHomePage(b.dataset.page);
+});
+
+/* --- Header halaman Providers (judul + ikon kanan atas) --- */
+function provHead(titleKey, subKey) {
+  return '<div class="prov-head"><div class="prov-head-text">'
+    + '<h2 class="prov-title">' + esc(t(titleKey)) + '</h2>'
+    + '<p class="prov-sub">' + esc(t(subKey)) + '</p></div>'
+    + '<div class="prov-head-actions">'
+    + '<button type="button" class="prov-icon-btn" data-prov-act="prov-lang" title="English / Bahasa Indonesia">' + (providersLang === 'en' ? 'EN' : 'ID') + '</button>'
+    + '<button type="button" class="prov-icon-btn" data-prov-act="prov-theme" title="' + esc(theme === 'dark' ? '☀ Terang' : '☾ Gelap') + '">' + (theme === 'dark' ? '☀' : '☾') + '</button>'
+    + '<button type="button" class="prov-icon-btn" data-prov-act="prov-exit" title="' + esc(t('common.back')) + '">✕</button>'
+    + '</div></div>';
+}
+function provTestLine(name) {
+  const r = provTestResults[name];
+  if (!r) return '';
+  if (r.ok) return '<span class="preset-status test-ok">✓ ' + esc(t('common.reachable')) + ' (' + r.status + (r.ms != null ? ', ' + r.ms + ' ms' : '') + ')</span>';
+  return '<span class="preset-status test-fail">✗ ' + esc(t('common.noResponse')) + (r.error ? ' — ' + esc(r.error) : '') + '</span>';
+}
+
+/* --- Kartu provider (komponen yang SAMA dengan preset di modal) --- */
+function providerCardHTML(p) {
+  const svc = SERVICES.find((s) => s.name.toLowerCase() === p.name.toLowerCase())
+    || SERVICES.find((s) => s.id === window.presetServiceId(p.name));
+  const n = svc ? accounts.filter((a) => a.serviceId === svc.id).length : 0;
+  const disabled = svc ? disabledServices.includes(svc.id) : false;
+  const logo = window.logoForService({ name: p.name, slug: p.slug, logo: p.logo || '', custom: true });
+  return '<article class="preset-item prov-card' + (disabled ? ' prov-disabled' : '') + '" data-prov-act="open-provider" data-name="' + esc(p.name) + '" title="' + esc(p.name + ' — ' + p.url) + '">'
+    + '<span class="logo-tile preset-logo">' + logo + '</span>'
+    + '<span class="preset-text"><span class="preset-name">' + esc(p.name) + '</span>'
+    + '<span class="preset-status">' + esc(fmtAccounts(n)) + '</span>'
+    + provTestLine(p.name)
+    + '</span>'
+    + '<button type="button" class="prov-toggle' + (disabled ? '' : ' on') + '" data-prov-act="toggle-provider" data-name="' + esc(p.name) + '" title="' + esc(disabled ? t('common.disabled') : t('common.connected')) + '" aria-label="Toggle ' + esc(p.name) + '"></button>'
+    + '</article>';
+}
+async function openProvider(p) {
+  let svc = SERVICES.find((s) => s.name.toLowerCase() === p.name.toLowerCase())
+    || SERVICES.find((s) => s.id === window.presetServiceId(p.name));
+  if (!svc) {
+    /* Preset belum ditambahkan sebagai layanan: tambahkan dulu
+     * (sama seperti preset Tambah Layanan), lalu buka. */
+    const id = window.presetServiceId(p.name);
+    customServices.push({ id, name: p.name, url: p.url, tab: 'ai', slug: p.slug, logo: p.logo || '', logoUrl: '', custom: true });
+    mergeServices();
+    await persist();
+    render();
+    svc = svcById(id);
+    logEvent('Layanan ditambahkan dari Providers: ' + p.name);
+    toast('"' + p.name + '" ditambahkan sebagai layanan.');
+  }
+  const list = accounts.filter((a) => a.serviceId === svc.id);
+  if (list.length > 0) { await openAccount(list[0]); return; }
+  await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: svc.id, accountId: 'browser' });
+}
+async function toggleProvider(p) {
+  const svc = SERVICES.find((s) => s.name.toLowerCase() === p.name.toLowerCase())
+    || SERVICES.find((s) => s.id === window.presetServiceId(p.name));
+  if (!svc) { toast('Tambahkan dulu provider ini (klik kartunya).'); return; }
+  const idx = disabledServices.indexOf(svc.id);
+  if (idx === -1) {
+    disabledServices.push(svc.id);
+    logEvent('Provider dimatikan: ' + svc.name);
+    toast('"' + svc.name + '" dimatikan — disembunyikan dari dashboard.');
+  } else {
+    disabledServices.splice(idx, 1);
+    logEvent('Provider diaktifkan: ' + svc.name);
+    toast('"' + svc.name + '" diaktifkan lagi.');
+  }
+  /* Render dulu (optimistis) supaya toggle terasa instan —
+   * render membaca disabledServices dari memori — baru simpan. */
+  render();
+  renderProvidersPage();
+  await persist();
+}
+
+/* ---------------- Halaman Providers ---------------- */
+function renderProvidersPage() {
+  const el = $('#page-providers');
+  if (!el) return;
+  let out = provHead('page.providers.title', 'page.providers.sub');
+  for (const section of window.PRESET_SECTIONS) {
+    const items = window.PRESET_PROVIDERS.filter((p) => p.section === section);
+    if (!items.length) continue;
+    const titles = { 'OAuth': 'OAuth Providers', 'Gratis': 'Free Providers', 'API Key': 'API Key Providers', 'Kompatibel API Key': 'API Key Compatible Providers' };
+    out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(titles[section] || section) + ' <span>(' + items.length + ')</span></h3>'
+      + '<button type="button" class="prov-test-all" data-prov-act="test-all" data-section="' + esc(section) + '"' + (provTestingSection === section ? ' disabled' : '') + '>▶ ' + esc(t('common.testAll')) + '</button></div>'
+      + '<div class="preset-items">' + items.map((p) => providerCardHTML(p)).join('') + '</div></div>';
+  }
+  /* Endpoint kompatibel yang sudah disimpan — seksi ini hanya
+   * tampil kalau sudah ada endpoint yang disimpan, supaya halaman
+   * Providers sama persis seperti foto (4 seksi) saat masih kosong. */
+  if (compatConfigs.length) {
+    out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(t('common.compatTitle')) + ' <span>(' + compatConfigs.length + ')</span></h3></div>'
+      + '<p class="prov-note">' + t('providers.compatNote') + '</p>';
+    out += '<table class="prov-table"><thead><tr><th>' + esc(t('endpoint.colProvider')) + '</th><th>' + esc(t('endpoint.colBase')) + '</th><th>' + esc(t('endpoint.colStatus')) + '</th><th></th></tr></thead><tbody>'
+      + compatConfigs.map((c) => {
+        const chip = c.status === 'connected' ? '<span class="prov-chip ok">✓ ' + esc(t('common.connected')) + '</span>'
+          : c.status === 'failed' ? '<span class="prov-chip bad">✗ ' + esc(t('common.testFailed')) + '</span>'
+          : '<span class="prov-chip idle">' + esc(t('common.untested')) + '</span>';
+        return '<tr><td><b>' + esc(c.name) + '</b> <span style="color:var(--muted)">(' + esc(c.kind) + ')</span></td>'
+          + '<td class="mono">' + esc(c.baseUrl) + '</td><td>' + chip + (c.lastTested ? '<div style="font-size:11.5px;color:var(--muted)">' + esc(fmtLast(c.lastTested)) + '</div>' : '') + '</td>'
+          + '<td style="white-space:nowrap"><button type="button" class="prov-btn" data-prov-act="compat-test" data-id="' + esc(c.id) + '">' + esc(t('common.test')) + '</button> '
+          + '<button type="button" class="prov-btn danger" data-prov-act="compat-delete" data-id="' + esc(c.id) + '">' + esc(t('common.delete')) + '</button></td></tr>';
+      }).join('') + '</tbody></table>';
+    out += '</div>';
+  }
+  out += '<div class="prov-add-row">'
+    + '<button type="button" class="prov-add-btn" data-prov-act="add-compat" data-kind="anthropic">' + esc(t('common.addAnthropic')) + '</button>'
+    + '<button type="button" class="prov-add-btn" data-prov-act="add-compat" data-kind="openai">' + esc(t('common.addOpenAI')) + '</button>'
+    + '</div>';
+  el.innerHTML = out;
+  bindCustomLogoFallbacks();
+}
+async function testAllSection(section) {
+  const items = window.PRESET_PROVIDERS.filter((p) => p.section === section);
+  if (!items.length || provTestingSection) return;
+  provTestingSection = section;
+  renderProvidersPage();
+  /* Ping paralel (bukan satu-satu): satu seksi selesai dalam
+   * ~1× timeout ping, bukan 7× — jauh lebih cepat terasa. */
+  const results = await Promise.allSettled(items.map((p) => window.istana.pingProvider(p.url)));
+  let okCount = 0;
+  results.forEach((settled, i) => {
+    const p = items[i];
+    const r = settled.status === 'fulfilled' ? settled.value : null;
+    if (r && r.ok) {
+      provTestResults[p.name] = { ok: true, status: r.status, ms: r.ms };
+      okCount += 1;
+    } else {
+      const err = settled.status === 'rejected' ? settled.reason : (r && r.error);
+      provTestResults[p.name] = { ok: false, error: String((err && err.message) || err || '').slice(0, 80) };
+    }
+  });
+  provTestingSection = null;
+  if (homePage === 'providers') renderProvidersPage();
+  logEvent('Test All ' + section + ': ' + okCount + '/' + items.length + ' ' + t('toast.reachableOf'));
+  toast(t('toast.testSummary') + ' ' + section + ': ' + okCount + '/' + items.length + ' ' + t('toast.reachableOf') + '.');
+}
+
+/* ---------------- Halaman Endpoint ---------------- */
+function renderEndpointPage() {
+  const el = $('#page-endpoint');
+  if (!el) return;
+  let out = provHead('page.endpoint.title', 'page.endpoint.sub');
+  out += '<p class="prov-note">' + t('endpoint.note') + '</p>';
+  out += '<table class="prov-table"><thead><tr><th>' + esc(t('endpoint.colProvider')) + '</th><th>' + esc(t('endpoint.colBase')) + '</th><th>' + esc(t('endpoint.colStatus')) + '</th><th></th></tr></thead><tbody>';
+  for (const p of window.PRESET_PROVIDERS) {
+    const base = PROVIDER_ENDPOINTS[p.name] || '';
+    const r = provTestResults['ep:' + p.name];
+    const status = !r ? '<span class="prov-chip idle">—</span>'
+      : r.ok ? '<span class="prov-chip ok">✓ ' + esc(t('common.reachable')) + ' (' + r.status + ')</span>'
+      : '<span class="prov-chip bad">✗ ' + esc(t('common.noResponse')) + '</span>';
+    out += '<tr><td><b>' + esc(p.name) + '</b></td><td class="mono">' + (base ? esc(base) : esc(t('endpoint.noApi'))) + '</td><td>' + status + '</td>'
+      + '<td><button type="button" class="prov-btn" data-prov-act="test-endpoint" data-name="' + esc(p.name) + '">' + esc(t('common.test')) + '</button></td></tr>';
+  }
+  out += '</tbody></table>';
+  el.innerHTML = out;
+}
+async function testEndpoint(p) {
+  const url = PROVIDER_ENDPOINTS[p.name] || p.url;
+  const r = await window.istana.pingProvider(url).catch((e) => ({ ok: false, error: String((e && e.message) || e).slice(0, 80) }));
+  provTestResults['ep:' + p.name] = r && r.ok ? { ok: true, status: r.status, ms: r.ms } : { ok: false, error: (r && r.error) || '' };
+  if (homePage === 'endpoint') renderEndpointPage();
+  logEvent('Tes endpoint ' + p.name + ': ' + (r && r.ok ? 'terjangkau (' + r.status + ')' : 'tidak merespons'));
+}
+
+/* ---------------- Halaman Proxy Pools ---------------- */
+function proxyPoolRows() {
+  return accounts.filter((a) => {
+    if (effectiveProxyOf(a)) return true;
+    return connModeOf(a) === 'custom' && a.proxy && a.proxy.host;
+  });
+}
+function renderProxyPoolsPage() {
+  const el = $('#page-proxy-pools');
+  if (!el) return;
+  let out = provHead('page.proxyPools.title', 'page.proxyPools.sub');
+  const rows = proxyPoolRows();
+  if (!rows.length) {
+    out += '<div class="prov-empty">' + esc(t('proxyPools.empty')) + '</div>';
+  } else {
+    out += '<table class="prov-table"><thead><tr><th>' + esc(t('proxyPools.colAccount')) + '</th><th>' + esc(t('proxyPools.colService')) + '</th><th>' + esc(t('proxyPools.colMode')) + '</th><th>' + esc(t('proxyPools.colServer')) + '</th><th>' + esc(t('proxyPools.colPlace')) + '</th><th>Status</th><th></th></tr></thead><tbody>';
+    for (const a of rows) {
+      const svc = svcById(a.serviceId);
+      const px = effectiveProxyOf(a);
+      const mode = connModeOf(a);
+      const on = !!px || (mode === 'custom' && a.proxy && a.proxy.enabled);
+      const server = px ? (px.type || 'http') + '://' + px.host + ':' + (px.port || '') : (a.proxy ? (a.proxy.type || 'http') + '://' + a.proxy.host + ':' + (a.proxy.port || '') : '—');
+      const place = px ? [px.countryName || px.country, px.region].filter(Boolean).join(' — ') || '—' : '—';
+      const modeLabel = mode === 'free' ? 'Proxy Gratis' : mode === 'custom' ? 'Proxy Sendiri' : mode;
+      out += '<tr><td><b>' + esc(a.name) + '</b></td><td>' + esc(svc ? svc.name : a.serviceId) + '</td><td>' + esc(modeLabel) + '</td><td class="mono">' + esc(server) + '</td><td>' + esc(place) + '</td>'
+        + '<td>' + (on ? '<span class="prov-chip ok">ON</span>' : '<span class="prov-chip idle">OFF</span>') + '</td>'
+        + '<td><button type="button" class="prov-toggle' + (on ? ' on' : '') + '" data-prov-act="proxy-toggle" data-acc="' + esc(a.id) + '" aria-label="Toggle proxy ' + esc(a.name) + '"></button></td></tr>';
+    }
+    out += '</tbody></table>';
+  }
+  el.innerHTML = out;
+}
+async function togglePoolProxy(accId) {
+  const acc = accounts.find((a) => a.id === accId);
+  if (!acc) return;
+  const mode = connModeOf(acc);
+  if (mode === 'free') {
+    acc.connMode = 'direct'; acc.freeProxy = null;
+    await persist(); render(); renderTabStrip();
+    const openTab = tabs.find((x) => !x.isNewTab && x.accountId === acc.id);
+    if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
+    logEvent('Proxy gratis dimatikan: ' + acc.name);
+    toast(t('toast.freeOff'));
+  } else if (mode === 'custom') {
+    const p = acc.proxy || { enabled: false, type: 'http', host: '', port: '' };
+    if (!p.enabled && !p.host) {
+      toast(t('toast.needProxy'));
+      const svc = svcById(acc.serviceId);
+      openModal({ mode: 'edit', service: svc, account: acc });
+      return;
+    }
+    p.enabled = !p.enabled;
+    acc.proxy = p;
+    await persist(); render(); renderTabStrip();
+    const openTab = tabs.find((x) => !x.isNewTab && x.accountId === acc.id);
+    if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: p });
+    logEvent('Proxy ' + (p.enabled ? 'dinyalakan' : 'dimatikan') + ': ' + acc.name);
+    toast(p.enabled ? t('toast.proxyOn') : t('toast.proxyOff'));
+  } else {
+    /* Akun tanpa proxy: coba nyalakan proxy gratis (sama seperti menu •••). */
+    toast(t('toast.searchingFree'));
+    try {
+      const found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country: acc.freeCountry || '' });
+      acc.connMode = 'free'; acc.freeProxy = found;
+      await persist(); render(); renderTabStrip();
+      const openTab = tabs.find((x) => !x.isNewTab && x.accountId === acc.id);
+      if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) });
+      logEvent('Proxy gratis aktif: ' + acc.name + ' → ' + (found.countryName || ''));
+      toast(t('toast.freeOk') + (found.countryName || '') + (found.region ? ' — ' + found.region : '') + '.');
+    } catch (err) {
+      logEvent('Proxy gratis gagal: ' + acc.name);
+      toast(t('toast.freeFail') + (err && err.message ? err.message : 'tidak ada yang merespons'));
+    }
+  }
+  if (homePage === 'proxy-pools') renderProxyPoolsPage();
+}
+
+/* ---------------- Halaman Combos ---------------- */
+function renderCombosPage() {
+  const el = $('#page-combos');
+  if (!el) return;
+  let out = provHead('page.combos.title', 'page.combos.sub');
+  out += '<p><button type="button" class="prov-add-btn" data-prov-act="combo-new">' + esc(t('common.createCombo')) + '</button></p>';
+  out += '<div id="comboFormSlot"></div>';
+  if (comboEditingId) out += comboFormHTML();
+  if (!combos.length) {
+    out += '<div class="prov-empty">' + esc(t('combos.empty')) + '</div>';
+  } else {
+    out += combos.map((c) => {
+      const names = c.serviceIds.map((id) => { const s = svcById(id); return s ? s.name : id; });
+      return '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(c.name) + '</b><span>' + c.serviceIds.length + ' ' + esc(t('combos.services')) + ': ' + esc(names.join(', ')) + '</span></div>'
+        + '<button type="button" class="prov-btn primary" data-prov-act="combo-open" data-id="' + esc(c.id) + '">' + esc(t('combos.open')) + '</button>'
+        + '<button type="button" class="prov-btn" data-prov-act="combo-edit" data-id="' + esc(c.id) + '">' + esc(t('common.edit')) + '</button>'
+        + '<button type="button" class="prov-btn danger" data-prov-act="combo-delete" data-id="' + esc(c.id) + '">' + esc(t('common.delete')) + '</button></div>';
+    }).join('');
+  }
+  el.innerHTML = out;
+}
+function comboFormHTML() {
+  const editing = combos.find((c) => c.id === comboEditingId);
+  const sel = editing ? editing.serviceIds : [];
+  return '<div class="prov-form"><label for="fComboName">' + esc(t('common.createCombo').replace('+ ', '')) + '</label>'
+    + '<input type="text" id="fComboName" placeholder="' + esc(t('combos.namePh')) + '" value="' + esc(editing ? editing.name : '') + '" />'
+    + '<label>' + esc(t('combos.pick')) + '</label><div class="prov-checks">'
+    + SERVICES.map((s) => '<label class="prov-check' + (sel.includes(s.id) ? ' on' : '') + '"><input type="checkbox" data-combo-svc="' + esc(s.id) + '"' + (sel.includes(s.id) ? ' checked' : '') + ' /> ' + esc(s.name) + '</label>').join('')
+    + '</div><div style="margin-top:12px;display:flex;gap:10px"><button type="button" class="prov-btn primary" data-prov-act="combo-save">' + esc(t('common.save')) + '</button>'
+    + '<button type="button" class="prov-btn" data-prov-act="combo-cancel">' + esc(t('common.cancel')) + '</button></div></div>';
+}
+async function saveCombo() {
+  const name = ($('#fComboName') || {}).value ? $('#fComboName').value.trim() : '';
+  if (!name) { toast(providersLang === 'id' ? 'Isi nama combo dulu.' : 'Enter a combo name first.'); return; }
+  const ids = [...document.querySelectorAll('[data-combo-svc]:checked')].map((el) => el.dataset.comboSvc);
+  if (!ids.length) { toast(providersLang === 'id' ? 'Pilih minimal 1 layanan.' : 'Pick at least 1 service.'); return; }
+  if (comboEditingId && comboEditingId !== 'new') {
+    const c = combos.find((x) => x.id === comboEditingId);
+    if (c) { c.name = name; c.serviceIds = ids; }
+  } else {
+    combos.push({ id: 'combo-' + Date.now(), name, serviceIds: ids });
+  }
+  comboEditingId = null;
+  await persist();
+  logEvent('Combo disimpan: ' + name + ' (' + ids.length + ' layanan)');
+  toast(t('toast.comboSaved'));
+  renderCombosPage();
+}
+async function openCombo(id) {
+  const c = combos.find((x) => x.id === id);
+  if (!c) return;
+  for (const sid of c.serviceIds) {
+    const svc = svcById(sid);
+    if (!svc) continue;
+    const list = accounts.filter((a) => a.serviceId === sid);
+    if (list.length > 0) await openAccount(list[0]);
+    else await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: sid, accountId: 'browser' });
+  }
+  logEvent('Combo dibuka: ' + c.name);
+  toast(t('toast.comboOpened') + ' ' + c.name);
+}
+
+/* ---------------- Halaman Usage ---------------- */
+function renderUsagePage() {
+  const el = $('#page-usage');
+  if (!el) return;
+  const withAcc = SERVICES.filter((s) => accounts.some((a) => a.serviceId === s.id)).length;
+  const byTab = (tab) => accounts.filter((a) => { const s = svcById(a.serviceId); return s && s.tab === tab; }).length;
+  let out = provHead('page.usage.title', 'page.usage.sub');
+  out += '<p class="prov-note">' + t('usage.note') + '</p>';
+  out += '<div class="prov-stat-grid">'
+    + '<div class="prov-stat"><b>' + SERVICES.length + '</b><span>' + esc(t('usage.totalServices')) + '</span></div>'
+    + '<div class="prov-stat"><b>' + accounts.length + '</b><span>' + esc(t('usage.totalAccounts')) + '</span></div>'
+    + '<div class="prov-stat"><b>' + accounts.filter((a) => a.fav).length + '</b><span>' + esc(t('usage.favs')) + '</span></div>'
+    + '<div class="prov-stat"><b>' + withAcc + '</b><span>' + esc(t('usage.withAccounts')) + '</span></div>'
+    + '<div class="prov-stat"><b>' + byTab('ai') + '</b><span>' + esc(t('usage.catAI')) + '</span></div>'
+    + '<div class="prov-stat"><b>' + byTab('sosial') + '</b><span>' + esc(t('usage.catSosial')) + '</span></div>'
+    + '<div class="prov-stat"><b>' + byTab('akun') + '</b><span>' + esc(t('usage.catAkun')) + '</span></div>'
+    + '</div>';
+  out += '<table class="prov-table"><thead><tr><th>' + esc(t('usage.colService')) + '</th><th>' + esc(t('usage.colCat')) + '</th><th>' + esc(t('usage.colCount')) + '</th></tr></thead><tbody>'
+    + SERVICES.map((s) => {
+      const n = accounts.filter((a) => a.serviceId === s.id).length;
+      const cat = s.tab === 'ai' ? t('usage.catAI') : s.tab === 'sosial' ? t('usage.catSosial') : t('usage.catAkun');
+      return '<tr><td><b>' + esc(s.name) + '</b></td><td>' + esc(cat) + '</td><td>' + n + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  el.innerHTML = out;
+}
+
+/* ---------------- Halaman Quota Tracker ---------------- */
+function renderQuotaPage() {
+  const el = $('#page-quota');
+  if (!el) return;
+  let out = provHead('page.quota.title', 'page.quota.sub');
+  out += '<p class="prov-note">' + t('quota.note') + '</p>';
+  if (!accounts.length) {
+    out += '<div class="prov-empty">—</div>';
+  } else {
+    out += '<table class="prov-table"><thead><tr><th>' + esc(t('quota.colAccount')) + '</th><th>' + esc(t('quota.colService')) + '</th><th>' + esc(t('quota.colEmail')) + '</th><th></th></tr></thead><tbody>'
+      + accounts.map((a) => {
+        const s = svcById(a.serviceId);
+        return '<tr><td><b>' + esc(a.name) + '</b></td><td>' + esc(s ? s.name : a.serviceId) + '</td><td>' + esc(a.email || '—') + '</td>'
+          + '<td><button type="button" class="prov-btn" data-prov-act="open-provider-site" data-name="' + esc(s ? s.name : '') + '" data-url="' + esc(s ? s.url : '') + '">' + esc(t('common.openSite')) + '</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  el.innerHTML = out;
+}
+
+/* ---------------- Halaman MITM ---------------- */
+function renderMitmPage() {
+  const el = $('#page-mitm');
+  if (!el) return;
+  el.innerHTML = provHead('page.mitm.title', 'page.mitm.sub')
+    + '<p class="prov-note">' + t('mitm.note1') + '</p>'
+    + '<p class="prov-note">' + t('mitm.note2') + '</p>';
+}
+
+/* ---------------- Halaman CLI Tools ---------------- */
+function renderCliPage() {
+  const el = $('#page-cli');
+  if (!el) return;
+  let out = provHead('page.cli.title', 'page.cli.sub');
+  out += '<p class="prov-note">' + t('cli.note') + '</p>';
+  out += '<table class="prov-table"><thead><tr><th>' + esc(t('cli.colTool')) + '</th><th>' + esc(t('cli.colCmd')) + '</th><th></th></tr></thead><tbody>'
+    + CLI_TOOLS.map((c) => '<tr><td><b>' + esc(c.name) + '</b></td><td>' + (c.cmd.startsWith('npm') ? '<span class="prov-code">' + esc(c.cmd) + '</span>' : esc(c.cmd)) + '</td>'
+      + '<td style="white-space:nowrap">' + (c.cmd.startsWith('npm') ? '<button type="button" class="prov-btn" data-prov-act="cli-copy" data-cmd="' + esc(c.cmd) + '">' + esc(t('common.copy')) + '</button> ' : '')
+      + '<button type="button" class="prov-btn" data-prov-act="cli-docs" data-url="' + esc(c.docs) + '">' + esc(t('common.docs')) + '</button></td></tr>').join('')
+    + '</tbody></table>';
+  el.innerHTML = out;
+}
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; }
+  } catch (e) { /* fallback */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (e) { return false; }
+}
+
+/* ---------------- Halaman Console Log ---------------- */
+function renderLogPage() {
+  const el = $('#page-log');
+  if (!el) return;
+  let out = provHead('page.log.title', 'page.log.sub');
+  out += '<p><button type="button" class="prov-btn" data-prov-act="log-clear">' + esc(t('common.clear')) + '</button></p>';
+  out += '<p class="prov-note">' + t('log.note') + '</p>';
+  if (!APP_LOG.length) {
+    out += '<div class="prov-empty">' + esc(t('log.empty')) + '</div>';
+  } else {
+    const locale = providersLang === 'id' ? 'id-ID' : 'en-US';
+    out += '<div class="prov-log">' + [...APP_LOG].reverse().map((e) => {
+      let time = e.t;
+      try { time = new Date(e.t).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (err) { /* pakai mentah */ }
+      return '<div class="prov-log-row"><span class="prov-log-time">' + esc(time) + '</span><span>' + esc(e.msg) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  el.innerHTML = out;
+}
+
+/* ---------------- Halaman Settings ---------------- */
+function renderSettingsPage() {
+  const el = $('#page-settings');
+  if (!el) return;
+  let out = provHead('page.settings.title', 'page.settings.sub');
+  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.theme')) + '</b><span>' + t('settings.themeNote') + '</span></div>'
+    + '<button type="button" class="prov-btn" data-prov-act="prov-theme">' + (theme === 'dark' ? '☀ Terang' : '☾ Gelap') + '</button></div>';
+  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.rows')) + '</b><span>' + t('settings.rowsNote') + '</span></div>'
+    + '<button type="button" class="prov-btn" data-prov-act="set-rows-minus">−</button><b>' + rowsPerColumn + '</b><button type="button" class="prov-btn" data-prov-act="set-rows-plus">+</button></div>';
+  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.zoom')) + '</b><span>' + t('settings.zoomNote') + '</span></div>'
+    + '<button type="button" class="prov-btn" data-prov-act="set-zoom-minus">−</button><b>' + zoomLevel + '%</b><button type="button" class="prov-btn" data-prov-act="set-zoom-plus">+</button></div>';
+  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.language')) + '</b><span>' + t('settings.langNote') + '</span></div>'
+    + '<button type="button" class="prov-btn' + (providersLang === 'en' ? ' primary' : '') + '" data-prov-act="set-lang" data-lang="en">English</button>'
+    + '<button type="button" class="prov-btn' + (providersLang === 'id' ? ' primary' : '') + '" data-prov-act="set-lang" data-lang="id">Bahasa Indonesia</button></div>';
+  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.disabled')) + '</b><span>' + (disabledServices.length ? '' : t('common.noDisabled')) + '</span></div></div>';
+  if (disabledServices.length) {
+    out += '<table class="prov-table"><tbody>' + disabledServices.map((id) => {
+      const s = svcById(id);
+      return '<tr><td><b>' + esc(s ? s.name : id) + '</b></td><td><button type="button" class="prov-btn" data-prov-act="enable-service" data-id="' + esc(id) + '">' + esc(providersLang === 'id' ? 'Aktifkan lagi' : 'Enable again') + '</button></td></tr>';
+    }).join('') + '</tbody></table>';
+  }
+  el.innerHTML = out;
+}
+
+/* ---------------- Modal endpoint kompatibel ---------------- */
+function openCompatModal(kind, existing) {
+  compatKind = kind;
+  compatEditingId = existing ? existing.id : null;
+  const title = $('#compatModalTitle');
+  title.textContent = kind === 'anthropic' ? t('compat.titleAnthropic') : t('compat.titleOpenAI');
+  $('#compatModalDesc').textContent = t('compat.desc');
+  $('#compatNameLabel').textContent = t('compat.name');
+  $('#compatBaseLabel').textContent = t('compat.base');
+  $('#compatKeyLabel').textContent = t('compat.key');
+  $('#compatKeyNote').textContent = t('compat.desc');
+  $('#fCompatName').value = existing ? existing.name : '';
+  $('#fCompatBaseUrl').value = existing ? existing.baseUrl : (kind === 'anthropic' ? 'https://api.anthropic.com' : 'https://api.openai.com');
+  $('#fCompatKey').value = existing ? existing.apiKey : '';
+  $('#compatTestBtn').textContent = t('compat.test');
+  $('#compatTestResult').textContent = '';
+  $('#compatTestResult').className = 'compat-test-result';
+  $('#compatCancel').textContent = t('common.cancel');
+  $('#compatSave').textContent = t('common.save');
+  $('#compatModalScrim').classList.add('show');
+  setTimeout(() => $('#fCompatName').focus(), 60);
+}
+function closeCompatModal() { $('#compatModalScrim').classList.remove('show'); }
+async function testCompatForm() {
+  const baseUrl = $('#fCompatBaseUrl').value.trim();
+  const apiKey = $('#fCompatKey').value.trim();
+  const res = $('#compatTestResult');
+  res.textContent = providersLang === 'id' ? 'Mengetes…' : 'Testing…';
+  res.className = 'compat-test-result';
+  try {
+    const r = await window.istana.testCompatible({ kind: compatKind, baseUrl, apiKey });
+    if (r && r.ok) {
+      res.textContent = '✓ ' + t('compat.testOk') + (r.count != null ? ' (' + r.count + ' model)' : '');
+      res.className = 'compat-test-result ok';
+    } else {
+      res.textContent = '✗ ' + t('compat.testFail') + (r && r.status ? ' (HTTP ' + r.status + ')' : '') + (r && r.error ? ' — ' + r.error : '');
+      res.className = 'compat-test-result bad';
+    }
+    return r;
+  } catch (e) {
+    res.textContent = '✗ ' + t('compat.testFail') + ' — ' + String((e && e.message) || e).slice(0, 100);
+    res.className = 'compat-test-result bad';
+    return { ok: false };
+  }
+}
+async function saveCompat() {
+  const name = $('#fCompatName').value.trim();
+  const baseUrl = $('#fCompatBaseUrl').value.trim();
+  const apiKey = $('#fCompatKey').value.trim();
+  if (!name) { toast(providersLang === 'id' ? 'Isi nama dulu.' : 'Enter a name first.'); return; }
+  if (!/^https:\/\//i.test(baseUrl)) { toast(providersLang === 'id' ? 'Base URL harus diawali https://' : 'Base URL must start with https://'); return; }
+  if (apiKey.length < 8) { toast(providersLang === 'id' ? 'API Key belum diisi.' : 'API Key is missing.'); return; }
+  /* Tes dulu sebelum menyimpan status — status Terhubung HANYA
+   * kalau tes nyata berhasil. */
+  const r = await testCompatForm();
+  const status = r && r.ok ? 'connected' : 'failed';
+  const now = new Date().toISOString();
+  if (compatEditingId) {
+    const c = compatConfigs.find((x) => x.id === compatEditingId);
+    if (c) { c.name = name; c.baseUrl = baseUrl; c.apiKey = apiKey; c.kind = compatKind; c.status = status; c.lastTested = now; }
+  } else {
+    const id = 'compat-' + Date.now();
+    compatConfigs.push({ id, name, baseUrl, apiKey, kind: compatKind, status, lastTested: now });
+    /* Simpan juga sebagai custom service supaya muncul di dashboard
+     * seperti layanan lain (tanpa key — key hanya di compatConfigs). */
+    if (!SERVICES.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
+      customServices.push({ id: 'custom-compat-' + Date.now(), name, url: baseUrl, tab: 'ai', slug: null, logo: '', logoUrl: '', custom: true });
+      mergeServices();
+    }
+  }
+  await persist();
+  logEvent('Endpoint kompatibel disimpan: ' + name + ' → ' + status);
+  toast(t('compat.saved'));
+  closeCompatModal();
+  render();
+  if (homePage === 'providers') renderProvidersPage();
+}
+async function testCompatSaved(id) {
+  const c = compatConfigs.find((x) => x.id === id);
+  if (!c) return;
+  const r = await window.istana.testCompatible({ kind: c.kind, baseUrl: c.baseUrl, apiKey: c.apiKey }).catch((e) => ({ ok: false, error: String((e && e.message) || e).slice(0, 80) }));
+  c.status = r && r.ok ? 'connected' : 'failed';
+  c.lastTested = new Date().toISOString();
+  await persist();
+  logEvent('Tes endpoint kompatibel ' + c.name + ': ' + c.status + (r && r.status ? ' (HTTP ' + r.status + ')' : ''));
+  toast(c.name + ': ' + (r && r.ok ? t('compat.testOk') : t('compat.testFail') + (r && r.status ? ' (HTTP ' + r.status + ')' : '')));
+  if (homePage === 'providers') renderProvidersPage();
+}
+$('#compatTestBtn').addEventListener('click', testCompatForm);
+$('#compatSave').addEventListener('click', saveCompat);
+$('#compatCancel').addEventListener('click', closeCompatModal);
+$('#compatModalScrim').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeCompatModal(); });
+
+/* ---------------- Delegasi klik halaman menu utama ---------------- */
+$('#homeContent').addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-prov-act]');
+  if (!el) return;
+  const act = el.dataset.provAct;
+  if (act === 'prov-exit') { showHomePage('dashboard'); return; }
+  if (act === 'prov-lang') {
+    providersLang = providersLang === 'en' ? 'id' : 'en';
+    applySidebarLabels();
+    showHomePage(homePage);
+    await persist();
+    toast(t('toast.lang'));
+    return;
+  }
+  if (act === 'prov-theme') { await setTheme(theme === 'dark' ? 'light' : 'dark'); applyTheme(); if (homePage !== 'dashboard') showHomePage(homePage); return; }
+  if (act === 'open-provider') {
+    const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);
+    if (p) await openProvider(p);
+    return;
+  }
+  if (act === 'toggle-provider') {
+    e.stopPropagation();
+    const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);
+    if (p) await toggleProvider(p);
+    return;
+  }
+  if (act === 'test-all') { await testAllSection(el.dataset.section); return; }
+  if (act === 'test-endpoint') {
+    const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);
+    if (p) await testEndpoint(p);
+    return;
+  }
+  if (act === 'add-compat') { openCompatModal(el.dataset.kind === 'openai' ? 'openai' : 'anthropic', null); return; }
+  if (act === 'compat-test') { await testCompatSaved(el.dataset.id); return; }
+  if (act === 'compat-delete') {
+    const c = compatConfigs.find((x) => x.id === el.dataset.id);
+    if (!c) return;
+    const ok = await window.istana.confirm((providersLang === 'id' ? 'Hapus endpoint kompatibel "' : 'Delete compatible endpoint "') + c.name + '"?');
+    if (!ok || !ok.confirmed) return;
+    compatConfigs = compatConfigs.filter((x) => x.id !== el.dataset.id);
+    customServices = customServices.filter((s) => s.name.toLowerCase() !== c.name.toLowerCase());
+    mergeServices();
+    await persist();
+    render();
+    logEvent('Endpoint kompatibel dihapus: ' + c.name);
+    toast(t('toast.compatDeleted'));
+    renderProvidersPage();
+    return;
+  }
+  if (act === 'proxy-toggle') { await togglePoolProxy(el.dataset.acc); return; }
+  if (act === 'open-provider-site') {
+    const url = el.dataset.url;
+    if (url) await openBrowserTabInternal({ url, partition: 'persist:browser', name: el.dataset.name || 'Provider', serviceId: 'browser', accountId: 'browser' });
+    return;
+  }
+  if (act === 'combo-new') { comboEditingId = 'new'; renderCombosPage(); return; }
+  if (act === 'combo-edit') { comboEditingId = el.dataset.id; renderCombosPage(); return; }
+  if (act === 'combo-cancel') { comboEditingId = null; renderCombosPage(); return; }
+  if (act === 'combo-save') { await saveCombo(); return; }
+  if (act === 'combo-delete') {
+    const c = combos.find((x) => x.id === el.dataset.id);
+    if (!c) return;
+    const ok = await window.istana.confirm((providersLang === 'id' ? 'Hapus combo "' : 'Delete combo "') + c.name + '"?');
+    if (!ok || !ok.confirmed) return;
+    combos = combos.filter((x) => x.id !== el.dataset.id);
+    await persist();
+    logEvent('Combo dihapus: ' + c.name);
+    toast(t('toast.comboDeleted'));
+    renderCombosPage();
+    return;
+  }
+  if (act === 'combo-open') { await openCombo(el.dataset.id); return; }
+  if (act === 'cli-copy') {
+    const ok = await copyText(el.dataset.cmd);
+    toast(ok ? t('common.copied') : el.dataset.cmd);
+    return;
+  }
+  if (act === 'cli-docs') {
+    try { await window.istana.openExternal(el.dataset.url); }
+    catch (err) { toast(String((err && err.message) || err)); }
+    return;
+  }
+  if (act === 'log-clear') { APP_LOG = []; renderLogPage(); return; }
+  if (act === 'set-rows-minus') { await setRows(rowsPerColumn - 1); renderSettingsPage(); return; }
+  if (act === 'set-rows-plus') { await setRows(rowsPerColumn + 1); renderSettingsPage(); return; }
+  if (act === 'set-zoom-minus') { setZoom(zoomLevel - ZOOM_STEP); renderSettingsPage(); return; }
+  if (act === 'set-zoom-plus') { setZoom(zoomLevel + ZOOM_STEP); renderSettingsPage(); return; }
+  if (act === 'set-lang') {
+    providersLang = el.dataset.lang === 'id' ? 'id' : 'en';
+    applySidebarLabels();
+    await persist();
+    showHomePage(homePage);
+    return;
+  }
+  if (act === 'enable-service') {
+    disabledServices = disabledServices.filter((id) => id !== el.dataset.id);
+    await persist();
+    render();
+    logEvent('Provider diaktifkan: ' + el.dataset.id);
+    renderSettingsPage();
+    return;
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeCompatModal();
+});
+
 (async function init() {
   const info = await window.istana.appInfo();
   appVersion = info.version || '';
@@ -1540,5 +2537,8 @@ document.addEventListener('keydown', (e) => {
   const pathEl = $('#statPath');
   if (info.userDataPath) { pathEl.textContent = info.userDataPath; pathEl.title = info.userDataPath; }
   await loadAccounts();
+  layoutHome();
+  applySidebarLabels();
+  logEvent('Aplikasi dimulai (v' + (info.version || '') + ')');
   render();
 })();

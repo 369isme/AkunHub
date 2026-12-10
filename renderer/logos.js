@@ -144,8 +144,8 @@ var KNOWN_SLUGS = {
   'claude code': 'claudecode', 'github copilot': 'githubcopilot',
   'cursor ide': 'cursor', 'cline': 'cline', 'qwen code': 'qwen',
   'gemini cli': 'googlegemini', 'openrouter': 'openrouter', 'kimi': 'kimi',
-  'minimax coding': 'minimax', 'deepseek': 'deepseek',
-  'alibaba intl': 'alibabacloud', 'anthropic': 'anthropic',
+  'minimax coding': 'minimax', 'minimax (china)': 'minimax', 'deepseek': 'deepseek',
+  'alibaba': 'alibabacloud', 'alibaba intl': 'alibabacloud', 'anthropic': 'anthropic',
   'google ai studio': 'googlegemini', 'mistral': 'mistralai',
   'perplexity': 'perplexity', 'nvidia nim': 'nvidia', 'deepgram': 'deepgram',
   'nanobanana': 'googlegemini', 'alibaba chat': 'alibabacloud',
@@ -157,8 +157,43 @@ function simpleIconSlug(name) {
     .replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '').trim();
   return slug;
 }
+/* v1.1.28: logo LOKAL untuk semua preset (renderer/assets/providers/).
+ * Diunduh dari situs resmi provider / Simple Icons — logo tampil
+ * walau offline, bukan huruf awal. Peta nama (huruf kecil) -> file.
+ * Dipakai customLogoUrl di bawah; mengetik nama ini manual pun
+ * langsung dapat logo aslinya. */
+var LOCAL_PROVIDER_LOGOS = {
+  'claude code': 'claudecode.svg', 'antigravity': 'antigravity.png',
+  'openai codex': 'openai.svg', 'github copilot': 'githubcopilot.svg',
+  'cursor ide': 'cursor.svg', 'kilo code': 'kilocode.png', 'cline': 'cline.svg',
+  'iflow ai': 'iflow.png', 'qwen code': 'qwen.svg', 'gemini cli': 'googlegemini.svg',
+  'kiro ai': 'kiro.png', 'openrouter': 'openrouter.svg', 'glm coding': 'glm.png',
+  'glm (china)': 'glm.png', 'kimi': 'kimi.svg', 'minimax coding': 'minimax.svg',
+  'minimax (china)': 'minimax.svg', 'deepseek': 'deepseek.svg',
+  'alibaba': 'alibabacloud.svg', 'alibaba intl': 'alibabacloud.svg',
+  'anthropic': 'anthropic.svg', 'openai': 'openai.svg',
+  'google ai studio': 'googlegemini.svg', 'groq': 'groq.png',
+  'xai (grok)': 'xai.png', 'mistral': 'mistralai.svg',
+  'perplexity': 'perplexity.svg', 'together ai': 'together.png',
+  'fireworks ai': 'fireworks.png', 'cerebras': 'cerebras.png',
+  'cohere': 'cohere.png', 'nvidia nim': 'nvidia.svg', 'nebius ai': 'nebius.png',
+  'siliconflow': 'siliconflow.png', 'hyperbolic': 'hyperbolic.png',
+  'deepgram': 'deepgram.svg', 'assemblyai': 'assemblyai.png',
+  'nanobanana': 'googlegemini.svg', 'chutes ai': 'chutes.png',
+  'alibaba chat': 'alibabacloud.svg',
+};
+function localProviderLogo(name) {
+  return LOCAL_PROVIDER_LOGOS[String(name || '').toLowerCase().trim()] || '';
+}
 function customLogoUrl(svc) {
   if (svc.logoUrl && /^https:\/\//i.test(svc.logoUrl)) return svc.logoUrl;
+  /* v1.1.28: aset lokal dulu — file di renderer/assets/providers/.
+   * Nama file dari svc.logo (preset) hanya diterima kalau polanya
+   * aman (huruf/angka/titik/strip + .svg/.png) supaya tidak ada
+   * path traversal dari data store. */
+  if (svc.logo && /^[a-z0-9._-]+\.(svg|png)$/i.test(svc.logo)) return 'assets/providers/' + svc.logo;
+  var local = localProviderLogo(svc.name);
+  if (local) return 'assets/providers/' + local;
   /* v1.1.26: slug null = preset yang SUDAH diverifikasi TIDAK punya logo
    * Simple Icons — langsung ubin huruf, jangan tebak URL CDN yang pasti
    * 404. (slug ''/tidak ada = belum diketahui, tetap ditebak dari nama
@@ -181,6 +216,7 @@ function logoForService(svc) {
   return '<img class="custom-logo" data-service-name="' + String(svc.name).replace(/"/g, '') + '" src="' + url + '" alt="' + String(svc.name).replace(/"/g, '') + '" />';
 }
 window.simpleIconSlug = simpleIconSlug;
+window.localProviderLogo = localProviderLogo;
 window.customLogoUrl = customLogoUrl;
 window.letterTile = letterTile;
 window.logoForService = logoForService;
