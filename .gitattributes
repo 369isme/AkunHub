@@ -1,0 +1,5 @@
+# Paksa akhir baris LF di semua checkout (termasuk Windows).
+# Tanpa ini, checkout di runner Windows mengubah LF jadi CRLF dan
+# pemeriksaan verify.js yang memakai pola \n (mis. v1.1.27) gagal
+# di CI padahal lolos di Linux — lihat v1.1.27 run #10 (merah 2x).
+* text=auto eol=lf
