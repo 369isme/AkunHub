@@ -24,10 +24,10 @@ Tapi tombol itu **belum bisa bekerja sebelum langkah 1–4 di bawah selesai**. J
 Di folder proyek ini, buka **`package.json`**, cari `"build"` → `"publish"`:
 
 ```json
-"publish": { "provider": "github", "owner": "369isme-create", "repo": "AkunHub" }
+"publish": { "provider": "github", "owner": "369isme", "repo": "AkunHub" }
 ```
 
-Sudah diganti di v1.1.14: `owner` sekarang **`369isme-create`**, repo **`AkunHub`** (https://github.com/369isme-create/AkunHub). Tidak perlu diganti lagi.
+Sudah diganti di v1.1.15: `owner` sekarang **`369isme`**, repo **`AkunHub`** (https://github.com/369isme/AkunHub). Akun ini sebelumnya bernama `369isme-create` — user mengganti nama akun GitHub-nya pada 2026-12-10, jadi repo lama `369isme-create/AkunHub` sudah tidak ada lagi. Tidak perlu diganti lagi.
 
 ## 3. Push kode + tag, tunggu Actions selesai
 
@@ -36,33 +36,33 @@ Di PowerShell, dari folder proyek:
 ```
 git init
 git add .
-git commit -m "AkunHub v1.1.14"
+git commit -m "AkunHub v1.1.15"
 git branch -M main
-git remote add origin https://github.com/369isme-create/AkunHub.git
+git remote add origin https://github.com/369isme/AkunHub.git
 git push -u origin main
-git tag v1.1.14
-git push origin v1.1.14
+git tag v1.1.15
+git push origin v1.1.15
 ```
 
-(Repo sudah dibuat: https://github.com/369isme-create/AkunHub — publik, masih kosong.)
+(Repo: https://github.com/369isme/AkunHub — publik.)
 
-Lalu buka tab **Actions** di repo GitHub kamu dan tunggu workflow **"Build & Release Windows"** selesai (hijau ✓). Setelah itu buka tab **Releases** — harus ada rilis **v1.1.14** dengan file `AkunHub-Setup-1.1.14.exe`.
+Lalu buka tab **Actions** di repo GitHub kamu dan tunggu workflow **"Build & Release Windows"** selesai (hijau ✓). Setelah itu buka tab **Releases** — harus ada rilis **v1.1.15** dengan file `AkunHub-Setup-1.1.15.exe`.
 
 Kalau Actions merah ✗, klik workflow-nya dan baca log langkah yang gagal.
 
-## 4. Install v1.1.14 secara MANUAL sekali terakhir
+## 4. Install v1.1.15 secara MANUAL sekali terakhir
 
-Versi AkunHub yang sekarang ada di PC kamu (v1.1.13) **sudah punya auto-updater, tapi masih berisi placeholder repo yang salah**, jadi update ke v1.1.14 ini masih harus manual sekali terakhir — download zip, ekstrak, `npm install`, `npm run build`, install.
+Versi AkunHub yang sekarang ada di PC kamu (v1.1.13) **sudah punya auto-updater, tapi masih berisi placeholder repo yang salah**, dan v1.1.14 yang sudah ter-push ke GitHub berisi owner lama `369isme-create` (akun itu sudah diganti nama jadi `369isme`), jadi update ke v1.1.15 ini masih harus manual sekali terakhir — download zip, ekstrak, `npm install`, `npm run build`, install.
 
-Perintahnya (download dulu zip v1.1.14 sampai selesai):
+Perintahnya (download dulu zip v1.1.15 sampai selesai):
 
 ```
 Stop-Process -Name "AkunHub" -Force -ErrorAction SilentlyContinue
-Expand-Archive -Path "$env:USERPROFILE\Downloads\akunhub-windows-v1.1.14.zip" -DestinationPath "$env:USERPROFILE\Downloads\akunhub-v1.1.14" -Force
-cd "$env:USERPROFILE\Downloads\akunhub-v1.1.14\istana-virtual-windows"
+Expand-Archive -Path "$env:USERPROFILE\Downloads\akunhub-windows-v1.1.15.zip" -DestinationPath "$env:USERPROFILE\Downloads\akunhub-v1.1.15" -Force
+cd "$env:USERPROFILE\Downloads\akunhub-v1.1.15\istana-virtual-windows"
 npm install
 npm run build
-start dist\AkunHub-Setup-1.1.14.exe
+start dist\AkunHub-Setup-1.1.15.exe
 ```
 
 Akun dan sesi login kamu aman: data tetap di `%APPDATA%\AkunHub` dan tidak dihapus saat install/update.
@@ -87,11 +87,21 @@ Yang **TIDAK** ikut di-push (sudah dikecualikan `.gitignore`):
 
 Jadi cukup `git add .` dari folder proyek — file yang tidak boleh ikut sudah otomatis terlewat.
 
-## 5. Cara rilis versi berikutnya (v1.1.14 dst.)
+
+## PENTING: Jangan buat release manual dulu di web GitHub
+
+**Jangan** membuat release vX.Y.Z secara manual lewat tombol "Create a new release" di web GitHub sebelum workflow jalan. Kalau release sudah terlanjur dibuat sebagai *published release*, electron-builder yang mau publish sebagai *draft* akan me-skip upload — installer ter-build tapi tidak ter-upload, dan run Actions tetap hijau (ini yang terjadi di v1.1.14: run #1 sukses 1m 12s tapi release hanya berisi 2 arsip source code, tanpa exe dan tanpa latest.yml).
+
+Untuk mencegahnya, `package.json` → `build.publish` sudah diset `"releaseType": "release"` sejak v1.1.15, supaya electron-builder menerbitkan ke release yang sudah ada (published), bukan mengharapkan draft. Jadi:
+
+- Cara yang benar: cukup push tag (`git tag v1.1.15` → `git push origin v1.1.15`), biarkan workflow yang membuat dan mengisi release-nya.
+- Kalau release sudah terlanjur dibuat manual, pastikan `"releaseType": "release"` sudah ada di `package.json` sebelum push tag — kalau tidak, installer akan ter-build tapi tidak ter-upload.
+
+## 5. Cara rilis versi berikutnya (v1.1.15 dst.)
 
 1. Naikkan versi di `package.json` (dan di `main.js` `APP_VERSION`).
 2. Commit + push ke repo.
-3. Buat tag baru: `git tag v1.1.14` lalu `git push origin v1.1.14`.
+3. Buat tag baru: `git tag v1.1.15` lalu `git push origin v1.1.15`.
 4. Tunggu Actions selesai — installer muncul di Releases.
 5. Di AkunHub, klik **Cek Pembaruan** → kalau ada update, klik **Update** (tunggu download 100%) → klik **Restart & Install**. Selesai, aplikasi restart dengan versi baru.
 
@@ -99,7 +109,7 @@ Jadi cukup `git add .` dari folder proyek — file yang tidak boleh ikut sudah o
 
 | Tampilan | Artinya |
 |---|---|
-| `AkunHub sudah versi terbaru (v1.1.14).` | Tidak ada update. |
+| `AkunHub sudah versi terbaru (v1.1.15).` | Tidak ada update. |
 | `Update tersedia v1.1.14` + tombol **Update** | Ada versi baru — klik **Update** untuk mengunduh. |
 | `Mengunduh update… 45%` | Sedang download, tunggu sampai 100%. |
 | `Update v1.1.14 sudah diunduh` + tombol **Restart & Install** | Klik itu — aplikasi restart dan update terpasang. |

@@ -1,8 +1,8 @@
 # UPDATE_REPO.md — Repo GitHub untuk auto-update
 
-Auto-update AkunHub (v1.1.14) mengambil update dari **GitHub Releases** repo ini:
+Auto-update AkunHub (v1.1.15) mengambil update dari **GitHub Releases** repo ini:
 
-**https://github.com/369isme-create/AkunHub** (publik)
+**https://github.com/369isme/AkunHub** (publik)
 
 ## Konfigurasi (sudah diganti, tidak perlu diubah lagi)
 
@@ -11,14 +11,14 @@ Satu-satunya tempat konfigurasi ada di **`package.json`** → `"build"` → `"pu
 ```json
 "publish": {
   "provider": "github",
-  "owner": "369isme-create",
+  "owner": "369isme",
   "repo": "AkunHub"
 }
 ```
 
 | Field | Nilai |
 |---|---|
-| `owner` | `369isme-create` (akun GitHub user, sudah diverifikasi) |
+| `owner` | `369isme` (akun GitHub user — sebelumnya `369isme-create`, diganti user di GitHub pada 2026-12-10) |
 | `repo` | `AkunHub` |
 
 ## Catatan jujur

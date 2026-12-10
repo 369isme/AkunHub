@@ -49,7 +49,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.14';
+const APP_VERSION = '1.1.15';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -388,8 +388,8 @@ app.on('window-all-closed', () => {
 /*  Auto-update via GitHub Releases (v1.1.13)                          */
 /*  Satu-satunya tempat konfigurasi repo: package.json ->               */
 /*  build.publish { provider: github, owner, repo }.                   */
-/*  Repo sudah dikonfigurasi: github.com/369isme-create/AkunHub
- *  (diganti dari placeholder di v1.1.14, lihat UPDATE_REPO.md). */
+/*  Repo sudah dikonfigurasi: github.com/369isme/AkunHub
+ *  (diganti dari 369isme-create di v1.1.15 setelah user mengganti nama akun GitHub, lihat UPDATE_REPO.md). */
 /*  Update HANYA mengganti file program; data akun & sesi login       */
 /*  di %APPDATA%\\AkunHub TIDAK disentuh dan TIDAK dihapus.           */
 /*  Jujur: kalau repo belum disiapkan / belum ada rilis / tidak ada    */
