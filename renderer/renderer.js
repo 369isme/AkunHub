@@ -949,6 +949,7 @@ const KNOWN_URLS = {
   'asana': 'https://asana.com', 'airtable': 'https://airtable.com',
   'midjourney': 'https://www.midjourney.com', 'runway': 'https://runwayml.com',
   'kling': 'https://kling.ai', 'x': 'https://x.com', 'twitter': 'https://x.com',
+  'n8n': 'https://app.n8n.cloud',
   /* v1.1.26 (+2 di v1.1.28): 40 preset dari screenshot Providers MAAM — mengetik nama ini manual pun
    * langsung terisi URL resminya. "Gemini" sengaja TIDAK ada di sini:
    * preset-nya bernama "Google AI Studio" (aistudio.google.com) karena
@@ -1611,7 +1612,7 @@ const I18N = {
     'nav.quota': 'Quota Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.30 — running',
+    'side.running': 'AkunHub v1.1.31 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1687,7 +1688,7 @@ const I18N = {
     'nav.quota': 'Pelacak Kuota', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.30 — berjalan',
+    'side.running': 'AkunHub v1.1.31 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -1852,7 +1853,7 @@ function applySidebarLabels() {
     el.textContent = t(el.dataset.i18n === 'nav.debug' ? 'nav.debug' : 'nav.system');
   });
   const sv = $('#sideVer');
-  if (sv) sv.textContent = 'v' + (appVersion || '1.1.30');
+  if (sv) sv.textContent = 'v' + (appVersion || '1.1.31');
   updateSideStatus();
 }
 function updateSideStatus() {

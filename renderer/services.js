@@ -17,6 +17,7 @@ window.SERVICES = [
   { id: 'gemini', tab: 'ai', name: 'Gemini', url: 'https://gemini.google.com' },
   { id: 'dola', tab: 'ai', name: 'Dola', url: 'https://www.dola.com' },
   { id: 'manus', tab: 'ai', name: 'Cue by Manus', url: 'https://manus.im' },
+  { id: 'n8n', tab: 'ai', name: 'n8n', url: 'https://app.n8n.cloud' },
   { id: 'youtube', tab: 'sosial', name: 'YouTube', url: 'https://www.youtube.com' },
   { id: 'instagram', tab: 'sosial', name: 'Instagram', url: 'https://www.instagram.com' },
   { id: 'threads', tab: 'sosial', name: 'Threads', url: 'https://www.threads.net' },
