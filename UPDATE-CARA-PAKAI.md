@@ -36,33 +36,33 @@ Di PowerShell, dari folder proyek:
 ```
 git init
 git add .
-git commit -m "AkunHub v1.1.15"
+git commit -m "AkunHub v1.1.17"
 git branch -M main
 git remote add origin https://github.com/369isme/AkunHub.git
 git push -u origin main
-git tag v1.1.15
-git push origin v1.1.15
+git tag v1.1.17
+git push origin v1.1.17
 ```
 
 (Repo: https://github.com/369isme/AkunHub — publik.)
 
-Lalu buka tab **Actions** di repo GitHub kamu dan tunggu workflow **"Build & Release Windows"** selesai (hijau ✓). Setelah itu buka tab **Releases** — harus ada rilis **v1.1.15** dengan file `AkunHub-Setup-1.1.15.exe`.
+Lalu buka tab **Actions** di repo GitHub kamu dan tunggu workflow **"Build & Release Windows"** selesai (hijau ✓). Setelah itu buka tab **Releases** — harus ada rilis **v1.1.17** dengan file `AkunHub-Setup-1.1.17.exe`.
 
 Kalau Actions merah ✗, klik workflow-nya dan baca log langkah yang gagal.
 
-## 4. Install v1.1.15 secara MANUAL sekali terakhir
+## 4. Install v1.1.17 secara MANUAL sekali terakhir
 
-Versi AkunHub yang sekarang ada di PC kamu (v1.1.13) **sudah punya auto-updater, tapi masih berisi placeholder repo yang salah**, dan v1.1.14 yang sudah ter-push ke GitHub berisi owner lama `369isme-create` (akun itu sudah diganti nama jadi `369isme`), jadi update ke v1.1.15 ini masih harus manual sekali terakhir — download zip, ekstrak, `npm install`, `npm run build`, install.
+Versi AkunHub yang sekarang ada di PC kamu (v1.1.13) **sudah punya auto-updater, tapi masih berisi placeholder repo yang salah**, dan v1.1.14 yang sudah ter-push ke GitHub berisi owner lama `369isme-create` (akun itu sudah diganti nama jadi `369isme`), dan v1.1.15 GAGAL di Actions karena `scripts/verify.js` di repo masih versi lama (tidak ikut ter-upload saat push), jadi update ke v1.1.17 ini masih harus manual sekali terakhir — download zip, ekstrak, `npm install`, `npm run build`, install.
 
-Perintahnya (download dulu zip v1.1.15 sampai selesai):
+Perintahnya (download dulu zip v1.1.17 sampai selesai):
 
 ```
 Stop-Process -Name "AkunHub" -Force -ErrorAction SilentlyContinue
-Expand-Archive -Path "$env:USERPROFILE\Downloads\akunhub-windows-v1.1.15.zip" -DestinationPath "$env:USERPROFILE\Downloads\akunhub-v1.1.15" -Force
-cd "$env:USERPROFILE\Downloads\akunhub-v1.1.15\istana-virtual-windows"
+Expand-Archive -Path "$env:USERPROFILE\Downloads\akunhub-windows-v1.1.17.zip" -DestinationPath "$env:USERPROFILE\Downloads\akunhub-v1.1.17" -Force
+cd "$env:USERPROFILE\Downloads\akunhub-v1.1.17\istana-virtual-windows"
 npm install
 npm run build
-start dist\AkunHub-Setup-1.1.15.exe
+start dist\AkunHub-Setup-1.1.17.exe
 ```
 
 Akun dan sesi login kamu aman: data tetap di `%APPDATA%\AkunHub` dan tidak dihapus saat install/update.
@@ -94,14 +94,21 @@ Jadi cukup `git add .` dari folder proyek — file yang tidak boleh ikut sudah o
 
 Untuk mencegahnya, `package.json` → `build.publish` sudah diset `"releaseType": "release"` sejak v1.1.15, supaya electron-builder menerbitkan ke release yang sudah ada (published), bukan mengharapkan draft. Jadi:
 
-- Cara yang benar: cukup push tag (`git tag v1.1.15` → `git push origin v1.1.15`), biarkan workflow yang membuat dan mengisi release-nya.
+- Cara yang benar: cukup push tag (`git tag v1.1.17` → `git push origin v1.1.17`), biarkan workflow yang membuat dan mengisi release-nya.
 - Kalau release sudah terlanjur dibuat manual, pastikan `"releaseType": "release"` sudah ada di `package.json` sebelum push tag — kalau tidak, installer akan ter-build tapi tidak ter-upload.
 
-## 5. Cara rilis versi berikutnya (v1.1.15 dst.)
+
+## PENTING: Push SEMUA file yang berubah (pelajaran dari kegagalan v1.1.15)
+
+v1.1.15 **GAGAL** di GitHub Actions karena saat push hanya 5 file yang di-upload (package.json, main.js, README, UPDATE_REPO, UPDATE-CARA-PAKAI) — **`scripts/verify.js` TIDAK ikut ter-upload**, jadi verify.js di repo masih versi lama yang mengecek owner `369isme-create` dan versi 1.1.14, dan step "Verifikasi kode" gagal (3 pemeriksaan GAGAL) sehingga installer tidak ter-build.
+
+Karena itu, saat push versi baru, **upload SEMUA file yang berubah**, bukan hanya beberapa. Cara paling aman: dari folder proyek jalankan `git add .` lalu `git status` dan pastikan `scripts/verify.js` (dan semua file lain yang berubah) ada di daftar — jangan upload file satu per satu lewat web GitHub.
+
+## 5. Cara rilis versi berikutnya (v1.1.17 dst.)
 
 1. Naikkan versi di `package.json` (dan di `main.js` `APP_VERSION`).
 2. Commit + push ke repo.
-3. Buat tag baru: `git tag v1.1.15` lalu `git push origin v1.1.15`.
+3. Buat tag baru: `git tag v1.1.17` lalu `git push origin v1.1.17`.
 4. Tunggu Actions selesai — installer muncul di Releases.
 5. Di AkunHub, klik **Cek Pembaruan** → kalau ada update, klik **Update** (tunggu download 100%) → klik **Restart & Install**. Selesai, aplikasi restart dengan versi baru.
 
@@ -109,7 +116,7 @@ Untuk mencegahnya, `package.json` → `build.publish` sudah diset `"releaseType"
 
 | Tampilan | Artinya |
 |---|---|
-| `AkunHub sudah versi terbaru (v1.1.15).` | Tidak ada update. |
+| `AkunHub sudah versi terbaru (v1.1.17).` | Tidak ada update. |
 | `Update tersedia v1.1.14` + tombol **Update** | Ada versi baru — klik **Update** untuk mengunduh. |
 | `Mengunduh update… 45%` | Sedang download, tunggu sampai 100%. |
 | `Update v1.1.14 sudah diunduh` + tombol **Restart & Install** | Klik itu — aplikasi restart dan update terpasang. |

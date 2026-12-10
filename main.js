@@ -49,7 +49,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.15';
+const APP_VERSION = '1.1.17';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -255,6 +255,25 @@ function saveStore(data) {
   const z = Number(settings.zoom);
   settings.zoom = Number.isFinite(z) ? Math.min(150, Math.max(50, Math.round(z / 10) * 10)) : 100;
   clean.settings = settings;
+  /* v1.1.17: pertahankan layanan tambahan user (Tambah Layanan).
+   * Hanya field aman yang disimpan: id, name, url, tab, slug, logoUrl.
+   * URL harus https — selain itu dibuang, supaya tidak ada skema
+   * berbahaya yang tersimpan dan dibuka nanti. */
+  let customServices = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.customServices)) customServices = prev.customServices; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.customServices)) customServices = data.customServices;
+  clean.customServices = customServices
+    .filter((s) => s && typeof s === 'object' && typeof s.id === 'string' && typeof s.name === 'string' && s.name.trim())
+    .map((s) => ({
+      id: String(s.id).slice(0, 60),
+      name: String(s.name).trim().slice(0, 60),
+      url: /^https:\/\//i.test(String(s.url || '')) ? String(s.url).trim() : '',
+      tab: ['ai', 'sosial', 'akun'].includes(s.tab) ? s.tab : 'akun',
+      slug: String(s.slug || '').replace(/[^a-z0-9-]/g, '').slice(0, 60),
+      logoUrl: /^https:\/\//i.test(String(s.logoUrl || '')) ? String(s.logoUrl).trim() : '',
+      custom: true,
+    }))
+    .filter((s) => s.url);
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.

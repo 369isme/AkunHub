@@ -85,6 +85,10 @@ diubah (Muse = M biru, Chrome = logo umum full-colour, dst).
 
 **v1.1.4 (perbaikan):** tombol **× Tutup tab** di address bar dihapus — fungsinya sama persis dengan × di kelompok **— □ ×** dan × di tiap tab. Address bar sekarang hanya berisi ← → ⟳, kotak URL, — minimize tab, ⏻ logout, dan ↗ buka di tab baru.
 
+**v1.1.17 (baru): Tambah Layanan — logo otomatis.** Tombol **+ Tambah Layanan** di toolbar dashboard: ketik nama layanan (mis. CapCut) → URL ditebak otomatis, logo resminya dicari dari Simple Icons dan langsung di-preview di modal. Berlaku untuk SEMUA layanan yang ditambah, bukan cuma CapCut. Kalau logo tidak ditemukan, layanan tetap tersimpan dan tampil huruf awalnya (atau isi URL logo sendiri). Layanan tambahan tersimpan di akun kamu, bisa ditambah akun seperti layanan bawaan, dan bisa dihapus lewat tombol ✕ di grupnya (hanya kalau belum ada akun di layanan itu). v1.1.17 menggantikan v1.1.16 sebagai versi yang di-install manual sekali terakhir — v1.1.16 boleh dilewati.
+
+**v1.1.16 (perbaikan): Naik versi setelah v1.1.15 gagal di Actions.** v1.1.15 gagal di step Verifikasi karena `scripts/verify.js` di repo masih versi lama (tidak ikut ter-upload saat push — hanya 5 file yang di-upload). v1.1.16 ini sama isinya dengan v1.1.15, hanya nomor versi yang naik dan panduan push diperketat: push SEMUA file yang berubah, pastikan `scripts/verify.js` ikut. v1.1.16 inilah yang harus di-install manual sekali terakhir.
+
 **v1.1.15 (perbaikan): Nama akun GitHub diganti ke 369isme/AkunHub.** User mengganti nama akun GitHub dari `369isme-create` menjadi `369isme` — owner di semua tempat sudah diganti. Perhatian: v1.1.14 yang sudah ter-push berisi owner lama, jadi v1.1.15 inilah yang harus di-install manual sekali terakhir, bukan v1.1.14.
 
 **v1.1.14 (perbaikan): Repo GitHub diganti ke 369isme-create/AkunHub.** (Nama akun itu sudah diganti lagi menjadi `369isme` di v1.1.15.)

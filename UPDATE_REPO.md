@@ -1,6 +1,6 @@
 # UPDATE_REPO.md — Repo GitHub untuk auto-update
 
-Auto-update AkunHub (v1.1.15) mengambil update dari **GitHub Releases** repo ini:
+Auto-update AkunHub (v1.1.17) mengambil update dari **GitHub Releases** repo ini:
 
 **https://github.com/369isme/AkunHub** (publik)
 
