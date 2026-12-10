@@ -243,7 +243,7 @@ check('preset v1.1.26: preset berlogo → logoForService = <img> CDN', withLogo.
 check('preset v1.1.26: id preset unik & tidak bentrok dengan id bawaan', (function(){ const ids = PRESETS.map((p) => sandbox.window.presetServiceId(p.name)); const builtin = new Set(SERVICES.map((s) => s.id)); return new Set(ids).size === ids.length && ids.every((id) => !builtin.has(id) && id.startsWith('custom-')); })());
 check('preset v1.1.26: id Google AI Studio & NanoBanana beda (slug logo sama)', sandbox.window.presetServiceId('Google AI Studio') !== sandbox.window.presetServiceId('NanoBanana'));
 /* KNOWN_URLS: mengetik nama preset manual harus terisi URL resminya. */
-const knownUrlsSrc = renderer.match(/const KNOWN_URLS = (\{[\s\S]*?\n\});/);
+const knownUrlsSrc = renderer.match(/const KNOWN_URLS = (\{[\s\S]*?\r?\n\});/);
 const knownUrls = knownUrlsSrc ? vm.runInNewContext('(' + knownUrlsSrc[1] + ')') : {};
 check('preset v1.1.26: KNOWN_URLS berisi ke-38 nama preset + URL resminya', PRESETS.every((p) => knownUrls[p.name.toLowerCase()] === p.url), PRESETS.filter((p) => knownUrls[p.name.toLowerCase()] !== p.url).map((p) => p.name).join(', ') || 'semua cocok');
 check('preset v1.1.26: KNOWN_SLUGS berisi ke-19 slug logo preset', withLogo.every((p) => sandbox.window.simpleIconSlug(p.name) === p.slug), withLogo.filter((p) => sandbox.window.simpleIconSlug(p.name) !== p.slug).map((p) => p.name).join(', ') || 'semua cocok');
@@ -279,8 +279,8 @@ check('zoom v1.1.27: pill zoom terhubung ke setZoom (− / + / klik % reset)', r
 check('zoom v1.1.27: applyZoom ikut mengubah label pill (satu sumber kebenaran)', renderer.includes("$('#zoomPillLabel')") && renderer.includes("pillLbl.textContent = zoomLevel + '%'"));
 check('zoom v1.1.27: Ctrl+gulir di dashboard / New Tab (wheel + ctrlKey di renderer)', renderer.includes("addEventListener('wheel'") && renderer.includes('e.ctrlKey') && renderer.includes('ZOOM_STEP : -ZOOM_STEP'));
 check('zoom v1.1.27: rentang/step zoom tidak berubah (50–150%, step 10%)', renderer.includes('ZOOM_MIN = 50, ZOOM_MAX = 150, ZOOM_STEP = 10'));
-check('zoom v1.1.27: zoom diterapkan saat tab akun baru dibuka (openAccount)', renderer.includes('applyWebZoom();') && /async function openAccount\(acc\)[\s\S]*?applyWebZoom\(\);\n\}/.test(renderer));
-check('zoom v1.1.27: zoom diterapkan saat tab browser baru dibuka', /async function openBrowserTabInternal[\s\S]*?applyWebZoom\(\);\n  return tab;\n\}/.test(renderer) && /async function openBrowserTabFromNewTab[\s\S]*?applyWebZoom\(\);\n\}/.test(renderer));
+check('zoom v1.1.27: zoom diterapkan saat tab akun baru dibuka (openAccount)', renderer.includes('applyWebZoom();') && /async function openAccount\(acc\)[\s\S]*?applyWebZoom\(\);\r?\n\}/.test(renderer));
+check('zoom v1.1.27: zoom diterapkan saat tab browser baru dibuka', /async function openBrowserTabInternal[\s\S]*?applyWebZoom\(\);\r?\n  return tab;\r?\n\}/.test(renderer) && /async function openBrowserTabFromNewTab[\s\S]*?applyWebZoom\(\);\r?\n\}/.test(renderer));
 check('zoom v1.1.27: zoom tetap diterapkan saat pindah tab (switchTab)', /async function switchTab\(tabId\)[\s\S]*?applyWebZoom\(\);/.test(renderer));
 check('zoom v1.1.27: view tetap tanpa nodeIntegration (hardening v1.1.5 tidak melemah)', (main.match(/nodeIntegration: false/g) || []).length >= 2 && !/nodeIntegration: true/.test(main));
 check('zoom v1.1.27: view tetap webSecurity true + allowRunningInsecureContent false', (main.match(/webSecurity: true/g) || []).length >= 2 && (main.match(/allowRunningInsecureContent: false/g) || []).length >= 2);
