@@ -1,29 +1,41 @@
-/* AkunHub — Windows. Tema gelap (bawaan), aksen teal, sama seperti prototipe.
- * SEMUA warna permukaan didefinisikan sebagai variabel di sini — nilai
- * gelap di bawah ini ADALAH tampilan sekarang dan TIDAK BOLEH berubah.
- * Tema terang hanya meng-override variabel yang sama di
+/* AkunHub — Windows. Tema gelap (bawaan).
+ * Palet v1.1.32 (ditentukan user, berlaku konsisten di seluruh aplikasi):
+ * DARK: latar #0f1115, sidebar #16181d, kartu #1e2128, garis #2a2e38,
+ * teks #e8eaed, redup #9aa0aa. Aksen biru #3b82f6 + gradasi biru→ungu
+ * (#3b82f6 → #8b5cf6) untuk tombol utama & sorotan; toggle aktif tetap
+ * teal #2dd4bf (seperti layar Providers); sukses #22c55e, peringatan
+ * #f59e0b, gagal #ef4444. Tile logo SELALU putih #ffffff di kedua tema
+ * supaya warna asli logo tidak berubah. Warna brand tiap layanan/logo
+ * TIDAK PERNAH diubah — yang diatur hanya chrome aplikasi.
+ * SEMUA warna permukaan didefinisikan sebagai variabel di sini. Tema
+ * terang hanya meng-override variabel yang sama di
  * html[data-theme="light"] di bawah, jadi renderer cukup mengganti
- * atribut data-theme di <html> untuk mengganti seluruh UI AkunHub. */
+ * atribut data-theme di <html> untuk mengganti seluruh UI AkunHub.
+ * Desain: poles murah (CSS saja — gradasi, bayangan, transisi 0.15s);
+ * tanpa animasi JS berat, supaya aplikasi tetap enteng. Kalau cantik
+ * vs enteng berkonflik, enteng yang menang. */
 :root{
-  --bg:#070b10; --bg2:#0b1118; --panel:#131a21; --panel2:#171f28;
-  --card:#10161d; --line:#232e39; --line2:#2b3947;
-  --text:#eef4f6; --muted:#93a5b1; --muted2:#6d7f8c;
-  --teal:#17c3b2; --teal2:#0fb5a3; --teal-dark:#0a3f3a;
-  --danger:#ff6b6b; --star:#ffc531; --radius:18px;
+  --bg:#0f1115; --bg2:#12151b; --panel:#16181d; --panel2:#1b1e24;
+  --card:#1e2128; --line:#2a2e38; --line2:#343a46;
+  --text:#e8eaed; --muted:#9aa0aa; --muted2:#7c838e;
+  --teal:#2dd4bf; --teal2:#14c9b4; --teal-dark:#0b4a41;
+  --accent:#3b82f6; --accent2:#8b5cf6; --accent-grad:linear-gradient(135deg,#3b82f6,#8b5cf6);
+  --toggle:#2dd4bf; --success:#22c55e; --warning:#f59e0b;
+  --danger:#ef4444; --star:#ffc531; --radius:18px;
   /* Permukaan (gelap = nilai sekarang). */
-  --surface:#141b23; --surface-line:#1b2530;
-  --hover:#122029; --hover2:#1a2c3a; --hover3:#1a2632;
-  --bar:#0d141c; --input:#0b1219;
-  --tab-bg:#131b23; --tab-line:#1c2833; --tab-active:#1c2b38; --tab-active-line:#2b3c4b;
-  --tab-text:#aebfcc; --soft:#c8d6dd; --tab-close-bg:#1c2836; --star-off:#8fa3b0;
-  --placeholder:#7e8fa0; --search-line:#22303d; --divider:#18222c; --menu-hover:#212f3d;
-  --modal-bg:#111922; --preset-bg:#0d161d;
-  --note-bg:#0a2e2a; --note-text:#bfe9e2; --mint:#7fe3d6;
-  --update-bg:#12343a; --update-hover:#17454d;
-  --toast-bg:#17303a; --toast-text:#dff7f2;
-  --danger-bg:#3a1d22; --danger-line:#5c2b31; --danger-text:#ff8f8f;
-  --dots-bg:#0d141b; --nt-hover:#121c25; --tabstrip-bg:#0a0f15;
-  --proxy-tab-active:#0d3a33; --conn-line:#1e3a44; --conn-hover:#16303a;
+  --surface:#1e2128; --surface-line:#2a2e38;
+  --hover:#262a33; --hover2:#2c313b; --hover3:#262b34;
+  --bar:#16181d; --input:#14171c;
+  --tab-bg:#1a1d23; --tab-line:#2a2e38; --tab-active:#262a33; --tab-active-line:#3a4150;
+  --tab-text:#9aa0aa; --soft:#c9ced6; --tab-close-bg:#262a33; --star-off:#7c838e;
+  --placeholder:#7c838e; --search-line:#2a2e38; --divider:#23272f; --menu-hover:#262a33;
+  --modal-bg:#1a1d23; --preset-bg:#16181d;
+  --note-bg:#0f2e2a; --note-text:#bfe9e2; --mint:#7fe3d6;
+  --update-bg:#17273e; --update-hover:#1d3249;
+  --toast-bg:#1e2128; --toast-text:#e8eaed;
+  --danger-bg:#2a1518; --danger-line:#5c2b31; --danger-text:#f87171;
+  --dots-bg:#1a1d23; --nt-hover:#1e2128; --tabstrip-bg:#0f1115;
+  --proxy-tab-active:#12292b; --conn-line:#233140; --conn-hover:#1a2634;
 }
 /* --- Tema terang (v1.1.28) — hanya override variabel, tanpa ubah
  * struktur/tata letak. Berlaku untuk SEMUA permukaan UI AkunHub
@@ -33,29 +45,31 @@
  * (teks gelap di atas latar terang, aksen teal digelapkan supaya
  * tetap terbaca sebagai teks/ikon). --- */
 html[data-theme="light"]{
-  --bg:#e9eef2; --bg2:#dfe6ec; --panel:#ffffff; --panel2:#f5f8fa;
-  --card:#ffffff; --line:#d3dde4; --line2:#bccbd6;
-  --text:#16222b; --muted:#5a6d7b; --muted2:#7d8ea0;
-  --teal:#0d8a7d; --teal2:#0b7d72; --teal-dark:#a8ddd3;
-  --danger:#c0392b; --star:#d9930d;
-  --surface:#ffffff; --surface-line:#d3dde4;
-  --hover:#e8eff3; --hover2:#dde7ec; --hover3:#e2e9ee;
-  --bar:#f4f7f9; --input:#ffffff;
-  --tab-bg:#eef2f5; --tab-line:#d3dde4; --tab-active:#ffffff; --tab-active-line:#c3d0da;
-  --tab-text:#4b5d6a; --soft:#33424e; --tab-close-bg:#e2e9ee; --star-off:#93a5b1;
-  --placeholder:#6b7d8c; --search-line:#c3d0da; --divider:#e2e9ee; --menu-hover:#e8eff3;
-  --modal-bg:#ffffff; --preset-bg:#f2f6f8;
+  --bg:#f5f6f8; --bg2:#eef0f3; --panel:#ffffff; --panel2:#f5f6f8;
+  --card:#ffffff; --line:#e2e5ea; --line2:#d3d8de;
+  --text:#17181c; --muted:#6b7280; --muted2:#8a919c;
+  --teal:#0b9c8a; --teal2:#0a8a7c; --teal-dark:#a8ddd3;
+  --accent:#3b82f6; --accent2:#8b5cf6; --accent-grad:linear-gradient(135deg,#3b82f6,#8b5cf6);
+  --toggle:#2dd4bf; --success:#22c55e; --warning:#f59e0b;
+  --danger:#ef4444; --star:#d9930d;
+  --surface:#ffffff; --surface-line:#e2e5ea;
+  --hover:#eef0f3; --hover2:#e6eaee; --hover3:#e9edf1;
+  --bar:#ffffff; --input:#ffffff;
+  --tab-bg:#eef0f3; --tab-line:#e2e5ea; --tab-active:#ffffff; --tab-active-line:#c9d1d9;
+  --tab-text:#6b7280; --soft:#3a4550; --tab-close-bg:#e6eaee; --star-off:#9aa0aa;
+  --placeholder:#8a919c; --search-line:#d3d8de; --divider:#e9edf1; --menu-hover:#eef0f3;
+  --modal-bg:#ffffff; --preset-bg:#f5f6f8;
   --note-bg:#d9f2ee; --note-text:#0a5c52; --mint:#0b7d72;
-  --update-bg:#d9f2ee; --update-hover:#c4e9e2;
-  --toast-bg:#ffffff; --toast-text:#0a3f3a;
-  --danger-bg:#fdecec; --danger-line:#f0c0c0; --danger-text:#c0392b;
-  --dots-bg:#eef2f5; --nt-hover:#eef4f7; --tabstrip-bg:#e2e8ed;
+  --update-bg:#e3ecfd; --update-hover:#d2e0fb;
+  --toast-bg:#ffffff; --toast-text:#17181c;
+  --danger-bg:#fdecec; --danger-line:#f0c0c0; --danger-text:#dc2626;
+  --dots-bg:#eef0f3; --nt-hover:#f5f6f8; --tabstrip-bg:#eceef1;
   --proxy-tab-active:#c4e9e2; --conn-line:#a9d6cd; --conn-hover:#c4e9e2;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
-  background:radial-gradient(1200px 500px at 85% -10%, rgba(23,195,178,.10), transparent 60%),linear-gradient(180deg,var(--bg2),var(--bg) 320px);
+  background:radial-gradient(1200px 500px at 85% -10%, rgba(59,130,246,.12), transparent 60%),linear-gradient(180deg,var(--bg2),var(--bg) 320px);
   color:var(--text);
   font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
   min-height:100vh;
@@ -63,7 +77,7 @@ body{
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
 .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 48px}
 .brand{display:flex;align-items:center;gap:14px;padding:6px 2px 2px}
-.mascot{width:64px;height:64px;flex:0 0 auto;filter:drop-shadow(0 6px 16px rgba(23,195,178,.35))}
+.mascot{width:64px;height:64px;flex:0 0 auto;filter:drop-shadow(0 6px 16px rgba(59,130,246,.35))}
 .mascot svg{width:100%;height:100%}
 .brand h1{margin:0;font-size:clamp(24px,5.4vw,34px);letter-spacing:.06em;font-weight:800;line-height:1.05}
 .brand .tag{margin:3px 0 0;color:var(--soft);font-size:clamp(13px,3vw,16px)}
@@ -79,7 +93,7 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .search input::placeholder{color:var(--placeholder)}
 .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;margin-top:16px;background:var(--surface);border:1px solid var(--surface-line);border-radius:14px;padding:4px}
 .tab{padding:11px 4px;border-radius:11px;font-size:clamp(14px,3.4vw,18px);font-weight:600;color:var(--tab-text);text-align:center;min-height:44px}
-.tab.active{background:linear-gradient(135deg,#1fd3a5,#0fb5c9);color:#04241f;box-shadow:0 4px 14px rgba(23,195,178,.35)}
+.tab.active{background:var(--accent-grad);color:#fff;box-shadow:0 4px 14px rgba(59,130,246,.35)}
 .groups{margin-top:18px;display:flex;flex-direction:column;gap:18px}
 .group{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:22px;padding:14px 14px 16px}
 .group-head{display:flex;align-items:center;gap:12px;padding:2px 2px 12px}
@@ -127,15 +141,21 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .card-note{color:var(--muted2);font-size:12.5px;margin-top:-6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-last{color:var(--muted2);font-size:12px;margin-top:-6px}
 .card-actions{display:flex;gap:9px;margin-top:auto}
-.open-btn{flex:1;background:linear-gradient(135deg,#1fd3a5,#0fb5c9);color:#04241f;font-weight:800;letter-spacing:.05em;font-size:16px;border-radius:999px;padding:11px 10px;min-height:44px}
+.open-btn{flex:1;background:var(--accent-grad);color:#fff;font-weight:800;letter-spacing:.05em;font-size:16px;border-radius:999px;padding:11px 10px;min-height:44px}
 .open-btn:hover{filter:brightness(1.1)}
 .dots-btn{width:52px;flex:0 0 auto;border:1.5px solid var(--line2);border-radius:14px;color:var(--teal);font-size:19px;letter-spacing:2px;display:grid;place-items:center;min-height:44px;background:var(--dots-bg)}
 /* --- Grid layanan kosong (v1.1.30): kotak kecil rapi, gaya kartu
  * Providers tapi lebih padat — logo + nama + 0/100 + tombol +. --- */
-.empty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding-top:2px}
+.empty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;padding-top:2px}
 .empty-tile{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:var(--text);cursor:pointer;min-width:0}
 .empty-tile:hover{border-color:var(--teal)}
-.empty-tile .empty-name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+/* v1.1.32: nama tile BOLEH 2 baris (dulu 1 baris + ellipsis) — dengan
+ * 46 layanan (8 bawaan + 38 preset "Tambah Semua") tile 190px bikin
+ * nama terpotong jadi satu huruf ("C.", "A.") dan tidak terbaca.
+ * Tile lebih lebar (240px) + nama membungkus 2 baris: "Google AI
+ * Studio" tampil penuh (baris 1 "Google AI", baris 2 "Studio"),
+ * "Claude Code" tetap 1 baris. */
+.empty-tile .empty-name{font-weight:600;font-size:13px;line-height:1.3;flex:1;min-width:0;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .empty-tile .empty-count{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .empty-tile .empty-add{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--teal);color:var(--teal);font-size:18px;line-height:1}
 .empty-tile .del-svc-btn{flex:0 0 auto}
@@ -234,17 +254,23 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .proxy-box{margin-top:16px;padding:12px;border:1px solid var(--teal-dark);border-radius:12px;background:#0a2e2a33}
 .proxy-toggle{display:flex !important;align-items:center;gap:9px;font-size:14px !important;color:var(--text) !important;cursor:pointer}
 .proxy-toggle input{width:auto !important;accent-color:var(--teal)}
-.card-proxy{display:inline-block;color:#04241f;background:#1fd3a5;font-weight:700;font-size:12px;padding:3px 9px;border-radius:999px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.card-proxy-on{border-color:#1fd3a5 !important;background:#0a2e2a33}
+.card-proxy{display:inline-block;color:#04241f;background:#2dd4bf;font-weight:700;font-size:12px;padding:3px 9px;border-radius:999px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.card-proxy-on{border-color:#2dd4bf !important;background:#0a2e2a33}
 .card-proxy-sub{color:var(--mint);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chrome-tab.tab-proxy{background:var(--note-bg);border-color:#1fd3a5;box-shadow:inset 0 2px 0 #1fd3a5}
+.chrome-tab.tab-proxy{background:var(--note-bg);border-color:#2dd4bf;box-shadow:inset 0 2px 0 #2dd4bf}
 .chrome-tab.tab-proxy.active{background:var(--proxy-tab-active)}
-.tab-proxy-badge{flex:0 0 auto;font-size:9.5px;font-weight:800;letter-spacing:.04em;color:#04241f;background:#1fd3a5;border-radius:999px;padding:2px 6px;line-height:1.4;white-space:nowrap}
-.proxy-badge{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#04241f;background:#1fd3a5;border-radius:999px;padding:5px 10px;white-space:nowrap}
+/* v1.1.32: Tab Tidur — tab yang sedang tidur tampak redup + tanda ☾.
+ * Bukan status palsu: tanda hanya muncul dari event main saat view
+ * benar-benar di-destroy (lihat viewer:tab-sleep-state). */
+.chrome-tab.tab-sleeping{opacity:.62}
+.chrome-tab.tab-sleeping .tab-label{font-style:italic}
+.tab-sleep-mark{flex:0 0 auto;font-size:13px;line-height:1;color:#8fa8b3}
+.tab-proxy-badge{flex:0 0 auto;font-size:9.5px;font-weight:800;letter-spacing:.04em;color:#04241f;background:#2dd4bf;border-radius:999px;padding:2px 6px;line-height:1.4;white-space:nowrap}
+.proxy-badge{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#04241f;background:#2dd4bf;border-radius:999px;padding:5px 10px;white-space:nowrap}
 .field-note{font-size:12.5px;color:var(--muted2);line-height:1.5;margin-top:14px}
 .modal-row button{flex:1;border-radius:12px;padding:12px;font-size:15px;font-weight:700;min-height:46px}
 .btn-cancel{background:var(--hover3);color:var(--text)}
-.btn-ok{background:linear-gradient(135deg,#1fd3a5,#0fb5c9);color:#04241f}
+.btn-ok{background:var(--accent-grad);color:#fff}
 .btn-danger{background:var(--danger-bg);color:var(--danger-text);border:1px solid var(--danger-line)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--toast-bg);border:1px solid var(--teal-dark);color:var(--toast-text);padding:12px 18px;border-radius:999px;font-size:14.5px;opacity:0;pointer-events:none;transition:all .22s;z-index:80;max-width:92vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -337,15 +363,15 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 /* Kartu provider — komponen yang SAMA dengan preset di modal
  * Tambah Layanan (.preset-item): logo + nama + status jujur. */
 .prov-card{position:relative}
-.prov-card .preset-status.test-ok{color:var(--teal);font-weight:700}
+.prov-card .preset-status.test-ok{color:var(--success);font-weight:700}
 .prov-card .preset-status.test-fail{color:var(--danger);font-weight:700}
 .prov-card.prov-disabled{opacity:.55}
 .prov-toggle{position:absolute;top:8px;right:8px;width:36px;height:20px;border-radius:20px;border:1px solid var(--line2);background:var(--hover);cursor:pointer;padding:0}
 .prov-toggle::after{content:"";display:block;width:14px;height:14px;border-radius:50%;background:var(--muted);margin-left:2px;transition:margin-left .15s,background .15s}
-.prov-toggle.on{background:var(--teal-dark)}
-.prov-toggle.on::after{margin-left:18px;background:var(--teal)}
+.prov-toggle.on{background:var(--toggle)}
+.prov-toggle.on::after{margin-left:18px;background:#fff}
 .prov-add-row{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
-.prov-add-btn{padding:10px 16px;border-radius:10px;background:var(--teal);color:#04241f;font-size:13.5px;font-weight:800;cursor:pointer;border:none}
+.prov-add-btn{padding:10px 16px;border-radius:10px;background:var(--accent-grad);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;border:none}
 .prov-add-btn:hover{filter:brightness(1.08)}
 .prov-table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
 .prov-table th{text-align:left;color:var(--muted);font-size:12px;font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line2)}
@@ -353,10 +379,24 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .prov-table tr:last-child td{border-bottom:none}
 .prov-table .mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;word-break:break-all}
 .prov-table .ep-cell{display:flex;align-items:center;gap:10px}
+/* v1.1.32: tabel Endpoint rapi — layout otomatis browser membuat kolom
+ * Provider jauh lebih lebar dari isinya (nama pendek seperti "Cline"),
+ * sehingga ada ruang kosong besar sebelum Base URL dan Status + Test
+ * terdorong ke kanan. Dengan table-layout:fixed, kolom Provider pas
+ * dengan isi (logo + nama, nowrap), Base URL mengambil sisa ruang,
+ * Status + Test rapat di kanan. Hanya tabel Endpoint (class ep-table);
+ * tabel lain (.prov-table biasa, mis. Proxy Pools) tetap otomatis. */
+.prov-table.ep-table{table-layout:fixed}
+.prov-table.ep-table th:nth-child(1),.prov-table.ep-table td:nth-child(1){width:240px}
+.prov-table.ep-table th:nth-child(3),.prov-table.ep-table td:nth-child(3){width:180px}
+.prov-table.ep-table th:nth-child(4),.prov-table.ep-table td:nth-child(4){width:96px;text-align:right}
+.prov-table.ep-table td:nth-child(1){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prov-table.ep-table td:nth-child(1) .ep-cell{min-width:0}
+.prov-table.ep-table td:nth-child(1) .ep-cell b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prov-btn{padding:7px 11px;border-radius:9px;border:1px solid var(--line2);background:var(--surface);color:var(--text);font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .prov-btn:hover{background:var(--hover)}
 .prov-btn:disabled{opacity:.55;cursor:default}
-.prov-btn.primary{background:var(--teal);border-color:var(--teal);color:#04241f}
+.prov-btn.primary{background:var(--accent-grad);border-color:var(--accent);color:#fff}
 .prov-btn.danger{color:var(--danger);border-color:var(--danger-line)}
 .prov-chip{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:800}
 .prov-chip.ok{background:var(--note-bg);color:var(--teal)}
@@ -389,3 +429,77 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .prov-setting-row .prov-setting-text{flex:1;min-width:200px}
 .prov-setting-row .prov-setting-text b{display:block;font-size:14px;color:var(--text)}
 .prov-setting-row .prov-setting-text span{font-size:12.5px;color:var(--muted)}
+
+/* ============ AI Agent (v1.1.32) ============
+ * Hub selalu gelap seperti foto n8n — bukan var tema — supaya
+ * diagram neon (ring bercahaya, garis ungu) tampil sama di tema
+ * gelap maupun terang. Logo asli tidak pernah diubah warnanya. */
+.home-page#page-agent{max-width:1180px}
+.prov-agent-btn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);background:transparent;font-size:15px;line-height:1;cursor:pointer;flex:0 0 auto}
+.prov-agent-btn:hover{border-color:var(--teal)}
+.agent-tile-btn{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--teal);color:var(--teal);font-size:14px;line-height:1;background:transparent;cursor:pointer}
+.agent-tile-btn:hover{background:rgba(31,216,195,.15)}
+.agent-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:16px}
+.agent-card{background:#0d0d26;border:1px solid #2b2b5e;border-radius:16px;padding:20px 16px;color:#e6e9f2;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.agent-card:hover{border-color:#8b5cf6;box-shadow:0 0 24px rgba(139,92,246,.25)}
+.agent-card-robot{width:120px;height:96px;display:block}
+.agent-card-robot svg{width:100%;height:100%}
+.agent-card-logo{width:76px;height:76px;display:grid;place-items:center}
+.agent-card-logo img{max-width:76px;max-height:76px;object-fit:contain}
+.agent-card-name{font-size:18px;font-weight:800}
+.agent-card-sub{font-size:13px;color:#9aa3c0}
+.agent-card-meta{font-size:12px;color:#2dd4bf;font-weight:700}
+.agent-hub{background:#050514;border:1px solid #23234d;border-radius:18px;padding:18px 20px 22px;color:#e6e9f2;overflow:hidden}
+.agent-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.agent-head .prov-btn{background:#12102e;color:#dbe0ff;border:1px solid #2b2b5e}
+.agent-head-text{flex:1;min-width:0}
+.agent-head-text h2{font-size:20px;margin:0}
+.agent-head-text p{margin:2px 0 0;color:#9aa3c0;font-size:13px}
+.agent-diagram{position:relative;border-radius:16px;padding:16px 10px 10px;background:radial-gradient(ellipse 60% 50% at 50% 0%,rgba(124,58,237,.22),transparent 70%),radial-gradient(ellipse 50% 40% at 50% 100%,rgba(56,189,248,.14),transparent 70%),#07071a;overflow:hidden}
+.agent-diagram::after{content:"";position:absolute;left:0;right:0;bottom:0;height:150px;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(99,102,241,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(99,102,241,.28) 1px,transparent 1px);background-size:36px 36px;transform:perspective(420px) rotateX(58deg);transform-origin:bottom;-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,.9),transparent 92%);mask-image:linear-gradient(to top,rgba(0,0,0,.9),transparent 92%)}
+.agent-wires{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.agent-top,.agent-mid,.agent-actions{position:relative;z-index:1}
+.agent-top{display:flex;justify-content:center;gap:16px;margin-bottom:18px}
+.agent-module{width:132px;padding:12px 8px;text-align:center;background:#12102e;border:1px solid rgba(124,58,237,.55);border-radius:12px;color:#d8b4fe;font-size:12px;font-weight:700;letter-spacing:.08em}
+.agent-module-ico{display:block;width:30px;height:30px;margin:0 auto 6px}
+.agent-module-ico svg{width:100%;height:100%}
+.agent-mid{display:grid;grid-template-columns:210px 1fr 210px;gap:26px;align-items:center}
+.agent-col{display:flex;flex-direction:column;gap:12px}
+.agent-node{background:rgba(13,13,38,.92);border:1px solid #2b2b5e;border-radius:14px;padding:12px;cursor:pointer;color:#e6e9f2}
+.agent-node:hover{border-color:var(--ag-accent,#8b5cf6);box-shadow:0 0 18px rgba(139,92,246,.28)}
+.agent-provider{text-align:center}
+.agent-node-logo{display:block;width:44px;height:44px;margin:0 auto 8px}
+.agent-node-logo img,.agent-node-logo svg{width:100%;height:100%;object-fit:contain;display:block}
+.agent-node-logo.sm{width:34px;height:34px;margin:0;flex:0 0 auto}
+.agent-integration{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.agent-node-text{display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left}
+.agent-node-name{font-size:14px;font-weight:700;line-height:1.25}
+.agent-node-note{display:block;font-size:11px;color:#9aa3c0;margin-top:5px;line-height:1.35}
+.agent-status{font-size:12px;font-weight:700}
+.agent-status.ok{color:#34d399}
+.agent-status.idle{color:#8b9bb4}
+.agent-status.via{color:#c084fc}
+.agent-add-mini{margin-top:8px;padding:5px 10px;border-radius:8px;border:1px solid #8b5cf6;background:rgba(139,92,246,.15);color:#e9d5ff;font-size:12px;font-weight:700;cursor:pointer}
+.agent-add-mini:hover{background:rgba(139,92,246,.3)}
+.agent-center{display:flex;justify-content:center}
+.agent-ring{position:relative;width:252px;height:252px;border-radius:50%;padding:3px;background:conic-gradient(from 180deg,#38bdf8,#8b5cf6,#d946ef,#38bdf8);box-shadow:0 0 42px rgba(139,92,246,.55),0 0 110px rgba(56,189,248,.22);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.agent-ring::before{content:"";position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle at 50% 32%,#171238,#070716 72%)}
+.agent-ring>*{position:relative;z-index:1}
+.agent-robot{width:150px;height:120px}
+.agent-robot svg{width:100%;height:100%}
+.agent-center-logo{width:118px;height:118px;display:grid;place-items:center}
+.agent-center-logo img{max-width:118px;max-height:118px;object-fit:contain}
+.agent-center-name{font-size:34px;font-weight:800;color:#fff;line-height:1.05}
+.agent-center-sub{font-size:13px;font-weight:700;letter-spacing:.35em;color:#b9a8ff}
+.agent-actions{margin-top:18px;border:1px solid #2b2b5e;border-radius:16px;padding:14px;background:#0b0b22}
+.agent-actions-title{text-align:center;font-size:13px;font-weight:800;letter-spacing:.25em;color:#c7d2fe;margin-bottom:8px}
+.agent-actions-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.agent-action{display:flex;flex-direction:column;align-items:center;gap:6px;background:transparent;border:1px solid transparent;border-radius:12px;padding:10px 6px;color:#e0e7ff;font-size:12px;font-weight:700;letter-spacing:.12em;cursor:pointer}
+.agent-action:hover{background:rgba(255,255,255,.06);border-color:#2b2b5e}
+.agent-action-ico{width:30px;height:30px}
+.agent-action-ico svg{width:100%;height:100%}
+.agent-note{font-size:12px;color:#8b9bb4;line-height:1.5}
+.agent-actions .agent-note{text-align:center;margin-top:8px}
+.agent-add-row{display:flex;align-items:center;gap:12px;margin-top:14px}
+.agent-add-row .prov-btn{background:#12102e;color:#dbe0ff;border:1px solid #2b2b5e}
+.agent-invert{filter:brightness(0) invert(1)}

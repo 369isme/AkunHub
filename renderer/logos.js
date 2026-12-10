@@ -10,7 +10,6 @@ var P = {
   facebook:"M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z",
   chrome:"M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zM15.273 7.674a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z",
   gemini:"M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81",
-  n8n:"M4.8 16.8c.45 0 .6-.15.6-.6V15c0-1.8.6-2.4 2.4-2.4H9c1.8 0 2.4.6 2.4 2.4v1.2c0 .45.15.6.6.6s.6-.15.6-.6V15c0-1.8.6-2.4 2.4-2.4h1.2c1.8 0 2.4.6 2.4 2.4v1.2c0 .45.15.6.6.6s.6-.15.6-.6V15c0-1.8.6-2.4 2.4-2.4h1.2c.45 0 .6-.15.6-.6s-.15-.6-.6-.6h-1.2c-1.8 0-2.4-.6-2.4-2.4V7.8c0-.45-.15-.6-.6-.6s-.6.15-.6.6V9c0 1.8-.6 2.4-2.4 2.4H15c-1.8 0-2.4-.6-2.4-2.4V7.8c0-.45-.15-.6-.6-.6s-.6.15-.6.6V9c0 1.8-.6 2.4-2.4 2.4H7.8c-1.8 0-2.4-.6-2.4-2.4V7.8c0-.45-.15-.6-.6-.6s-.6.15-.6.6V9c0 1.8-.6 2.4-2.4 2.4H.6c-.45 0-.6.15-.6.6s.15.6.6.6h1.2c1.8 0 2.4.6 2.4 2.4v1.2c0 .45.15.6.6.6",
   instagram:"M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077",
   openai:"M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z",
   protonmail:"m15.24 8.998 3.656-3.073v15.81H2.482C1.11 21.735 0 20.609 0 19.223V6.944l7.58 6.38a2.186 2.186 0 0 0 2.871-.042l4.792-4.284h-.003zm-5.456 3.538 1.809-1.616a2.438 2.438 0 0 1-1.178-.533L.905 2.395A.552.552 0 0 0 0 2.826v2.811l8.226 6.923a1.186 1.186 0 0 0 1.558-.024zM23.871 2.463a.551.551 0 0 0-.776-.068l-3.199 2.688v16.653h1.623c1.371 0 2.481-1.127 2.481-2.513V2.824a.551.551 0 0 0-.129-.36z",
@@ -32,19 +31,27 @@ function chromeLogo(){
   return '<rect width="24" height="24" fill="#fff"/><g transform="translate(1.6 1.6) scale(0.867)">'+out+'</g>';
 }
 function gmailLogo(){
-  return '<rect width="24" height="24" fill="#fff"/>'
-    + '<rect x="2.6" y="7" width="2.9" height="12" fill="#EA4335"/>'
-    + '<rect x="18.5" y="7" width="2.9" height="5.6" fill="#4285F4"/>'
-    + '<rect x="18.5" y="12.6" width="2.9" height="6.4" fill="#34A853"/>'
-    + '<polygon points="2.6,4.6 5.5,4.6 12,10.4 12,13.2 2.6,7.2" fill="#EA4335"/>'
-    + '<polygon points="18.5,4.6 21.4,4.6 21.4,7.2 12,13.2 12,10.4" fill="#FBBC04"/>';
+  /* Logo Gmail ASLI (ikon "M" 2020, 5 path warna resmi Google) —
+   * file: renderer/assets/gmail.svg (Wikimedia Commons, "Gmail icon
+   * (2020).svg"). Menggantikan gambar ulang dari rect+polygon
+   * (v1.1.31 ke bawah) yang proporsinya tidak sama dengan aslinya. */
+  return assetImg('gmail.svg', 'Gmail');
+}
+function assetImg(file, alt){
+  /* Logo ASLI sebagai file (SVG resmi dari pemilik merek), bukan
+   * gambar ulang: dirender sebagai <img> seperti muse.png — file
+   * SVG itu dokumen sendiri, jadi gradient/mask di dalamnya tidak
+   * bisa bertabrakan dengan id di halaman (penyebab logo Gemini
+   * jadi kotak putih kosong di v1.1.31 ke bawah: glyph inline
+   * memakai fill url(#gemGrad) yang gagal ter-resolve). */
+  return '<img src="assets/' + file + '" alt="' + alt + '" style="width:100%;height:100%;object-fit:contain;display:block"/>';
 }
 function museLogo(){
   /* Logo Muse asli dari gambar yang dikirim user (mus.png): huruf M biru
      coretan tangan, bukan lagi path SVG yang digambar tangan sendiri.
      File: renderer/assets/muse.png — latar putih sudah dibuang jadi
      transparan, M biru #016AE9-ish utuh tanpa diubah bentuk/warnanya. */
-  return '<img src="assets/muse.png" alt="Muse" style="width:100%;height:100%;object-fit:contain;display:block"/>';
+  return assetImg('muse.png', 'Muse');
 }
 function flowLogo(){
   var cols=["#FF6AC1","#9B72CB","#4285F4","#34A853","#FBBC04","#EA4335"], out='<rect width="24" height="24" fill="#fff"/>';
@@ -53,10 +60,19 @@ function flowLogo(){
   }
   return out + '<circle cx="12" cy="12" r="2.1" fill="#fff"/>';
 }
+/* v1.1.32: id gradient UNIK per logo yang dirender. Dulu semua
+ * instance memakai id yang sama (mis. #dolaGrad); kalau halaman
+ * merender logo yang sama dua kali (header grup + kartu + tab),
+ * url(#...) bisa ter-resolve ke definisi pertama yang tidak
+ * ter-render — logo jadi kotak kosong. Tiap panggilan logoSVG
+ * sekarang mendapat nomor urut sendiri. */
+var __gradSeq = 0;
+function gradId(base) { __gradSeq += 1; return base + '-' + __gradSeq; }
 function dolaLogo(){
-  return '<defs><linearGradient id="dolaGrad" x1="0" y1="0" x2="1" y2="1">'
+  var gid = gradId('dolaGrad');
+  return '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="1">'
     + '<stop offset="0%" stop-color="#8B5CF6"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs>'
-    + '<rect width="24" height="24" fill="url(#dolaGrad)"/>'
+    + '<rect width="24" height="24" fill="url(#' + gid + ')"/>'
     + '<path d="M15.8 5.2v8.1a4.1 4.1 0 1 1-4.1-4.1" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/>';
 }
 function manusLogo(){
@@ -66,41 +82,38 @@ function manusLogo(){
     + '<path d="M5 11.5c.6 4.8 3.4 7.5 7 7.5s6.4-2.7 7-7.5"/></g>';
 }
 function outlookLogo(){
-  return '<defs><linearGradient id="outlookGrad" x1="0" y1="0" x2="1" y2="1">'
-    + '<stop offset="0%" stop-color="#0078D4"/><stop offset="100%" stop-color="#00A4EF"/></linearGradient></defs>'
-    + '<rect width="24" height="24" fill="url(#outlookGrad)"/>'
-    + '<circle cx="10" cy="12" r="4.6" fill="none" stroke="#fff" stroke-width="2.6"/>'
-    + '<rect x="13.4" y="13.6" width="8" height="5.8" rx="1" fill="#7FBA00"/>'
-    + '<path d="M13.9 14.2l3.5 2.7 3.5-2.7" fill="none" stroke="#fff" stroke-width="1.2"/>';
+  /* Logo Outlook ASLI (ikon Microsoft Office Outlook 2018–sekarang,
+   * "O" biru + amplop) — file: renderer/assets/outlook.svg
+   * (Wikimedia Commons). Menggantikan gambar ulang lingkaran +
+   * kotak hijau (v1.1.31 ke bawah) yang bukan logo aslinya. */
+  return assetImg('outlook.svg', 'Outlook');
 }
 function logoSVG(key){
   /* Muse memakai file PNG asli (bukan SVG), jadi kembalikan <img>-nya
-     langsung — membungkusnya di <svg> akan merusak tampilannya. */
+     langsung — membungkusnya di <svg> akan merusak tampilannya.
+     v1.1.32: Gemini, Gmail, Instagram, Outlook, dan n8n juga memakai
+     file logo ASLI sebagai <img> — glyph inline dengan fill url(#...)
+     terbukti rapuh (logo Gemini jadi kotak putih kosong di PC user),
+     dan glyph tipis di tile kecil tidak terbaca (logo n8n pucat).
+     File gambar terisolasi dari id halaman dan mengisi penuh tile. */
   if (key === "muse") return museLogo();
+  if (key === "gemini") return assetImg('gemini.png', 'Gemini');
+  if (key === "gmail") return gmailLogo();
+  if (key === "instagram") return assetImg('instagram.svg', 'Instagram');
+  if (key === "outlook") return outlookLogo();
+  if (key === "n8n") return assetImg('n8n.png', 'n8n');
   var inner;
   switch(key){
     case "muse": inner = museLogo(); break;
     case "flow": inner = flowLogo(); break;
     case "dola": inner = dolaLogo(); break;
     case "manus": inner = manusLogo(); break;
-    case "outlook": inner = outlookLogo(); break;
     case "chrome": inner = chromeLogo(); break;
-    case "gmail": inner = gmailLogo(); break;
     case "claude": inner = '<rect width="24" height="24" fill="#F0EEE6"/>' + glyph(P.anthropic,"#D97757",0.8); break;
     case "chatgpt": inner = '<rect width="24" height="24" fill="#000"/>' + glyph(P.openai,"#fff",0.82); break;
-    case "gemini": inner = '<defs><linearGradient id="gemGrad" x1="0" y1="0" x2="1" y2="1">'
-      + '<stop offset="0%" stop-color="#4285F4"/><stop offset="35%" stop-color="#9B72CB"/>'
-      + '<stop offset="65%" stop-color="#D96570"/><stop offset="100%" stop-color="#EA4335"/></linearGradient></defs>'
-      + '<rect width="24" height="24" fill="#fff"/>' + glyph(P.gemini,"url(#gemGrad)",0.86); break;
     case "suno": inner = '<rect width="24" height="24" fill="#fff"/>' + glyph(P.suno,"#000",0.8); break;
     case "elevenlabs": inner = '<rect width="24" height="24" fill="#fff"/>' + glyph(P.elevenlabs,"#000",0.8); break;
-    case "n8n": inner = '<rect width="24" height="24" fill="#fff"/>' + glyph(P.n8n,"#FF91AC",0.8); break;
     case "youtube": inner = '<rect width="24" height="24" fill="#fff"/>' + glyph(P.youtube,"#FF0000",0.88); break;
-    case "instagram": inner = '<defs><linearGradient id="igGrad" x1="0" y1="1" x2="1" y2="0">'
-      + '<stop offset="0%" stop-color="#FEDA75"/><stop offset="25%" stop-color="#FA7E1E"/>'
-      + '<stop offset="50%" stop-color="#D62976"/><stop offset="75%" stop-color="#962FBF"/>'
-      + '<stop offset="100%" stop-color="#4F5BD5"/></linearGradient></defs>'
-      + '<rect width="24" height="24" fill="url(#igGrad)"/>' + glyph(P.instagram,"#fff",0.8); break;
     case "threads": inner = '<rect width="24" height="24" fill="#000"/>' + glyph(P.threads,"#fff",0.8); break;
     case "facebook": inner = '<rect width="24" height="24" fill="#0866FF"/>' + glyph(P.facebook,"#fff",0.84); break;
     case "tiktok":
@@ -166,22 +179,22 @@ function simpleIconSlug(name) {
  * langsung dapat logo aslinya. */
 var LOCAL_PROVIDER_LOGOS = {
   'claude code': 'claudecode.svg', 'antigravity': 'antigravity.png',
-  'openai codex': 'openai.svg', 'github copilot': 'githubcopilot.svg',
+  'openai codex': 'codex.png', 'github copilot': 'githubcopilot.svg',
   'cursor ide': 'cursor.svg', 'kilo code': 'kilocode.png', 'cline': 'cline.svg',
-  'iflow ai': 'iflow.png', 'qwen code': 'qwen.svg', 'gemini cli': 'googlegemini.svg',
+  'iflow ai': 'iflow.png', 'qwen code': 'qwen.svg', 'gemini cli': 'googlegemini.png',
   'kiro ai': 'kiro.png', 'openrouter': 'openrouter.svg', 'glm coding': 'glm.png',
   'glm (china)': 'glm.png', 'kimi': 'kimi.svg', 'minimax coding': 'minimax.svg',
   'minimax (china)': 'minimax.svg', 'deepseek': 'deepseek.svg',
   'alibaba': 'alibabacloud.svg', 'alibaba intl': 'alibabacloud.svg',
   'anthropic': 'anthropic.svg', 'openai': 'openai.svg',
-  'google ai studio': 'googlegemini.svg', 'groq': 'groq.png',
+  'google ai studio': 'googlegemini.png', 'groq': 'groq.png',
   'xai (grok)': 'xai.png', 'mistral': 'mistralai.svg',
   'perplexity': 'perplexity.svg', 'together ai': 'together.png',
   'fireworks ai': 'fireworks.png', 'cerebras': 'cerebras.png',
   'cohere': 'cohere.png', 'nvidia nim': 'nvidia.svg', 'nebius ai': 'nebius.png',
   'siliconflow': 'siliconflow.png', 'hyperbolic': 'hyperbolic.png',
   'deepgram': 'deepgram.svg', 'assemblyai': 'assemblyai.png',
-  'nanobanana': 'googlegemini.svg', 'chutes ai': 'chutes.png',
+  'nanobanana': 'googlegemini.png', 'chutes ai': 'chutes.png',
   'alibaba chat': 'alibabacloud.svg',
 };
 function localProviderLogo(name) {

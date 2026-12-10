@@ -121,6 +121,10 @@ async function setTheme(t, save = true) {
  * Jumlah baris per kolom diatur user (default 4, 2-12) dan tersimpan. */
 let rowsPerColumn = 4;
 const ROWS_MIN = 2, ROWS_MAX = 12;
+/* v1.1.32: Tab Tidur — menit tidak aktif sebelum tab latar tidur
+ * otomatis (0 = tidak pernah tidur otomatis). Default 15 menit. */
+let tabSleepMinutes = 15;
+const SLEEP_MINUTES_OPTIONS = [0, 5, 10, 15, 30, 60];
 function clampRows(n) {
   const v = Number(n);
   if (!Number.isFinite(v)) return 4;
@@ -129,8 +133,14 @@ function clampRows(n) {
 function applyRows() {
   const g = document.getElementById('groups');
   if (g) g.style.setProperty('--card-rows', String(rowsPerColumn));
+  const eff = effectiveRows();
   const lbl = $('#rowsLabel');
-  if (lbl) lbl.textContent = String(rowsPerColumn);
+  if (lbl) {
+    lbl.textContent = String(eff.rows);
+    lbl.title = eff.rows !== rowsPerColumn
+      ? 'Baris diatur ' + rowsPerColumn + ' — jendela ini hanya muat ' + eff.rows + ' baris (' + eff.maxCols + ' kolom). Besarkan jendela supaya pengaturanmu terpakai penuh. Klik untuk reset ke 4.'
+      : 'Baris per kolom — klik untuk reset ke 4';
+  }
 }
 async function setRows(n, save = true) {
   rowsPerColumn = clampRows(n);
@@ -141,32 +151,56 @@ async function setRows(n, save = true) {
 
 /* --- Ikut mengecil, tetap kelihatan (v1.1.19) --- */
 /* Kalau jendela dikecilkan, grid kartu menyesuaikan: kolom dibatasi
- * supaya tiap kartu tetap cukup lebar (min. ~260px) dan tidak ada
- * kartu yang terpotong atau hilang. Baris efektif naik bila perlu;
- * pengaturan Baris ↓ user tetap tersimpan dan dipakai lagi begitu
- * jendela dibesarkan. */
+ * supaya tiap kartu tetap cukup lebar dan tidak ada kartu yang
+ * terpotong atau hilang. Baris efektif naik bila perlu; pengaturan
+ * Baris ↓ user tetap tersimpan dan dipakai lagi begitu jendela
+ * dibesarkan.
+ * v1.1.32 (perbaikan "Baris ↓ kayak gak fungsi"): lebar minimum kartu
+ * diturunkan 260 → 170px — kartu 170px masih layak (logo + nama +
+ * tombol BUKA muat; email/proxy terpotong ellipsis seperti biasa),
+ * jadi lebih banyak kolom muat dan tiap langkah Baris 2–12 terasa
+ * bedanya. Dan label Baris menampilkan JUMLAH BARIS EFEKTIF (yang
+ * benar-benar tampil), bukan hanya pengaturan — supaya user tahu apa
+ * yang terjadi saat jendela sempit, bukan menebak dari tooltip. */
+const CARD_MIN_W = 170;
+function effectiveRows() {
+  const g = document.getElementById('groups');
+  const w = (g && g.clientWidth) || window.innerWidth;
+  const maxCols = Math.max(1, Math.floor((w - 16) / CARD_MIN_W));
+  const total = accounts.length || 1;
+  const needCols = Math.ceil(total / rowsPerColumn);
+  return {
+    rows: needCols > maxCols ? Math.ceil(total / maxCols) : rowsPerColumn,
+    maxCols,
+  };
+}
 function fitLayout() {
   const g = document.getElementById('groups');
   if (!g) return;
-  const w = g.clientWidth || window.innerWidth;
-  const maxCols = Math.max(1, Math.floor((w - 16) / 260));
-  const total = accounts.length || 1;
-  const needCols = Math.ceil(total / rowsPerColumn);
-  const effRows = needCols > maxCols ? Math.ceil(total / maxCols) : rowsPerColumn;
-  g.style.setProperty('--card-rows', String(effRows));
+  const eff = effectiveRows();
+  g.style.setProperty('--card-rows', String(eff.rows));
   const lbl = $('#rowsLabel');
-  if (lbl) lbl.title = 'Baris per kolom — klik untuk reset ke 4' + (effRows !== rowsPerColumn ? ' (saat ini ' + effRows + ' baris supaya kartu tetap kelihatan di jendela sekecil ini)' : '');
+  if (lbl) {
+    lbl.textContent = String(eff.rows);
+    lbl.title = eff.rows !== rowsPerColumn
+      ? 'Baris diatur ' + rowsPerColumn + ' — jendela ini hanya muat ' + eff.rows + ' baris (' + eff.maxCols + ' kolom). Besarkan jendela supaya pengaturanmu terpakai penuh. Klik untuk reset ke 4.'
+      : 'Baris per kolom — klik untuk reset ke 4';
+  }
 }
 let fitTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(fitTimer);
-  fitTimer = setTimeout(() => { fitLayout(); layoutViewer(); layoutHome(); }, 120);
+  fitTimer = setTimeout(() => { fitLayout(); layoutViewer(); layoutHome(); if (homePage === 'agent') drawAgentWires(); }, 120);
 });
 
 let state = { tab: 'ai', query: '', closed: {} };
 /* --- Tab viewer (v1.1, seperti Chrome) --- */
 let tabs = []; // {tabId, accountId, serviceId, name, url, currentUrl, title, isNewTab}
 let activeTabId = null;
+/* v1.1.32: tab yang sedang tidur (view di-destroy, partition tetap).
+ * Diisi dari event main 'viewer:tab-sleep-state'; dipakai renderTabStrip
+ * untuk tanda ☾ — hanya tab yang benar-benar tidur yang bertanda. */
+const sleepingTabs = new Set();
 function activeTab() { return tabs.find((t) => t.tabId === activeTabId) || null; }
 function currentViewerAccount() {
   const t = activeTab();
@@ -214,6 +248,12 @@ async function loadAccounts() {
         zoomLevel = clampZoom(data.settings.zoom);
         if (data.settings.rowsPerColumn != null) rowsPerColumn = clampRows(data.settings.rowsPerColumn);
         if (data.settings.theme === 'light' || data.settings.theme === 'dark') theme = data.settings.theme;
+        /* v1.1.32: Tab Tidur — menit tidak aktif sebelum tab latar
+         * tidur otomatis (0 = mati). */
+        if (data.settings.tabSleepMinutes != null) {
+          const m = Math.round(Number(data.settings.tabSleepMinutes));
+          tabSleepMinutes = Number.isFinite(m) ? Math.min(120, Math.max(0, m)) : 15;
+        }
         /* v1.1.28: menu utama Providers — provider yang dimatikan,
          * bahasa layar Providers, combo, dan endpoint kompatibel. */
         if (Array.isArray(data.settings.disabledServices)) disabledServices = data.settings.disabledServices.filter((x) => typeof x === 'string');
@@ -238,7 +278,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang }, customServices, combos, compatConfigs }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes }, customServices, combos, compatConfigs }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -322,6 +362,7 @@ function render() {
           + '<span class="logo-tile sm">' + window.logoForService(svc) + '</span>'
           + '<span class="empty-name">' + esc(svc.name) + '</span>'
           + '<span class="empty-count">0/' + MAX + '</span>'
+          + (svc.id === 'n8n' ? '<button class="agent-tile-btn" data-agent-hub="n8n" title="Buka hub AI Agent n8n">🤖</button>' : '')
           + (svc.custom ? '<button class="del-svc-btn" data-del-service="' + svc.id + '" title="Hapus layanan ' + esc(svc.name) + ' (hanya bisa kalau belum ada akun)">✕</button>' : '')
           + '<span class="empty-add" aria-hidden="true">+</span>'
           + '</div>';
@@ -412,9 +453,14 @@ function renderTabStrip() {
     const logo = t.isNewTab ? '<span class="tab-logo">＋</span>' : '<span class="tab-logo">' + window.logoForService(svcById(t.serviceId)) + '</span>';
     const px = t.isNewTab ? null : proxyOfAccount(t.accountId);
     if (px) el.className += ' tab-proxy';
+    /* v1.1.32: Tab Tidur — tab yang sedang tidur bertanda ☾ (view
+     * di-destroy, partition tetap; klik = bangun lagi, tetap login). */
+    const isSleeping = sleepingTabs.has(t.tabId);
+    if (isSleeping) el.className += ' tab-sleeping';
+    const sleepMark = isSleeping ? '<span class="tab-sleep-mark" title="Tab tidur — klik untuk membangunkan (sesi tetap login)">☾</span>' : '';
     const pxBadge = px ? '<span class="tab-proxy-badge" title="' + esc(proxyStatusText(px)) + '">⬢ PROXY' + (px.country ? ' • ' + esc(px.country) : '') + '</span>' : '';
     const vpnBadge = (!t.isNewTab && !px && connModeOf(accounts.find((x) => x.id === t.accountId)) === 'vpn') ? '<span class="tab-vpn-badge" title="VPN sistem — aktifkan di aplikasi VPN kamu (AkunHub tidak punya server VPN sendiri)">⬢ VPN</span>' : '';
-    el.innerHTML = logo + '<span class="tab-label">' + esc(label) + '</span>' + pxBadge + vpnBadge
+    el.innerHTML = logo + '<span class="tab-label">' + esc(label) + '</span>' + sleepMark + pxBadge + vpnBadge
       + '<button class="tab-close" data-close-tab="' + t.tabId + '" aria-label="Tutup tab">×</button>';
     row.appendChild(el);
   });
@@ -590,6 +636,11 @@ async function closeViewer() {
   showHome();
   updateTabsButton();
   render();
+  /* v1.1.32: strip HARUS di-render ulang di sini — render() hanya
+   * me-render grup dashboard, bukan tab strip. Tanpa ini, menutup
+   * tab TERAKHIR meninggalkan tab hantu di strip (tombol × sudah
+   * tidak berfungsi karena tabnya sudah tidak ada). */
+  renderTabStrip();
 }
 
 /* Kembali ke dashboard TANPA menutup tab: tab tetap terbuka di
@@ -623,6 +674,18 @@ if (window.istana && window.istana.onTabUpdated) {
     } else {
       renderTabStrip();
     }
+  });
+}
+
+/* v1.1.32: status Tab Tidur dari main process — tab tidur / bangun
+ * lagi. Hanya status yang dikirim main yang dipercaya (tanda ☾ tidak
+ * pernah ditebak dari sisi renderer). */
+if (window.istana && window.istana.onTabSleepState) {
+  window.istana.onTabSleepState((data) => {
+    if (!data || !data.tabId) return;
+    if (data.sleeping) sleepingTabs.add(data.tabId);
+    else sleepingTabs.delete(data.tabId);
+    renderTabStrip();
   });
 }
 
@@ -1446,6 +1509,18 @@ menuEl.addEventListener('click', async (e) => {
     if (openTab) await closeTab(openTab.tabId);
     else toast('Akun ini sedang tidak dibuka di tab mana pun.');
   }
+  else if (act === 'sleep') {
+    /* v1.1.32: Tab Tidur manual — tab akun ini tidur kalau sedang
+     * terbuka di latar (view di-destroy, login tetap di partition).
+     * Tab aktif tidak bisa ditidurkan. */
+    const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
+    if (!openTab) { toast('Akun ini sedang tidak dibuka di tab mana pun.'); return; }
+    if (openTab.tabId === activeTabId) { toast('Tab yang sedang aktif tidak bisa ditidurkan — pindah ke tab lain dulu.'); return; }
+    const r = await window.istana.sleepTab(openTab.tabId).catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
+    if (r && r.ok && r.slept) toast('Tab "' + acc.name + '" ditidurkan — klik tabnya untuk membangunkan, login tetap.');
+    else if (r && r.already) toast('Tab "' + acc.name + '" sudah tidur.');
+    else toast('Gagal menidurkan tab: ' + String((r && r.error) || 'tidak diketahui'));
+  }
   else if (act === 'edit') openModal({ mode: 'edit', service: svc, account: acc });
   else if (act === 'fav') { acc.fav = !acc.fav; await persist(); render(); }
   else if (act === 'freeproxy') {
@@ -1538,6 +1613,8 @@ document.addEventListener('click', (e) => {
 
 /* ---------------- Delegasi dashboard ---------------- */
 $('#groups').addEventListener('click', (e) => {
+  const ag = e.target.closest('[data-agent-hub]');
+  if (ag) { e.stopPropagation(); showAgentHub(ag.dataset.agentHub); return; }
   const delSvc = e.target.closest('[data-del-service]');
   if (delSvc) { e.stopPropagation(); deleteCustomService(delSvc.dataset.delService); return; }
   const add = e.target.closest('[data-add]');
@@ -1608,14 +1685,25 @@ let compatEditingId = null;
 const I18N = {
   en: {
     'nav.dashboard': 'Dashboard', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
+    'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
     'nav.quota': 'Quota Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.31 — running',
+    'side.running': 'AkunHub v1.1.32 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
+    'page.agents.title': 'AI Agent', 'page.agents.sub': 'Agent hubs — n8n, Claude Code, Codex, Gemini CLI, Antigravity. Each hub shows the accounts you really have and opens the real service.',
+    'agent.back': '← AI Agent',
+    'agent.addProvider': '+ Add provider',
+    'agent.addService': '＋ Add',
+    'agent.via': 'Via {name}',
+    'agent.noAccounts': 'No accounts yet',
+    'agent.execN8n': 'Actions run inside the n8n workflow — open n8n to see executions.',
+    'agent.execCli': 'Actions run by the agent in the terminal — open CLI Tools for the install command.',
+    'agent.execPreset': 'Actions run by the agent in the editor — open {name} to start.',
+    'agent.addNote': 'DeepSeek and other providers can be added via presets — they appear in the left column once added.',
     'page.proxyPools.title': 'Proxy Pools', 'page.proxyPools.sub': 'Proxies installed on your accounts — toggle them here, just like in Edit Account.',
     'page.combos.title': 'Combos', 'page.combos.sub': 'A combo is a named set of services. Open a combo to open the first account of each service in it.',
     'page.usage.title': 'Usage', 'page.usage.sub': 'Real AkunHub account statistics — no token or API numbers, AkunHub does not measure those.',
@@ -1659,8 +1747,13 @@ const I18N = {
     'log.note': 'Log of this session only — it is kept in memory and cleared when the app closes.',
     'settings.themeNote': 'Same theme as the dashboard toolbar (dark is the default).',
     'settings.rowsNote': 'Cards per column, going down — same as the “Baris ↓” control.',
+    'settings.rowsEff': 'Currently showing {n} rows (set to {s}) because this window only fits {n} rows.',
     'settings.zoomNote': 'Dashboard zoom, 50–150%.',
     'settings.langNote': 'Language of this Providers screen only (dashboard stays in Bahasa Indonesia).',
+    'common.sleep': 'Tab Sleep',
+    'settings.sleepNote': 'Background tabs sleep after this many idle minutes — their view is destroyed to free memory, but the tab and its login stay (the session lives in the partition). Click a sleeping tab to wake it.',
+    'settings.sleepNow': 'Sleep background tabs now',
+    'settings.sleepOff': 'Off',
     'compat.titleAnthropic': 'Add Anthropic Compatible', 'compat.titleOpenAI': 'Add OpenAI Compatible',
     'compat.desc': 'An endpoint compatible with the Anthropic / OpenAI API. The key is stored encrypted on this device (OS safeStorage, same as accounts.json) and is only sent to the base URL you enter, when you press Test.',
     'compat.name': 'Name', 'compat.base': 'Base URL', 'compat.key': 'API Key',
@@ -1684,14 +1777,25 @@ const I18N = {
   },
   id: {
     'nav.dashboard': 'Beranda', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
+    'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
     'nav.quota': 'Pelacak Kuota', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.31 — berjalan',
+    'side.running': 'AkunHub v1.1.32 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
+    'page.agents.title': 'AI Agent', 'page.agents.sub': 'Hub agen — n8n, Claude Code, Codex, Gemini CLI, Antigravity. Tiap hub menampilkan akun kamu yang benar-benar ada dan membuka layanan aslinya.',
+    'agent.back': '← AI Agent',
+    'agent.addProvider': '+ Tambah provider',
+    'agent.addService': '＋ Tambah',
+    'agent.via': 'Via {name}',
+    'agent.noAccounts': 'Belum ada akun',
+    'agent.execN8n': 'Aksi dijalankan di dalam workflow n8n — buka n8n untuk melihat eksekusi.',
+    'agent.execCli': 'Aksi dijalankan agen di terminal — buka CLI Tools untuk perintah instal.',
+    'agent.execPreset': 'Aksi dijalankan agen di editor — buka {name} untuk memulai.',
+    'agent.addNote': 'DeepSeek dan provider lain bisa ditambah lewat preset — muncul di kolom kiri begitu ditambahkan.',
     'page.proxyPools.title': 'Proxy Pools', 'page.proxyPools.sub': 'Proxy yang terpasang di akun-akun kamu — nyalakan/matikan di sini, sama seperti di Edit Akun.',
     'page.combos.title': 'Combos', 'page.combos.sub': 'Combo adalah sekumpulan layanan bernama. Buka combo untuk membuka akun pertama tiap layanan di dalamnya.',
     'page.usage.title': 'Penggunaan', 'page.usage.sub': 'Statistik akun AkunHub yang nyata — tanpa angka token/API, AkunHub tidak mengukur itu.',
@@ -1735,8 +1839,13 @@ const I18N = {
     'log.note': 'Log sesi ini saja — disimpan di memori dan hilang saat aplikasi ditutup.',
     'settings.themeNote': 'Tema yang sama seperti toolbar dashboard (gelap adalah bawaan).',
     'settings.rowsNote': 'Kartu per kolom, ke bawah — sama seperti kontrol “Baris ↓”.',
+    'settings.rowsEff': 'Saat ini tampil {n} baris (diatur {s}) karena jendela ini hanya muat {n} baris.',
     'settings.zoomNote': 'Zoom dashboard, 50–150%.',
     'settings.langNote': 'Bahasa layar Providers ini saja (dashboard tetap Bahasa Indonesia).',
+    'common.sleep': 'Tab Tidur',
+    'settings.sleepNote': 'Tab latar tidur setelah sekian menit tidak aktif — view-nya dihapus untuk menghemat memori, tapi tab dan login-nya tetap (sesi hidup di partition). Klik tab tidur untuk membangunkan.',
+    'settings.sleepNow': 'Tidurkan tab latar sekarang',
+    'settings.sleepOff': 'Mati',
     'compat.titleAnthropic': 'Add Anthropic Compatible', 'compat.titleOpenAI': 'Add OpenAI Compatible',
     'compat.desc': 'Endpoint yang kompatibel dengan API Anthropic / OpenAI. Key disimpan terenkripsi di perangkat ini (safeStorage OS, sama seperti accounts.json) dan hanya dikirim ke base URL yang kamu isi, saat menekan Tes.',
     'compat.name': 'Nama', 'compat.base': 'Base URL', 'compat.key': 'API Key',
@@ -1841,6 +1950,7 @@ function showHome() {
 function applySidebarLabels() {
   const map = {
     dashboard: 'nav.dashboard', endpoint: 'nav.endpoint', providers: 'nav.providers',
+    agents: 'nav.agents',
     'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
     quota: 'nav.quota', mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
     settings: 'nav.settings', shutdown: 'nav.shutdown',
@@ -1853,7 +1963,7 @@ function applySidebarLabels() {
     el.textContent = t(el.dataset.i18n === 'nav.debug' ? 'nav.debug' : 'nav.system');
   });
   const sv = $('#sideVer');
-  if (sv) sv.textContent = 'v' + (appVersion || '1.1.31');
+  if (sv) sv.textContent = 'v' + (appVersion || '1.1.32');
   updateSideStatus();
 }
 function updateSideStatus() {
@@ -1864,12 +1974,17 @@ function updateSideStatus() {
 function showHomePage(page) {
   if (page === 'shutdown') { shutdownApp(); return; }
   homePage = page;
-  document.querySelectorAll('#sideNav .side-item').forEach((b) => b.classList.toggle('active', b.dataset.page === page));
+  /* Halaman hub agen ('agent') bukan item sidebar sendiri — item
+   * 'AI Agent' tetap aktif saat melihat hub. */
+  const activePage = page === 'agent' ? 'agents' : page;
+  document.querySelectorAll('#sideNav .side-item').forEach((b) => b.classList.toggle('active', b.dataset.page === activePage));
   const dash = $('#dashboard');
   if (dash) dash.style.display = page === 'dashboard' ? '' : 'none';
   document.querySelectorAll('.home-page').forEach((s) => { s.style.display = s.id === 'page-' + page ? '' : 'none'; });
   if (page === 'providers') renderProvidersPage();
   else if (page === 'endpoint') renderEndpointPage();
+  else if (page === 'agents') renderAgentsPage();
+  else if (page === 'agent') renderAgentHubPage(currentAgent);
   else if (page === 'proxy-pools') renderProxyPoolsPage();
   else if (page === 'combos') renderCombosPage();
   else if (page === 'usage') renderUsagePage();
@@ -1924,6 +2039,7 @@ function providerCardHTML(p) {
     + provTestLine(p.name)
     + '</span>'
     + '<button type="button" class="prov-toggle' + (disabled ? '' : ' on') + '" data-prov-act="toggle-provider" data-name="' + esc(p.name) + '" title="' + esc(disabled ? t('common.disabled') : t('common.connected')) + '" aria-label="Toggle ' + esc(p.name) + '"></button>'
+    + (window.AGENT_PRESET_IDS[p.name] ? '<button type="button" class="prov-agent-btn" data-prov-act="open-agent" data-agent="' + esc(window.AGENT_PRESET_IDS[p.name]) + '" title="Buka hub AI Agent">🤖</button>' : '')
     + '</article>';
 }
 async function openProvider(p) {
@@ -2036,7 +2152,7 @@ function renderEndpointPage() {
   if (!el) return;
   let out = provHead('page.endpoint.title', 'page.endpoint.sub');
   out += '<p class="prov-note">' + t('endpoint.note') + '</p>';
-  out += '<table class="prov-table"><thead><tr><th>' + esc(t('endpoint.colProvider')) + '</th><th>' + esc(t('endpoint.colBase')) + '</th><th>' + esc(t('endpoint.colStatus')) + '</th><th></th></tr></thead><tbody>';
+  out += '<table class="prov-table ep-table"><thead><tr><th>' + esc(t('endpoint.colProvider')) + '</th><th>' + esc(t('endpoint.colBase')) + '</th><th>' + esc(t('endpoint.colStatus')) + '</th><th></th></tr></thead><tbody>';
   for (const p of window.PRESET_PROVIDERS) {
     const base = PROVIDER_ENDPOINTS[p.name] || '';
     const r = provTestResults['ep:' + p.name];
@@ -2301,6 +2417,283 @@ function renderLogPage() {
   el.innerHTML = out;
 }
 
+/* ---------------- Halaman AI Agent (v1.1.32) ---------------- */
+/* Diagram agen dari data window.AGENTS (renderer/agents.js). Status
+ * dihitung dari store — jumlah akun yang benar-benar ada; tidak ada
+ * status "Terhubung" manual. Membuka akun TIDAK lewat sini: halaman
+ * agen adalah menu utama (sidebar tetap ada); membuka akun/layanan
+ * tetap memakai tampilan Chrome-like biasa tanpa sidebar. */
+let currentAgent = 'n8n';
+function agentAccountCount(names) {
+  let n = 0;
+  for (const nm of names || []) {
+    const svc = SERVICES.find((s) => s.name.toLowerCase() === String(nm).toLowerCase());
+    if (svc) n += accounts.filter((a) => a.serviceId === svc.id).length;
+  }
+  return n;
+}
+function agentServiceByNames(names) {
+  for (const nm of names || []) {
+    const svc = SERVICES.find((s) => s.name.toLowerCase() === String(nm).toLowerCase());
+    if (svc) return svc;
+  }
+  return null;
+}
+function agentIconSVG(icon, color) {
+  const paths = {
+    brain: '<path d="M12 5.5A4.5 4.5 0 0 1 16.5 10c1.4.5 2 1.8 1.6 3.2-.3 1.2-1.3 2-2.6 2.1A3.8 3.8 0 0 1 12 19a3.8 3.8 0 0 1-3.5-3.7c-1.3-.1-2.3-.9-2.6-2.1-.4-1.4.2-2.7 1.6-3.2A4.5 4.5 0 0 1 12 5.5z"/><path d="M12 5.5v13.5M9.5 8.5c.9.8.9 1.8 0 2.6M14.5 8.5c-.9.8-.9 1.8 0 2.6"/>',
+    tools: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    vector: '<ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-13"/><path d="M5 12c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8"/>',
+    database: '<ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-13"/><path d="M5 12c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8"/>',
+    gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+    doc: '<path d="M6 2.5h8l4 4v15H6z"/><path d="M14 2.5v4h4"/><path d="M9 12h6M9 16h6"/>',
+    file: '<path d="M6 2.5h8l4 4v15H6z"/><path d="M14 2.5v4h4"/><path d="M9 12h6M9 16h6"/>',
+    terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    git: '<circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="7" r="2.4"/><path d="M6 8.4v7.2M18 9.4c0 4.2-6 3.4-9.5 6"/>',
+    mcp: '<path d="M9 7V3.5M15 7V3.5M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/>',
+    browser: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M6.2 6.5h.01M9.2 6.5h.01"/>',
+    editor: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M13.5 6.5l3 3"/>',
+    shield: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/>',
+    bolt: '<path d="M13 2.5L4.5 14H11l-1 7.5L18.5 10H12z"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M3 20h18"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
+    send: '<path d="M21 3L10.5 13.5M21 3l-7 18-3.5-7.5L3 10z"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  };
+  const d = paths[icon] || paths.doc;
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:' + (color || '#8b9bb4') + '" aria-hidden="true">' + d + '</svg>';
+}
+function agentLogoHTML(logo) {
+  if (!logo) return '';
+  if (logo.kind === 'openai') {
+    /* Knot OpenAI teal #10a37f (hijau merek OpenAI, seperti di foto
+     * n8n) — path resmi P.openai. Varian putih untuk kartu ChatGPT
+     * di hub Codex (knot putih di kartu gelap = rendering resmi
+     * mode gelap OpenAI). */
+    if (window.P && window.P.openai) {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + window.P.openai + '" fill="' + (logo.white ? '#fff' : '#10a37f') + '"/></svg>';
+    }
+    return '<img src="assets/providers/openai.svg" class="agent-invert" alt="OpenAI" />';
+  }
+  if (logo.kind === 'claude') return '<img src="assets/claude.svg" alt="Claude" />';
+  if (logo.kind === 'gemini') return '<img src="assets/gemini.png" alt="Gemini" />';
+  if (logo.kind === 'file') return '<img src="' + esc(logo.src) + '" alt=""' + (logo.invert ? ' class="agent-invert"' : '') + ' />';
+  if (logo.kind === 'generic') return agentIconSVG(logo.icon || 'doc', '#8b9bb4');
+  return '';
+}
+function agentRobotSVG() {
+  /* Robot foto n8n: kepala putih-ungu, antena + bola, telinga samping,
+   * visor gelap, dua mata biru bercahaya. Digambar sebagai SVG (bukan
+   * logo merek — ini ilustrasi robot dari foto user). */
+  return '<svg viewBox="0 0 200 160" aria-label="Robot n8n AI Agent" role="img">'
+    + '<defs><linearGradient id="agRobotHead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9b8ff"/></linearGradient>'
+    + '<radialGradient id="agEyeGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#9ff3ff"/><stop offset="0.55" stop-color="#4dd8ff"/><stop offset="1" stop-color="#4dd8ff" stop-opacity="0"/></radialGradient></defs>'
+    + '<line x1="100" y1="36" x2="100" y2="16" stroke="#d9ccff" stroke-width="4" stroke-linecap="round"/>'
+    + '<circle cx="100" cy="11" r="6" fill="#efeaff"/>'
+    + '<rect x="30" y="68" width="12" height="30" rx="6" fill="#b9a8ff"/>'
+    + '<rect x="158" y="68" width="12" height="30" rx="6" fill="#b9a8ff"/>'
+    + '<rect x="44" y="38" width="112" height="88" rx="36" fill="url(#agRobotHead)"/>'
+    + '<rect x="60" y="64" width="80" height="40" rx="20" fill="#171233"/>'
+    + '<circle cx="84" cy="84" r="11" fill="url(#agEyeGlow)"/><circle cx="116" cy="84" r="11" fill="url(#agEyeGlow)"/>'
+    + '<circle cx="84" cy="84" r="6" fill="#7ee7ff"/><circle cx="116" cy="84" r="6" fill="#7ee7ff"/>'
+    + '</svg>';
+}
+function renderAgentsPage() {
+  const el = $('#page-agents');
+  if (!el) return;
+  let out = provHead('page.agents.title', 'page.agents.sub');
+  out += '<div class="agent-cards">' + window.AGENTS.map((a) => {
+    const provCount = a.providers.reduce((n, p) => n + agentAccountCount(p.names), 0);
+    const centerLogo = a.center.type === 'robot'
+      ? '<span class="agent-card-robot">' + agentRobotSVG() + '</span>'
+      : '<span class="agent-card-logo"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></span>';
+    return '<article class="agent-card" data-prov-act="open-agent" data-agent="' + esc(a.id) + '" title="' + esc(a.title) + '">'
+      + centerLogo
+      + '<span class="agent-card-name">' + esc(a.name) + '</span>'
+      + '<span class="agent-card-sub">' + esc(a.sub) + '</span>'
+      + '<span class="agent-card-meta">' + esc(fmtAccounts(provCount)) + '</span>'
+      + '</article>';
+  }).join('') + '</div>';
+  el.innerHTML = out;
+}
+function agentProviderHTML(a, p, i) {
+  const svc = agentServiceByNames(p.names);
+  const n = agentAccountCount(p.names);
+  let status;
+  if (!svc && p.preset) {
+    status = '<button type="button" class="agent-add-mini" data-prov-act="agent-add-service" data-agent="' + esc(a.id) + '" data-preset="' + esc(p.preset) + '">' + esc(t('agent.addService')) + '</button>';
+  } else if (n > 0) {
+    status = '<span class="agent-status ok">● ' + esc(fmtAccounts(n)) + '</span>';
+  } else {
+    status = '<span class="agent-status idle">○ ' + esc(t('agent.noAccounts')) + '</span>';
+  }
+  return '<div class="agent-node agent-provider" data-wire-left data-wire-color="' + esc(p.color) + '" data-prov-act="agent-provider" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(p.label) + '">'
+    + '<span class="agent-node-logo">' + agentLogoHTML(p.logo) + '</span>'
+    + '<span class="agent-node-name">' + esc(p.label) + '</span>'
+    + status
+    + (p.note ? '<span class="agent-node-note">' + esc(p.note) + '</span>' : '')
+    + '</div>';
+}
+function agentIntegrationHTML(a, g, i) {
+  let status = '';
+  if (g.via) {
+    status = '<span class="agent-status via">' + esc(t('agent.via').replace('{name}', g.via)) + '</span>';
+  } else if (g.svcNames) {
+    const n = agentAccountCount(g.svcNames);
+    status = n > 0
+      ? '<span class="agent-status ok">● ' + esc(fmtAccounts(n)) + '</span>'
+      : '<span class="agent-status idle">○ ' + esc(t('agent.noAccounts')) + '</span>';
+  }
+  return '<div class="agent-node agent-integration" data-wire-right data-prov-act="agent-integration" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(g.label) + '">'
+    + '<span class="agent-node-logo sm">' + agentLogoHTML(g.logo) + '</span>'
+    + '<span class="agent-node-text"><span class="agent-node-name">' + esc(g.label) + '</span>' + status + '</span>'
+    + '</div>';
+}
+function renderAgentHubPage(id) {
+  const a = window.agentById(id) || window.agentById('n8n');
+  const el = $('#page-agent');
+  if (!el || !a) return;
+  const execKey = a.execTarget === 'n8n' ? 'agent.execN8n' : a.execTarget === 'cli' ? 'agent.execCli' : 'agent.execPreset';
+  const execNote = execKey === 'agent.execPreset' ? t(execKey).replace('{name}', a.name) : t(execKey);
+  let out = '<div class="agent-hub" style="--ag-accent:' + esc(a.accent) + '">';
+  out += '<div class="agent-head">'
+    + '<button type="button" class="prov-btn" data-prov-act="agent-back">' + esc(t('agent.back')) + '</button>'
+    + '<div class="agent-head-text"><h2>' + esc(a.title) + '</h2><p>' + esc(a.sub) + '</p></div>'
+    + '<button type="button" class="prov-add-btn" data-prov-act="agent-primary" data-agent="' + esc(a.id) + '">' + esc(a.primary.label) + '</button>'
+    + '</div>';
+  out += '<div class="agent-diagram" id="agentDiagram">';
+  out += '<svg class="agent-wires" id="agentWires" aria-hidden="true"></svg>';
+  out += '<div class="agent-top">' + a.modules.map((m) => '<div class="agent-module" data-wire-top><span class="agent-module-ico">' + agentIconSVG(m.icon, '#c084fc') + '</span><span>' + esc(m.label) + '</span></div>').join('') + '</div>';
+  out += '<div class="agent-mid">';
+  out += '<div class="agent-col agent-col-left">' + a.providers.map((p, i) => agentProviderHTML(a, p, i)).join('') + '</div>';
+  out += '<div class="agent-center"><div class="agent-ring" id="agentRing">'
+    + (a.center.type === 'robot'
+      ? '<div class="agent-robot">' + agentRobotSVG() + '</div>'
+      : '<div class="agent-center-logo"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></div>')
+    + '<div class="agent-center-name">' + esc(a.center.title) + '</div>'
+    + '<div class="agent-center-sub">' + esc(a.center.sub) + '</div>'
+    + '</div></div>';
+  out += '<div class="agent-col agent-col-right">' + a.integrations.map((g, i) => agentIntegrationHTML(a, g, i)).join('') + '</div>';
+  out += '</div>';
+  out += '<div class="agent-actions" data-wire-bottom><div class="agent-actions-title">EXECUTE ACTIONS</div><div class="agent-actions-row">'
+    + a.actions.map((ac) => '<button type="button" class="agent-action" data-prov-act="agent-action" data-agent="' + esc(a.id) + '"><span class="agent-action-ico">' + agentIconSVG(ac.icon, '#7dd3fc') + '</span><span>' + esc(ac.label) + '</span></button>').join('')
+    + '</div><div class="agent-note">' + esc(execNote) + '</div></div>';
+  out += '<div class="agent-add-row"><button type="button" class="prov-btn" data-prov-act="agent-add-provider" data-agent="' + esc(a.id) + '">' + esc(t('agent.addProvider')) + '</button>'
+    + '<span class="agent-note">' + esc(t('agent.addNote')) + '</span></div>';
+  out += '</div></div>';
+  el.innerHTML = out;
+  bindCustomLogoFallbacks();
+  requestAnimationFrame(() => drawAgentWires());
+}
+function showAgentHub(id) {
+  currentAgent = window.agentById(id) ? id : 'n8n';
+  showHomePage('agent');
+}
+function drawAgentWires() {
+  const wrap = document.getElementById('agentDiagram');
+  const svg = document.getElementById('agentWires');
+  if (!wrap || !svg || homePage !== 'agent') return;
+  const wr = wrap.getBoundingClientRect();
+  if (wr.width < 10) return;
+  svg.setAttribute('viewBox', '0 0 ' + wr.width + ' ' + wr.height);
+  const rel = (el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left - wr.left, y: r.top - wr.top, w: r.width, h: r.height };
+  };
+  const ring = document.getElementById('agentRing');
+  if (!ring) return;
+  const rr = rel(ring);
+  const cx = rr.x + rr.w / 2, cy = rr.y + rr.h / 2, rad = rr.w / 2;
+  let s = '';
+  const chevR = (x, y, color) => '<path d="M' + (x - 9) + ' ' + (y - 6) + ' L' + x + ' ' + y + ' L' + (x - 9) + ' ' + (y + 6) + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+  const chevD = (x, y, color) => '<path d="M' + (x - 6) + ' ' + (y - 9) + ' L' + x + ' ' + y + ' L' + (x + 6) + ' ' + (y - 9) + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+  document.querySelectorAll('#agentDiagram [data-wire-left]').forEach((el) => {
+    const r = rel(el);
+    const x1 = r.x + r.w, y1 = r.y + r.h / 2;
+    const x2 = cx - rad + 4, y2 = cy + (y1 - cy) * 0.35;
+    const color = el.dataset.wireColor || '#8b5cf6';
+    s += '<path d="M' + x1 + ' ' + y1 + ' C ' + (x1 + 55) + ' ' + y1 + ', ' + (x2 - 55) + ' ' + y2 + ', ' + x2 + ' ' + y2 + '" fill="none" stroke="' + color + '" stroke-width="2.5" style="filter:drop-shadow(0 0 5px ' + color + ')"/>' + chevR(x2, y2, color);
+  });
+  document.querySelectorAll('#agentDiagram [data-wire-right]').forEach((el) => {
+    const r = rel(el);
+    const x1 = cx + rad - 4, y1 = cy + (r.y + r.h / 2 - cy) * 0.35;
+    const x2 = r.x, y2 = r.y + r.h / 2;
+    const color = '#a855f7';
+    s += '<path d="M' + x1 + ' ' + y1 + ' C ' + (x1 + 55) + ' ' + y1 + ', ' + (x2 - 55) + ' ' + y2 + ', ' + x2 + ' ' + y2 + '" fill="none" stroke="' + color + '" stroke-width="2.5" style="filter:drop-shadow(0 0 5px ' + color + ')"/>' + chevR(x2, y2, color);
+  });
+  document.querySelectorAll('#agentDiagram [data-wire-top]').forEach((el) => {
+    const r = rel(el);
+    const x1 = r.x + r.w / 2, y1 = r.y + r.h;
+    const x2 = cx + (x1 - cx) * 0.45, y2 = cy - rad + 2;
+    const color = '#a855f7';
+    s += '<path d="M' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + (y1 + 34) + ', ' + x2 + ' ' + (y2 - 34) + ', ' + x2 + ' ' + y2 + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-dasharray="5 5" opacity="0.85"/>';
+  });
+  const bar = document.querySelector('#agentDiagram [data-wire-bottom]');
+  if (bar) {
+    const br = rel(bar);
+    const color = '#38bdf8';
+    s += '<path d="M' + cx + ' ' + (cy + rad - 2) + ' L' + cx + ' ' + br.y + '" fill="none" stroke="' + color + '" stroke-width="2.5" style="filter:drop-shadow(0 0 5px ' + color + ')"/>' + chevD(cx, br.y, color);
+  }
+  svg.innerHTML = s;
+}
+async function addPresetService(name) {
+  const p = window.PRESET_PROVIDERS.find((x) => x.name === name);
+  if (!p) return;
+  const id = window.presetServiceId(p.name);
+  if (SERVICES.some((s) => s.id === id || s.name.toLowerCase() === p.name.toLowerCase())) return;
+  customServices.push({ id, name: p.name, url: p.url, tab: 'ai', slug: p.slug, logo: p.logo || '', logoUrl: '', custom: true });
+  mergeServices();
+  await persist();
+  render();
+  logEvent('Layanan ditambahkan dari hub agen: ' + p.name);
+  toast('"' + p.name + '" ditambahkan sebagai layanan.');
+  if (homePage === 'agent') renderAgentHubPage(currentAgent);
+}
+async function openAgentPrimary(agent) {
+  if (agent.primary.service) {
+    const svc = SERVICES.find((s) => s.name.toLowerCase() === agent.primary.service.toLowerCase());
+    if (svc) {
+      const list = accounts.filter((a) => a.serviceId === svc.id);
+      if (list.length > 0) { await openAccount(list[0]); return; }
+      await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: svc.id, accountId: 'browser' });
+      return;
+    }
+  }
+  if (agent.primary.preset) {
+    const p = window.PRESET_PROVIDERS.find((x) => x.name === agent.primary.preset);
+    if (p) await openProvider(p);
+  }
+}
+async function openAgentProvider(agent, idx) {
+  const p = agent.providers[idx];
+  if (!p) return;
+  const svc = agentServiceByNames(p.names);
+  if (!svc && p.preset) { await addPresetService(p.preset); return; }
+  if (!svc) return;
+  const list = accounts.filter((a) => a.serviceId === svc.id);
+  if (list.length > 0) { await openAccount(list[0]); return; }
+  await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: svc.id, accountId: 'browser' });
+}
+async function openAgentIntegration(agent, idx) {
+  const g = agent.integrations[idx];
+  if (!g) return;
+  if (g.via) { await openAgentPrimary(agent); return; }
+  if (g.svcNames) {
+    const svc = agentServiceByNames(g.svcNames);
+    if (svc) {
+      const list = accounts.filter((a) => a.serviceId === svc.id);
+      if (list.length > 0) { await openAccount(list[0]); return; }
+      await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: svc.id, accountId: 'browser' });
+      return;
+    }
+  }
+  if (g.url) await openBrowserTabInternal({ url: g.url, partition: 'persist:browser', name: g.label, serviceId: 'browser', accountId: 'browser' });
+}
+async function openAgentAction(agent) {
+  if (agent.execTarget === 'cli') { showHomePage('cli'); return; }
+  await openAgentPrimary(agent);
+}
+
 /* ---------------- Halaman Settings ---------------- */
 function renderSettingsPage() {
   const el = $('#page-settings');
@@ -2308,13 +2701,19 @@ function renderSettingsPage() {
   let out = provHead('page.settings.title', 'page.settings.sub');
   out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.theme')) + '</b><span>' + t('settings.themeNote') + '</span></div>'
     + '<button type="button" class="prov-btn" data-prov-act="prov-theme">' + (theme === 'dark' ? '☀ Terang' : '☾ Gelap') + '</button></div>';
-  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.rows')) + '</b><span>' + t('settings.rowsNote') + '</span></div>'
-    + '<button type="button" class="prov-btn" data-prov-act="set-rows-minus">−</button><b>' + rowsPerColumn + '</b><button type="button" class="prov-btn" data-prov-act="set-rows-plus">+</button></div>';
+  const effRows = effectiveRows();
+  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.rows')) + '</b><span>' + t('settings.rowsNote') + (effRows.rows !== rowsPerColumn ? ' ' + t('settings.rowsEff').replace('{n}', effRows.rows).replace('{s}', rowsPerColumn) : '') + '</span></div>'
+    + '<button type="button" class="prov-btn" data-prov-act="set-rows-minus">−</button><b>' + effRows.rows + '</b><button type="button" class="prov-btn" data-prov-act="set-rows-plus">+</button></div>';
   out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.zoom')) + '</b><span>' + t('settings.zoomNote') + '</span></div>'
     + '<button type="button" class="prov-btn" data-prov-act="set-zoom-minus">−</button><b>' + zoomLevel + '%</b><button type="button" class="prov-btn" data-prov-act="set-zoom-plus">+</button></div>';
   out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.language')) + '</b><span>' + t('settings.langNote') + '</span></div>'
     + '<button type="button" class="prov-btn' + (providersLang === 'en' ? ' primary' : '') + '" data-prov-act="set-lang" data-lang="en">English</button>'
     + '<button type="button" class="prov-btn' + (providersLang === 'id' ? ' primary' : '') + '" data-prov-act="set-lang" data-lang="id">Bahasa Indonesia</button></div>';
+  /* v1.1.32: Tab Tidur — menit tidak aktif sebelum tab latar tidur
+   * otomatis + tombol tidur manual. */
+  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>☾ ' + esc(t('common.sleep')) + '</b><span>' + t('settings.sleepNote') + '</span></div>'
+    + SLEEP_MINUTES_OPTIONS.map((m) => '<button type="button" class="prov-btn' + (tabSleepMinutes === m ? ' primary' : '') + '" data-prov-act="set-sleep-minutes" data-min="' + m + '">' + (m === 0 ? esc(t('settings.sleepOff')) : m + (providersLang === 'id' ? ' mnt' : ' min')) + '</button>').join('')
+    + '<button type="button" class="prov-btn" data-prov-act="sleep-background-now">' + esc(t('settings.sleepNow')) + '</button></div>';
   out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.disabled')) + '</b><span>' + (disabledServices.length ? '' : t('common.noDisabled')) + '</span></div></div>';
   if (disabledServices.length) {
     out += '<table class="prov-table"><tbody>' + disabledServices.map((id) => {
@@ -2438,6 +2837,15 @@ $('#homeContent').addEventListener('click', async (e) => {
     if (p) await openProvider(p);
     return;
   }
+  /* v1.1.32: halaman AI Agent. */
+  if (act === 'open-agent') { e.stopPropagation(); showAgentHub(el.dataset.agent); return; }
+  if (act === 'agent-back') { showHomePage('agents'); return; }
+  if (act === 'agent-primary') { const a = window.agentById(el.dataset.agent); if (a) await openAgentPrimary(a); return; }
+  if (act === 'agent-add-provider') { openServiceModal(); return; }
+  if (act === 'agent-add-service') { await addPresetService(el.dataset.preset); return; }
+  if (act === 'agent-provider') { const a = window.agentById(el.dataset.agent); if (a) await openAgentProvider(a, Number(el.dataset.idx)); return; }
+  if (act === 'agent-integration') { const a = window.agentById(el.dataset.agent); if (a) await openAgentIntegration(a, Number(el.dataset.idx)); return; }
+  if (act === 'agent-action') { const a = window.agentById(el.dataset.agent); if (a) await openAgentAction(a); return; }
   if (act === 'toggle-provider') {
     e.stopPropagation();
     const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);
@@ -2510,6 +2918,21 @@ $('#homeContent').addEventListener('click', async (e) => {
     applySidebarLabels();
     await persist();
     showHomePage(homePage);
+    return;
+  }
+  /* v1.1.32: Tab Tidur — ubah menit tidur otomatis + tidur manual. */
+  if (act === 'set-sleep-minutes') {
+    const m = Math.round(Number(el.dataset.min));
+    tabSleepMinutes = Number.isFinite(m) ? Math.min(120, Math.max(0, m)) : 15;
+    await persist();
+    renderSettingsPage();
+    return;
+  }
+  if (act === 'sleep-background-now') {
+    const r = await window.istana.sleepBackgroundTabs().catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
+    if (r && r.ok) toast((providersLang === 'id' ? 'Tab latar ditidurkan: ' : 'Background tabs put to sleep: ') + r.slept);
+    else toast(String((r && r.error) || 'Gagal menidurkan tab.'));
+    renderSettingsPage();
     return;
   }
   if (act === 'enable-service') {
