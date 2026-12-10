@@ -309,6 +309,15 @@ check('providers v1.1.28: seksi Endpoint Kompatibel disembunyikan saat kosong (h
 check('providers v1.1.28: Test All ping paralel (bukan satu-satu)', renderer.includes('Promise.allSettled(items.map((p) => window.istana.pingProvider(p.url)))'));
 check('providers v1.1.28: toggle provider render optimistis (render dulu, baru simpan)', /render\(\);\r?\n\s+renderProvidersPage\(\);\r?\n\s+await persist\(\);/.test(renderer));
 check('providers v1.1.28: ping/tes/daftar proxy pakai net.fetch Electron (bukan global fetch yang gagal di TLS MITM)', main.includes("net } = require('electron')") && (main.match(/await net\.fetch\(/g) || []).length >= 3 && !/await fetch\(/.test(main.replace(/await tmp\.net\.fetch\(/g, '')));
+/* v1.1.29: logo di tabel Endpoint + tombol + langsung ke Dashboard. */
+check('endpoint v1.1.29: tiap baris tabel Endpoint menampilkan logo asli provider', (function(){ const m = renderer.match(/function renderEndpointPage\(\) \{([\s\S]*?)\n\}/); if (!m) return false; const b = m[1]; return b.includes('logoForService({ name: p.name') && b.includes('logo-tile sm') && b.includes('ep-cell') && b.includes('bindCustomLogoFallbacks'); })());
+check('endpoint v1.1.29: CSS .ep-cell (logo + nama sejajar di tabel)', styles.includes('.prov-table .ep-cell'));
+check('endpoint v1.1.29: README menyebut logo Endpoint + tombol + ke Dashboard', read('README.md').includes('v1.1.29') && read('README.md').includes('Endpoint'));
+/* v1.1.29: tautan luar dibuka di tab baru + klik tab dari Dashboard. */
+check('tautan luar v1.1.29: navigasi ke situs lain dari tab akun dibuka di tab baru (bukan hijack tab)', main.includes('function isSameSite') && main.includes('function openExternalInNewTab') && main.includes('openExternalInNewTab(tab, url)') && main.includes('notify: true'));
+check('tautan luar v1.1.29: main beri tahu renderer saat tab baru dibuat dari main (tab-opened)', main.includes("'viewer:tab-opened'") && read('preload.js').includes('onTabOpened') && renderer.includes('onTabOpened'));
+check('tautan luar v1.1.29: renderer tambah tab dari tab-opened + tampilkan viewer', /onTabOpened\(\(data\) => \{[\s\S]*?showViewer\(\)/.test(renderer) && renderer.includes('isBrowser: true'));
+check('tab v1.1.29: klik tab dari Dashboard menampilkan viewer (switchTab panggil showViewer)', /async function switchTab\(tabId\) \{[\s\S]*?if \(!t\.isNewTab\) showViewer\(\);/.test(renderer));
 check('providers v1.1.28: preload mengekspos pingProvider/testCompatible/quitApp', read('preload.js').includes('pingProvider') && read('preload.js').includes('testCompatible') && read('preload.js').includes('quitApp'));
 check('providers v1.1.28: saveStore menyimpan combos + compatConfigs + logo', main.includes('clean.combos') && main.includes('clean.compatConfigs') && main.includes("logo: /^[a-z0-9._-]+"));
 check('providers v1.1.28: showViewer menyembunyikan #homeView (sidebar tidak ikut ke akun)', renderer.includes("function showViewer()") && renderer.includes("$('#homeView')") && renderer.includes('hv.style.display'));
@@ -320,7 +329,7 @@ check('providers v1.1.28: README menyebut layar Providers + logo asli ke-40', re
 const viewerPreload = read('renderer/viewer-preload.js');
 check('zoom v1.1.27: file viewer-preload.js ada', fs.existsSync(path.join(root, 'renderer', 'viewer-preload.js')));
 check('zoom v1.1.27: preload viewer terpasang di view akun', /preload: path\.join\(__dirname, 'renderer', 'viewer-preload\.js'\)/.test(main) && main.includes('partition,'));
-check('zoom v1.1.27: preload viewer terpasang di view browser (New Tab)', main.includes('partition: safePartition,'));
+check('zoom v1.1.27: preload viewer terpasang di view browser internal', main.includes('partition: safePartition,'));
 check('zoom v1.1.27: preload viewer menangkap Ctrl+gulir (wheel + ctrlKey + preventDefault)', viewerPreload.includes("addEventListener('wheel'") && viewerPreload.includes('e.ctrlKey') && viewerPreload.includes('preventDefault') && viewerPreload.includes('viewer:zoom-step'));
 check('zoom v1.1.27: preload viewer meneruskan Ctrl +/- / Ctrl 0 ke main', viewerPreload.includes("addEventListener('keydown'") && viewerPreload.includes("'viewer:zoom-step'") && viewerPreload.includes("'viewer:zoom-reset'"));
 check('zoom v1.1.27: preload viewer hanya pakai ipcRenderer.send (tanpa akses Node lain)', viewerPreload.includes("require('electron')") && viewerPreload.includes('ipcRenderer.send') && !/require\(['"](node:|fs|path|child_process)/.test(viewerPreload));
@@ -332,7 +341,7 @@ check('zoom v1.1.27: renderer menyamakan zoomLevel saat event dari view datang',
 check('zoom v1.1.27: markup pill zoom ada di address bar (di samping badge proxy)', html.includes('id="zoomPill"') && html.includes('id="zoomPillOut"') && html.includes('id="zoomPillLabel"') && html.includes('id="zoomPillIn"') && html.indexOf('id="zoomPill"') > html.indexOf('id="proxyBadge"'));
 check('zoom v1.1.27: pill zoom terhubung ke setZoom (− / + / klik % reset)', renderer.includes("$('#zoomPillOut')") && renderer.includes("$('#zoomPillIn')") && renderer.includes("$('#zoomPillLabel')") && renderer.includes('setZoom(100)'));
 check('zoom v1.1.27: applyZoom ikut mengubah label pill (satu sumber kebenaran)', renderer.includes("$('#zoomPillLabel')") && renderer.includes("pillLbl.textContent = zoomLevel + '%'"));
-check('zoom v1.1.27: Ctrl+gulir di dashboard / New Tab (wheel + ctrlKey di renderer)', renderer.includes("addEventListener('wheel'") && renderer.includes('e.ctrlKey') && renderer.includes('ZOOM_STEP : -ZOOM_STEP'));
+check('zoom v1.1.27: Ctrl+gulir di dashboard / viewer (wheel + ctrlKey di renderer)', renderer.includes("addEventListener('wheel'") && renderer.includes('e.ctrlKey') && renderer.includes('ZOOM_STEP : -ZOOM_STEP'));
 check('zoom v1.1.27: rentang/step zoom tidak berubah (50–150%, step 10%)', renderer.includes('ZOOM_MIN = 50, ZOOM_MAX = 150, ZOOM_STEP = 10'));
 check('zoom v1.1.27: zoom diterapkan saat tab akun baru dibuka (openAccount)', renderer.includes('applyWebZoom();') && /async function openAccount\(acc\)[\s\S]*?applyWebZoom\(\);\r?\n\}/.test(renderer));
 check('zoom v1.1.27: zoom diterapkan saat tab browser baru dibuka', /async function openBrowserTabInternal[\s\S]*?applyWebZoom\(\);\r?\n  return tab;\r?\n\}/.test(renderer) && /async function openBrowserTabFromNewTab[\s\S]*?applyWebZoom\(\);\r?\n\}/.test(renderer));
@@ -355,8 +364,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.28', JSON.parse(read('package.json')).version === '1.1.28');
-check('APP_VERSION di main.js = 1.1.28', /APP_VERSION = '1.1.28'/.test(main));
+check('versi package.json = 1.1.29', JSON.parse(read('package.json')).version === '1.1.29');
+check('APP_VERSION di main.js = 1.1.29', /APP_VERSION = '1.1.29'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -367,10 +376,10 @@ check('main memakai tabId stabil per akun (tab-<service>-<akun>)', main.includes
 check('tab akun yang sama tidak diduplikasi (aktifkan tab lama)', main.includes('views.has(tabId)') && main.includes('existing: true'));
 check('preload expose API tab + onTabUpdated', read('preload.js').includes('activateTab') && read('preload.js').includes('closeTab') && read('preload.js').includes('navigateViewer') && read('preload.js').includes('onTabUpdated'));
 check('preload tidak expose Node/Electron langsung', !/require\(['"]electron['"]\)/.test(read('preload.js').replace("require('electron')", '')) || read('preload.js').includes('contextBridge'));
-check('HTML punya tab strip + address bar + new tab page', html.includes('id="tabStrip"') && html.includes('id="addressBar"') && html.includes('id="newTabPage"') && html.includes('id="urlInput"') && html.includes('id="newTabBtn"'));
+check('HTML punya tab strip + address bar (halaman New Tab sudah dihapus di v1.1.29)', html.includes('id="tabStrip"') && html.includes('id="addressBar"') && !html.includes('id="newTabPage"') && html.includes('id="urlInput"') && html.includes('id="newTabBtn"'));
 check('renderer kelola tabs + renderTabStrip + switchTab + closeTab + newTab', renderer.includes('renderTabStrip') && renderer.includes('switchTab') && renderer.includes('closeTab') && renderer.includes('function newTab'));
-check('tombol + tidak membuat New Tab ganda (pakai New Tab yang sudah ada)', renderer.includes('tabs.find((t) => t.isNewTab)') && renderer.includes('await switchTab(existing.tabId)'));
-check('buka akun dari New Tab mengganti New Tab itu (bukan tambah tab baru)', renderer.includes('if (active && active.isNewTab)') && renderer.includes('tabs[idx] = tab'));
+check('tombol + v1.1.29: langsung ke Dashboard (bukan halaman New Tab)', /async function newTab\(\) \{[\s\S]*?showHomePage\('dashboard'\)/.test(renderer) && !renderer.includes('isNewTab: true') && !renderer.includes('function renderNewTabList(') && !renderer.includes('newTabSearch'));
+check('tombol + v1.1.29: tidak ada lagi tab New Tab yang dibuat', !renderer.includes("tabId: 'newtab-'") && !renderer.includes('newTabDashboard') && !renderer.includes('data-nt-open'));
 check('BUKA akun jadi tab baru, bukan menggantikan tab lama', renderer.includes('tabs.push(tab)') && renderer.includes('existing'));
 check('kembali ke dashboard tidak menutup tab (tab tetap terbuka)', renderer.includes('showDashboardKeepTabs') && renderer.includes('activateTab(null)') && renderer.includes('showTabsBtn'));
 /* --- 8. Tab latar belakang tetap jalan / "minimize" (v1.1) --- */
@@ -381,8 +390,8 @@ const hideFn = main.slice(main.indexOf('function hideAllViews'), main.indexOf('f
 check('pindah tab hanya sembunyikan view (hideAllViews pakai removeChildView, tanpa destroy)', /removeChildView/.test(hideFn) && !/destroy/.test(hideFn) && activateFn.includes('hideAllViews()'));
 check('destroy hanya di closeTab per tabId (1 kali di main.js)', (main.match(/\.destroy\(\)/g) || []).length === 1 && main.includes('function closeTab'));
 check('tidak ada lagi closeViewer global penghancur satu view', !/function closeViewer/.test(main) && !/let accountView/.test(main));
-check('tombol Daftar dari New Tab tidak menutup tab (pakai showDashboardKeepTabs)', renderer.includes("$('#newTabDashboard').addEventListener('click', showDashboardKeepTabs)"));
-check('tidak ada tombol ← Daftar ganda di address bar (viewerBack dihapus, + Tab baru saja yang buka New Tab)', !html.includes('id="viewerBack"') && !renderer.includes("$('#viewerBack')") && html.includes('id="newTabBtn"'));
+check('kembali ke Dashboard tidak menutup tab (tab tetap terbuka, tombol Tab (N) ada)', renderer.includes('function showDashboardKeepTabs') && renderer.includes('activateTab(null)') && html.includes('id="showTabsBtn"'));
+check('tidak ada tombol ← Daftar ganda di address bar (viewerBack dihapus, + buka Dashboard)', !html.includes('id="viewerBack"') && !renderer.includes("$('#viewerBack')") && html.includes('id="newTabBtn"'));
 check('tidak ada tombol × Tutup tab ganda di address bar (viewerClose dihapus, × di — □ × dan di tab saja)', !html.includes('id="viewerClose"') && !renderer.includes("$('#viewerClose')") && html.includes('id="winClose"'));
 check('v1.1.12: jendela frameless (frame:false) supaya tab strip jadi paling atas seperti Chrome', /frame:\s*false/.test(main) && !/minimizable:\s*false/.test(main));
 /* --- 9. Tombol ikon ringkas + kontrol — □ × (v1.1) --- */
@@ -393,7 +402,7 @@ check('preload expose minimizeWindow + toggleMaximize + onMaximizeChanged', read
 check('HTML punya kelompok — □ × (winMinimize/winMaximize/winClose)', html.includes('id="winMinimize"') && html.includes('id="winMaximize"') && html.includes('id="winClose"'));
 check('v1.1.12: tombol — minimize tab dihapus, — di atas (winMinimize) tetap minimize jendela', !html.includes('id="minimizeTab"') && html.includes('id="winMinimize"'));
 check('v1.1.12: logout & buka di tab baru tetap ada di menu ••• (bukan di address bar)', html.includes('data-act="logout"') && html.includes('data-act="newtab"'));
-check('renderer: minimize tab sembunyikan ke New Tab tanpa menutup', renderer.includes('minimizeActiveTab') && renderer.includes("tabs.find((x) => x.isNewTab)"));
+check('renderer: minimize tab sembunyikan ke Dashboard tanpa menutup (pakai newTab)', renderer.includes('async function minimizeActiveTab()') && /async function minimizeActiveTab\(\) \{[\s\S]*?await newTab\(\);/.test(renderer));
 check('renderer: × kelompok — □ × menutup TAB aktif (bukan aplikasi)', renderer.includes("$('#winClose')") && renderer.includes('closeTab(activeTabId)'));
 check('renderer: ikon □ berubah jadi ❐ saat maximize', renderer.includes("updateMaximizeIcon") && renderer.includes("'❐'"));
 /* --- 10. Proxy per akun (v1.1) --- */
@@ -441,7 +450,7 @@ check('migrasi: hanya jalan kalau data baru belum ada + data lama ada', main.inc
 check('migrasi: dipanggil sebelum jendela utama dibuat', main.indexOf('migrateLegacyUserData()') < main.indexOf('createMainWindow()') && main.indexOf('migrateLegacyUserData()') > 0);
 check('README: menyebut nama lama + cara migrasi', (/sebelumnya bernama/i.test(read('README.md')) || /previously named/i.test(read('README.md'))) && read('README.md').includes('Istana Virtual') && read('README.md').includes('AkunHub-Setup-1.1.12.exe'));
 check('renderer navigasi address bar hanya https', renderer.includes("navigateFromAddressBar") && renderer.includes('/^https:\\/\\//'));
-check('CSS punya style tab strip + address bar + new tab', read('renderer/styles.css').includes('#tabStrip') && read('renderer/styles.css').includes('#addressBar') && read('renderer/styles.css').includes('#newTabPage') && read('renderer/styles.css').includes('.chrome-tab.active'));
+check('CSS punya style tab strip + address bar', read('renderer/styles.css').includes('#tabStrip') && read('renderer/styles.css').includes('#addressBar') && read('renderer/styles.css').includes('.chrome-tab.active'));
 check('modal Edit bisa di-scroll: max-height + #modalFields overflow-y auto (tombol Simpan tidak terpotong)', read('renderer/styles.css').includes('max-height:calc(100dvh - 36px)') && read('renderer/styles.css').includes('#modalFields') && read('renderer/styles.css').includes('overflow-y:auto'));
 
 /* --- 7. Menu titik tiga + edit nama akun (v1.1) --- */
