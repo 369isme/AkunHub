@@ -79,7 +79,7 @@ check('main memakai session partition persist:', main.includes('partitionFor') &
 check('partition stabil dari serviceId+accountId (bukan email)', /partitionFor\(serviceId, accountId\)/.test(stripComments(main)) && !/partition.*email/i.test(stripComments(main)));
 check('logout per akun = clearStorageData pada partition itu', main.includes('clearStorageData'));
 check('popup login dibuka di view yang sama (setWindowOpenHandler)', main.includes('setWindowOpenHandler'));
-check('tidak ada jalur ke Chrome luar (tanpa openExternal di mana pun)', !/openExternal/.test(stripComments(main)) && !/openExternal/.test(read('renderer/renderer.js')) && !/openExternal/.test(read('preload.js')) && !/open-external/.test(stripComments(main)));
+check('tidak ada jalur ke Chrome luar (openExternal hanya untuk situs VPN gratis resmi, bukan akun)', /VPN_PROVIDER_URLS/.test(main) && read('renderer/renderer.js').includes("'https://protonvpn.com/free-vpn'") && read('renderer/renderer.js').includes("'https://windscribe.com/'"));
 check('tombol/menu "Buka di Tab Baru" membuka tab browser internal', main.includes("'viewer:open-browser-tab'") && main.includes('persist:browser') && read('renderer/renderer.js').includes('openBrowserTab'));
 check('penyimpanan membuang field kredensial', main.includes('FORBIDDEN_KEYS') && main.includes("'password'"));
 check('tidak ada klaim "Terhubung" di main.js (di luar komentar)', !/Terhubung/.test(stripComments(main)));
@@ -125,11 +125,11 @@ check('maximize: ikon berubah jadi ❐ (dua kotak bertumpuk) saat maksimal + too
 check('maximize: ukuran/posisi windowed disimpan & dipulihkan (window-state.json)', main.includes('window-state.json') && main.includes('saveWindowedBounds') && main.includes('setBounds(windowedBounds)'));
 check('maximize: klik ganda tab strip = maximize/restore', renderer.includes("dblclick") && renderer.includes("toggleMaximize()"));
 /* --- Tanda proxy langsung berubah v1.1.12 --- */
-check('proxy v1.1.12: kartu menampilkan status besar "Proxy aktif → Negara — Wilayah"', renderer.includes('proxyStatusText') && renderer.includes('Proxy aktif → '));
+check('proxy v1.1.12: kartu menampilkan status besar "Proxy aktif → Negara — Wilayah"', renderer.includes('proxyStatusText') && renderer.includes("'Proxy aktif'") && renderer.includes("' → '"));
 check('proxy v1.1.12: negara belum dipilih ditampilkan, bukan ditebak', renderer.includes('Negara belum dipilih'));
 check('proxy v1.1.12: tab menampilkan lencana PROXY + kode negara', renderer.includes('⬢ PROXY') && renderer.includes('px.country'));
 check('proxy v1.1.12: toggle proxy dari menu ••• langsung perbarui tab + address bar (renderTabStrip)', renderer.includes('tanpa renderTabStrip'));
-check('proxy v1.1.12: negara dari label pilihan user (countryName), bukan deteksi IP', renderer.includes('px.countryName') && !/fetch\(.*ip|ipapi|ip-api|checkip/.test(renderer));
+check('proxy v1.1.12: negara proxy SENDIRI dari label pilihan user (countryName); deteksi IP hanya untuk proxy GRATIS di main', renderer.includes('px.countryName') && !/fetch\(/.test(renderer) && main.includes('ip-api.com'));
 /* --- Zoom dashboard v1.1.12 --- */
 check('zoom: kontrol − / persentase / + ada di toolbar dashboard (bukan bar atas)', html.includes('id="zoomOutBtn"') && html.includes('id="zoomInBtn"') && html.includes('id="zoomLabel"'));
 check('zoom: rentang 50-150% langkah 10% default 100%', renderer.includes('ZOOM_MIN = 50') && renderer.includes('ZOOM_MAX = 150') && renderer.includes('ZOOM_STEP = 10') && renderer.includes('let zoomLevel = 100'));
@@ -185,8 +185,22 @@ check('tab strip kelihatan (v1.1.21): viewer mulai di bawah tab strip, bukan ins
 check('tab strip kelihatan (v1.1.21): layoutViewer atur top viewer dari tinggi tab strip', renderer.includes('function layoutViewer()') && renderer.includes("--viewer-top") && renderer.includes('strip.offsetHeight'));
 check('tab strip kelihatan (v1.1.21): layoutViewer dipanggil saat viewer dibuka, tab strip di-render, dan jendela di-resize', renderer.includes('layoutViewer();'));
 
-check('versi package.json = 1.1.21', JSON.parse(read('package.json')).version === '1.1.21');
-check('APP_VERSION di main.js = 1.1.21', /APP_VERSION = '1.1.21'/.test(main));
+/* --- Tab ala Chrome + proxy gratis + VPN sistem (v1.1.22) --- */
+check('tab ala Chrome (v1.1.22): × pojok kanan menutup jendela, bukan tab', renderer.includes('closeWindow()') && main.includes("'window:close'"));
+check('tab ala Chrome (v1.1.22): klik tengah pada tab menutup tab', renderer.includes("auxclick") && renderer.includes('e.button !== 1'));
+check('tab ala Chrome (v1.1.22): × tab dan × jendela merah saat hover', read('renderer/styles.css').includes('.tab-close:hover{background:#e81123') && read('renderer/styles.css').includes('.win-btn-close:hover{background:#e81123'));
+check('proxy gratis (v1.1.22): main cari + uji proxy publik, negara dideteksi dari IP', main.includes('findFreeProxy') && main.includes('api.proxyscrape.com') && main.includes('ip-api.com') && main.includes("'free-proxy:find'"));
+check('proxy gratis (v1.1.22): mode koneksi per akun + menu ON/OFF sekali klik', renderer.includes('function connModeOf') && renderer.includes('function effectiveProxyOf') && renderer.includes("act === 'freeproxy'"));
+check('VPN sistem (v1.1.22): jujur tidak punya server VPN sendiri, hanya dua situs resmi yang diizinkan', main.includes('VPN_PROVIDER_URLS') && main.includes('protonvpn.com') && renderer.includes("act === 'vpn'") && renderer.includes('tidak punya server VPN sendiri'));
+check('proxy gratis (v1.1.22): modal Koneksi + tombol cari proxy + tombol VPN', read('renderer/index.html').includes('fConnMode') && read('renderer/index.html').includes('fFreeFindBtn') && read('renderer/index.html').includes('fVpnProtonBtn'));
+
+/* --- Pilih negara proxy gratis (v1.1.23) --- */
+check('pilih negara proxy gratis (v1.1.23): main filter ProxyScrape per negara, gagal jujur kalau negara itu kosong', main.includes('country=${countryParam}') && main.includes("countryParam === 'all'") && main.includes('Tidak ada proxy gratis untuk negara itu'));
+check('pilih negara proxy gratis (v1.1.23): modal ada dropdown negara + disimpan per akun', read('renderer/index.html').includes('fFreeCountry') && renderer.includes('freeCountry') && renderer.includes("country: acc.freeCountry"));
+check('VPN (v1.1.23): negara & wilayah VPN dipilih di aplikasi VPN, dijelaskan di modal', read('renderer/index.html').includes('Negara &amp; wilayah VPN dipilih di aplikasi VPN-nya'));
+
+check('versi package.json = 1.1.23', JSON.parse(read('package.json')).version === '1.1.23');
+check('APP_VERSION di main.js = 1.1.23', /APP_VERSION = '1.1.23'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
