@@ -107,7 +107,9 @@ check('update: konfigurasi publish github ada di package.json (owner placeholder
 check('update: main memakai electron-updater + quitAndInstall hanya setelah update diunduh', main.includes("require('electron-updater')") && main.includes('quitAndInstall') && main.includes('updateAvailableInfo') && main.includes('autoDownload = false'));
 check('update: tombol Cek Pembaruan ada di toolbar dashboard (bukan bar atas)', read('renderer/index.html').includes('id="checkUpdateBtn"') && read('renderer/index.html').includes('Cek Pembaruan'));
 check('update: status jujur kalau repo belum disiapkan (tidak ada klaim update palsu)', main.includes('Belum bisa cek update') && (renderer.includes('Update belum disiapkan') || renderer.includes('Belum bisa cek update')));
-check('update v1.1.14: publish owner = 369isme-create, repo = AkunHub', (function(){ try { const d = JSON.parse(read('package.json')); const pub = d.build && d.build.publish; return pub && pub.provider === 'github' && pub.owner === '369isme-create' && pub.repo === 'AkunHub'; } catch (e) { return false; } })());
+check('update v1.1.17: publish owner = 369isme, repo = AkunHub', (function(){ try { const d = JSON.parse(read('package.json')); const pub = d.build && d.build.publish; return pub && pub.provider === 'github' && pub.owner === '369isme' && pub.repo === 'AkunHub'; } catch (e) { return false; } })());
+check('update v1.1.17: build.publish.releaseType = "release" (supaya publish ke release yang sudah ada, bukan draft)', (function(){ try { const d = JSON.parse(read('package.json')); const pub = d.build && d.build.publish; return pub && pub.releaseType === 'release'; } catch (e) { return false; } })());
+check('update v1.1.17: tidak ada lagi owner lama 369isme-create di konfigurasi aktif', !read('package.json').includes('369isme-create') && !read('UPDATE-CARA-PAKAI.md').includes('github.com/369isme-create/AkunHub.git') && !read('UPDATE_REPO.md').includes('"owner": "369isme-create"'));
 check('update v1.1.14: tidak ada lagi placeholder GANTI-OWNER di kode/dokumen', ['main.js','preload.js','renderer/renderer.js','renderer/index.html','package.json','README.md','UPDATE_REPO.md','UPDATE-CARA-PAKAI.md'].every((f) => !read(f).includes('GANTI-OWNER')));
 check('update: workflow build-release.yml ada (build Windows di GitHub Actions)', fs.existsSync('.github/workflows/build-release.yml') && read('.github/workflows/build-release.yml').includes('windows-latest') && read('.github/workflows/build-release.yml').includes('--publish always'));
 check('update: panduan UPDATE-CARA-PAKAI.md + UPDATE_REPO.md ada', fs.existsSync('UPDATE-CARA-PAKAI.md') && fs.existsSync('UPDATE_REPO.md'));
@@ -142,9 +144,22 @@ check('renderer memakai window.istana (preload), bukan Node langsung', renderer.
 check('BUKA memanggil openViewer (di dalam aplikasi)', renderer.includes('openViewer'));
 check('Cek Update jujur (tanpa server update)', renderer.includes('Tidak ada server update'));
 
+/* --- Tambah Layanan (v1.1.17): logo otomatis dari Simple Icons --- */
+check('tambah layanan: tombol + Tambah Layanan ada di toolbar dashboard', html.includes('id="addServiceBtn"') && html.includes('Tambah Layanan'));
+check('tambah layanan: modal layanan ada (nama/kategori/URL/logo + preview)', html.includes('id="serviceModalScrim"') && html.includes('id="fSvcName"') && html.includes('id="fSvcTab"') && html.includes('id="fSvcUrl"') && html.includes('id="fSvcLogoUrl"') && html.includes('id="svcLogoPreview"'));
+check('tambah layanan: slug CapCut = capcut, URL logo = cdn.simpleicons.org/capcut', (function(){ const sb = { window: {}, console }; vm.createContext(sb); vm.runInContext(read('renderer/logos.js'), sb); return sb.window.simpleIconSlug('CapCut') === 'capcut' && sb.window.customLogoUrl({ name: 'CapCut' }) === 'https://cdn.simpleicons.org/capcut'; })());
+check('tambah layanan: logo layanan tambahan pakai <img> CDN, bukan glyph bawaan', read('renderer/logos.js').includes('cdn.simpleicons.org') && read('renderer/logos.js').includes('customLogoUrl') && read('renderer/logos.js').includes('logoForService'));
+check('tambah layanan: logo gagal dimuat diganti ubin huruf awal (bukan kotak kosong)', read('renderer/renderer.js').includes('bindCustomLogoFallbacks') && read('renderer/logos.js').includes('letterTile'));
+check('tambah layanan: CSP mengizinkan gambar dari cdn.simpleicons.org', html.includes('https://cdn.simpleicons.org'));
+check('tambah layanan: layanan tambahan disimpan di store (customServices) + digabung ke katalog', renderer.includes('customServices') && renderer.includes('mergeServices') && renderer.includes('customServices });'));
+check('tambah layanan: main menyimpan customServices (hanya field aman, URL harus https)', main.includes('customServices') && main.includes("tab: ['ai', 'sosial', 'akun'].includes(s.tab)"));
+check('tambah layanan: URL layanan ditebak dari nama yang dikenal (CapCut -> capcut.com)', renderer.includes('KNOWN_URLS') && renderer.includes("'capcut': 'https://www.capcut.com'"));
+check('tambah layanan: layanan tambahan bisa dihapus (tombol ✕ di grup, diblokir kalau masih ada akun)', renderer.includes('data-del-service') && renderer.includes('deleteCustomService') && renderer.includes('Hapus dulu semua akun'));
+check('tambah layanan: katalog bawaan tetap 19 (layanan tambahan hanya runtime, bukan hardcode)', SERVICES.length === 19);
+
 /* --- 6. Tab seperti Chrome (v1.1) --- */
-check('versi package.json = 1.1.14', JSON.parse(read('package.json')).version === '1.1.14');
-check('APP_VERSION di main.js = 1.1.14', /APP_VERSION = '1.1.14'/.test(main));
+check('versi package.json = 1.1.17', JSON.parse(read('package.json')).version === '1.1.17');
+check('APP_VERSION di main.js = 1.1.17', /APP_VERSION = '1.1.17'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
