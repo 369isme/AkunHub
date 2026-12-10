@@ -42,6 +42,12 @@
         <button class="zoom-label" id="zoomLabel" title="Zoom dashboard — klik untuk reset ke 100% (Ctrl 0)">100%</button>
         <button class="zoom-btn" id="zoomInBtn" title="Zoom in (Ctrl +) — kartu membesar">+</button>
       </span>
+      <span class="zoom-control rows-control" role="group" aria-label="Baris per kolom">
+        <span class="rows-caption" title="Urutan kartu ke bawah per kolom — atur berapa kartu ke bawah tiap kolom">Baris ↓</span>
+        <button class="zoom-btn" id="rowsMinusBtn" title="Kurangi baris per kolom (kolom bertambah)">−</button>
+        <button class="zoom-label" id="rowsLabel" title="Baris per kolom — klik untuk reset ke 4">4</button>
+        <button class="zoom-btn" id="rowsPlusBtn" title="Tambah baris per kolom (kolom berkurang)">+</button>
+      </span>
       <button class="update-btn" id="checkUpdateBtn" title="Cek pembaruan AkunHub dari GitHub Releases">Cek Pembaruan</button>
       <span class="update-status" id="updateStatus" aria-live="polite"></span>
     </div>
@@ -104,6 +110,7 @@
   <div class="menu" id="menu" role="menu">
     <button data-act="open">Buka di dalam aplikasi</button>
     <button data-act="newtab">Buka di Tab Baru</button>
+    <button data-act="closetab">✕ Tutup tab akun ini</button>
     <button data-act="edit">Edit akun</button>
     <button data-act="fav">Tandai favorit</button>
     <button data-act="proxy">Nyalakan proxy</button>

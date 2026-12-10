@@ -87,6 +87,53 @@ async function setZoom(z, save = true) {
   if (save) await persist();
 }
 
+/* --- Urutan ke bawah per kolom (v1.1.18) --- */
+/* Kartu diurutkan 1,2,3,4 ke bawah kolom 1, lalu lanjut kolom 2, dst.
+ * Jumlah baris per kolom diatur user (default 4, 2-12) dan tersimpan. */
+let rowsPerColumn = 4;
+const ROWS_MIN = 2, ROWS_MAX = 12;
+function clampRows(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return 4;
+  return Math.min(ROWS_MAX, Math.max(ROWS_MIN, Math.round(v)));
+}
+function applyRows() {
+  const g = document.getElementById('groups');
+  if (g) g.style.setProperty('--card-rows', String(rowsPerColumn));
+  const lbl = $('#rowsLabel');
+  if (lbl) lbl.textContent = String(rowsPerColumn);
+}
+async function setRows(n, save = true) {
+  rowsPerColumn = clampRows(n);
+  applyRows();
+  fitLayout();
+  if (save) await persist();
+}
+
+/* --- Ikut mengecil, tetap kelihatan (v1.1.19) --- */
+/* Kalau jendela dikecilkan, grid kartu menyesuaikan: kolom dibatasi
+ * supaya tiap kartu tetap cukup lebar (min. ~260px) dan tidak ada
+ * kartu yang terpotong atau hilang. Baris efektif naik bila perlu;
+ * pengaturan Baris ↓ user tetap tersimpan dan dipakai lagi begitu
+ * jendela dibesarkan. */
+function fitLayout() {
+  const g = document.getElementById('groups');
+  if (!g) return;
+  const w = g.clientWidth || window.innerWidth;
+  const maxCols = Math.max(1, Math.floor((w - 16) / 260));
+  const total = accounts.length || 1;
+  const needCols = Math.ceil(total / rowsPerColumn);
+  const effRows = needCols > maxCols ? Math.ceil(total / maxCols) : rowsPerColumn;
+  g.style.setProperty('--card-rows', String(effRows));
+  const lbl = $('#rowsLabel');
+  if (lbl) lbl.title = 'Baris per kolom — klik untuk reset ke 4' + (effRows !== rowsPerColumn ? ' (saat ini ' + effRows + ' baris supaya kartu tetap kelihatan di jendela sekecil ini)' : '');
+}
+let fitTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(fitLayout, 120);
+});
+
 let state = { tab: 'ai', query: '', closed: {} };
 /* --- Tab viewer (v1.1, seperti Chrome) --- */
 let tabs = []; // {tabId, accountId, serviceId, name, url, currentUrl, title, isNewTab}
@@ -136,13 +183,17 @@ async function loadAccounts() {
     const data = await window.istana.loadStore();
     if (data && Array.isArray(data.accounts) && data.accounts.length > 0) {
       accounts = data.accounts;
-      if (data.settings) zoomLevel = clampZoom(data.settings.zoom);
+      if (data.settings) {
+        zoomLevel = clampZoom(data.settings.zoom);
+        if (data.settings.rowsPerColumn != null) rowsPerColumn = clampRows(data.settings.rowsPerColumn);
+      }
       /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
       if (Array.isArray(data.customServices)) {
         customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
         mergeServices();
       }
       applyZoom();
+      applyRows();
       return;
     }
   } catch (e) { console.error('gagal memuat penyimpanan:', e); }
@@ -151,7 +202,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel }, customServices }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn }, customServices }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -220,6 +271,8 @@ function render() {
   $('#noResult').style.display = anyVisible ? 'none' : 'block';
   updateStats();
   bindCustomLogoFallbacks();
+  /* v1.1.19: sesuaikan grid kartu dengan lebar jendela saat ini. */
+  fitLayout();
 }
 
 function updateStats() {
@@ -284,6 +337,10 @@ function renderTabStrip() {
   updateTabsButton();
   updateAddressBar();
   bindCustomLogoFallbacks();
+  /* v1.1.19: tab aktif selalu digeser ke tampilan (tidak hilang saat
+   * jendela dikecilkan dan tab strip bergeser). */
+  const activeEl = row.querySelector('.chrome-tab.active');
+  if (activeEl) activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function updateAddressBar() {
@@ -597,6 +654,10 @@ $('#urlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') navig
 /* Kontrol zoom dashboard: tombol − / + / label (klik = reset 100%). */
 $('#zoomOutBtn').addEventListener('click', () => setZoom(zoomLevel - ZOOM_STEP));
 $('#zoomInBtn').addEventListener('click', () => setZoom(zoomLevel + ZOOM_STEP));
+/* Kontrol baris per kolom (v1.1.18): − / + / label (klik = reset 4). */
+$('#rowsMinusBtn').addEventListener('click', () => setRows(rowsPerColumn - 1));
+$('#rowsPlusBtn').addEventListener('click', () => setRows(rowsPerColumn + 1));
+$('#rowsLabel').addEventListener('click', () => setRows(4));
 
 /* ---------------- Update otomatis via GitHub (v1.1.13) ---------------- */
 /* Tombol di toolbar dashboard (bukan di bar atas + — □ ×).
@@ -607,6 +668,13 @@ $('#zoomInBtn').addEventListener('click', () => setZoom(zoomLevel + ZOOM_STEP));
  * tidak disentuh proses ini. */
 let appVersion = '';
 let updateAction = 'check';
+/* v1.1.20: status update HANYA muncul kalau memang ada update
+ * (mengecek / tersedia / mengunduh / sudah diunduh). Kalau tidak ada
+ * update, tidak ada repo, atau sudah versi terbaru — bar status
+ * dibiarkan kosong dan hasilnya hanya muncul sebentar sebagai toast
+ * (dan hanya kalau user yang menekan Cek Pembaruan, bukan dari
+ * pengecekan otomatis saat aplikasi dibuka). */
+let updateCheckByUser = false;
 function setUpdateUI(state, data) {
   const btn = $('#checkUpdateBtn');
   const st = $('#updateStatus');
@@ -614,10 +682,14 @@ function setUpdateUI(state, data) {
   data = data || {};
   btn.disabled = false;
   if (state === 'not-configured') {
-    st.textContent = 'Update belum disiapkan — repo GitHub belum diatur.';
+    /* Repo belum diatur (mis. build lama berisi placeholder): jangan
+     * penuhi toolbar dengan pesan ini. Pesan jujurnya tetap sampai
+     * kalau user menekan Cek Pembaruan (lewat state 'error'). */
+    st.textContent = '';
     btn.textContent = 'Cek Pembaruan'; updateAction = 'check';
   } else if (state === 'unavailable') {
-    st.textContent = data.message || 'Auto-update tidak tersedia di build ini.';
+    st.textContent = '';
+    if (updateCheckByUser) toast(data.message || 'Auto-update tidak tersedia di build ini.');
     btn.textContent = 'Cek Pembaruan'; updateAction = 'check';
   } else if (state === 'checking') {
     st.textContent = 'Mengecek pembaruan…';
@@ -632,14 +704,18 @@ function setUpdateUI(state, data) {
     st.textContent = 'Update v' + (data.version || '') + ' sudah diunduh, siap di-install.';
     btn.textContent = 'Restart & Install'; updateAction = 'install';
   } else if (state === 'up-to-date') {
-    st.textContent = 'AkunHub sudah versi terbaru (v' + (data.version || appVersion) + ').';
+    st.textContent = '';
+    if (updateCheckByUser) toast('AkunHub sudah versi terbaru (v' + (data.version || appVersion) + ').');
     btn.textContent = 'Cek Pembaruan'; updateAction = 'check';
   } else if (state === 'error') {
-    st.textContent = data.message || 'Gagal cek update.';
+    st.textContent = '';
+    if (updateCheckByUser) toast(data.message || 'Gagal cek update.');
     btn.textContent = 'Cek Pembaruan'; updateAction = 'check';
   }
+  if (state !== 'checking') updateCheckByUser = false;
 }
 $('#checkUpdateBtn').addEventListener('click', async () => {
+  updateCheckByUser = true;
   if (updateAction === 'download') {
     setUpdateUI('downloading', { percent: 0 });
     const r = await window.istana.downloadUpdate();
@@ -663,6 +739,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(zoomLevel + ZOOM_STEP); }
   else if (e.key === '-' || e.key === '_') { e.preventDefault(); setZoom(zoomLevel - ZOOM_STEP); }
   else if (e.key === '0') { e.preventDefault(); setZoom(100); }
+  /* v1.1.18: Ctrl+W menutup tab aktif (cara ketiga nutup tab Muse). */
+  else if ((e.ctrlKey || e.metaKey) && (e.key === 'w' || e.key === 'W')) { e.preventDefault(); if (activeTabId) closeTab(activeTabId); }
 });
 /* v1.1.8: tombol ← → ⟳ dihapus — tidak perlu dipasang. */
 /* (Tombol ← Daftar di address bar dihapus di v1.1.2 — fungsinya sama
@@ -1033,6 +1111,14 @@ menuEl.addEventListener('click', async (e) => {
   hideMenu();
   if (act === 'open') openAccount(acc);
   else if (act === 'newtab') openAccountInNewTab(acc);
+  else if (act === 'closetab') {
+    /* v1.1.18: cara nutup tab Muse yang jelas — dari menu ••• akun.
+     * Kalau akun ini sedang dibuka, tutup tabnya; kalau tidak dibuka,
+     * beri tahu (tidak ada yang perlu ditutup). */
+    const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
+    if (openTab) await closeTab(openTab.tabId);
+    else toast('Akun ini sedang tidak dibuka di tab mana pun.');
+  }
   else if (act === 'edit') openModal({ mode: 'edit', service: svc, account: acc });
   else if (act === 'fav') { acc.fav = !acc.fav; await persist(); render(); }
   else if (act === 'proxy') {
