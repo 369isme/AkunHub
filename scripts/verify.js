@@ -180,8 +180,13 @@ check('status update (v1.1.20): bar status kosong kalau repo belum diatur / suda
 check('status update (v1.1.20): status tetap tampil saat update tersedia / mengunduh / sudah diunduh', renderer.includes("st.textContent = 'Update tersedia v'") && renderer.includes("st.textContent = 'Update v'"));
 check('status update (v1.1.20): hasil tanpa update hanya jadi toast kalau user yang menekan Cek Pembaruan', renderer.includes("if (updateCheckByUser) toast("));
 
-check('versi package.json = 1.1.20', JSON.parse(read('package.json')).version === '1.1.20');
-check('APP_VERSION di main.js = 1.1.20', /APP_VERSION = '1.1.20'/.test(main));
+/* --- Tab strip tidak lagi tertutup viewer (v1.1.21) --- */
+check('tab strip kelihatan (v1.1.21): viewer mulai di bawah tab strip, bukan inset:0', read('renderer/styles.css').includes('top:var(--viewer-top,48px)') && !read('renderer/styles.css').includes('#viewer{position:fixed;inset:0'));
+check('tab strip kelihatan (v1.1.21): layoutViewer atur top viewer dari tinggi tab strip', renderer.includes('function layoutViewer()') && renderer.includes("--viewer-top") && renderer.includes('strip.offsetHeight'));
+check('tab strip kelihatan (v1.1.21): layoutViewer dipanggil saat viewer dibuka, tab strip di-render, dan jendela di-resize', renderer.includes('layoutViewer();'));
+
+check('versi package.json = 1.1.21', JSON.parse(read('package.json')).version === '1.1.21');
+check('APP_VERSION di main.js = 1.1.21', /APP_VERSION = '1.1.21'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
