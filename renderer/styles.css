@@ -94,7 +94,17 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .chrome-tab .tab-logo img{width:100%;height:100%;object-fit:contain;display:block}
 .chrome-tab .tab-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .chrome-tab .tab-close{flex:0 0 auto;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#c7d3db;background:#1c2836;font-size:18px;line-height:1}
-.chrome-tab .tab-close:hover{background:#3a2b2b;color:#ff8a8a}
+.chrome-tab .tab-close:hover{background:#e81123;color:#fff}
+.tab-vpn-badge{flex:0 0 auto;font-size:10.5px;font-weight:700;letter-spacing:.4px;color:#9db4ff;background:#1a2340;border:1px solid #2b3a6b;border-radius:20px;padding:3px 7px;white-space:nowrap}
+.conn-box{display:flex;flex-direction:column;gap:8px;background:#0d141c;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.conn-title{font-weight:700;font-size:13.5px}
+.conn-opt{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.conn-opt input{accent-color:var(--teal)}
+.conn-free-row,.conn-vpn-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.conn-free-row span{flex:1;min-width:180px;font-size:12.5px;color:var(--muted)}
+.conn-free-row button,.conn-vpn-row button{background:#122029;color:var(--teal);border:1px solid #1e3a44;border-radius:8px;padding:7px 10px;font-size:12.5px;cursor:pointer}
+.conn-free-row button:hover,.conn-vpn-row button:hover{background:#16303a}
+.conn-free-row button:disabled{opacity:.5;cursor:default}
 .new-tab-btn{flex:0 0 auto;width:32px;height:32px;margin-bottom:4px;border-radius:50%;display:grid;place-items:center;color:var(--teal);font-size:22px;line-height:1}
 .new-tab-btn:hover{background:#122029}
 /* --- Kelompok kontrol — □ × di ujung tab strip (v1.1) --- */
@@ -102,7 +112,7 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .win-controls{flex:0 0 auto;display:flex;align-items:center;gap:2px;margin-bottom:4px}
 .win-btn{width:30px;height:30px;display:grid;place-items:center;border-radius:6px;color:#c8d6dd;font-size:15px;line-height:1}
 .win-btn:hover{background:#1a2c3a;color:#fff}
-.win-btn-close:hover{background:#5c2b31;color:#ff8f8f}
+.win-btn-close:hover{background:#e81123;color:#fff}
 .abtn-close:hover:not(:disabled){background:#5c2b31;color:#ff8f8f}
 /* --- Address bar seperti Chrome (v1.1) --- */
 #addressBar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#0d141c;border-bottom:1px solid var(--line)}
