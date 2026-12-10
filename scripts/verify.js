@@ -18,7 +18,7 @@ function check(name, ok, detail) {
 function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
 
 /* --- 1. File inti ada --- */
-for (const f of ['package.json', 'main.js', 'preload.js', 'renderer/index.html', 'renderer/styles.css', 'renderer/renderer.js', 'renderer/services.js', 'renderer/logos.js', 'renderer/countries.js', 'README.md']) {
+for (const f of ['package.json', 'main.js', 'preload.js', 'renderer/index.html', 'renderer/styles.css', 'renderer/renderer.js', 'renderer/services.js', 'renderer/logos.js', 'renderer/countries.js', 'renderer/presets.js', 'README.md']) {
   check(`file ada: ${f}`, fs.existsSync(path.join(root, f)));
 }
 
@@ -215,8 +215,54 @@ check('proxy gratis v1.1.25: pesan gagal menyebut 30 kandidat & saran Proxy Send
 check('menu v1.1.25: CSS max-height + overflow-y auto supaya bisa digulir', read('renderer/styles.css').includes('max-height:min(78vh,560px)') && read('renderer/styles.css').includes('overflow-y:auto'));
 check('menu v1.1.25: posisi dihitung dari tinggi & lebar ASLI menu, bukan angka tetap 260', read('renderer/renderer.js').includes('menuEl.offsetHeight') && read('renderer/renderer.js').includes('menuEl.offsetWidth'));
 
-check('versi package.json = 1.1.25', JSON.parse(read('package.json')).version === '1.1.25');
-check('APP_VERSION di main.js = 1.1.25', /APP_VERSION = '1.1.25'/.test(main));
+/* --- Preset Tambah Layanan: 38 provider MAAM (v1.1.26) --- */
+/* Satu sumber data: renderer/presets.js (disalin dari katalog terverifikasi).
+ * slug string = logo Simple Icons SUDAH terverifikasi ada; slug null =
+ * SUDAH terverifikasi TIDAK ada — langsung ubin huruf, jangan ditebak. */
+vm.runInContext(read('renderer/presets.js'), sandbox);
+const PRESETS = sandbox.window.PRESET_PROVIDERS;
+const PRESET_SECTIONS = sandbox.window.PRESET_SECTIONS;
+check('preset v1.1.26: jumlah preset = 38', PRESETS.length === 38, `dapat ${PRESETS.length}`);
+check('preset v1.1.26: 4 grup (OAuth/Gratis/API Key/Kompatibel API Key)', JSON.stringify(PRESET_SECTIONS) === JSON.stringify(['OAuth', 'Gratis', 'API Key', 'Kompatibel API Key']), (PRESET_SECTIONS || []).join(', '));
+const presetBySection = (sec) => PRESETS.filter((p) => p.section === sec).length;
+check('preset v1.1.26: OAuth 7, Gratis 4, API Key 26, Kompatibel API Key 1', presetBySection('OAuth') === 7 && presetBySection('Gratis') === 4 && presetBySection('API Key') === 26 && presetBySection('Kompatibel API Key') === 1, `OAuth ${presetBySection('OAuth')}, Gratis ${presetBySection('Gratis')}, API Key ${presetBySection('API Key')}, Kompatibel ${presetBySection('Kompatibel API Key')}`);
+check('preset v1.1.26: semua URL https', PRESETS.every((p) => p.url.startsWith('https://')));
+check('preset v1.1.26: nama preset unik', new Set(PRESETS.map((p) => p.name.toLowerCase())).size === PRESETS.length);
+check('preset v1.1.26: tidak ada preset bernama Gemini/ChatGPT/Claude (sudah ada di bawaan)', !PRESETS.some((p) => ['gemini', 'chatgpt', 'claude'].includes(p.name.toLowerCase())));
+check('preset v1.1.26: Gemini diganti Google AI Studio (aistudio.google.com)', (function(){ const p = PRESETS.find((x) => x.name === 'Google AI Studio'); return !!p && p.url === 'https://aistudio.google.com/'; })());
+check('preset v1.1.26: OpenAI pakai platform.openai.com (beda dari ChatGPT)', (function(){ const p = PRESETS.find((x) => x.name === 'OpenAI'); return !!p && p.url === 'https://platform.openai.com/'; })());
+check('preset v1.1.26: Anthropic pakai console.anthropic.com (beda dari Claude)', (function(){ const p = PRESETS.find((x) => x.name === 'Anthropic'); return !!p && p.url === 'https://console.anthropic.com/'; })());
+check('preset v1.1.26: Claude Code ada dan beda dari Claude', (function(){ const p = PRESETS.find((x) => x.name === 'Claude Code'); return !!p && p.url !== 'https://claude.ai'; })());
+const withLogo = PRESETS.filter((p) => typeof p.slug === 'string' && p.slug);
+const noLogo = PRESETS.filter((p) => p.slug === null);
+check('preset v1.1.26: 19 preset berlogo, 19 tanpa logo (slug null)', withLogo.length === 19 && noLogo.length === 19, `berlogo ${withLogo.length}, tanpa logo ${noLogo.length}`);
+check('preset v1.1.26: preset berlogo → customLogoUrl = CDN Simple Icons', withLogo.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug }) === 'https://cdn.simpleicons.org/' + p.slug));
+check('preset v1.1.26: preset tanpa logo → customLogoUrl kosong (bukan tebakan CDN)', noLogo.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug }) === ''));
+check('preset v1.1.26: preset tanpa logo → logoForService = ubin huruf awal', noLogo.every((p) => { const h = sandbox.window.logoForService({ name: p.name, slug: p.slug, custom: true }); return h.includes('letter-tile') && !h.includes('<img'); }));
+check('preset v1.1.26: preset berlogo → logoForService = <img> CDN', withLogo.every((p) => { const h = sandbox.window.logoForService({ name: p.name, slug: p.slug, custom: true }); return h.includes('<img') && h.includes('cdn.simpleicons.org/' + p.slug); }));
+check('preset v1.1.26: id preset unik & tidak bentrok dengan id bawaan', (function(){ const ids = PRESETS.map((p) => sandbox.window.presetServiceId(p.name)); const builtin = new Set(SERVICES.map((s) => s.id)); return new Set(ids).size === ids.length && ids.every((id) => !builtin.has(id) && id.startsWith('custom-')); })());
+check('preset v1.1.26: id Google AI Studio & NanoBanana beda (slug logo sama)', sandbox.window.presetServiceId('Google AI Studio') !== sandbox.window.presetServiceId('NanoBanana'));
+/* KNOWN_URLS: mengetik nama preset manual harus terisi URL resminya. */
+const knownUrlsSrc = renderer.match(/const KNOWN_URLS = (\{[\s\S]*?\n\});/);
+const knownUrls = knownUrlsSrc ? vm.runInNewContext('(' + knownUrlsSrc[1] + ')') : {};
+check('preset v1.1.26: KNOWN_URLS berisi ke-38 nama preset + URL resminya', PRESETS.every((p) => knownUrls[p.name.toLowerCase()] === p.url), PRESETS.filter((p) => knownUrls[p.name.toLowerCase()] !== p.url).map((p) => p.name).join(', ') || 'semua cocok');
+check('preset v1.1.26: KNOWN_SLUGS berisi ke-19 slug logo preset', withLogo.every((p) => sandbox.window.simpleIconSlug(p.name) === p.slug), withLogo.filter((p) => sandbox.window.simpleIconSlug(p.name) !== p.slug).map((p) => p.name).join(', ') || 'semua cocok');
+/* UI + logika Tambah Semua (cek sumber, karena renderer butuh DOM). */
+check('preset v1.1.26: modal punya kotak preset + daftar + tombol Tambah Semua', html.includes('id="presetList"') && html.includes('id="presetAddAllBtn"') && html.includes('preset-box'));
+check('preset v1.1.26: presets.js dimuat sebelum renderer.js', html.indexOf('src="presets.js"') > 0 && html.indexOf('src="presets.js"') < html.indexOf('src="renderer.js"'));
+check('preset v1.1.26: renderer punya renderPresetList + fillPresetForm + addAllPresets', renderer.includes('function renderPresetList()') && renderer.includes('function fillPresetForm(p)') && renderer.includes('async function addAllPresets()'));
+check('preset v1.1.26: preset di-render berkelompok per section', renderer.includes('window.PRESET_SECTIONS') && renderer.includes('preset-group-title'));
+check('preset v1.1.26: ketuk preset mengisi nama + kategori AI + URL + preview', renderer.includes("$('#fSvcTab').value = 'ai'") && renderer.includes('fillPresetForm(p)') && renderer.includes('updateSvcPreview()'));
+check('preset v1.1.26: Tambah Semua skip yang sudah ada (cek nama + id) — idempotent', renderer.includes('presetAlreadyAdded(p)') && renderer.includes('s.name.toLowerCase() === p.name.toLowerCase()') && renderer.includes("s.id === window.presetServiceId(p.name)"));
+check('preset v1.1.26: Simpan diblokir kalau nama layanan sudah ada (tanpa huruf besar/kecil)', renderer.includes('sudah ada — tidak ditambahkan lagi'));
+check('preset v1.1.26: daftar preset di-render ulang saat modal dibuka', renderer.includes('renderPresetList();') && renderer.includes('function openServiceModal()'));
+check('preset v1.1.26: tombol Tambah Semua nonaktif kalau semua preset sudah ada', renderer.includes("allBtn.disabled = missing === 0"));
+check('preset v1.1.26: tidak ada status "Terhubung" di preset (layanan baru 0 akun)', !/Terhubung/.test(read('renderer/presets.js')) && renderer.includes('mulai dari 0 akun'));
+check('preset v1.1.26: main mempertahankan slug null saat menyimpan (bukan jadi string kosong)', main.includes("s.slug === null ? null : String(s.slug"));
+check('preset v1.1.26: CSS preset ada (kotak, grup, item, tombol Tambah Semua)', read('renderer/styles.css').includes('.preset-box') && read('renderer/styles.css').includes('.preset-items') && read('renderer/styles.css').includes('.preset-add-all'));
+
+check('versi package.json = 1.1.26', JSON.parse(read('package.json')).version === '1.1.26');
+check('APP_VERSION di main.js = 1.1.26', /APP_VERSION = '1.1.26'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
