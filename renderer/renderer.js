@@ -167,8 +167,6 @@ let state = { tab: 'ai', query: '', closed: {} };
 /* --- Tab viewer (v1.1, seperti Chrome) --- */
 let tabs = []; // {tabId, accountId, serviceId, name, url, currentUrl, title, isNewTab}
 let activeTabId = null;
-let newTabCounter = 0;
-let newTabQuery = '';
 function activeTab() { return tabs.find((t) => t.tabId === activeTabId) || null; }
 function currentViewerAccount() {
   const t = activeTab();
@@ -401,8 +399,6 @@ function renderTabStrip() {
       + '<button class="tab-close" data-close-tab="' + t.tabId + '" aria-label="Tutup tab">×</button>';
     row.appendChild(el);
   });
-  const nt = $('#newTabPage');
-  if (nt) nt.style.display = (activeTab() && activeTab().isNewTab) ? 'block' : 'none';
   updateTabsButton();
   updateAddressBar();
   bindCustomLogoFallbacks();
@@ -418,17 +414,13 @@ function updateAddressBar() {
   const t = activeTab();
   const input = $('#urlInput');
   if (input) {
-    // Address bar tetap bisa diketik di New Tab: mengetik URL di sana
-    // mengubah New Tab menjadi tab browser internal (persist:browser).
-    input.value = t && !t.isNewTab ? (t.currentUrl || t.url || '') : '';
+    input.value = t ? (t.currentUrl || t.url || '') : '';
     input.disabled = !t;
   }
   const note = $('#viewerNote');
   if (note) {
     if (!t) { note.textContent = ''; }
-    else if (t.isNewTab) {
-      note.textContent = 'New Tab — pilih akun di bawah untuk dibuka sebagai tab baru. Sesi tiap akun tetap terpisah.';
-    } else {
+    else {
       const acc = accounts.find((a) => a.id === t.accountId);
       note.textContent = 'Sesi terpisah: ' + partitionName(t.serviceId, t.accountId)
         + ' — login di halaman ini tersimpan untuk akun ini saja. '
@@ -443,7 +435,7 @@ function updateAddressBar() {
   // Lencana proxy di address bar: hanya tampil kalau tab aktif memakai proxy.
   const pb = $('#proxyBadge');
   if (pb) {
-    const px = t && !t.isNewTab ? proxyOfAccount(t.accountId) : null;
+    const px = t ? proxyOfAccount(t.accountId) : null;
     if (px) { pb.style.display = 'inline-flex'; pb.textContent = '⬢ ' + proxyLabel(px); pb.title = 'Proxy aktif untuk akun ini (' + (px.type || 'http') + '://' + px.host + ':' + (px.port || '') + ')'; }
     else { pb.style.display = 'none'; pb.textContent = ''; }
   }
@@ -485,58 +477,25 @@ async function switchTab(tabId) {
   if (!t) return;
   activeTabId = tabId;
   await window.istana.activateTab(t.isNewTab ? null : tabId);
+  /* v1.1.29: klik tab dari Dashboard harus menampilkan viewer-nya
+   * (dulu hanya view native yang aktif, #viewer/address bar tetap
+   * tersembunyi di balik Dashboard — tab seolah tidak kembali). */
+  if (!t.isNewTab) showViewer();
   renderTabStrip();
   applyWebZoom();
   measureViewerTop();
 }
 
 async function newTab() {
-  /* Seperti Chrome: kalau sudah ada New Tab yang kosong, aktifkan itu
-   * saja — jangan buat New Tab baru terus sampai tab strip penuh
-   * dengan tab "New Tab" yang sama (foto 1 user: 3x New Tab). */
-  const existing = tabs.find((t) => t.isNewTab);
-  if (existing) {
-    await switchTab(existing.tabId);
-    const s = $('#newTabSearch');
-    if (s) s.focus();
-    return;
-  }
-  newTabCounter += 1;
-  const tab = { tabId: 'newtab-' + newTabCounter, isNewTab: true, name: 'New Tab', url: '', currentUrl: '', title: 'New Tab' };
-  tabs.push(tab);
-  activeTabId = tab.tabId;
-  await window.istana.activateTab(null);
-  renderNewTabList();
-  showViewer();
+  /* v1.1.29: tombol + langsung ke Dashboard — bukan lagi halaman
+   * New Tab daftar akun. Tab yang sudah terbuka tetap jalan di
+   * belakang (kembali lewat tombol "Tab (N)" di toolbar dashboard),
+   * dan minimize tab (minimizeActiveTab) juga memakai jalur ini. */
+  activeTabId = null;
+  await showDashboardKeepTabs();
+  showHomePage('dashboard');
   renderTabStrip();
-  measureViewerTop();
-  const s = $('#newTabSearch');
-  if (s) s.focus();
-}
-
-function renderNewTabList() {
-  const list = $('#newTabList');
-  if (!list) return;
-  const q = newTabQuery.trim().toLowerCase();
-  const filtered = accounts.filter((a) => {
-    const svc = svcById(a.serviceId);
-    return !q || (a.name + ' ' + (a.email || '') + ' ' + (a.note || '') + ' ' + (svc ? svc.name : '')).toLowerCase().includes(q);
-  });
-  if (filtered.length === 0) {
-    list.innerHTML = '<div class="empty-note">Tidak ada akun yang cocok dengan pencarian.</div>';
-    return;
-  }
-  list.innerHTML = filtered.map((a) => {
-    const svc = svcById(a.serviceId);
-    return '<button class="nt-item" data-nt-open="' + a.id + '">'
-      + '<span class="logo-tile sm">' + window.logoForService(svcById(a.serviceId)) + '</span>'
-      + '<span class="nt-name">' + esc(a.name) + '</span>'
-      + '<span class="nt-svc">' + esc(svc ? svc.name : '') + '</span>'
-      + (a.email ? '<span class="nt-email">' + esc(a.email) + '</span>' : '')
-      + (proxyOfAccount(a.id) ? '<span class="tab-proxy-badge" title="' + esc(proxyLabel(proxyOfAccount(a.id))) + '">⬢ PROXY</span>' : '')
-      + '</button>';
-  }).join('');
-  bindCustomLogoFallbacks();
+  updateTabsButton();
 }
 
 async function openAccount(acc) {
@@ -645,6 +604,28 @@ if (window.istana && window.istana.onTabUpdated) {
     } else {
       renderTabStrip();
     }
+  });
+}
+
+/* v1.1.29: tab baru yang dibuat dari main process (tautan ke situs
+ * luar dari tab akun, mis. Pengaturan → Akun Meta) — tambahkan ke
+ * tab strip dan aktifkan, supaya tab akun lama tetap utuh. */
+if (window.istana && window.istana.onTabOpened) {
+  window.istana.onTabOpened((data) => {
+    if (!data || !data.tabId) return;
+    const existing = tabs.find((x) => x.tabId === data.tabId);
+    if (existing) { switchTab(data.tabId); return; }
+    const tab = {
+      tabId: data.tabId, accountId: data.accountId || 'browser', serviceId: data.serviceId || 'browser',
+      name: data.name || data.title || data.url, url: data.url, currentUrl: data.url,
+      title: data.title || data.name || data.url, isNewTab: false, isBrowser: true,
+    };
+    tabs.push(tab);
+    activeTabId = tab.tabId;
+    showViewer();
+    renderTabStrip();
+    measureViewerTop();
+    applyWebZoom();
   });
 }
 
@@ -758,14 +739,6 @@ $('#tabsRow').addEventListener('click', async (e) => {
   if (tabEl) await switchTab(tabEl.dataset.tab);
 });
 $('#newTabBtn').addEventListener('click', newTab);
-$('#newTabSearch').addEventListener('input', function onNtSearch() { newTabQuery = this.value; renderNewTabList(); });
-$('#newTabList').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-nt-open]');
-  if (!b) return;
-  const a = accounts.find((x) => x.id === b.dataset.ntOpen);
-  if (a) openAccount(a);
-});
-$('#newTabDashboard').addEventListener('click', showDashboardKeepTabs);
 $('#showTabsBtn').addEventListener('click', showViewer);
 $('#urlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') navigateFromAddressBar(); });
 /* Kontrol zoom dashboard: tombol − / + / label (klik = reset 100%). */
@@ -883,15 +856,14 @@ document.addEventListener('keydown', (e) => {
  * Daftar akun tetap bisa dibuka lewat + Tab baru, lalu tombol
  * "← Kembali ke Daftar Akun" di halaman New Tab.) */
 /* Minimize TAB (bukan minimize jendela): sembunyikan tab aktif ke
- * tab strip / New Tab, tugasnya tetap jalan di latar belakang.
+ * Dashboard, tugasnya tetap jalan di latar belakang (kembali lewat
+ * tombol "Tab (N)" di toolbar dashboard).
  * Beda dengan tombol "—" jendela di kelompok — □ × (winMinimize)
  * yang minimize JENDELA aplikasi ke taskbar. */
 async function minimizeActiveTab() {
   const t = activeTab();
   if (!t || t.isNewTab) return;
-  const nt = tabs.find((x) => x.isNewTab);
-  if (nt) await switchTab(nt.tabId);
-  else await newTab();
+  await newTab();
 }
 
 function updateMaximizeIcon(maximized) {
@@ -1411,7 +1383,6 @@ $('#modalOk').addEventListener('click', async () => {
       // saja, lalu tab dimuat ulang oleh main process.
       await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(modalCtx.account) });
     }
-    if (activeTab() && activeTab().isNewTab) renderNewTabList();
     toast('Akun diperbarui');
   }
   closeModal(); render();
@@ -1621,7 +1592,7 @@ const I18N = {
     'nav.quota': 'Quota Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.28 — running',
+    'side.running': 'AkunHub v1.1.29 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1697,7 +1668,7 @@ const I18N = {
     'nav.quota': 'Pelacak Kuota', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.28 — berjalan',
+    'side.running': 'AkunHub v1.1.29 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -1862,7 +1833,7 @@ function applySidebarLabels() {
     el.textContent = t(el.dataset.i18n === 'nav.debug' ? 'nav.debug' : 'nav.system');
   });
   const sv = $('#sideVer');
-  if (sv) sv.textContent = 'v' + (appVersion || '1.1.28');
+  if (sv) sv.textContent = 'v' + (appVersion || '1.1.29');
   updateSideStatus();
 }
 function updateSideStatus() {
@@ -2052,11 +2023,15 @@ function renderEndpointPage() {
     const status = !r ? '<span class="prov-chip idle">—</span>'
       : r.ok ? '<span class="prov-chip ok">✓ ' + esc(t('common.reachable')) + ' (' + r.status + ')</span>'
       : '<span class="prov-chip bad">✗ ' + esc(t('common.noResponse')) + '</span>';
-    out += '<tr><td><b>' + esc(p.name) + '</b></td><td class="mono">' + (base ? esc(base) : esc(t('endpoint.noApi'))) + '</td><td>' + status + '</td>'
+    /* v1.1.29: logo asli tiap provider di kolom Provider — sama
+     * seperti kartu Providers (logoForService, aset lokal). */
+    const logo = window.logoForService({ name: p.name, slug: p.slug, logo: p.logo || '', custom: true });
+    out += '<tr><td class="ep-cell"><span class="logo-tile sm">' + logo + '</span><b>' + esc(p.name) + '</b></td><td class="mono">' + (base ? esc(base) : esc(t('endpoint.noApi'))) + '</td><td>' + status + '</td>'
       + '<td><button type="button" class="prov-btn" data-prov-act="test-endpoint" data-name="' + esc(p.name) + '">' + esc(t('common.test')) + '</button></td></tr>';
   }
   out += '</tbody></table>';
   el.innerHTML = out;
+  bindCustomLogoFallbacks();
 }
 async function testEndpoint(p) {
   const url = PROVIDER_ENDPOINTS[p.name] || p.url;
