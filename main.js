@@ -49,7 +49,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.25';
+const APP_VERSION = '1.1.26';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -389,7 +389,10 @@ function saveStore(data) {
       name: String(s.name).trim().slice(0, 60),
       url: /^https:\/\//i.test(String(s.url || '')) ? String(s.url).trim() : '',
       tab: ['ai', 'sosial', 'akun'].includes(s.tab) ? s.tab : 'akun',
-      slug: String(s.slug || '').replace(/[^a-z0-9-]/g, '').slice(0, 60),
+      /* v1.1.26: slug null dipertahankan (bukan jadi '') — itu penanda
+       * preset yang SUDAH diverifikasi tanpa logo Simple Icons, supaya
+       * setelah reload pun tetap ubin huruf, bukan tebakan CDN 404. */
+      slug: s.slug === null ? null : String(s.slug || '').replace(/[^a-z0-9-]/g, '').slice(0, 60),
       logoUrl: /^https:\/\//i.test(String(s.logoUrl || '')) ? String(s.logoUrl).trim() : '',
       custom: true,
     }))
