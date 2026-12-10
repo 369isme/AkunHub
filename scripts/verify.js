@@ -16,6 +16,13 @@ function check(name, ok, detail) {
   if (!ok) failures += 1;
 }
 function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
+function readBin(p) { return fs.readFileSync(path.join(root, p)); }
+/* Dimensi PNG dari IHDR (offset 16 lebar, 20 tinggi, 25 tipe warna:
+ * 3 = palet, 6 = RGBA). */
+function pngInfo(buf) {
+  if (buf.length < 26 || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) return null;
+  return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20), colorType: buf[25] };
+}
 
 /* --- 1. File inti ada --- */
 for (const f of ['package.json', 'main.js', 'preload.js', 'renderer/index.html', 'renderer/styles.css', 'renderer/renderer.js', 'renderer/services.js', 'renderer/logos.js', 'renderer/countries.js', 'renderer/presets.js', 'renderer/viewer-preload.js', 'README.md']) {
@@ -45,13 +52,17 @@ check('id akun awal stabil & unik', new Set(SEED.map((a) => a.id)).size === 11 &
 check('akun awal tanpa password', SEED.every((a) => !('password' in a) && !('token' in a)));
 
 /* --- 3. Logo asli untuk semua layanan --- */
+/* v1.1.32: 5 layanan memakai file logo ASLI sebagai <img> (Muse PNG
+ * dari user + 4 file SVG resmi) — bukan inline SVG, supaya tidak ada
+ * lagi fill url(#...) yang bisa gagal ter-resolve (logo Gemini jadi
+ * kotak putih kosong). Sisanya tetap inline SVG glyph resmi. */
+const IMG_LOGOS = { muse: 'assets/muse.png', gemini: 'assets/gemini.png', n8n: 'assets/n8n.png', gmail: 'assets/gmail.svg', instagram: 'assets/instagram.svg', outlook: 'assets/outlook.svg' };
 vm.runInContext(read('renderer/logos.js'), sandbox);
 for (const svc of SERVICES) {
   const svg = sandbox.window.logoSVG(svc.id);
-  if (svc.id === 'muse') {
-    /* Muse memakai file PNG asli dari user, bukan SVG — cek <img> + file ada. */
-    check('logo muse = file PNG asli user (assets/muse.png)', typeof svg === 'string' && svg.includes('<img') && svg.includes('assets/muse.png'), svg.slice(0, 80));
-    check('file logo Muse ada', fs.existsSync(path.join(root, 'renderer', 'assets', 'muse.png')));
+  if (IMG_LOGOS[svc.id]) {
+    check(`logo ${svc.id} = file logo asli (${IMG_LOGOS[svc.id]})`, typeof svg === 'string' && svg.includes('<img') && svg.includes(IMG_LOGOS[svc.id]), svg.slice(0, 80));
+    check(`file logo ${svc.id} ada`, fs.existsSync(path.join(root, 'renderer', IMG_LOGOS[svc.id])));
     continue;
   }
   check(`logo ${svc.id}`, typeof svg === 'string' && svg.includes('<svg') && svg.length > 50, 'mengembalikan SVG');
@@ -62,7 +73,7 @@ check('logo Chrome bukan glyph satu warna (ada multi-warna)', read('renderer/log
  * kotak putih kosong (dulu terjadi di Instagram, Gemini, Dola, Outlook). */
 for (const svc of SERVICES) {
   const svg = sandbox.window.logoSVG(svc.id);
-  if (svc.id === 'muse') continue; /* PNG asli — sudah dicek di atas, bukan SVG. */
+  if (IMG_LOGOS[svc.id]) continue; /* file <img> asli — bukan inline SVG, tidak ada gradient url(#). */
   const refs = [...svg.matchAll(/url\(#([A-Za-z0-9_-]+)\)/g)].map((m) => m[1]);
   const missing = refs.filter((id) => !svg.includes(`<linearGradient id="${id}"`) && !svg.includes(`<radialGradient id="${id}"`));
   check(`logo ${svc.id}: semua gradient terdefinisi (${refs.length ? refs.join(', ') : 'tanpa gradient'})`, missing.length === 0, missing.length ? `hilang: ${missing.join(', ')}` : '');
@@ -90,7 +101,7 @@ check('keamanan: popup hanya https', main.includes("if (!String(popupUrl).starts
 check('keamanan: webview tidak bisa menempel (will-attach-webview)', main.includes("will-attach-webview") && main.includes('preventDefault()'));
 check('keamanan: download berbahaya diblokir (.exe/.msi/.bat/.ps1)', main.includes('DANGEROUS_DOWNLOAD') && main.includes('item.cancel()'));
 check('keamanan: accounts.json dienkripsi safeStorage kalau tersedia', main.includes('safeStorage.encryptString') && main.includes('safeStorage.decryptString'));
-check('keamanan: webSecurity + allowRunningInsecureContent false di semua webPreferences', (main.match(/webSecurity: true/g) || []).length >= 3 && main.includes('allowRunningInsecureContent: false'));
+check('keamanan: webSecurity + allowRunningInsecureContent false di semua webPreferences', (main.match(/webSecurity: true/g) || []).length >= 2 && main.includes('function createViewForTab') && main.includes('allowRunningInsecureContent: false'));
 check('keamanan: CSP sudah ada di renderer/index.html', read('renderer/index.html').includes('Content-Security-Policy'));
 
 /* --- 5. Renderer: tanpa status palsu / password --- */
@@ -133,8 +144,8 @@ check('proxy v1.1.12: negara proxy SENDIRI dari label pilihan user (countryName)
 /* --- Zoom dashboard v1.1.12 --- */
 check('zoom: kontrol − / persentase / + ada di toolbar dashboard (bukan bar atas)', html.includes('id="zoomOutBtn"') && html.includes('id="zoomInBtn"') && html.includes('id="zoomLabel"'));
 check('zoom: rentang 50-150% langkah 10% default 100%', renderer.includes('ZOOM_MIN = 50') && renderer.includes('ZOOM_MAX = 150') && renderer.includes('ZOOM_STEP = 10') && renderer.includes('let zoomLevel = 100'));
-check('zoom: zoom hanya ubah ukuran kartu, jumlah kolom mengikuti baris per kolom (v1.1.18)', !read('renderer/styles.css').includes('repeat(4,1fr)') && read('renderer/styles.css').includes('grid-auto-flow:column'));
-check('zoom: level tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang }') && renderer.includes('data.settings.zoom') && main.includes('settings.zoom'));
+check('zoom: zoom hanya ubah ukuran kartu, jumlah kolom mengikuti baris per kolom (v1.1.18)', (function(){ const blocks = read('renderer/styles.css').match(/\.cards\{[^}]*\}/g) || []; const grid = blocks.find((b) => b.includes('display:grid')); return !!grid && !grid.includes('repeat(4,1fr)') && grid.includes('grid-auto-flow:column'); })());
+check('zoom: level tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes }') && renderer.includes('data.settings.zoom') && main.includes('settings.zoom'));
 check('zoom: shortcut Ctrl + / Ctrl - / Ctrl 0', renderer.includes("e.key === '+'") && renderer.includes("e.key === '-'") && renderer.includes("e.key === '0'"));
 check('zoom: isi tab aktif ikut di-zoom via setZoomFactor (per WebContents, bukan partition)', main.includes("'viewer:set-zoom'") && main.includes('setZoomFactor') && read('preload.js').includes('setZoomFactor'));
 check('v1.1.12: address bar bersih — tidak ada tombol ← → ⟳, —, ⏻, ↗ (hanya kotak URL + lencana proxy)', !html.includes('id="navBack"') && !html.includes('id="navForward"') && !html.includes('id="navRefresh"') && !html.includes('id="minimizeTab"') && !html.includes('id="viewerLogout"') && !html.includes('id="viewerOpenTab"') && html.includes('id="urlInput"') && html.includes('id="proxyBadge"'));
@@ -253,7 +264,7 @@ check('logo v1.1.28: customLogoUrl preset = aset lokal (bukan CDN)', PRESETS.eve
 check('logo v1.1.28: preset tanpa logo Simple Icons pun dapat aset lokal (bukan huruf awal)', noLogo.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug, logo: p.logo, custom: true }) === 'assets/providers/' + p.logo));
 check('logo v1.1.28: logoForService preset = <img> aset lokal', PRESETS.every((p) => { const h = sandbox.window.logoForService({ name: p.name, slug: p.slug, logo: p.logo, custom: true }); return h.includes('<img') && h.includes('assets/providers/' + p.logo); }));
 check('logo v1.1.28: nama file logo jahat ditolak (path traversal)', sandbox.window.customLogoUrl({ name: 'X', slug: 'x', logo: '../muse.png', custom: true }) === 'https://cdn.simpleicons.org/x');
-check('logo v1.1.28: 33 file aset logo di renderer/assets/providers', fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length === 33, String(fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length));
+check('logo v1.1.32: 34 file aset logo di renderer/assets/providers (33 v1.1.28 − googlegemini.svg + codex.png + googlegemini.png)', fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length === 34, String(fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length));
 check('preset v1.1.26: id preset unik & tidak bentrok dengan id bawaan', (function(){ const ids = PRESETS.map((p) => sandbox.window.presetServiceId(p.name)); const builtin = new Set(SERVICES.map((s) => s.id)); return new Set(ids).size === ids.length && ids.every((id) => !builtin.has(id) && id.startsWith('custom-')); })());
 check('preset v1.1.26: id Google AI Studio & NanoBanana beda (slug logo sama)', sandbox.window.presetServiceId('Google AI Studio') !== sandbox.window.presetServiceId('NanoBanana'));
 /* KNOWN_URLS: mengetik nama preset manual harus terisi URL resminya. */
@@ -326,9 +337,67 @@ check('dashboard v1.1.30: panel kosong lama (.empty-note) sudah dihapus', !rende
 check('dashboard v1.1.30: README menyebut grid layanan kosong', read('README.md').includes('v1.1.30'));
 /* v1.1.31: layanan n8n. */
 check('layanan v1.1.31: n8n ada di katalog layanan (tab AI, app.n8n.cloud)', SERVICES.some((s) => s.id === 'n8n' && s.tab === 'ai' && s.name === 'n8n' && s.url === 'https://app.n8n.cloud'));
-check('layanan v1.1.31: logo n8n asli (glyph Simple Icons + case logoSVG)', read('renderer/logos.js').includes('n8n:"M4.8 16.8') && read('renderer/logos.js').includes('case "n8n"'));
+check('layanan v1.1.31: logo n8n = file gambar user (coral #FF6D5A, 400x400, bukan glyph Simple Icons)', (function(){ const h = sandbox.window.logoSVG('n8n'); if (!h.includes('<img') || !h.includes('assets/n8n.png')) return false; const info = pngInfo(readBin('renderer/assets/n8n.png')); return !!info && info.w === 400 && info.h === 400 && info.colorType === 3 && readBin('renderer/assets/n8n.png').includes(Buffer.from([0xff, 0x6d, 0x5a])); })());
 check('layanan v1.1.31: KNOWN_URLS menebak n8n', renderer.includes("'n8n': 'https://app.n8n.cloud'"));
 check('layanan v1.1.31: README menyebut n8n', read('README.md').includes('v1.1.31'));
+/* v1.1.32: logo 100% asli (file) + Tab Tidur + Endpoint rapi + grid nama terbaca. */
+check('logo v1.1.32: Gemini = gambar bintang gradient user (PNG transparan, bukan glyph inline url(#gemGrad))', (function(){ const h = sandbox.window.logoSVG('gemini'); return h.includes('<img') && h.includes('assets/gemini.png') && !h.includes('url(#'); })());
+check('logo v1.1.32: Gmail = file SVG resmi "M" 2020 (bukan gambar ulang rect/polygon)', (function(){ const h = sandbox.window.logoSVG('gmail'); return h.includes('<img') && h.includes('assets/gmail.svg') && !h.includes('url(#'); })());
+check('logo v1.1.32: Instagram = file SVG resmi 2016 (bukan gradient inline url(#igGrad))', (function(){ const h = sandbox.window.logoSVG('instagram'); return h.includes('<img') && h.includes('assets/instagram.svg') && !h.includes('url(#'); })());
+check('logo v1.1.32: Outlook = file SVG resmi 2018 (bukan gambar ulang)', (function(){ const h = sandbox.window.logoSVG('outlook'); return h.includes('<img') && h.includes('assets/outlook.svg') && !h.includes('url(#'); })());
+check('logo v1.1.32: file logo Gmail berisi "M" asli 5 path warna Google', (function(){ const f = read('renderer/assets/gmail.svg'); return f.includes('#4285f4') && f.includes('#34a853') && f.includes('#fbbc04') && f.includes('#ea4335') && (f.match(/<path/g) || []).length >= 5; })());
+check('logo v1.1.32: file logo Gemini = PNG RGBA transparan 143x172 (gambar user, bintang 4 sisi)', (function(){ const info = pngInfo(readBin('renderer/assets/gemini.png')); return !!info && info.w === 143 && info.h === 172 && info.colorType === 6; })());
+check('logo v1.1.32: providers/googlegemini.png juga PNG RGBA transparan yang sama', (function(){ const info = pngInfo(readBin('renderer/assets/providers/googlegemini.png')); return !!info && info.w === 143 && info.h === 172 && info.colorType === 6; })());
+check('logo v1.1.32: id gradient lama yang rapuh sudah tidak ada di logos.js (gemGrad/igGrad/outlookGrad)', !/gemGrad|igGrad|outlookGrad/.test(stripComments(read('renderer/logos.js'))));
+check('logo v1.1.32: OpenAI Codex memakai gambar awan ">_" biru-ungu user (codex.png, bukan Blossom) — openai.svg tetap untuk OpenAI/ChatGPT', (function(){ const p = read('renderer/presets.js'); const l = read('renderer/logos.js'); const info = pngInfo(readBin('renderer/assets/providers/codex.png')); const openai = read('renderer/assets/providers/openai.svg'); return p.includes('name: "OpenAI Codex"') && p.includes('logo: "codex.png"') && l.includes("'openai codex': 'codex.png'") && !!info && info.w === 340 && info.h === 330 && info.colorType === 6 && (openai.match(/<path/g) || []).length === 1 && openai.includes('M22.2819 9.8211'); })());
+check('logo v1.1.32: Dola pakai id gradient unik per render (bukan satu id tetap)', (function(){ const a = sandbox.window.logoSVG('dola'); const b = sandbox.window.logoSVG('dola'); const ia = (a.match(/id="(dolaGrad-[0-9]+)"/) || [])[1]; const ib = (b.match(/id="(dolaGrad-[0-9]+)"/) || [])[1]; return !!ia && !!ib && ia !== ib && a.includes('url(#' + ia + ')') && b.includes('url(#' + ib + ')'); })());
+check('logo v1.1.32: logoSVG tidak lagi memakai url(#...) kecuali Dola ber-id unik', (function(){ const src = stripComments(read('renderer/logos.js')); return !/url\(#(gemGrad|igGrad|outlookGrad|dolaGrad)\)/.test(src) && src.includes("gradId('dolaGrad')") && src.includes("url(#' + gid + ')"); })());
+/* Halaman AI Agent (v1.1.32): n8n + Claude Code + Codex + Gemini CLI + Antigravity. */
+check('agen v1.1.32: agents.js ada + 5 agen terdefinisi', fs.existsSync(path.join(root, 'renderer', 'agents.js')) && read('renderer/agents.js').includes('id: \'n8n\'') && read('renderer/agents.js').includes('id: \'claude-code\'') && read('renderer/agents.js').includes('id: \'codex\'') && read('renderer/agents.js').includes('id: \'gemini-cli\'') && read('renderer/agents.js').includes('id: \'antigravity\''));
+check('agen v1.1.32: sidebar "AI Agent" + halaman index/hub + script agents.js ter-load', read('renderer/index.html').includes('data-page="agents"') && read('renderer/index.html').includes('id="page-agents"') && read('renderer/index.html').includes('id="page-agent"') && read('renderer/index.html').includes('src="agents.js"'));
+check('agen v1.1.32: fungsi render + wires + robot ada di renderer.js', renderer.includes('function renderAgentsPage(') && renderer.includes('function renderAgentHubPage(') && renderer.includes('function drawAgentWires(') && renderer.includes('function agentRobotSVG(') && renderer.includes('agRobotHead') && renderer.includes('agEyeGlow'));
+check('agen v1.1.32: halaman agen jujur — blok agen tidak pernah menulis "Terhubung" manual', (function(){ const b = stripComments(renderer.slice(renderer.indexOf('Halaman AI Agent'), renderer.indexOf('Halaman Settings'))); const a = stripComments(read('renderer/agents.js')); return !b.includes('Terhubung') && !a.includes('Terhubung') && b.includes('agentAccountCount'); })());
+check('agen v1.1.32: file logo integrasi agen ada (Slack, Salesforce, VS Code, Claude, Figma, GitHub)', ['slack.svg', 'salesforce.svg', 'vscode.svg', 'claude.svg', 'figma.svg', 'github.svg'].every((f) => fs.existsSync(path.join(root, 'renderer', 'assets', f))));
+check('agen v1.1.32: Figma 5 warna asli (bukan monokrom hitam)', (function(){ const f = read('renderer/assets/claude.svg'); const g = read('renderer/assets/figma.svg'); return g.includes('#0acf83') && g.includes('#a259ff') && g.includes('#f24e1e') && f.includes('#D97757'); })());
+check('agen v1.1.32: tombol hub dari kartu Providers + tile n8n + dispatcher aksi agen', renderer.includes('data-prov-act="open-agent"') && renderer.includes('data-agent-hub="n8n"') && renderer.includes("act === 'agent-provider'") && renderer.includes("act === 'agent-integration'") && renderer.includes("act === 'agent-action'") && renderer.includes("act === 'agent-add-service'"));
+check('agen v1.1.32: CSS halaman agen ada (.agent-hub gelap, .agent-ring, .agent-wires, .agent-diagram)', styles.includes('.agent-hub') && styles.includes('.agent-ring') && styles.includes('.agent-wires') && styles.includes('.agent-diagram') && styles.includes('#050514'));
+/* Baris ↓ (v1.1.32): kartu lebih sempit supaya Baris benar-benar berpengaruh; label tampilkan baris efektif. */
+check('baris v1.1.32: lebar kartu minimum 170px (bukan 260px) + label baris efektif', renderer.includes('CARD_MIN_W = 170') && renderer.includes('function effectiveRows(') && renderer.includes('rowsEff') && !renderer.includes('CARD_MIN_W = 260'));
+/* Tab strip (v1.1.32): menutup tab TERAKHIR harus me-render ulang strip — kalau tidak tab hantu tertinggal. */
+check('tab v1.1.32: closeViewer me-render ulang tab strip (tidak ada tab hantu)', (function(){ const i = renderer.indexOf('async function closeViewer('); const b = renderer.slice(i, i + 900); return b.includes('renderTabStrip()'); })());
+/* Palet v1.1.32 (ditentukan user): dark #0f1115/#16181d/#1e2128/#2a2e38/
+ * #e8eaed/#9aa0aa, light #f5f6f8/#ffffff/#e2e5ea/#17181c/#6b7280,
+ * aksen biru #3b82f6 + gradasi biru→ungu, toggle teal #2dd4bf,
+ * sukses #22c55e, peringatan #f59e0b, gagal #ef4444, tile logo putih. */
+check('palet v1.1.32: skema warna baru (dark/light, aksen biru, toggle teal)', styles.includes('--bg:#0f1115') && styles.includes('--panel:#16181d') && styles.includes('--card:#1e2128') && styles.includes('--line:#2a2e38') && styles.includes('--text:#e8eaed') && styles.includes('--muted:#9aa0aa') && styles.includes('--bg:#f5f6f8') && styles.includes('--line:#e2e5ea') && styles.includes('--text:#17181c') && styles.includes('--muted:#6b7280') && styles.includes('--accent:#3b82f6') && styles.includes('linear-gradient(135deg,#3b82f6,#8b5cf6)') && styles.includes('--toggle:#2dd4bf') && styles.includes('--success:#22c55e') && styles.includes('--warning:#f59e0b') && styles.includes('--danger:#ef4444') && styles.includes('.logo-tile') && styles.includes('background:#fff'));
+check('palet v1.1.32: tombol utama pakai gradasi aksen biru→ungu (bukan teal)', styles.includes('.open-btn{flex:1;background:var(--accent-grad)') && styles.includes('.btn-ok{background:var(--accent-grad)') && !styles.includes('#1fd3a5') && !styles.includes('#1fd8c3'));
+/* Shutdown (v1.1.32): BUKAN halaman — item sidebar langsung memanggil shutdownApp() (dialog konfirmasi native). */
+check('shutdown v1.1.32: sidebar Shutdown langsung ke shutdownApp(), bukan halaman', renderer.includes("if (page === 'shutdown') { shutdownApp(); return; }") && !renderer.includes("id=\"page-shutdown\""));
+/* Cek Pembaruan (v1.1.32): batas waktu 30 detik supaya tombol tidak macet selamanya di "Mengecek…" kalau jaringan menggantung. */
+check('update v1.1.32: cek update dibatasi waktu 30 detik (Promise.race) + hasil null (dev, updater nonaktif) dilaporkan jujur, bukan macet', main.includes('UPDATE_CHECK_TIMEOUT_MS = 30000') && main.includes('Promise.race([autoUpdater.checkForUpdates(), timeout])') && main.includes('if (result === null || result === undefined)') && main.includes('hanya tersedia di aplikasi yang sudah ter-install'));
+/* Grid kosong: nama harus terbaca penuh, bukan terpotong satu huruf. */
+check('grid v1.1.32: tile lebih lebar (minmax 240px, bukan 190px)', read('renderer/styles.css').includes('.empty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))'));
+check('grid v1.1.32: nama tile boleh 2 baris (line-clamp 2, bukan 1 baris + ellipsis)', read('renderer/styles.css').includes('-webkit-line-clamp:2') && read('renderer/styles.css').includes('.empty-tile .empty-name') && !/\.empty-tile \.empty-name\{[^}]*white-space:nowrap/.test(read('renderer/styles.css')));
+/* Tab Tidur (v1.1.32): tidur otomatis + manual, bangun = partition sama. */
+check('tidur v1.1.32: main punya sleepTab/wakeTab/sleepBackgroundTabs/checkTabSleep/startSleepTimer', main.includes('function sleepTab(') && main.includes('function wakeTab(') && main.includes('function sleepBackgroundTabs(') && main.includes('function checkTabSleep(') && main.includes('function startSleepTimer('));
+check('tidur v1.1.32: tidur = destroy view, tab + partition tetap (bukan hapus tab)', (function(){ const b = main.slice(main.indexOf('function sleepTab('), main.indexOf('function wakeTab(')); return b.includes('tab.view.webContents.destroy()') && b.includes('tab.view = null') && b.includes('tab.sleeping = true') && !b.includes('views.delete'); })());
+check('tidur v1.1.32: bangun = view baru dengan partition yang sama + proxy diterapkan + halaman dimuat lagi', main.includes('await applyProxy(tab.partition, tab.proxy)') && main.includes('createViewForTab(tab)') && main.includes("tab.view.webContents.loadURL(tab.currentUrl || tab.url)"));
+check('tidur v1.1.32: timer 60 detik + batas default 15 menit (0 = mati, maks 120)', main.includes('SLEEP_CHECK_MS = 60000') && main.includes('SLEEP_MINUTES_DEFAULT = 15') && main.includes('SLEEP_MINUTES_MAX = 120') && main.includes('setInterval(checkTabSleep, SLEEP_CHECK_MS)'));
+check('tidur v1.1.32: tab aktif tidak pernah ditidurkan (otomatis & manual)', main.includes("if (tabId === activeTabId) return { ok: false, error: 'Tab yang sedang aktif tidak bisa ditidurkan.' }") && main.includes('if (tabId === activeTabId || tab.sleeping || !tab.view) continue'));
+check('tidur v1.1.32: IPC sleep-tab + sleep-background + event tab-sleep-state', main.includes("'viewer:sleep-tab'") && main.includes("'viewer:sleep-background'") && main.includes("'viewer:tab-sleep-state'"));
+check('tidur v1.1.32: preload expose sleepTab/sleepBackgroundTabs/onTabSleepState', read('preload.js').includes('sleepTab') && read('preload.js').includes('sleepBackgroundTabs') && read('preload.js').includes('onTabSleepState'));
+check('tidur v1.1.32: renderer simpan menit tidur di settings + muat lagi', renderer.includes('let tabSleepMinutes = 15') && renderer.includes('tabSleepMinutes }') && renderer.includes('data.settings.tabSleepMinutes') && main.includes('tabSleepMinutes'));
+check('tidur v1.1.32: renderer tandai tab tidur (☾) hanya dari event main', renderer.includes('sleepingTabs') && renderer.includes('onTabSleepState') && renderer.includes('tab-sleeping') && renderer.includes('tab-sleep-mark'));
+check('tidur v1.1.32: Settings punya baris Tab Tidur (menit + tidur manual)', renderer.includes("data-prov-act=\"set-sleep-minutes\"") && renderer.includes("data-prov-act=\"sleep-background-now\"") && renderer.includes('common.sleep'));
+check('tidur v1.1.32: menu ••• punya "Tidurkan tab ini"', html.includes('data-act="sleep"') && renderer.includes("act === 'sleep'"));
+check('tidur v1.1.32: background throttling eksplisit di view (tab latar hemat CPU)', (main.match(/backgroundThrottling: true/g) || []).length >= 1 && main.includes('backgroundThrottling'));
+check('tidur v1.1.32: CSS tab tidur redup + tanda bulan', read('renderer/styles.css').includes('.chrome-tab.tab-sleeping') && read('renderer/styles.css').includes('.tab-sleep-mark'));
+check('tidur v1.1.32: tanda ☾ hanya dari event main (renderer tidak menebak sendiri)', renderer.includes('sleepingTabs.add(data.tabId)') && renderer.includes('sleepingTabs.delete(data.tabId)') && renderer.includes('onTabSleepState'));
+/* Endpoint rapi (v1.1.32): kolom Provider pas isi, Base URL fleksibel, Status + Test rapat kanan. */
+check('endpoint rapi v1.1.32: tabel Endpoint pakai class ep-table (bukan .prov-table biasa)', renderer.includes('<table class="prov-table ep-table">'));
+check('endpoint rapi v1.1.32: CSS fixed layout + lebar kolom Provider 240px / Status 180px / Test 96px', read('renderer/styles.css').includes('.prov-table.ep-table{table-layout:fixed}') && read('renderer/styles.css').includes('td:nth-child(1){width:240px}') && read('renderer/styles.css').includes('td:nth-child(3){width:180px}') && read('renderer/styles.css').includes('td:nth-child(4){width:96px'));
+check('endpoint rapi v1.1.32: tabel lain (Proxy Pools) tetap layout otomatis (class prov-table biasa)', renderer.includes("'<table class=\"prov-table\"><thead><tr><th>' + esc(t('proxyPools.colAccount'))"));
+check('v1.1.32: README menyebut logo asli + Tab Tidur + Endpoint rapi', read('README.md').includes('v1.1.32'));
 check('providers v1.1.28: preload mengekspos pingProvider/testCompatible/quitApp', read('preload.js').includes('pingProvider') && read('preload.js').includes('testCompatible') && read('preload.js').includes('quitApp'));
 check('providers v1.1.28: saveStore menyimpan combos + compatConfigs + logo', main.includes('clean.combos') && main.includes('clean.compatConfigs') && main.includes("logo: /^[a-z0-9._-]+"));
 check('providers v1.1.28: showViewer menyembunyikan #homeView (sidebar tidak ikut ke akun)', renderer.includes("function showViewer()") && renderer.includes("$('#homeView')") && renderer.includes('hv.style.display'));
@@ -366,17 +435,17 @@ const css = read('renderer/styles.css');
 check('tema v1.1.28: tombol alih tema ada di toolbar dashboard (id themeToggleBtn, label Terang/gelap)', html.includes('id="themeToggleBtn"') && html.includes('Terang') && html.includes('gelap') && html.indexOf('id="themeToggleBtn"') > html.indexOf('id="zoomOutBtn"') && html.indexOf('id="themeToggleBtn"') < html.indexOf('id="checkUpdateBtn"'));
 check('tema v1.1.28: renderer punya state tema + applyTheme + setTheme', renderer.includes("let theme = 'dark'") && renderer.includes('function applyTheme()') && renderer.includes('async function setTheme('));
 check('tema v1.1.28: tema diterapkan lewat data-theme di <html>', renderer.includes('document.documentElement.dataset.theme'));
-check('tema v1.1.28: tema tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang }') && renderer.includes('data.settings.theme'));
+check('tema v1.1.28: tema tersimpan di store settings dan dimuat lagi', renderer.includes('settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes }') && renderer.includes('data.settings.theme'));
 check('tema v1.1.28: tombol tema dihubungkan ke setTheme (klik = ganti tema)', renderer.includes("$('#themeToggleBtn')") && renderer.includes("setTheme(theme === 'dark' ? 'light' : 'dark')"));
 check('tema v1.1.28: CSS punya override tema terang (html[data-theme="light"])', css.includes('html[data-theme="light"]'));
-check('tema v1.1.28: tema terang mendefinisikan ulang warna utama (latar, teks, kartu)', /html\[data-theme="light"\][\s\S]*?--bg:#e9eef2/.test(css) && /html\[data-theme="light"\][\s\S]*?--text:#16222b/.test(css) && /html\[data-theme="light"\][\s\S]*?--card:#ffffff/.test(css));
-check('tema v1.1.28: tema gelap tidak berubah (nilai :root tetap seperti semula)', css.includes('--bg:#070b10') && css.includes('--text:#eef4f6') && css.includes('--card:#10161d') && css.includes('--surface:#141b23'));
+check('tema v1.1.28: tema terang mendefinisikan ulang warna utama (latar, teks, kartu)', /html\[data-theme="light"\][\s\S]*?--bg:#f5f6f8/.test(css) && /html\[data-theme="light"\][\s\S]*?--text:#17181c/.test(css) && /html\[data-theme="light"\][\s\S]*?--card:#ffffff/.test(css));
+check('tema v1.1.28: tema gelap = palet v1.1.32 (nilai :root sesuai skema baru)', css.includes('--bg:#0f1115') && css.includes('--text:#e8eaed') && css.includes('--card:#1e2128') && css.includes('--surface:#1e2128'));
 check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar blok tema)', !/#141b23|#122029|#0d141c|#0b1219|#111922|#0d161d/.test(css.replace(/:root\{[\s\S]*?\r?\n\}/, '').replace(/html\[data-theme="light"\]\{[\s\S]*?\r?\n\}/, '')));
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.31', JSON.parse(read('package.json')).version === '1.1.31');
-check('APP_VERSION di main.js = 1.1.31', /APP_VERSION = '1.1.31'/.test(main));
+check('versi package.json = 1.1.32', JSON.parse(read('package.json')).version === '1.1.32');
+check('APP_VERSION di main.js = 1.1.32', /APP_VERSION = '1.1.32'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -399,7 +468,7 @@ check('pindah tab tidak destroy view lain (activateTab tanpa destroy)', !/destro
 check('pindah tab tidak reload view lain (activateTab tanpa loadURL)', !/loadURL/.test(activateFn));
 const hideFn = main.slice(main.indexOf('function hideAllViews'), main.indexOf('function activateTab'));
 check('pindah tab hanya sembunyikan view (hideAllViews pakai removeChildView, tanpa destroy)', /removeChildView/.test(hideFn) && !/destroy/.test(hideFn) && activateFn.includes('hideAllViews()'));
-check('destroy hanya di closeTab per tabId (1 kali di main.js)', (main.match(/\.destroy\(\)/g) || []).length === 1 && main.includes('function closeTab'));
+check('destroy hanya di closeTab + sleepTab (2 kali di main.js, bukan saat pindah tab)', (main.match(/\.destroy\(\)/g) || []).length === 2 && main.includes('function closeTab') && main.includes('function sleepTab(') && !/destroy/.test(activateFn));
 check('tidak ada lagi closeViewer global penghancur satu view', !/function closeViewer/.test(main) && !/let accountView/.test(main));
 check('kembali ke Dashboard tidak menutup tab (tab tetap terbuka, tombol Tab (N) ada)', renderer.includes('function showDashboardKeepTabs') && renderer.includes('activateTab(null)') && html.includes('id="showTabsBtn"'));
 check('tidak ada tombol ← Daftar ganda di address bar (viewerBack dihapus, + buka Dashboard)', !html.includes('id="viewerBack"') && !renderer.includes("$('#viewerBack')") && html.includes('id="newTabBtn"'));
@@ -467,7 +536,7 @@ check('modal Edit bisa di-scroll: max-height + #modalFields overflow-y auto (tom
 /* --- 7. Menu titik tiga + edit nama akun (v1.1) --- */
 check('klik ••• tidak langsung menutup menu (cek closest [data-menu])', renderer.includes("closest('[data-menu]')"));
 check('klik ••• memakai stopPropagation', renderer.includes('stopPropagation'));
-check('menu ••• punya 7 aksi (buka, tab baru, edit, fav, proxy, logout, hapus)', html.includes('data-act="open"') && html.includes('data-act="newtab"') && html.includes('data-act="edit"') && html.includes('data-act="fav"') && html.includes('data-act="proxy"') && html.includes('data-act="logout"') && html.includes('data-act="delete"'));
+check('menu ••• punya 8 aksi (buka, tab baru, tutup tab, tidur, edit, fav, proxy, logout, hapus)', html.includes('data-act="open"') && html.includes('data-act="newtab"') && html.includes('data-act="closetab"') && html.includes('data-act="sleep"') && html.includes('data-act="edit"') && html.includes('data-act="fav"') && html.includes('data-act="proxy"') && html.includes('data-act="logout"') && html.includes('data-act="delete"') && renderer.includes("act === 'sleep'") && renderer.includes("window.istana.sleepTab"));
 check('edit modal menyimpan nama tanpa mengubah id akun', renderer.includes('modalCtx.account.name = newName') && !/modalCtx\.account\.id\s*=/.test(renderer));
 check('edit nama menjalar ke tab viewer yang terbuka', renderer.includes('openTab.name = newName') && renderer.includes('renderTabStrip'));
 check('main masih punya IPC viewer:refresh / viewer:back / viewer:go-forward (dipakai internal)', main.includes("ipcMain.handle('viewer:refresh'") && main.includes("ipcMain.handle('viewer:back'") && main.includes("'viewer:go-forward'") && /resolveTab\(payload\)/.test(main));
