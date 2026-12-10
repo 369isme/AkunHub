@@ -30,6 +30,11 @@ contextBridge.exposeInMainWorld('istana', {
   closeWindow: () => ipcRenderer.invoke('window:close'),
   findFreeProxy: (payload) => ipcRenderer.invoke('free-proxy:find', payload),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', { url }),
+  /* v1.1.28: layar Providers — tes keterjangkauan, tes endpoint
+   * kompatibel, dan Shutdown. */
+  pingProvider: (url) => ipcRenderer.invoke('providers:ping', { url }),
+  testCompatible: (payload) => ipcRenderer.invoke('providers:test-compatible', payload),
+  quitApp: () => ipcRenderer.invoke('app:quit'),
   onMaximizeChanged: (callback) => {
     ipcRenderer.on('window:maximize-changed', (_event, data) => callback(data));
   },

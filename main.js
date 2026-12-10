@@ -36,6 +36,11 @@
  * Yang disimpan aplikasi hanyalah daftar akun: nama, label email
  * (hanya teks penanda, BUKAN bukti login), catatan, favorit, dan
  * waktu terakhir dibuka — di accounts.json di folder userData.
+ * SATU pengecualian (v1.1.28, diminta eksplisit): API Key untuk
+ * endpoint kompatibel (Providers > Add Anthropic/OpenAI Compatible).
+ * Key itu disimpan di store yang sama, terenkripsi safeStorage OS
+ * (DPAPI Windows) bila tersedia, dan HANYA dikirim ke base URL yang
+ * user isi sendiri saat menekan Tes. Key tidak pernah dicatat di log.
  *
  * Tidak ada status "Terhubung" palsu: kartu akun TIDAK menampilkan
  * status login. Yang ditampilkan hanya label email (jika user mengisinya)
@@ -45,11 +50,11 @@
 
 'use strict';
 
-const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStorage, screen, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStorage, screen, shell, net } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.27';
+const APP_VERSION = '1.1.28';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -196,7 +201,11 @@ function buildProxyRules(proxy) {
  * untuk hal sensitif. */
 async function fetchTextTimeout(url, ms) {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(ms) });
+    /* net.fetch (bukan global fetch): global fetch di main process
+     * Electron gagal di jaringan yang mencegat TLS (proxy MITM),
+     * sementara net.fetch memakai network stack Chromium yang sama
+     * dengan tampilan browser — dan menghormati proxy user. */
+    const res = await net.fetch(url, { signal: AbortSignal.timeout(ms) });
     if (!res.ok) return '';
     return await res.text();
   } catch (err) { return ''; }
@@ -303,6 +312,63 @@ const VPN_PROVIDER_URLS = [
   'https://windscribe.com/',
 ];
 
+/* v1.1.28: dokumentasi resmi CLI (Providers > CLI Tools). Hanya
+ * origin-origin ini yang boleh dibuka dari halaman itu — sama
+ * seperti VPN di atas, URL lain ditolak. */
+const DOC_URLS = [
+  'https://code.claude.com/docs/en/overview',
+  'https://developers.openai.com/codex/',
+  'https://geminicli.com/docs/',
+  'https://github.com/QwenLM/qwen-code',
+  'https://kilocode.ai/docs',
+  'https://docs.cline.bot/',
+  'https://opencode.ai/docs/',
+];
+
+/* v1.1.28: tes keterjangkauan provider (Providers > Test All,
+ * Endpoint > Tes). GET HTTPS ke URL resmi dengan timeout — yang
+ * diukur hanya "server merespons atau tidak", bukan status API.
+ * Status HTTP apa pun (200/401/403/404) = terjangkau; hanya
+ * error jaringan / timeout yang = tidak merespons. */
+async function pingUrl(url, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
+  const started = Date.now();
+  try {
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.28' } });
+    return { ok: true, status: res.status, ms: Date.now() - started };
+  } catch (err) {
+    return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
+  } finally { clearTimeout(timer); }
+}
+
+/* v1.1.28: tes endpoint kompatibel (Add Anthropic/OpenAI Compatible).
+ * GET {baseUrl}/models dengan key user — sukses HANYA kalau 200 +
+ * JSON valid. Key tidak pernah dicatat di log dan tidak dikembalikan
+ * di hasil. */
+async function testCompatible(kind, baseUrl, apiKey) {
+  const base = String(baseUrl || '').replace(/\/+$/, '');
+  if (!/^https:\/\//i.test(base)) throw new Error('Base URL harus diawali https://');
+  if (!apiKey || String(apiKey).length < 8) throw new Error('API Key belum diisi.');
+  const headers = kind === 'anthropic'
+    ? { 'x-api-key': String(apiKey), 'anthropic-version': '2023-06-01' }
+    : { Authorization: 'Bearer ' + String(apiKey) };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await net.fetch(base + '/models', { method: 'GET', headers, signal: ctrl.signal });
+    let count = null; let validJson = false;
+    try {
+      const j = await res.json();
+      validJson = !!(j && typeof j === 'object');
+      if (j && Array.isArray(j.data)) count = j.data.length;
+    } catch (e) { /* bukan JSON */ }
+    return { ok: res.status === 200 && validJson, status: res.status, count };
+  } catch (err) {
+    return { ok: false, status: 0, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
+  } finally { clearTimeout(timer); }
+}
+
 async function applyProxy(partition, proxy) {
   const ses = session.fromPartition(partition);
   const rules = buildProxyRules(proxy);
@@ -393,10 +459,45 @@ function saveStore(data) {
        * preset yang SUDAH diverifikasi tanpa logo Simple Icons, supaya
        * setelah reload pun tetap ubin huruf, bukan tebakan CDN 404. */
       slug: s.slug === null ? null : String(s.slug || '').replace(/[^a-z0-9-]/g, '').slice(0, 60),
+      /* v1.1.28: logo = nama file aset lokal (assets/providers/) —
+       * hanya pola nama file aman yang disimpan. */
+      logo: /^[a-z0-9._-]+\.(svg|png)$/i.test(String(s.logo || '')) ? String(s.logo).slice(0, 60) : '',
       logoUrl: /^https:\/\//i.test(String(s.logoUrl || '')) ? String(s.logoUrl).trim() : '',
       custom: true,
     }))
     .filter((s) => s.url);
+  /* v1.1.28: combo layanan (Providers > Combos) — hanya id, nama,
+   * dan daftar id layanan. */
+  let combos = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.combos)) combos = prev.combos; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.combos)) combos = data.combos;
+  clean.combos = combos
+    .filter((c) => c && typeof c === 'object' && typeof c.name === 'string' && c.name.trim())
+    .map((c) => ({
+      id: String(c.id || '').replace(/[^a-z0-9-]/g, '').slice(0, 60) || ('combo-' + Date.now()),
+      name: String(c.name).trim().slice(0, 60),
+      serviceIds: Array.isArray(c.serviceIds) ? c.serviceIds.filter((x) => typeof x === 'string').map((x) => String(x).slice(0, 60)) : [],
+    }))
+    .filter((c) => c.serviceIds.length > 0);
+  /* v1.1.28: konfigurasi endpoint kompatibel (Providers > Add
+   * Anthropic/OpenAI Compatible). API Key disimpan di store ini,
+   * yang dienkripsi safeStorage OS (DPAPI Windows) bila tersedia —
+   * pola yang sama seperti accounts.json. Key HANYA dikirim ke
+   * base URL yang user isi sendiri, saat menekan Tes. */
+  let compatConfigs = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.compatConfigs)) compatConfigs = prev.compatConfigs; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.compatConfigs)) compatConfigs = data.compatConfigs;
+  clean.compatConfigs = compatConfigs
+    .filter((c) => c && typeof c === 'object' && typeof c.name === 'string' && c.name.trim() && /^https:\/\//i.test(String(c.baseUrl || '')))
+    .map((c) => ({
+      id: String(c.id || '').replace(/[^a-z0-9-]/g, '').slice(0, 60) || ('compat-' + Date.now()),
+      name: String(c.name).trim().slice(0, 60),
+      baseUrl: String(c.baseUrl).trim().slice(0, 200),
+      apiKey: String(c.apiKey || '').slice(0, 300),
+      kind: c.kind === 'anthropic' ? 'anthropic' : 'openai',
+      status: ['connected', 'failed', 'untested'].includes(c.status) ? c.status : 'untested',
+      lastTested: typeof c.lastTested === 'string' ? c.lastTested.slice(0, 40) : null,
+    }));
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.
@@ -460,6 +561,11 @@ function saveWindowedBounds(bounds) {
 function createMainWindow() {
   const savedBounds = loadWindowedBounds();
   if (savedBounds) windowedBounds = clampBoundsToScreen(savedBounds);
+  /* v1.1.28: warna latar jendela mengikuti tema tersimpan supaya
+   * tidak ada kilatan gelap saat aplikasi dibuka dalam mode terang
+   * (renderer menerapkan data-theme setelah store dimuat). */
+  let startTheme = 'dark';
+  try { const prev = loadStore(); if (prev && prev.settings && prev.settings.theme === 'light') startTheme = 'light'; } catch (err) { /* abaikan */ }
   mainWindow = new BrowserWindow({
     width: savedBounds ? savedBounds.width : 1280,
     height: savedBounds ? savedBounds.height : 860,
@@ -477,7 +583,7 @@ function createMainWindow() {
      * tab strip. */
     frame: false,
     autoHideMenuBar: true,
-    backgroundColor: '#070b10',
+    backgroundColor: startTheme === 'light' ? '#e9eef2' : '#070b10',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -969,10 +1075,24 @@ ipcMain.handle('free-proxy:find', async (_event, payload) => {
 
 ipcMain.handle('shell:open-external', async (_event, payload) => {
   const url = String((payload && payload.url) || '');
-  if (!VPN_PROVIDER_URLS.some((u) => url === u || url.startsWith(u.split('/').slice(0, 3).join('/') + '/'))) throw new Error('URL tidak diizinkan.');
+  const allowed = (list) => list.some((u) => url === u || url.startsWith(u.split('/').slice(0, 3).join('/') + '/'));
+  if (!allowed(VPN_PROVIDER_URLS) && !allowed(DOC_URLS)) throw new Error('URL tidak diizinkan.');
   await shell.openExternal(url);
   return { ok: true };
 });
+
+/* v1.1.28: layar Providers — tes keterjangkauan, tes endpoint
+ * kompatibel, dan Shutdown. */
+ipcMain.handle('providers:ping', async (_event, payload) => {
+  const url = String((payload && payload.url) || '');
+  if (!/^https:\/\//i.test(url)) throw new Error('URL harus diawali https://');
+  return pingUrl(url, 8000);
+});
+ipcMain.handle('providers:test-compatible', async (_event, payload) => {
+  if (!payload) throw new Error('Data tidak lengkap.');
+  return testCompatible(payload.kind === 'anthropic' ? 'anthropic' : 'openai', payload.baseUrl, payload.apiKey);
+});
+ipcMain.handle('app:quit', () => { app.quit(); return { ok: true }; });
 
 ipcMain.handle('viewer:open', async (_event, payload) => openViewer(payload));
 

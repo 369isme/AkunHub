@@ -1,12 +1,12 @@
-# UPDATE_REPO.md — Repo GitHub untuk auto-update
+# UPDATE_REPO.md — GitHub repo for auto-update
 
-Auto-update AkunHub (v1.1.17) mengambil update dari **GitHub Releases** repo ini:
+AkunHub auto-update (v1.1.17) fetches updates from **GitHub Releases** in this repo:
 
-**https://github.com/369isme/AkunHub** (publik)
+**https://github.com/369isme/AkunHub** (public)
 
-## Konfigurasi (sudah diganti, tidak perlu diubah lagi)
+## Configuration (already changed, no need to change again)
 
-Satu-satunya tempat konfigurasi ada di **`package.json`** → `"build"` → `"publish"`:
+The only place the configuration lives is **`package.json`** → `"build"` → `"publish"`:
 
 ```json
 "publish": {
@@ -16,13 +16,13 @@ Satu-satunya tempat konfigurasi ada di **`package.json`** → `"build"` → `"pu
 }
 ```
 
-| Field | Nilai |
+| Field | Value |
 |---|---|
-| `owner` | `369isme` (akun GitHub user — sebelumnya `369isme-create`, diganti user di GitHub pada 2026-12-10) |
+| `owner` | `369isme` (the user's GitHub account — previously `369isme-create`, renamed by the user on GitHub on 2026-12-10) |
 | `repo` | `AkunHub` |
 
-## Catatan jujur
+## Honest notes
 
-- Repo **publik**: auto-update bekerja tanpa token tambahan. Konsekuensinya: **kode sumber AkunHub bisa dilihat siapa saja** di GitHub.
-- Kalau `owner`/`repo` diganti ke repo lain di kemudian hari, rilis harus diterbitkan di repo yang baru itu juga, dan versi yang ter-install harus sudah berisi konfigurasi yang baru — kalau tidak, tombol Update akan gagal cek update dengan pesan jujur.
-- Langkah lengkap rilis ada di **`UPDATE-CARA-PAKAI.md`**.
+- The repo is **public**: auto-update works without any extra token. The consequence: **AkunHub's source code can be seen by anyone** on GitHub.
+- If `owner`/`repo` are changed to a different repo later, releases must also be published in that new repo, and the installed version must already contain the new configuration — otherwise the Update button will fail the update check with an honest message.
+- The full release steps are in **`UPDATE-CARA-PAKAI.md`**.

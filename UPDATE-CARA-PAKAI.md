@@ -1,37 +1,37 @@
-# UPDATE-CARA-PAKAI.md — Update AkunHub otomatis seperti Play Store
+# UPDATE-CARA-PAKAI.md — Update AkunHub automatically, like the Play Store
 
-Mulai v1.1.13, AkunHub punya tombol **Cek Pembaruan** di toolbar dashboard (dekat kontrol zoom − 100% +). Kalau ada versi baru, tinggal klik **Update** di aplikasi, lalu **Restart & Install**. Tidak perlu lagi download zip, ekstrak, dan PowerShell manual — **untuk update berikutnya**.
+Starting with v1.1.13, AkunHub has a **Cek Pembaruan** button in the dashboard toolbar (near the zoom − 100% + control). When a new version is available, just click **Update** in the app, then **Restart & Install**. No more downloading a zip, extracting it, and doing manual PowerShell — **for later updates**.
 
-Tapi tombol itu **belum bisa bekerja sebelum langkah 1–4 di bawah selesai**. Jujur: sekarang belum ada repo GitHub, belum ada rilis yang diterbitkan, dan v1.1.13 belum ter-install di PC kamu.
+But that button **cannot work until steps 1–4 below are done**. Honestly: right now there is no GitHub repo, no published release, and v1.1.13 is not installed on your PC yet.
 
 ---
 
-## 1. Buat repo GitHub baru
+## 1. Create a new GitHub repo
 
-1. Buka https://github.com/new (login dengan akun GitHub kamu).
+1. Open https://github.com/new (log in with your GitHub account).
 2. **Repository name:** `AkunHub`.
-3. Pilih **Public** (disarankan — lihat catatan di bawah).
-4. Jangan centang "Add a README file" (kode sudah ada README-nya).
-5. Klik **Create repository**.
+3. Choose **Public** (recommended — see the note below).
+4. Don't check "Add a README file" (the code already has a README).
+5. Click **Create repository**.
 
-**Catatan jujur tentang Public vs Private:**
+**Honest note about Public vs Private:**
 
-- **Public (disarankan):** auto-update bekerja tanpa token tambahan. Tapi kode sumber AkunHub bisa dilihat siapa saja.
-- **Private:** kode tidak bisa dilihat orang, tapi auto-update butuh token GitHub tambahan di tiap PC dan lebih rumit — tidak disarankan untuk tahap ini.
+- **Public (recommended):** auto-update works without any extra token. But anyone can see AkunHub's source code.
+- **Private:** nobody can see the code, but auto-update needs an extra GitHub token on each PC and is more complicated — not recommended for this stage.
 
-## 2. Ganti owner/repo placeholder
+## 2. Replace the owner/repo placeholder
 
-Di folder proyek ini, buka **`package.json`**, cari `"build"` → `"publish"`:
+In this project folder, open **`package.json`**, find `"build"` → `"publish"`:
 
 ```json
 "publish": { "provider": "github", "owner": "369isme", "repo": "AkunHub" }
 ```
 
-Sudah diganti di v1.1.15: `owner` sekarang **`369isme`**, repo **`AkunHub`** (https://github.com/369isme/AkunHub). Akun ini sebelumnya bernama `369isme-create` — user mengganti nama akun GitHub-nya pada 2026-12-10, jadi repo lama `369isme-create/AkunHub` sudah tidak ada lagi. Tidak perlu diganti lagi.
+Already changed in v1.1.15: `owner` is now **`369isme`**, repo **`AkunHub`** (https://github.com/369isme/AkunHub). This account used to be named `369isme-create` — the user renamed their GitHub account on 2026-12-10, so the old repo `369isme-create/AkunHub` no longer exists. No need to change it again.
 
-## 3. Push kode + tag, tunggu Actions selesai
+## 3. Push the code + tag, wait for Actions to finish
 
-Di PowerShell, dari folder proyek:
+In PowerShell, from the project folder:
 
 ```
 git init
@@ -44,17 +44,17 @@ git tag v1.1.17
 git push origin v1.1.17
 ```
 
-(Repo: https://github.com/369isme/AkunHub — publik.)
+(Repo: https://github.com/369isme/AkunHub — public.)
 
-Lalu buka tab **Actions** di repo GitHub kamu dan tunggu workflow **"Build & Release Windows"** selesai (hijau ✓). Setelah itu buka tab **Releases** — harus ada rilis **v1.1.17** dengan file `AkunHub-Setup-1.1.17.exe`.
+Then open the **Actions** tab in your GitHub repo and wait for the **"Build & Release Windows"** workflow to finish (green ✓). After that, open the **Releases** tab — there must be a **v1.1.17** release with the file `AkunHub-Setup-1.1.17.exe`.
 
-Kalau Actions merah ✗, klik workflow-nya dan baca log langkah yang gagal.
+If Actions is red ✗, click the workflow and read the log of the failed step.
 
-## 4. Install v1.1.17 secara MANUAL sekali terakhir
+## 4. Install v1.1.17 MANUALLY one last time
 
-Versi AkunHub yang sekarang ada di PC kamu (v1.1.13) **sudah punya auto-updater, tapi masih berisi placeholder repo yang salah**, dan v1.1.14 yang sudah ter-push ke GitHub berisi owner lama `369isme-create` (akun itu sudah diganti nama jadi `369isme`), dan v1.1.15 GAGAL di Actions karena `scripts/verify.js` di repo masih versi lama (tidak ikut ter-upload saat push), jadi update ke v1.1.17 ini masih harus manual sekali terakhir — download zip, ekstrak, `npm install`, `npm run build`, install.
+The AkunHub version currently on your PC (v1.1.13) **already has the auto-updater, but still contains the wrong placeholder repo**, and the v1.1.14 already pushed to GitHub contains the old owner `369isme-create` (that account has been renamed to `369isme`), and v1.1.15 FAILED in Actions because `scripts/verify.js` in the repo was still the old version (it wasn't uploaded during the push), so this update to v1.1.17 still has to be manual one last time — download the zip, extract it, `npm install`, `npm run build`, install.
 
-Perintahnya (download dulu zip v1.1.17 sampai selesai):
+The commands (download the v1.1.17 zip first and wait until it finishes):
 
 ```
 Stop-Process -Name "AkunHub" -Force -ErrorAction SilentlyContinue
@@ -65,62 +65,62 @@ npm run build
 start dist\AkunHub-Setup-1.1.17.exe
 ```
 
-Akun dan sesi login kamu aman: data tetap di `%APPDATA%\AkunHub` dan tidak dihapus saat install/update.
+Your accounts and login sessions are safe: the data stays in `%APPDATA%\AkunHub` and is not deleted during install/update.
 
 
-## File apa saja yang ikut di-push (git-ready)
+## Which files are included in the push (git-ready)
 
-Folder proyek ini sudah git-ready. Yang di-push ke repo:
+This project folder is already git-ready. What gets pushed to the repo:
 
-- `main.js`, `preload.js`, `renderer/` (semua file UI + logo)
+- `main.js`, `preload.js`, `renderer/` (all UI files + logos)
 - `package.json`, `package-lock.json`
 - `scripts/verify.js`, `README.md`, `UPDATE_REPO.md`, `UPDATE-CARA-PAKAI.md`
 - `build/icon.png`, `build/icon.ico`
-- `.github/workflows/build-release.yml` (workflow Actions)
+- `.github/workflows/build-release.yml` (Actions workflow)
 - `.gitignore`
 
-Yang **TIDAK** ikut di-push (sudah dikecualikan `.gitignore`):
+What is **NOT** included in the push (already excluded by `.gitignore`):
 
-- `node_modules/` — di-install ulang dengan `npm install` di tiap mesin
-- `dist/` — hasil build installer, dibuat ulang dengan `npm run build`
+- `node_modules/` — reinstalled with `npm install` on each machine
+- `dist/` — the installer build output, rebuilt with `npm run build`
 - `*.log`
 
-Jadi cukup `git add .` dari folder proyek — file yang tidak boleh ikut sudah otomatis terlewat.
+So just run `git add .` from the project folder — the files that must not be included are automatically skipped.
 
 
-## PENTING: Jangan buat release manual dulu di web GitHub
+## IMPORTANT: Don't create a manual release on the GitHub website yet
 
-**Jangan** membuat release vX.Y.Z secara manual lewat tombol "Create a new release" di web GitHub sebelum workflow jalan. Kalau release sudah terlanjur dibuat sebagai *published release*, electron-builder yang mau publish sebagai *draft* akan me-skip upload — installer ter-build tapi tidak ter-upload, dan run Actions tetap hijau (ini yang terjadi di v1.1.14: run #1 sukses 1m 12s tapi release hanya berisi 2 arsip source code, tanpa exe dan tanpa latest.yml).
+**Don't** create release vX.Y.Z manually using the "Create a new release" button on the GitHub website before the workflow runs. If a release has already been created as a *published release*, electron-builder, which wants to publish as a *draft*, will skip the upload — the installer gets built but is not uploaded, and the Actions run still stays green (this is what happened in v1.1.14: run #1 succeeded in 1m 12s but the release only contained 2 source code archives, with no exe and no latest.yml).
 
-Untuk mencegahnya, `package.json` → `build.publish` sudah diset `"releaseType": "release"` sejak v1.1.15, supaya electron-builder menerbitkan ke release yang sudah ada (published), bukan mengharapkan draft. Jadi:
+To prevent that, `package.json` → `build.publish` has been set to `"releaseType": "release"` since v1.1.15, so electron-builder publishes to the release that already exists (published) instead of expecting a draft. So:
 
-- Cara yang benar: cukup push tag (`git tag v1.1.17` → `git push origin v1.1.17`), biarkan workflow yang membuat dan mengisi release-nya.
-- Kalau release sudah terlanjur dibuat manual, pastikan `"releaseType": "release"` sudah ada di `package.json` sebelum push tag — kalau tidak, installer akan ter-build tapi tidak ter-upload.
+- The correct way: just push the tag (`git tag v1.1.17` → `git push origin v1.1.17`), and let the workflow create and fill the release.
+- If a release has already been created manually, make sure `"releaseType": "release"` is already in `package.json` before pushing the tag — otherwise the installer will be built but not uploaded.
 
 
-## PENTING: Push SEMUA file yang berubah (pelajaran dari kegagalan v1.1.15)
+## IMPORTANT: Push ALL changed files (lesson from the v1.1.15 failure)
 
-v1.1.15 **GAGAL** di GitHub Actions karena saat push hanya 5 file yang di-upload (package.json, main.js, README, UPDATE_REPO, UPDATE-CARA-PAKAI) — **`scripts/verify.js` TIDAK ikut ter-upload**, jadi verify.js di repo masih versi lama yang mengecek owner `369isme-create` dan versi 1.1.14, dan step "Verifikasi kode" gagal (3 pemeriksaan GAGAL) sehingga installer tidak ter-build.
+v1.1.15 **FAILED** in GitHub Actions because during the push only 5 files were uploaded (package.json, main.js, README, UPDATE_REPO, UPDATE-CARA-PAKAI) — **`scripts/verify.js` was NOT uploaded**, so verify.js in the repo was still the old version that checked for owner `369isme-create` and version 1.1.14, and the "Verifikasi kode" step failed (3 checks FAILED), so the installer was not built.
 
-Karena itu, saat push versi baru, **upload SEMUA file yang berubah**, bukan hanya beberapa. Cara paling aman: dari folder proyek jalankan `git add .` lalu `git status` dan pastikan `scripts/verify.js` (dan semua file lain yang berubah) ada di daftar — jangan upload file satu per satu lewat web GitHub.
+So when pushing a new version, **upload ALL changed files**, not just a few. The safest way: from the project folder run `git add .` then `git status` and make sure `scripts/verify.js` (and every other changed file) is in the list — don't upload files one by one through the GitHub website.
 
-## 5. Cara rilis versi berikutnya (v1.1.17 dst.)
+## 5. How to release the next version (v1.1.17 onward)
 
-1. Naikkan versi di `package.json` (dan di `main.js` `APP_VERSION`).
-2. Commit + push ke repo.
-3. Buat tag baru: `git tag v1.1.17` lalu `git push origin v1.1.17`.
-4. Tunggu Actions selesai — installer muncul di Releases.
-5. Di AkunHub, klik **Cek Pembaruan** → kalau ada update, klik **Update** (tunggu download 100%) → klik **Restart & Install**. Selesai, aplikasi restart dengan versi baru.
+1. Bump the version in `package.json` (and `APP_VERSION` in `main.js`).
+2. Commit + push to the repo.
+3. Create a new tag: `git tag v1.1.17` then `git push origin v1.1.17`.
+4. Wait for Actions to finish — the installer appears in Releases.
+5. In AkunHub, click **Cek Pembaruan** → if there is an update, click **Update** (wait for the download to reach 100%) → click **Restart & Install**. Done, the app restarts with the new version.
 
-## Cara pakai tombol Update (setelah langkah 1–4 selesai)
+## How to use the Update button (after steps 1–4 are done)
 
-| Tampilan | Artinya |
+| Display | Meaning |
 |---|---|
-| `AkunHub sudah versi terbaru (v1.1.17).` | Tidak ada update. |
-| `Update tersedia v1.1.14` + tombol **Update** | Ada versi baru — klik **Update** untuk mengunduh. |
-| `Mengunduh update… 45%` | Sedang download, tunggu sampai 100%. |
-| `Update v1.1.14 sudah diunduh` + tombol **Restart & Install** | Klik itu — aplikasi restart dan update terpasang. |
-| `Belum bisa cek update — repo GitHub belum disiapkan` | Repo/rilis belum ada di GitHub, atau konfigurasi repo di `package.json` kosong. |
-| `Gagal cek update: ...` | Tidak ada internet, atau rilis belum diterbitkan. |
+| `AkunHub sudah versi terbaru (v1.1.17).` | No update. |
+| `Update tersedia v1.1.14` + **Update** button | There is a new version — click **Update** to download it. |
+| `Mengunduh update… 45%` | Downloading, wait until it reaches 100%. |
+| `Update v1.1.14 sudah diunduh` + **Restart & Install** button | Click it — the app restarts and the update is installed. |
+| `Belum bisa cek update — repo GitHub belum disiapkan` | The repo/release doesn't exist on GitHub yet, or the repo configuration in `package.json` is empty. |
+| `Gagal cek update: ...` | No internet, or the release hasn't been published yet. |
 
-Aplikasi juga mengecek update sendiri secara diam-diam setiap kali dibuka — memberi tahu hanya kalau ada update.
+The app also checks for updates itself silently every time it opens — only telling you when there is an update.

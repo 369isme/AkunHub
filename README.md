@@ -1,517 +1,272 @@
 # AkunHub — Windows
 
-> Sebelumnya bernama **Istana Virtual**. Nama baru mulai v1.1; data
-> akun dan sesi login dari v1.0.0 dimigrasikan otomatis (lihat
-> "Cara update dari v1.0.0 ke v1.1"). Folder proyek di VM tetap
-> `istana-virtual-windows/` — hanya nama tampilan / produk yang berubah.
+> Previously named **Istana Virtual**. The new name started in v1.1; account data and login sessions from v1.0.0 are migrated automatically (see "How to update from v1.0.0 to v1.1"). The project folder in the VM is still `istana-virtual-windows/` — only the display / product name changed.
 
-Aplikasi Windows sungguhan (bukan prototipe web) untuk mengelola banyak akun
-AI, media sosial, dan email dalam satu tempat — terinspirasi Istana Virtual di
-[istanavirtual.my.id](https://istanavirtual.my.id/).
+A real Windows app (not a web prototype) for managing many AI, social media, and email accounts in one place — inspired by Istana Virtual at [istanavirtual.my.id](https://istanavirtual.my.id/).
 
-Tampilan sama seperti prototipe: tema gelap aksen teal, header
-**AKUNHUB** — *Semua Akun, Satu Tempat.*, lisensi lifetime,
-kolom **Cari akun...**, tab **AI / Media Sosial / Akun**, kartu akun dengan
-tombol **BUKA**, bintang favorit, dan menu titik tiga.
+It looks the same as the prototype: dark theme with teal accent, **AKUNHUB** header — *Semua Akun, Satu Tempat.*, lifetime license, **Cari akun...** search column, **AI / Media Sosial / Akun** tabs, account cards with a **BUKA** button, favorite star, and three-dot menu.
 
-## Yang paling penting: login benar-benar terpisah per akun
+## Most important: logins are truly separate per account
 
-Inilah yang **tidak bisa** dilakukan prototipe web, dan diselesaikan di sini.
+This is what the web prototype **could not** do, and what is solved here.
 
-Setiap akun memakai **partition Electron-nya sendiri**, misalnya:
+Each account uses **its own Electron partition**, for example:
 
-| Akun | Partition |
+| Account | Partition |
 |---|---|
 | 1 Muse AI (email A) | `persist:muse-muse-01` |
 | 2 Muse AI (email B) | `persist:muse-muse-02` |
 | 1 Gmail | `persist:gmail-gmail-01` |
 
-Partition adalah penyimpanan (cookie, localStorage, cache, sesi login)
-yang terpisah di disk Windows, di folder:
+A partition is storage (cookies, localStorage, cache, login session) kept separate on the Windows disk, in the folder:
 
 ```
 %APPDATA%\AkunHub\Partitions\persist-<layanan>-<akun>
 ```
 
-Akibatnya:
+As a result:
 
-- Klik **BUKA** pada 1 Muse AI membuka sesi email A, dan 2 Muse AI membuka
-  sesi email B. Keduanya **tidak saling campur**, karena cookie-nya berbeda.
-- Layanan dibuka **di dalam aplikasi** (panel WebContentsView di bawah bar
-  atas aplikasi), **bukan** dilempar ke Chrome dan **bukan** memakai Profil
-  Chrome.
-- Menutup lalu membuka lagi aplikasi **tidak membuat logout** — sesi
-  tersimpan di partition itu sampai kamu menekan **Logout akun ini**.
-- Logout satu akun hanya menghapus sesi akun itu. Akun lain tidak terganggu.
-- Jendela login (mis. popup Google) dibuka di view yang sama, supaya tetap
-  memakai partition/sesi akun itu.
+- Clicking **BUKA** on 1 Muse AI opens email A's session, and 2 Muse AI opens email B's session. The two **never mix**, because their cookies are different.
+- Services open **inside the app** (a WebContentsView panel below the app's top bar), **not** thrown out to Chrome and **not** using Chrome Profiles.
+- Closing and reopening the app **does not log you out** — the session stays saved in that partition until you press **Logout akun ini**.
+- Logging out of one account only deletes that account's session. Other accounts are unaffected.
+- Login windows (e.g. the Google popup) open in the same view, so they keep using that account's partition/session.
 
-### Tentang password dan status login — dibaca dulu
+### About passwords and login status — read this first
 
-- Aplikasi ini **tidak pernah meminta, mengirim, atau menyimpan password
-  apa pun**. Tidak ada kolom password di mana pun.
-- Login dilakukan **kamu sendiri di dalam aplikasi**, di halaman resmi tiap
-  layanan (muse.ai, Google, dll).
-- Yang disimpan aplikasi hanyalah metadata akun di
-  `%APPDATA%\AkunHub\accounts.json`: nama, label email (hanya teks
-  penanda — **bukan** bukti login), catatan, URL, favorit, dan waktu
-  terakhir dibuka. Sebelum disimpan, field apa pun bernama password/token/
-  secret/cookie dibuang oleh main process.
-- Kartu akun **tidak menampilkan status "Terhubung"**. Apakah suatu akun
-  sedang login atau tidak hanya bisa dilihat di dalam halaman layanan itu
-  sendiri. Label email di kartu bukan bukti login — jangan tertipu olehnya.
+- This app **never asks for, sends, or stores any password**. There is no password field anywhere.
+- You log in **yourself, inside the app**, on each service's official page (muse.ai, Google, etc.).
+- The only thing the app stores is account metadata in `%APPDATA%\AkunHub\accounts.json`: name, email label (just a marker text — **not** proof of login), notes, URL, favorites, and last-opened time. Before saving, any field named password/token/secret/cookie is discarded by the main process.
+- Account cards **do not show a "Terhubung" status**. Whether an account is currently logged in can only be seen inside that service's own page. The email label on a card is not proof of login — don't be fooled by it.
 
-## Layanan (19 layanan, maks. 100 akun per layanan)
+## Services (19 services, max. 100 accounts per service)
 
-**AI:** Flow, Suno, ElevenLabs, Claude, ChatGPT, Gemini, Dola, Muse AI,
-Cue by Manus.
-**Media Sosial:** YouTube, Instagram, Threads, Facebook, TikTok
-(setelah Facebook).
-**Akun:** Gmail, Outlook, Proton Mail, Shopee, Chrome (paling bawah,
-setelah Shopee, logo Chrome umum full-colour standar,
-URL `https://www.google.com/chrome/`).
+**AI:** Flow, Suno, ElevenLabs, Claude, ChatGPT, Gemini, Dola, Muse AI, Cue by Manus.
+**Media Sosial:** YouTube, Instagram, Threads, Facebook, TikTok (after Facebook).
+**Akun:** Gmail, Outlook, Proton Mail, Shopee, Chrome (at the very bottom, after Shopee, standard full-colour generic Chrome logo, URL `https://www.google.com/chrome/`).
 
-Muse AI sudah terisi 11 akun awal (1–11 Muse AI), sesuai screenshot.
-Logo tiap layanan memakai logo asli dengan warna resmi mereknya, tanpa
-diubah (Muse = M biru, Chrome = logo umum full-colour, dst).
+Muse AI already comes with 11 starter accounts (1–11 Muse AI), matching the screenshot. Each service's logo uses the original logo with the brand's official colours, unchanged (Muse = blue M, Chrome = standard full-colour generic logo, etc.).
 
-## Yang baru di v1.1 — Tab seperti Chrome
+## What's new in v1.1 — Chrome-like tabs
 
-**v1.1.1 (perbaikan):** modal Edit Akun sekarang bisa di-scroll — isinya dibatasi setinggi layar dan tombol **Batal / Simpan** selalu nempel di bawah, jadi tidak terpotong lagi di layar kecil.
+**v1.1.1 (fix):** the Edit Account modal can now scroll — its content is limited to the screen height and the **Batal / Simpan** buttons always stick to the bottom, so they are no longer cut off on small screens.
 
-**v1.1.2 (perbaikan):** tombol **← Daftar** di address bar dihapus — fungsinya sama persis dengan tombol **+** Tab baru di tab strip, jadi tinggal **+** saja yang membuka New Tab.
+**v1.1.2 (fix):** the **← Daftar** button in the address bar was removed — it did exactly the same thing as the **+** new-tab button in the tab strip, so only **+** opens a New Tab now.
 
-**v1.1.3 (perbaikan):** New Tab seperti Chrome — tombol **+** tidak lagi membuat New Tab baru terus kalau sudah ada satu yang kosong (diaktifkan saja), dan membuka akun dari New Tab **mengganti** New Tab itu jadi tab akun, bukan menambah tab baru di sampingnya. Jadi tidak ada lagi tab New Tab kosong yang menumpuk.
+**v1.1.3 (fix):** New Tab behaves like Chrome — the **+** button no longer keeps creating new empty New Tabs when one already exists (it just activates it), and opening an account from a New Tab **replaces** that New Tab with the account tab instead of adding another tab next to it. So empty New Tabs no longer pile up.
 
-**v1.1.4 (perbaikan):** tombol **× Tutup tab** di address bar dihapus — fungsinya sama persis dengan × di kelompok **— □ ×** dan × di tiap tab. Address bar sekarang hanya berisi ← → ⟳, kotak URL, — minimize tab, ⏻ logout, dan ↗ buka di tab baru.
+**v1.1.4 (fix):** the **× Close tab** button in the address bar was removed — it did exactly the same thing as the × in the **— □ ×** group and the × on each tab. The address bar now only contains ← → ⟳, the URL box, — minimize tab, ⏻ logout, and ↗ open in a new tab.
 
-**v1.1.27 (baru): Zoom di dalam akun — Ctrl+gulir seperti Chrome + pill zoom yang selalu terlihat.** Setelah masuk ke akun Muse, tampilannya bisa dibesarkan/dikecilkan dengan **Ctrl + gulir ke atas/bawah** (seperti Chrome), dan **Ctrl + / Ctrl − / Ctrl 0** sekarang juga jalan di dalam akun — sebelumnya shortcut itu diam-diam tidak berfungsi begitu fokus masuk ke halaman akun, karena tombol keyboard sampai ke halaman layanan, bukan ke aplikasi. Ada juga **pill zoom "− 100% +" di address bar, di samping badge proxy**, yang selalu terlihat saat tab akun aktif: klik −/+ untuk langkah 10%, klik % untuk reset ke 100%. Pill ini ikut berubah langsung saat zoom diubah lewat jalur mana pun (gulir, keyboard, tombol toolbar dashboard). Rentang tetap 50–150% langkah 10%, tersimpan, dan level zoom menempel saat tab dibuka maupun saat pindah tab.
-- **Cara dapatnya: tekan Cek Pembaruan di AkunHub v1.1.26.**
+**v1.1.28 (new): Dark / light mode + real logos for all 40 presets + Providers screen with a single main sidebar.** There is now a **☀ Terang / ☾ Gelap** button in the dashboard toolbar, next to the zoom and Rows controls — tap it to switch themes. Dark mode stays as it is now and remains the default; light mode turns all of AkunHub's own UI (dashboard, account cards, tab strip, address bar including the zoom pill and proxy badge, all modals, drawer, ••• menu, toasts, and the New Tab page) into a comfortable light theme — dark text on a light background, with the teal accent darkened so it stays readable. The theme choice is **saved** and re-applied when the app opens, so you don't need to set it again after every restart. The theme only applies to AkunHub's own UI: account pages inside it (muse.ai, Gmail, etc.) keep looking the way each service renders them — AkunHub does not inject a theme into service pages. This version also completes the Tambah Layanan presets to **40 providers** (previously 38): **Minimax (China)** (China console, platform.minimax.cn) and **Alibaba** (Bailian console, bailian.console.aliyun.com), which were missing from the Providers screenshot, are now included — both with real Simple Icons logos, and their ids differ from Minimax Coding / Alibaba Intl / Alibaba Chat even though they share logo slugs. **All 40 presets now have real logos** (not initial letters): the logos are bundled in the app as local files (16 from Simple Icons, 17 from the providers' official sites, OpenAI from the official glyph) — so they show even offline, and the preset list in the Tambah Layanan modal is now a **card grid** like the Providers page in the photo (logo + name + honest status "0 akun" / "✓ Sudah ada"). **New Providers screen**: a single **left sidebar** is the main menu (Dashboard, Endpoint, Providers, Proxy Pools, Combos, Usage, Quota Tracker, MITM, CLI Tools, Console Log, Settings, Shutdown) — it looks like the Endpoint Proxy photo but branded AkunHub v1.1.28, with EN/ID language and theme buttons at the top right. Provider cards can be clicked (opens that service), toggled (turning one off hides it from the dashboard), and tested with **Test All** per section (a real reachability test against the official URL). There are also **Add Anthropic Compatible / Add OpenAI Compatible** buttons (a Name + Base URL + API Key form, with the key stored encrypted; the Terhubung status only appears if the test to the endpoint's /models succeeds). The other pages work for real: Endpoint (official API base URLs + test, with the honest note that AkunHub is not a local router — no localhost endpoint), Proxy Pools (account proxies + ON/OFF), Combos (create/open service combos), Usage (real account statistics), Quota Tracker (honest: quotas can only be checked on the provider's site), MITM (explanation: unavailable to protect TLS security), CLI Tools (official install commands to copy + documentation), Console Log (this session's app events), Settings (theme/Rows/zoom/language), Shutdown (quits the app). **Important: the account view does not change** — when an account is opened (e.g. Muse), it still looks like Chrome v1.1.27 (tab strip + address bar + zoom pill, no sidebar); back on the Dashboard, the sidebar appears again.
+- **How to get it: press Cek Pembaruan in AkunHub v1.1.27.**
 
-**v1.1.26 (baru): 38 preset provider di Tambah Layanan.** Di modal **+ Tambah Layanan** sekarang ada daftar preset siap pakai dari video MAAM — dikelompokkan OAuth (7), Gratis (4), API Key (26), dan Kompatibel API Key (1). Ketuk satu preset → nama, kategori AI, URL resmi, dan preview logo terisi otomatis (masih bisa diubah sebelum disimpan). Tombol **+ Tambah Semua** menambahkan semua preset yang belum ada sekaligus — yang sudah ada dilewati, jadi menekannya dua kali tidak membuat duplikat. Layanan baru mulai dari **0 akun**, tanpa status apa pun. 19 preset logonya asli dari Simple Icons (terverifikasi ada); 19 lainnya memang tidak punya logo di Simple Icons, jadi tampil **huruf awal** — bukan logo palsu. "Gemini" tidak diduplikat: preset-nya bernama **Google AI Studio** (aistudio.google.com) karena Gemini sudah ada di layanan bawaan; OpenAI memakai platform.openai.com (beda dari ChatGPT), Anthropic memakai console.anthropic.com (beda dari Claude). Mengetik nama-nama ini manual pun langsung terisi URL & logo yang benar.
-- **Cara dapatnya: tekan Cek Pembaruan di AkunHub v1.1.25.**
+**v1.1.27 (new): Zoom inside accounts — Ctrl+scroll like Chrome + an always-visible zoom pill.** After entering a Muse account, the view can be enlarged/shrunk with **Ctrl + scroll up/down** (like Chrome), and **Ctrl + / Ctrl − / Ctrl 0** now also work inside accounts — previously those shortcuts silently did nothing once focus entered the account page, because the keystrokes went to the service page instead of the app. There is also a **"− 100% +" zoom pill in the address bar, next to the proxy badge**, always visible while an account tab is active: click −/+ for 10% steps, click % to reset to 100%. The pill updates immediately when zoom changes through any path (scroll, keyboard, dashboard toolbar button). Range stays 50–150% in 10% steps, saved, and the zoom level sticks when a tab is opened or when switching tabs.
+- **How to get it: press Cek Pembaruan in AkunHub v1.1.26.**
 
-**v1.1.25 (baru): Proxy Gratis dirombak total + menu ••• yang mentok sudah bisa digulir.**
-- Proxy Gratis dulu hanya menguji 6 kandidat acak dari satu daftar mentah (ProxyScrape) — dan daftar proxy gratis publik sebagian besar sudah mati, jadi hampir pasti gagal semua dengan pesan "Tidak ada proxy gratis yang merespons". Sekarang: sumber utama **Geonode** (memberi data kesehatan tiap proxy: terakhir dicek, latensi, uptime — yang paling segar & cepat diuji duluan), sampai **30 kandidat**, diuji **paralel 5 sekaligus** di partisi sementara yang terisolasi, dan ProxyScrape + daftar GitHub tetap jadi cadangan. Pesan gagalnya juga lebih membantu (menyebut sudah menguji 30 kandidat dan menyarankan Proxy Sendiri).
-- Menu ••• akun dulu dihitung dengan asumsi tinggi tetap 260px, padahal isinya sudah 10 tombol (~450px) — bawahnya lewat layar dan opsi VPN/Logout/Hapus tidak terjangkau. Sekarang posisi menu dihitung dari **tinggi & lebar aslinya**, dan kalau tetap tidak muat, menu bisa **digulir**.
-- **Cara dapatnya: tekan Cek Pembaruan di AkunHub v1.1.24** — ini sekaligus pembuktian tombol update yang sudah diperbaiki.
+**v1.1.26 (new): 38 preset providers in Tambah Layanan (40 in v1.1.28).** In the **+ Tambah Layanan** modal there is now a ready-to-use preset list from the MAAM video — grouped into OAuth (7), Free (4), API Key (26), and API Key Compatible (1). Tap a preset → name, AI category, official URL, and logo preview fill in automatically (still editable before saving). The **+ Tambah Semua** button adds all presets that don't exist yet at once — existing ones are skipped, so pressing it twice creates no duplicates. New services start at **0 accounts**, with no status of any kind. 19 presets have real logos from Simple Icons (verified to exist); the other 19 genuinely have no logo in Simple Icons, so they show an **initial letter** — not a fake logo. "Gemini" is not duplicated: its preset is named **Google AI Studio** (aistudio.google.com) because Gemini already exists among the built-in services; OpenAI uses platform.openai.com (different from ChatGPT), Anthropic uses console.anthropic.com (different from Claude). Typing these names manually also fills in the correct URL & logo right away.
+- **How to get it: press Cek Pembaruan in AkunHub v1.1.25.**
 
-**v1.1.24: Tombol Cek Pembaruan akhirnya benar-benar jalan — ini perbaikan terpenting.**
-- Akar masalahnya ditemukan: tombol update tidak pernah bisa jalan di build mana pun (v1.1.13–v1.1.23), karena AkunHub mengecek repo dari `package.json → build.publish` — padahal electron-builder **menghapus** field `build` dari package.json di aplikasi yang sudah di-install. Jadi di semua build ter-install, repo terbaca kosong dan tombol selalu bilang "repo GitHub belum disiapkan", padahal rilisnya ada.
-- Perbaikannya: AkunHub sekarang membaca repo dari `app-update.yml` — file yang sama dengan yang dibaca electron-updater — dengan cadangan package.json (saat dev) dan konstanta repo 369isme/AkunHub.
-- **Satu kali terakhir masih perlu install manual:** build yang kamu pakai sekarang (v1.1.19) membawa tombol update yang rusak itu, jadi v1.1.24 tidak bisa masuk lewat tombol. Download sekali installer v1.1.24 dari halaman Releases, install seperti biasa (akun & login TIDAK hilang — semua tersimpan terpisah di %APPDATA%\AkunHub), dan mulai dari v1.1.24 semua update berikutnya masuk lewat tombol **Cek Pembaruan**.
+**v1.1.25 (new): Free Proxy fully rebuilt + the ••• menu that ran off-screen can now scroll.**
+- Free Proxy used to test only 6 random candidates from one raw list (ProxyScrape) — and most public free proxies are already dead, so it almost always failed for all of them with "Tidak ada proxy gratis yang merespons". Now: the main source is **Geonode** (which gives health data for each proxy: last checked, latency, uptime — the freshest & fastest are tested first), up to **30 candidates**, tested **5 in parallel** in isolated temporary partitions, with ProxyScrape + the GitHub list kept as fallbacks. The failure message is also more helpful (it says 30 candidates were tested and suggests Proxy Sendiri).
+- The account ••• menu used to be positioned assuming a fixed height of 260px, even though it already had 10 buttons (~450px) — the bottom ran off the screen and the VPN/Logout/Delete options were unreachable. Now the menu position is calculated from its **real height & width**, and if it still doesn't fit, the menu can be **scrolled**.
+- **How to get it: press Cek Pembaruan in AkunHub v1.1.24** — this is also the proof that the fixed update button works.
 
-**v1.1.23: Negara proxy gratis bisa dipilih.** Di Edit akun → Koneksi → Proxy Gratis, ada dropdown negara (mis. Indonesia, Singapura, Amerika) — proxy yang dicari hanya dari negara itu, dan kalau negara itu sedang tidak ada proxy gratisnya, AkunHub bilang jujur, tidak diam-diam pakai negara lain. Wilayah mengikuti proxy yang ketemu (dideteksi dari IP keluar). Untuk VPN: negara & wilayah dipilih di aplikasi VPN-nya (mis. di Proton VPN pilih server negara), bukan di AkunHub — sudah dijelaskan di modal.
+**v1.1.24: The Cek Pembaruan button finally really works — this is the most important fix.**
+- The root cause was found: the update button could never work in any build (v1.1.13–v1.1.23), because AkunHub checked the repo from `package.json → build.publish` — while electron-builder **removes** the `build` field from package.json in the installed app. So in every installed build, the repo read as empty and the button always said "repo GitHub belum disiapkan", even though the releases existed.
+- The fix: AkunHub now reads the repo from `app-update.yml` — the same file electron-updater reads — with package.json (in dev) and the hard-coded 369isme/AkunHub repo as fallbacks.
+- **One last manual install is still needed:** the build you are using now (v1.1.19) carries that broken update button, so v1.1.24 cannot come in through the button. Download the v1.1.24 installer once from the Releases page, install as usual (accounts & logins are NOT lost — everything is stored separately in %APPDATA%\AkunHub), and from v1.1.24 onward every later update comes in through the **Cek Pembaruan** button.
 
-**v1.1.22: Tab ala Chrome + Proxy Gratis ON/OFF + VPN Sistem per akun.**
-- Tab seperti Chrome: **× di tiap tab** menutup tab itu, **+** menambah tab baru, **klik tengah** pada tab menutup tab, **Ctrl+W** menutup tab aktif, dan **× di pojok kanan atas menutup jendela** (bukan tab lagi). Hover × jadi merah seperti Chrome.
-- **Proxy Gratis per akun, ON/OFF sekali klik** (menu ••• akun atau Edit akun → Koneksi): saat dinyalakan, AkunHub mencari proxy publik gratis yang masih hidup dan mengujinya — hanya yang benar-benar merespons yang dipakai, negaranya dideteksi dari IP keluar. Matikan = kembali langsung. Jujur: proxy publik lambat, bisa mati kapan saja, dan pemiliknya bisa melihat lalu lintas — jangan dipakai untuk hal sensitif. AkunHub tidak punya server proxy sendiri.
-- **VPN Sistem per akun:** AkunHub tidak punya server VPN sendiri — mode ini berarti akun koneksi langsung supaya aplikasi VPN gratis di Windows (Proton VPN / Windscribe) yang bekerja; ada tombol untuk membuka situs resminya. Tidak ada label "VPN aktif" palsu.
+**v1.1.23: Free proxy country can be chosen.** In Edit account → Koneksi → Free Proxy, there is a country dropdown (e.g. Indonesia, Singapore, United States) — the proxy searched for comes only from that country, and if that country currently has no free proxy, AkunHub says so honestly instead of silently using another country. The region follows the proxy that is found (detected from the exit IP). For VPN: country & region are chosen in the VPN app itself (e.g. pick the country server in Proton VPN), not in AkunHub — already explained in the modal.
 
-**v1.1.21: Tab strip tidak hilang lagi saat masuk ke akun.** Dulu begitu akun Muse dibuka, halaman tab menutupi tab strip — tombol **+ — □ ×** di pojok kanan atas hilang dan tab tidak bisa ditutup. Sekarang halaman tab mulai di bawah tab strip, jadi tab strip (dengan × di tiap tab dan × di pojok kanan atas untuk menutup tab aktif) selalu kelihatan, baik di dashboard maupun di dalam akun.
+**v1.1.22: Chrome-like tabs + Free Proxy ON/OFF per account + VPN Sistem per account.**
+- Chrome-like tabs: **× on each tab** closes that tab, **+** adds a new tab, **middle-click** on a tab closes it, **Ctrl+W** closes the active tab, and **× at the top-right corner closes the window** (not a tab anymore). Hovering × turns red like Chrome.
+- **Free Proxy per account, one-click ON/OFF** (account ••• menu or Edit account → Koneksi): when turned on, AkunHub looks for a public free proxy that is still alive and tests it — only one that actually responds is used, and its country is detected from the exit IP. Turning it off = back to direct. Honest note: public proxies are slow, can die at any time, and their owners can see the traffic — don't use them for anything sensitive. AkunHub has no proxy server of its own.
+- **VPN Sistem per account:** AkunHub has no VPN server of its own — this mode means the account connects directly so that a free VPN app on Windows (Proton VPN / Windscribe) does the work; there are buttons to open their official sites. There is no fake "VPN aktif" label.
 
-**v1.1.20: Status update hanya muncul kalau memang ada update.** Bar status di sebelah tombol **Cek Pembaruan** sekarang dibiarkan kosong kalau tidak ada update, repo belum diatur, atau aplikasi sudah versi terbaru — hasilnya hanya muncul sebentar sebagai toast, dan hanya kalau kamu yang menekan tombolnya (bukan dari pengecekan otomatis saat aplikasi dibuka). Kalau memang ada update, bar status tetap tampil: "Update tersedia vX — klik Update", lalu progress download %, lalu "Restart & Install".
+**v1.1.21: The tab strip no longer disappears when entering an account.** Before, once a Muse account was opened, the account page covered the tab strip — the **+ — □ ×** buttons at the top-right disappeared and tabs couldn't be closed. Now the account page starts below the tab strip, so the tab strip (with × on each tab and × at the top-right to close the active tab) is always visible, on the dashboard and inside accounts alike.
 
-**v1.1.19: Dikecilkan pun tetap ikut dan tetap kelihatan.** Kalau jendela dikecilkan, semua ikut menyesuaikan dan tidak ada yang hilang: grid kartu mengurangi kolomnya supaya tiap kartu tetap cukup lebar (tidak terpotong), toolbar dashboard (zoom, Baris ↓, Tambah Layanan) membungkus ke baris berikut kalau tidak muat, tab di tab strip mengecil dan tab yang aktif selalu digeser ke tampilan, dan tombol + — □ × tetap di ujung kanan. Pengaturan Baris ↓ kamu tetap tersimpan dan dipakai lagi begitu jendela dibesarkan.
+**v1.1.20: The update status only appears when there really is an update.** The status bar next to the **Cek Pembaruan** button is now left empty when there is no update, the repo is not configured, or the app is already the latest version — results only appear briefly as a toast, and only when you pressed the button yourself (not from the automatic check when the app opens). When there really is an update, the status bar still shows: "Update tersedia vX — klik Update", then the download progress %, then "Restart & Install".
 
-**v1.1.18: Urutan kartu ke bawah + tutup tab Muse yang jelas.** Kartu sekarang diurutkan **ke bawah per kolom** (kolom 1: 1, 2, 3, 4 → kolom 2: 5, 6, 7, 8 → kolom 3: 9, 10, 11, 12), bukan lagi kiri-ke-kanan per baris. Tampilan kartu tetap persis seperti sebelumnya, dan grid tetap di tengah. Jumlah kartu ke bawah tiap kolom bisa diatur lewat kontrol **Baris ↓ − 4 +** di toolbar dashboard (rentang 2–12, default 4, klik angka = reset ke 4) dan tersimpan saat aplikasi dibuka lagi. **Tutup tab Muse** sekarang ada 3 cara yang jelas: tombol **×** di tab dibuat lebih besar dan jelas, menu **•••** tiap akun punya **"✕ Tutup tab akun ini"**, dan shortcut **Ctrl+W**. Nutup tab tidak membuat akun logout — sesi tetap tersimpan. **Jendela tidak bisa nyangkut di luar layar lagi:** kalau posisi jendela tersimpan membuat bar atas (tab strip dengan + — □ ×) tidak kelihatan atau jendela lebih sempit dari layar sampai wallpaper laptop kelihatan di kanan, posisi dan ukurannya dipaksa masuk ke dalam layar saat aplikasi dibuka. v1.1.17 sudah di-push dan di-release (installer ada di GitHub); v1.1.18 adalah update berikutnya yang akan masuk lewat tombol **Cek Pembaruan** setelah di-install v1.1.17.
+**v1.1.19: Shrinking the window still keeps everything visible.** When the window is shrunk, everything adjusts and nothing disappears: the card grid reduces its columns so each card stays wide enough (not cut off), the dashboard toolbar (zoom, Baris ↓, Tambah Layanan) wraps to the next line when it doesn't fit, tabs in the tab strip shrink and the active tab is always scrolled into view, and the + — □ × buttons stay at the right end. Your Baris ↓ setting stays saved and is applied again once the window is enlarged.
 
-**v1.1.17: Tambah Layanan — logo otomatis.** Tombol **+ Tambah Layanan** di toolbar dashboard: ketik nama layanan (mis. CapCut) → URL ditebak otomatis, logo resminya dicari dari Simple Icons dan langsung di-preview di modal. Berlaku untuk SEMUA layanan yang ditambah, bukan cuma CapCut. Kalau logo tidak ditemukan, layanan tetap tersimpan dan tampil huruf awalnya (atau isi URL logo sendiri). Layanan tambahan tersimpan di akun kamu, bisa ditambah akun seperti layanan bawaan, dan bisa dihapus lewat tombol ✕ di grupnya (hanya kalau belum ada akun di layanan itu). v1.1.17 menggantikan v1.1.16 sebagai versi yang di-install manual sekali terakhir — v1.1.16 boleh dilewati.
+**v1.1.18: Cards ordered downwards + a clear way to close a Muse tab.** Cards are now ordered **downwards per column** (column 1: 1, 2, 3, 4 → column 2: 5, 6, 7, 8 → column 3: 9, 10, 11, 12), no longer left-to-right per row. The card appearance stays exactly as before, and the grid stays centred. The number of cards downwards per column can be set with the **Baris ↓ − 4 +** control in the dashboard toolbar (range 2–12, default 4, clicking the number resets to 4) and is saved when the app is opened again. **Closing a Muse tab** now has 3 clear ways: the **×** on the tab is bigger and clearer, each account's **•••** menu has **"✕ Tutup tab akun ini"**, and the **Ctrl+W** shortcut. Closing a tab does not log the account out — the session stays saved. **The window can no longer get stuck off-screen:** if the saved window position makes the top bar (tab strip with + — □ ×) invisible, or the window is narrower than the screen so the laptop wallpaper shows on the right, its position and size are forced back inside the screen when the app opens. v1.1.17 has already been pushed and released (the installer is on GitHub); v1.1.18 is the next update, which will come in through the **Cek Pembaruan** button after v1.1.17 is installed.
 
-**v1.1.16 (perbaikan): Naik versi setelah v1.1.15 gagal di Actions.** v1.1.15 gagal di step Verifikasi karena `scripts/verify.js` di repo masih versi lama (tidak ikut ter-upload saat push — hanya 5 file yang di-upload). v1.1.16 ini sama isinya dengan v1.1.15, hanya nomor versi yang naik dan panduan push diperketat: push SEMUA file yang berubah, pastikan `scripts/verify.js` ikut. v1.1.16 inilah yang harus di-install manual sekali terakhir.
+**v1.1.17: Tambah Layanan — automatic logos.** The **+ Tambah Layanan** button in the dashboard toolbar: type a service name (e.g. CapCut) → the URL is guessed automatically, its official logo is looked up from Simple Icons and previewed in the modal right away. This applies to ALL services added, not just CapCut. If no logo is found, the service is still saved and shows its initial letter (or enter your own logo URL). Added services are saved in your account, can have accounts added like built-in services, and can be deleted with the ✕ button on their group (only when they have no accounts yet). v1.1.17 replaces v1.1.16 as the version to install manually one last time — v1.1.16 can be skipped.
 
-**v1.1.15 (perbaikan): Nama akun GitHub diganti ke 369isme/AkunHub.** User mengganti nama akun GitHub dari `369isme-create` menjadi `369isme` — owner di semua tempat sudah diganti. Perhatian: v1.1.14 yang sudah ter-push berisi owner lama, jadi v1.1.15 inilah yang harus di-install manual sekali terakhir, bukan v1.1.14.
+**v1.1.16 (fix): Version bump after v1.1.15 failed in Actions.** v1.1.15 failed at the Verification step because `scripts/verify.js` in the repo was still the old version (it wasn't uploaded during the push — only 5 files were uploaded). This v1.1.16 is identical in content to v1.1.15, only the version number went up and the push guide was tightened: push ALL changed files, and make sure `scripts/verify.js` is included. This v1.1.16 is the one to install manually one last time.
 
-**v1.1.14 (perbaikan): Repo GitHub diganti ke 369isme-create/AkunHub.** (Nama akun itu sudah diganti lagi menjadi `369isme` di v1.1.15.)
+**v1.1.15 (fix): GitHub account name changed to 369isme/AkunHub.** The user changed the GitHub account name from `369isme-create` to `369isme` — the owner has been replaced everywhere. Note: the already-pushed v1.1.14 contains the old owner, so this v1.1.15 is the one to install manually one last time, not v1.1.14.
 
-**v1.1.13 (baru): Update otomatis via GitHub.** Tombol **Cek Pembaruan** di toolbar dashboard (dekat zoom − 100% +). Kalau ada versi baru di GitHub Releases, klik **Update** → download dengan progress % → klik **Restart & Install**. Aplikasi juga cek update sendiri saat dibuka. Data akun & sesi login di `%APPDATA%\AkunHub` tidak disentuh saat update. **Penting:** repo sudah dikonfigurasi ke https://github.com/369isme/AkunHub (v1.1.15). Rilis v1.1.15 harus diterbitkan lewat GitHub Actions (push tag `v1.1.15`), dan v1.1.15 ini di-install manual sekali terakhir — karena v1.1.13 yang ter-install masih berisi placeholder repo yang salah dan v1.1.14 yang ter-push berisi owner lama — lihat panduan lengkap di `UPDATE-CARA-PAKAI.md` dan `UPDATE_REPO.md`.
+**v1.1.14 (fix): GitHub repo changed to 369isme-create/AkunHub.** (That account name was changed again to `369isme` in v1.1.15.)
 
-**v1.1.12 (perbaikan): Tampilan penuh seperti Chrome (frameless).** Bar atas bertuliskan AkunHub (title bar Windows yang abu-abu) dihapus — jendela sekarang frameless, tab strip jadi elemen paling atas dan menempel ke tepi layar, persis seperti Chrome: tab di atas, address bar di bawahnya, lalu isi halaman. Nama AkunHub tetap jadi nama aplikasi/jendela dan ikon taskbar. Tombol **+ — □ ×** di tab strip tetap bekerja (minimize, maximize/restore ❐, tutup tab), jendela bisa di-drag dari area kosong di tab strip, klik ganda di tab strip tetap maximize/restore, dan tombol/tab tidak tertutup drag region (hanya area kosong yang bisa di-drag). Tab strip sekarang selalu kelihatan, juga saat di dashboard.
+**v1.1.13 (new): Automatic updates via GitHub.** The **Cek Pembaruan** button in the dashboard toolbar (near the zoom − 100% +). When a new version is on GitHub Releases, click **Update** → download with % progress → click **Restart & Install**. The app also checks for updates itself when opened. Account data & login sessions in `%APPDATA%\AkunHub` are untouched during updates. **Important:** the repo is already configured to https://github.com/369isme/AkunHub (v1.1.15). Release v1.1.15 must be published through GitHub Actions (push tag `v1.1.15`), and this v1.1.15 is to be installed manually one last time — because the installed v1.1.13 still contains the wrong placeholder repo and the pushed v1.1.14 contains the old owner — see the full guide in `UPDATE-CARA-PAKAI.md` and `UPDATE_REPO.md`.
 
-**v1.1.11 (perbaikan): Maximize / Restore jendela.** Tombol **□** di kelompok **— □ ×** (bar tab, di bawah bar judul Windows) bekerja: klik sekali → jendela jadi maksimal, mengisi layar sampai tepi, bar judul tetap kelihatan (bukan fullscreen F11). Saat sudah maksimal, ikonnya berubah jadi **❐** (dua kotak bertumpuk, jelas berbeda) dengan tooltip **Pulihkan ukuran jendela** — klik itu → jendela kembali ke ukuran dan posisi semula persis seperti sebelum dimaksimalkan, karena ukuran windowed disimpan di `window-state.json`. Klik ganda pada tab strip juga maximize/restore, seperti klik ganda bar judul. Tombol □ di bar judul Windows (paling atas, abu-abu) tetap berfungsi seperti biasa.
+**v1.1.12 (fix): Full Chrome-like look (frameless).** The top bar that said AkunHub (the grey Windows title bar) was removed — the window is now frameless, the tab strip is the topmost element and sticks to the screen edge, exactly like Chrome: tabs on top, address bar below them, then the page content. AkunHub stays the app/window name and the taskbar icon. The **+ — □ ×** buttons in the tab strip still work (minimize, maximize/restore ❐, close tab), the window can be dragged from an empty area of the tab strip, double-clicking the tab strip still toggles maximize/restore, and buttons/tabs are not covered by the drag region (only empty areas can be dragged). The tab strip now stays visible all the time, including on the dashboard.
 
-**v1.1.10 (perbaikan): Tanda proxy langsung jelas & langsung berubah.** Begitu proxy dihidupkan (Edit Akun → Proxy → pilih negara/wilayah → isi server → Simpan, atau toggle di menu •••), kartu akun itu langsung — tanpa restart — menampilkan baris status besar **⬢ Proxy aktif → Indonesia — Jakarta** (contoh), tab-nya berlatar hijau dengan lencana **⬢ PROXY • ID**, dan address bar menampilkan **⬢ Proxy • Indonesia — Jakarta**. Saat proxy dimatikan, semua tanda itu langsung hilang dari kartu, tab, dan address bar. Negara yang ditampilkan adalah negara yang dipilih user (label proxy), bukan hasil deteksi IP — AkunHub tidak mengecek IP publik server proxy. Kalau negara belum dipilih, tampilannya **Negara belum dipilih**, bukan negara tebakan.
+**v1.1.11 (fix): Maximize / Restore window.** The **□** button in the **— □ ×** group (tab bar, below the Windows title bar) works: one click → the window becomes maximized, filling the screen to the edges, while the title bar stays visible (not F11 fullscreen). When already maximized, its icon changes to **❐** (two stacked squares, clearly different) with the tooltip **Pulihkan ukuran jendela** — clicking it → the window returns to exactly the size and position it had before maximizing, because the windowed size is saved in `window-state.json`. Double-clicking the tab strip also toggles maximize/restore, like double-clicking a title bar. The □ button in the Windows title bar (topmost, grey) still works as usual.
 
-**v1.1.9 (baru): Zoom dashboard** — kontrol kecil **− 100% +** di toolbar dashboard (bukan di bar atas). Rentang 50–150%, langkah 10%, default 100%. Zoom out: kartu mengecil dan kolom grid bertambah (4 kolom di 50–60%, 3 kolom di 70–80%), jadi lebih banyak akun kelihatan sekaligus; zoom in: kartu membesar (1 kolom di 140–150%). Level zoom tersimpan dan tetap sama saat aplikasi dibuka lagi. Shortcut: **Ctrl +** zoom in, **Ctrl -** zoom out, **Ctrl 0** reset 100%, klik angka persentase juga reset. Isi tab aktif (halaman Muse) ikut di-zoom lewat setZoomFactor per WebContents — aman, partition/sesi tiap akun tidak disentuh.
+**v1.1.10 (fix): Proxy indicator immediately clear & immediately updating.** As soon as a proxy is turned on (Edit Akun → Proxy → pick country/region → fill in the server → Save, or the toggle in the ••• menu), that account's card immediately — without a restart — shows a big status line **⬢ Proxy aktif → Indonesia — Jakarta** (example), its tab gets a green background with the **⬢ PROXY • ID** badge, and the address bar shows **⬢ Proxy • Indonesia — Jakarta**. When the proxy is turned off, all those indicators disappear from the card, tab, and address bar right away. The country shown is the country the user picked (proxy label), not an IP-detection result — AkunHub does not check the proxy server's public IP. If no country has been picked yet, it shows **Negara belum dipilih**, not a guessed country.
 
-**v1.1.8 (perbaikan):** address bar dibersihkan — keenam tombol dihapus: ← → ⟳, — minimize tab, ⏻ logout, dan ↗ buka di tab baru. Address bar sekarang hanya kotak URL + lencana proxy. Fungsinya tidak hilang: minimize tab diganti klik tab lain / tombol + (tab lama tetap jalan di latar belakang), logout dan buka di tab baru lewat menu ••• tiap akun, dan — di atas (kelompok — □ ×) tetap minimize jendela ke taskbar.
+**v1.1.9 (new): Dashboard zoom** — a small **− 100% +** control in the dashboard toolbar (not in the top bar). Range 50–150%, 10% steps, default 100%. Zoom out: cards shrink and the grid gains columns (4 columns at 50–60%, 3 columns at 70–80%), so more accounts are visible at once; zoom in: cards get bigger (1 column at 140–150%). The zoom level is saved and stays the same when the app is opened again. Shortcuts: **Ctrl +** zoom in, **Ctrl -** zoom out, **Ctrl 0** reset to 100%, clicking the percentage number also resets. The active tab's content (the Muse page) is zoomed too, via setZoomFactor per WebContents — safe, each account's partition/session is untouched.
 
-**v1.1.7 (perbaikan):** tombol ← → ⟳ di address bar sekarang selalu kelihatan jelas, juga di New Tab — sebelumnya di New Tab tombol itu dimatikan sampai pudar (opacity 0.35) sehingga kelihatan seperti hilang, padahal yang tidak penting (— ⏻ ↗) tetap terang. Sekarang opacity tombol yang dimatikan dinaikkan jadi 0.75 dan ← → ⟳ tidak lagi dimatikan di New Tab.
+**v1.1.8 (fix):** the address bar was cleaned up — all six buttons removed: ← → ⟳, — minimize tab, ⏻ logout, and ↗ open in a new tab. The address bar is now only a URL box + proxy badge. Nothing was lost: minimizing a tab is replaced by clicking another tab / the + button (the old tab keeps running in the background), logout and open-in-new-tab moved to each account's ••• menu, and — at the top (the — □ × group) still minimizes the window to the taskbar.
 
-**v1.1.6 (pembeda proxy):** akun yang proxynya nyala langsung kelihatan bedanya — kartunya berbingkai hijau dengan lencana pill **⬢ Proxy aktif**, tab-nya berlatar hijau dengan lencana **⬢ PROXY**, daftar New Tab juga ada lencananya, dan address bar menampilkan lencana **⬢ Proxy • Negara — Wilayah** saat tab itu aktif. Akun tanpa proxy tampil seperti biasa.
+**v1.1.7 (fix):** the ← → ⟳ buttons in the address bar are now always clearly visible, including in a New Tab — before, in a New Tab they were dimmed to the point of fading (opacity 0.35) so they looked missing, while the unimportant ones (— ⏻ ↗) stayed bright. Now the opacity of disabled buttons is raised to 0.75 and ← → ⟳ are no longer disabled in a New Tab.
 
-**v1.1.5 (keamanan):** izin perangkat (kamera/mik/lokasi/notifikasi) ditolak semua, navigasi tab dan popup hanya https, `<webview>` diblokir, download file berbahaya (.exe/.msi/.bat/.ps1/.dll) diblokir, dan `accounts.json` dienkripsi pakai safeStorage OS (DPAPI Windows) kalau tersedia. Tidak ada keamanan yang 100% / tak terbatas — kalau PC sudah kena malware, sesi apa pun tetap bisa dicuri — tapi ini lapisan maksimal yang praktis untuk aplikasi lokal.
+**v1.1.6 (proxy distinction):** an account whose proxy is on is immediately visibly different — its card has a green frame with a **⬢ Proxy aktif** pill badge, its tab has a green background with a **⬢ PROXY** badge, the New Tab list has the badge too, and the address bar shows a **⬢ Proxy • Negara — Wilayah** badge while that tab is active. Accounts without a proxy look as usual.
 
-- **Tab strip di atas viewer**, seperti Chrome: setiap akun yang dibuka
-  jadi 1 tab (logo layanan + nama akun + tombol tutup ×). Tab aktif
-  terlihat jelas (aksen teal). Tombol **+** di ujung kanan membuka
-  **New Tab**.
-- **BUKA akun tidak lagi menggantikan tab yang sedang dibuka** — akun
-  itu dibuka sebagai tab baru. Kalau akun yang sama sudah terbuka,
-  tab lamanya yang diaktifkan (tidak ada duplikat). Klik tab lain =
-  pindah ke akun itu, sesi tetap terpisah per partition.
-- **Address bar di bawah tab strip** (v1.1.8): hanya kotak URL yang bisa diketik + Enter dan lencana proxy kalau tab itu memakai proxy. Tidak ada tombol ← → ⟳, —, ⏻, ↗ di address bar. Tombol **+** di tab strip membuka New Tab. URL dan judul tab ikut berubah saat halaman berpindah (navigasi, klik link, redirect login). Navigasi hanya https.
-- **New Tab**: halaman sederhana di dalam aplikasi — judul New Tab,
-  kolom cari akun, dan daftar cepat semua akun. Klik salah satu akun =
-  buka sebagai tab baru. Tombol **+** di tab strip membuka New Tab;
-  dari New Tab, tombol **← Kembali ke Daftar Akun** kembali ke dashboard
-  **tanpa menutup tab** — tab tetap terbuka dan bisa kembali lewat
-  tombol **Tab (n)** di toolbar dashboard.
-  Dari New Tab, mengetik URL https apa pun di address bar akan membuka
-  halaman itu sebagai tab browser internal.
-- **Akun bisa di-"minimize" tanpa ditutup — tugas tetap jalan.**
-  Pindah tab **tidak menghancurkan, me-reload, atau me-reset** view tab
-  lain: tab yang tidak aktif tetap hidup di latar belakang
-  (WebContentsView-nya tetap ada, tidak di-destroy, tidak dimuat ulang),
-  jadi apa yang sedang dikerjakan Muse 1 tetap berjalan sementara kamu
-  membuka Muse 2, Muse 3, dan seterusnya. Kembali ke tab Muse 1 kapan
-  pun — halamannya tampil persis seperti saat ditinggalkan (posisi,
-  isi chat, tugas yang sedang berjalan), tanpa mulai dari awal.
-  Cara "minimize" akun: klik tab akun lain, klik tombol **+** New Tab,
-  atau klik tombol **+** New Tab — akun lama tetap jalan di tab-nya. Yang
-  menutup tab hanya tombol **×** di tab itu atau **×** di kelompok **— □ ×**
-  untuk tab aktif. Tombol minimize jendela Windows standar (**—** di pojok kanan
-  atas) juga tetap ada seperti biasa.
-- **Proxy per akun.** 1 Muse AI bisa pakai proxy A, 2 Muse AI proxy B
-  atau tanpa proxy — masing-masing tidak saling campur, karena proxy
-  diterapkan ke partition/session akun itu saja
-  (`session.fromPartition(...).setProxy(...)` sebelum halaman dimuat).
-  Cara menyalakan: klik **•••** di kartu akun → **Edit akun**, centang
-  **Aktifkan proxy untuk akun ini saja**, pilih jenis **HTTP / HTTPS /
-  SOCKS5**, isi host dan port (mis. `127.0.0.1:8080`), pilih **negara**
-  (dropdown lengkap ±195 negara, bisa dicari — Indonesia, Singapura,
-  Amerika Serikat, Jepang, Jerman, dll) lalu **wilayah** (untuk
-  Indonesia: 38 provinsi + kota besar, mis. DKI Jakarta, Jawa Barat —
-  Bandung, Jawa Timur — Surabaya, Bali, Sumatera Utara — Medan; untuk
-  negara umum lain: state/provinsi utamanya, mis. AS: California,
-  New York, Texas; Jepang: Tokyo, Osaka; kalau wilayahnya belum ada,
-  pilih "Wilayah lain / isi sendiri" dan tulis sendiri), Simpan. Cara
-  cepat: klik **•••** → **Nyalakan proxy** / **Matikan proxy** (kalau
-  host/port belum diisi, aplikasi meminta mengisinya dulu di Edit akun).
-  Setelah proxy diubah, tab akun itu dimuat ulang supaya proxy baru
-  dipakai. Kartu akun menampilkan penanda **Proxy aktif • Indonesia —
-  Jakarta • http://host:port** kalau proxy-nya aktif — itu penanda
-  pengaturan, bukan status login. **Jujur:** pilihan negara & wilayah
-  lengkap, tapi **server proxy-nya dari kamu sendiri** — AkunHub
-  tidak menyediakan server proxy untuk semua negara/wilayah. Memilih
-  "Indonesia — Jakarta" saja tidak membuat server proxy di Jakarta;
-  host/port proxy harus diisi dari proxy yang kamu punya / langganan
-  (mis. Clash / NekoBox / v2ray / penyedia proxy lain). Proxy
-  ber-username/password belum didukung di v1.1 (tidak ada kolom password
-  proxy, dan password proxy tidak disimpan). Kalau proxy salah atau
-  tidak bisa dijangkau, halaman akun itu tidak akan terbuka — periksa
-  host/port-nya, lalu matikan proxy-nya.
-- **Viewer ringkas (v1.1.8).** Address bar hanya kotak URL + lencana proxy. Logout dan Buka di Tab Baru ada di menu **•••** tiap akun. Tombol tutup tab di dalam tab strip juga **×** kecil, terlihat jelas saat tab aktif / hover, seperti Chrome.
-- **Kelompok kontrol — □ × di ujung kanan tab strip.** Urutannya
-  persis seperti Chrome: **—** minimize jendela (ke taskbar),
-  **□** maximize / restore jendela (klik sekali maximize, klik lagi
-  kembali ke ukuran semula — ikonnya berubah jadi **❐** saat sudah
-  maximize), **×** tutup **tab aktif** (bukan menutup aplikasi).
-  Tombol **—** di kelompok — □ × = minimize **jendela** ke taskbar. Untuk menyembunyikan tab/akun tapi tugas tetap jalan, klik tab lain / tombol **+** — tab lama tetap terbuka di latar belakang.
-  Kelompok ini ada **di dalam aplikasi** (bar tab strip), bukan
-  menggantikan title bar Windows asli — tombol kontrol jendela asli
-  Windows (— □ × di pojok kanan atas, dari sistem operasi) tetap ada
-  dan tetap berfungsi seperti biasa. Menutup aplikasi tetap lewat
-  title bar Windows / Alt+F4.
-- **"Buka di Tab Baru ↗" — bukan Chrome luar lagi.** Tombol ini dan
-  menu titik tiga **Buka di Tab Baru** sekarang membuka halaman saat
-  ini / akun itu sebagai **tab baru DI DALAM aplikasi**, memakai
-  partition akun yang sama supaya sesi login tetap sama. Tidak ada lagi
-  tombol di viewer yang melempar user ke Chrome luar. Tab dari New
-  Tab kosong memakai partition umum terpisah `persist:browser` — tidak
-  pernah dicampur dengan partition akun Muse/Gmail mana pun.
-- **Edit nama akun lewat titik tiga (•••) sudah diperbaiki.** Dulu menu
-  ••• bisa langsung tertutup lagi di klik yang sama, sehingga Edit
-  tidak bisa dipakai. Sekarang klik ••• benar-benar membuka menu:
-  Buka di dalam aplikasi, Buka di Tab Baru, Edit akun, Tandai favorit,
-  Logout sesi akun ini, Hapus. **Edit akun** membuka modal — nama akun
-  (mis. "3 Muse AI") bisa diubah dan tersimpan; nama baru langsung
-  tampil di kartu dashboard, di daftar New Tab, dan di judul tab viewer
-  kalau akun itu sedang terbuka. Edit **tidak mengubah id akun**
-  (mis. `muse-03` tetap `muse-03`) dan **tidak mengubah partition**
-  (`persist:muse-muse-03` tetap sama), jadi sesi login akun itu tidak
-  hilang / tidak tertukar. Label email, URL, dan catatan tetap bisa diubah.
-- **Logo diperbaiki (v1.1).** Logo Instagram sempat tampil sebagai
-  kotak putih kosong karena gradient-nya (`url(#igGrad)`) tidak
-  didefinisikan di dalam SVG. Sekarang setiap gradient didefinisikan
-  di dalam SVG-nya sendiri: Instagram (gradient resmi diagonal
-  #FEDA75 → #FA7E1E → #D62976 → #962FBF → #4F5BD5), Gemini
-  (biru-ungu-merah resmi), Dola, dan Outlook. Semua 19 logo diaudit:
-  tidak ada lagi referensi gradient yang menggantung.
+**v1.1.5 (security):** device permissions (camera/mic/location/notifications) are all denied, tab navigation and popups are https-only, `<webview>` is blocked, dangerous file downloads (.exe/.msi/.bat/.ps1/.dll) are blocked, and `accounts.json` is encrypted with the OS safeStorage (DPAPI on Windows) when available. No security is 100% / unlimited — if the PC is already infected with malware, any session can still be stolen — but this is the maximum practical layering for a local app.
 
-## Cara update dari v1.0.0 ke v1.1 (manual)
+- **Tab strip above the viewer**, like Chrome: each account that is opened becomes 1 tab (service logo + account name + close × button). The active tab is clearly visible (teal accent). The **+** button at the right end opens a **New Tab**.
+- **Opening an account no longer replaces the currently open tab** — that account opens as a new tab. If the same account is already open, its existing tab is activated instead (no duplicates). Clicking another tab = switching to that account, with sessions still separate per partition.
+- **Address bar below the tab strip** (v1.1.8): only a URL box you can type into + Enter, and a proxy badge when that tab uses a proxy. There are no ← → ⟳, —, ⏻, ↗ buttons in the address bar. The **+** button in the tab strip opens a New Tab. The URL and tab title follow along as the page moves (navigation, link clicks, login redirects). Navigation is https-only.
+- **New Tab**: a simple page inside the app — New Tab title, an account search column, and a quick list of all accounts. Clicking an account = opening it as a new tab. The **+** button in the tab strip opens a New Tab; from a New Tab, the **← Kembali ke Daftar Akun** button returns to the dashboard **without closing the tab** — the tab stays open and can be reached again through the **Tab (n)** button in the dashboard toolbar. From a New Tab, typing any https URL in the address bar opens that page as an internal browser tab.
+- **Accounts can be "minimized" without being closed — tasks keep running.** Switching tabs **does not destroy, reload, or reset** the other tabs' views: an inactive tab stays alive in the background (its WebContentsView stays there, not destroyed, not reloaded), so whatever Muse 1 is working on keeps running while you open Muse 2, Muse 3, and so on. Go back to the Muse 1 tab at any time — the page shows exactly as you left it (position, chat content, running task), without starting over. How to "minimize" an account: click another account's tab, click the **+** New Tab button, or click the **+** New Tab button — the old account keeps running in its tab. The only things that close a tab are the **×** button on that tab or the **×** in the **— □ ×** group for the active tab. The standard Windows minimize button (**—** at the top-right corner) is also still there as usual.
+- **Proxy per account.** 1 Muse AI can use proxy A, 2 Muse AI proxy B or no proxy — each doesn't mix with the others, because the proxy is applied to that account's partition/session only (`session.fromPartition(...).setProxy(...)` before the page loads). How to turn it on: click **•••** on the account card → **Edit akun**, check **Aktifkan proxy untuk akun ini saja**, pick the type **HTTP / HTTPS / SOCKS5**, fill in host and port (e.g. `127.0.0.1:8080`), pick a **country** (full dropdown of ±195 countries, searchable — Indonesia, Singapore, United States, Japan, Germany, etc.) then a **region** (for Indonesia: 38 provinces + major cities, e.g. DKI Jakarta, Jawa Barat — Bandung, Jawa Timur — Surabaya, Bali, Sumatera Utara — Medan; for other common countries: their main states/provinces, e.g. US: California, New York, Texas; Japan: Tokyo, Osaka; if the region isn't there yet, pick "Wilayah lain / isi sendiri" and write it yourself), Save. Quick way: click **•••** → **Nyalakan proxy** / **Matikan proxy** (if host/port hasn't been filled in yet, the app asks you to fill it in first in Edit akun). After the proxy is changed, that account's tab is reloaded so the new proxy is used. The account card shows a **Proxy aktif • Indonesia — Jakarta • http://host:port** marker when its proxy is on — that is a settings marker, not a login status. **Honest note:** the country & region list is complete, but **the proxy server comes from you** — AkunHub does not provide a proxy server for every country/region. Picking "Indonesia — Jakarta" alone does not create a proxy server in Jakarta; the host/port must come from a proxy you own / subscribe to (e.g. Clash / NekoBox / v2ray / another proxy provider). Proxies with username/password are not supported in v1.1 (there is no proxy password field, and proxy passwords are not stored). If the proxy is wrong or unreachable, that account's page will not open — check its host/port, then turn the proxy off.
+- **Compact viewer (v1.1.8).** The address bar is only a URL box + proxy badge. Logout and Open in New Tab are in each account's **•••** menu. The tab-close button inside the tab strip is also a small **×**, clearly visible on the active tab / on hover, like Chrome.
+- **Control group — □ × at the right end of the tab strip.** The order is exactly like Chrome: **—** minimize window (to the taskbar), **□** maximize / restore window (one click maximizes, another click returns to the previous size — its icon changes to **❐** when maximized), **×** closes the **active tab** (not the app). The **—** in the — □ × group = minimize the **window** to the taskbar. To hide a tab/account while its task keeps running, click another tab / the **+** button — the old tab stays open in the background. This group lives **inside the app** (the tab strip bar), it does not replace the real Windows title bar — the OS's own window control buttons (— □ × at the top-right corner) are still there and still work as usual. Quitting the app is still done via the Windows title bar / Alt+F4.
+- **"Buka di Tab Baru ↗" — no longer the outside Chrome.** This button and the three-dot menu's **Buka di Tab Baru** now open the current page / that account as a **new tab INSIDE the app**, using the same account partition so the login session stays the same. There is no longer any button in the viewer that throws the user out to external Chrome. Tabs from an empty New Tab use a separate shared partition `persist:browser` — never mixed with any Muse/Gmail account partition.
+- **Editing an account name through the three dots (•••) is fixed.** Before, the ••• menu could immediately close again on the same click, so Edit couldn't be used. Now clicking ••• really opens the menu: Buka di dalam aplikasi, Buka di Tab Baru, Edit akun, Tandai favorit, Logout sesi akun ini, Hapus. **Edit akun** opens a modal — the account name (e.g. "3 Muse AI") can be changed and saved; the new name shows immediately on the dashboard card, in the New Tab list, and in the viewer tab title if that account is currently open. Editing **does not change the account id** (e.g. `muse-03` stays `muse-03`) and **does not change the partition** (`persist:muse-muse-03` stays the same), so that account's login session is not lost / not mixed up. Email label, URL, and notes can still be edited.
+- **Logos fixed (v1.1).** The Instagram logo used to show as an empty white box because its gradient (`url(#igGrad)`) was not defined inside the SVG. Now every gradient is defined inside its own SVG: Instagram (official diagonal gradient #FEDA75 → #FA7E1E → #D62976 → #962FBF → #4F5BD5), Gemini (official blue-purple-red), Dola, and Outlook. All 19 logos were audited: there are no more dangling gradient references.
 
-Aplikasi ini tidak punya update otomatis. Caranya:
+## How to update from v1.0.0 to v1.1 (manual)
 
-1. Tutup dulu aplikasi AkunHub yang sedang terbuka.
-2. Download zip v1.1, ekstrak, dan timpa folder lamanya di
-   `C:\Users\ozi\Downloads\istana-virtual-windows`
-   (atau klik 2x `akunhub-build.bat` di folder itu — file ini
-   mengecek folder, menjalankan `npm install`, lalu `npm run build`).
-3. Jalankan installer baru `dist\AkunHub-Setup-1.1.12.exe`.
+This app has no automatic updates. How to do it:
 
-**Data aman, tidak perlu login ulang — migrasi otomatis dari nama lama.**
-Di v1.0.0 data tersimpan di `%APPDATA%\Istana Virtual\`, sedangkan
-v1.1 (AkunHub) memakai `%APPDATA%\AkunHub\`. Saat pertama kali jalan
-sebagai AkunHub, aplikasi memeriksa: kalau
-`%APPDATA%\AkunHub\accounts.json` belum ada TAPI
-`%APPDATA%\Istana Virtual\accounts.json` ada, aplikasi **menyalin**
-`accounts.json` DAN folder `Partitions\` dari folder lama ke folder
-baru — folder lama **dibiarkan sebagai cadangan, tidak dihapus**.
-Akun dan sesi login (termasuk proxy per akun) ikut pindah.
+1. Close the AkunHub app if it is open.
+2. Download the v1.1 zip, extract it, and overwrite the old folder at `C:\Users\ozi\Downloads\istana-virtual-windows` (or double-click `akunhub-build.bat` in that folder — this file checks the folder, runs `npm install`, then `npm run build`).
+3. Run the new installer `dist\AkunHub-Setup-1.1.12.exe`.
 
-**Jujur:** kalau migrasi gagal (mis. folder lama sudah dihapus atau
-rusak), akun bisa ditambahkan lagi dan login ulang — tapi **jangan
-hapus folder `%APPDATA%\Istana Virtual` dulu** sebelum memastikan
-AkunHub sudah menampilkan semua akunmu.
+**Data is safe, no need to log in again — automatic migration from the old name.** In v1.0.0 the data was stored in `%APPDATA%\Istana Virtual\`, while v1.1 (AkunHub) uses `%APPDATA%\AkunHub\`. When first run as AkunHub, the app checks: if `%APPDATA%\AkunHub\accounts.json` does not exist yet BUT `%APPDATA%\Istana Virtual\accounts.json` does, the app **copies** `accounts.json` AND the `Partitions\` folder from the old folder to the new one — the old folder is **left as a backup, not deleted**. Accounts and login sessions (including per-account proxies) move along.
 
-**Data aman, tidak perlu login ulang.** Akun dan sesi login tidak
-tersimpan di folder program, melainkan terpisah di:
+**Honest note:** if the migration fails (e.g. the old folder was already deleted or is damaged), accounts can be added again and you can log in again — but **don't delete the `%APPDATA%\Istana Virtual` folder yet** before making sure AkunHub already shows all your accounts.
+
+**Data is safe, no need to log in again.** Accounts and login sessions are not stored in the program folder, but separately in:
 
 ```
 %APPDATA%\AkunHub\accounts.json
 %APPDATA%\AkunHub\Partitions\persist-muse-muse-01
 %APPDATA%\AkunHub\Partitions\persist-muse-muse-02
-...dan seterusnya
+...and so on
 ```
 
-Jangan hapus folder `%APPDATA%\AkunHub` saat update. Yang
-membuat harus login lagi hanya kalau kamu menekan **Logout akun ini**
-atau menghapus folder itu.
+Don't delete the `%APPDATA%\AkunHub` folder when updating. The only things that force a fresh login are pressing **Logout akun ini** or deleting that folder.
 
-## Fitur
+## Features
 
-- Cari akun, tambah akun (+ nama, label email, catatan, URL layanan),
-  edit, hapus dengan konfirmasi, favorit bintang, buka/tutup grup layanan,
-  penghitung `x/100`, statistik di menu samping, tombol Cek Update.
-- **BUKA** membuka layanan di dalam aplikasi sebagai **tab baru**.
-  Di atas viewer ada **tab strip** (tab per akun + tombol **+** New Tab)
-  dan **address bar** (hanya kotak URL + lencana proxy).
-- Penyimpanan lokal di folder userData Windows; tidak ada server, tidak
-  ada akun cloud, tidak ada data yang dikirim ke mana pun.
+- Search accounts, add accounts (+ name, email label, notes, service URL), edit, delete with confirmation, star favorites, open/close service groups, `x/100` counters, statistics in the side menu, Cek Update button.
+- **BUKA** opens the service inside the app as a **new tab**. Above the viewer there is a **tab strip** (one tab per account + a **+** New Tab button) and an **address bar** (only a URL box + proxy badge).
+- Local storage in the Windows userData folder; no server, no cloud account, no data sent anywhere.
 
-## Cara install & menjalankan (Windows)
+## How to install & run (Windows)
 
-### Syarat
+### Requirements
 
 - Windows 10/11 64-bit.
-- Node.js LTS 20 atau 22 (unduh di https://nodejs.org — pilih LTS,
-  centang "Add to PATH" saat instalasi). Cek di PowerShell:
-  `node -v` dan `npm -v` harus menampilkan nomor versi.
+- Node.js LTS 20 or 22 (download at https://nodejs.org — pick LTS, check "Add to PATH" during installation). Check in PowerShell: `node -v` and `npm -v` must show version numbers.
 
-### 1. Instal dependensi
+### 1. Install dependencies
 
-Buka PowerShell di folder proyek ini, lalu:
+Open PowerShell in this project folder, then:
 
 ```powershell
 npm install
 ```
 
-### 2. Jalankan untuk mencoba (mode dev)
+### 2. Run to try it (dev mode)
 
 ```powershell
 npm run dev
 ```
 
-atau:
+or:
 
 ```powershell
 npm start
 ```
 
-Aplikasi terbuka. Coba dulu dengan 2 akun Muse: klik **BUKA** pada
-1 Muse AI, login email A di dalam aplikasi, tutup viewer, lalu klik
-**BUKA** pada 2 Muse AI dan login email B. Setelah itu, bolak-balik
-membuka 1 dan 2 — masing-masing harus tetap menampilkan akunnya sendiri.
+The app opens. First try with 2 Muse accounts: click **BUKA** on 1 Muse AI, log in with email A inside the app, close the viewer, then click **BUKA** on 2 Muse AI and log in with email B. After that, switch back and forth between 1 and 2 — each one must keep showing its own account.
 
-### 3. Buat installer .exe
+### 3. Build the .exe installer
 
 ```powershell
 npm run build
 ```
 
-Hasilnya ada di folder `dist/`, misal
-`AkunHub-Setup-1.1.12.exe` (installer NSIS: bisa pilih folder
-instalasi, membuat shortcut Desktop dan Start Menu).
+The result is in the `dist/` folder, e.g. `AkunHub-Setup-1.1.12.exe` (NSIS installer: lets you pick the install folder, creates Desktop and Start Menu shortcuts).
 
-Versi portable (tanpa instalasi, satu file .exe):
+Portable version (no installation, a single .exe file):
 
 ```powershell
 npm run build:portable
 ```
 
-### 4. Verifikasi / lint
+### 4. Verify / lint
 
 ```powershell
-npm run verify   # pemeriksaan katalog, logo, isolasi partition, larangan status palsu
-npm run lint     # node --check semua file JS
+npm run verify   # checks catalog, logos, partition isolation, fake-status ban
+npm run lint     # node --check all JS files
 ```
 
-## Cara pakai pertama kali
+## How to use for the first time
 
-1. Buka aplikasi, pilih tab **AI**.
-2. Di grup **Muse AI**, klik **BUKA** pada **1 Muse AI**.
-3. Di halaman Muse yang terbuka **di dalam aplikasi**, login dengan
-   email A seperti biasa.
-4. Tekan tombol **+** Tab baru untuk membuka New Tab. Sesi email A tersimpan di tab-nya.
-5. Klik **BUKA** pada **2 Muse AI**, login dengan email B.
-6. Mulai sekarang, membuka 1 Muse AI selalu menampilkan email A,
-   dan 2 Muse AI selalu menampilkan email B — tanpa logout-login manual
-   dan tanpa Profil Chrome.
-7. Untuk menambah akun: tekan **+** pada layanan, isi nama dan label
-   email, simpan, lalu BUKA dan login di dalam aplikasi.
-8. Untuk logout satu akun: buka akun itu, tekan **Logout akun ini**
-   di bar atas viewer.
+1. Open the app, pick the **AI** tab.
+2. In the **Muse AI** group, click **BUKA** on **1 Muse AI**.
+3. On the Muse page that opens **inside the app**, log in with email A as usual.
+4. Press the **+** New Tab button to open a New Tab. Email A's session stays saved in its tab.
+5. Click **BUKA** on **2 Muse AI**, log in with email B.
+6. From now on, opening 1 Muse AI always shows email A, and 2 Muse AI always shows email B — no manual logout-login and no Chrome Profiles.
+7. To add an account: press **+** on the service, fill in the name and email label, save, then BUKA and log in inside the app.
+8. To log out of one account: open that account, press **Logout akun ini** in the viewer top bar.
 
-## Batasan yang jujur
+## Honest limitations
 
-- **Layanan bisa menolak WebView.** Beberapa layanan mendeteksi
-  WebView/Electron dan meminta verifikasi tambahan, menampilkan halaman
-  "browser tidak didukung", atau memblokir login. Itu keputusan layanan
-  tersebut, bukan bug aplikasi ini. Sejak v1.1 tidak ada lagi jalan
-  keluar ke Chrome luar dari dalam aplikasi — semua tab adalah tab
-  internal, jadi kalau layanan menolak WebView, login di dalam aplikasi
-  memang tidak bisa untuk layanan itu.
-- **Login dua langkah / passkey** mungkin memerlukan aplikasi
-  authenticator di HP; selesaikan di dalam viewer seperti biasa.
-- **Tidak ada sinkronisasi antar perangkat.** Data akun hanya ada di
-  PC ini (folder userData). Pindah PC = tambah akun lagi dan login ulang.
-- **Tidak ada server update.** Tombol **Cek Update** hanya menampilkan
-  versi lokal dan menyatakan tidak ada server update. Periksa rilis baru
-  secara manual.
-- **Ikon aplikasi** sudah diganti ke logo AkunHub pilihan user (Huruf A Gradient, teal ke biru): `build/icon.png` (512×512) dan `build/icon.ico` (16–256px), dipakai sebagai ikon jendela dan ikon installer Windows.
-- Build `.exe` **hanya bisa dibuat penuh di Windows**. Di Linux (VM
-  pengembangan ini) hanya bisa diverifikasi logika dan dependensi;
-  installer Windows tidak diuji end-to-end di sini.
+- **Services can reject WebView.** Some services detect WebView/Electron and ask for extra verification, show a "browser not supported" page, or block login. That is the service's decision, not a bug in this app. Since v1.1 there is no longer any escape to outside Chrome from inside the app — every tab is an internal tab, so if a service rejects WebView, logging in inside the app really is impossible for that service.
+- **Two-step login / passkey** may need an authenticator app on your phone; complete it inside the viewer as usual.
+- **No sync between devices.** Account data exists only on this PC (userData folder). Moving to another PC = adding the accounts again and logging in again.
+- **No update server.** The **Cek Update** button only shows the local version and says there is no update server. Check for new releases manually.
+- **App icon** has been changed to the user's chosen AkunHub logo (Gradient A, teal to blue): `build/icon.png` (512×512) and `build/icon.ico` (16–256px), used as the window icon and the Windows installer icon.
+- The `.exe` build **can only be built fully on Windows**. On Linux (this development VM) only logic and dependencies can be verified; the Windows installer is not tested end-to-end here.
 
-## Yang sudah / belum diverifikasi (2026-12-10, VM Linux — v1.1.0)
+## What has / has not been verified (2026-12-10, Linux VM — v1.1.0)
 
-Sudah diverifikasi di VM ini (v1.1.0, 2026-12-10):
+Already verified in this VM (v1.1.0, 2026-12-10):
 
-- `npm run verify` — **lolos semua**: 19 layanan, urutan (TikTok setelah
-  Facebook, Chrome terakhir di Akun setelah Shopee), URL Chrome umum,
-  11 akun awal Muse AI, logo SVG untuk semua layanan, partition
-  `persist:` per akun, logout per akun (`clearStorageData`), popup
-  login di view yang sama, tidak ada field password, tidak ada status
-  "Terhubung" palsu. Baru di v1.1: main memakai `Map` untuk banyak
-  view, IPC activate/close/navigate/go-forward tab, event
-  `viewer:tab-updated`, tab akun tidak diduplikasi, menu ••• tidak
-  langsung tertutup, edit nama tanpa mengubah id/partition, Refresh
-  per tab aktif, tab browser internal `persist:browser`, tidak ada
-  lagi jalur ke browser luar, dan **semua 19 logo diaudit: setiap
-  referensi gradient `url(#...)` punya definisinya di SVG yang sama**
-  (Instagram, Gemini, Dola, Outlook yang dulu menggantung kini
-  terdefinisi).
-- `npm run lint` (`node --check` semua file JS) — **lolos**.
-- **Uji logika tab + menu + edit + refresh + tab internal + minimize
-  + tombol ikon + proxy + negara/wilayah (jsdom, /tmp — bukan bagian
-  proyek)** — **73/73 lolos**: klik ••• membuka menu dan tidak langsung
-  tertutup; Edit akun mengubah "3 Muse AI" jadi nama baru, id `muse-03`
-  dan partition `persist:muse-muse-03` tetap, nama tersimpan lewat
-  `persist()`; BUKA akun yang sama dua kali hanya membuat 1 tab akun;
-  BUKA akun lain menambah tab tanpa menggantikan tab lama; pindah tab
-  bolak-balik 3x tidak membuat ulang view / tidak reload / tidak
-  menutup tab lain; Refresh memanggil reload untuk tab aktif saja;
-  Back/Forward per tab; event tab-updated mengubah address bar; Buka di
-  Tab Baru memakai partition akun yang sama; ketik URL di New Tab
-  membuka tab browser dengan `persist:browser`; Daftar dari New Tab
-  tidak menutup tab; tombol Tab (n) kembali ke viewer dengan tab utuh;
-  minimize tab memindahkan tab aktif ke New Tab tanpa menutup apa pun;
-  — jendela memanggil minimizeWindow; □ memanggil toggleMaximize dan
-  ikonnya berubah jadi ❐; × kelompok — □ × menutup tab aktif saja;
-  semua tombol address bar ikon kecil (≤2 karakter) dan punya tooltip;
-  dropdown negara berisi 198 negara dan bisa dicari; wilayah Indonesia
-  38 provinsi; proxy muse-03 tersimpan (SOCKS5 127.0.0.1:1080,
-  ID/Indonesia/DKI Jakarta), ganti negara ke SG me-reset wilayah,
-  proxy muse-07 beda (US/California), BUKA akun membawa proxy-nya,
-  toggle menu ••• mematikan proxy, dan setelah tutup-buka proxy kedua
-  akun tetap tersimpan dan tidak tertukar.
-- **Uji proxy per partition di Electron asli (VM)** — **lolos**:
-  partition A `setProxy(http=127.0.0.1:18080)` → resolveProxy
-  `PROXY 127.0.0.1:18080`; partition B direct → `DIRECT`; partition C
-  SOCKS5 → `SOCKS5 127.0.0.1:11080`; setelah B di-set direct, A tetap
-  `PROXY 127.0.0.1:18080` (tidak saling campur). Ini membuktikan
-  `setProxy` per partition bekerja — tapi dengan server proxy dummy
-  localhost (tidak ada server proxy sungguhan yang mendengarkan);
-  proxy nyata dengan server user sendiri belum diuji di Windows.
-- **Uji migrasi nama lama di Electron asli (VM)** — **lolos**: folder
-  lama simulasi `%APPDATA%\Istana Virtual\` (accounts.json 2 akun +
-  `Partitions\persist-muse-muse-01/02`) disalin otomatis ke folder
-  baru `AkunHub\` saat aplikasi pertama dibuka — accounts.json
-  tersalin utuh (termasuk proxy akun), folder Partitions tersalin,
-  dan folder lama tetap ada sebagai cadangan (tidak dihapus).
-- **Uji logo (node + screenshot Electron, semua 19 layanan)** —
-  **lolos**: tiap logoSVG mengembalikan SVG berisi path/rect/circle,
-  dan 4 logo ber-gradient (Instagram, Gemini, Dola, Outlook) kini
-  punya definisi gradientnya. Sebelum perbaikan, keempatnya memakai
-  `url(#...)` tanpa definisi — Instagram tampil sebagai kotak putih
-  kosong. Screenshot render 19 logo di ukuran 38px / 30px / 18px
-  dilihat langsung: semua logo dikenali sekilas (Gemini bintang
-  gradient biru-ungu-merah tajam, Instagram kamera gradient,
-  Chrome full-colour, Muse M biru, TikTok, dll) — tidak ada yang
-  putih kosong, terpotong, atau buram.
-- **Smoke test Electron di VM** (`xvfb-run`, 30 detik): aplikasi
-  terbuka dan berjalan tanpa error JavaScript. Yang muncul hanya
-  noise lingkungan VM (DBus tidak ada, GPU tidak ada); proses
-  berhenti karena dibatasi timeout 30 detik, bukan karena crash.
-  Layout viewer (tab strip + address bar ikon) diuji lewat screenshot
-  halaman viewer di lebar 1024px: tidak ada tombol terpotong,
-  address bar tetap lega untuk kotak URL.
-- **Smoke test UI (jsdom, /tmp — bukan bagian proyek)** —
-  **lolos semua**: 11 kartu Muse AI dengan penghitung 11/100; cari
-  "3 Muse" menyaring jadi 1 kartu; favorit tersimpan; BUKA pada
-  2 Muse AI memanggil `openViewer` dengan `serviceId=muse`,
-  `accountId=muse-02` (partition `persist:muse-muse-02`) dan viewer
-  tampil dengan catatan sesi terpisah; tutup viewer kembali ke
-  dashboard; tab Media Sosial berurutan YouTube, Instagram, Threads,
-  Facebook, TikTok; tab Akun berurutan Gmail, Outlook, Proton Mail,
-  Shopee, Chrome; tambah akun ke-12 menaikkan penghitung jadi 12/100
-  dengan id stabil `muse-12` dan tanpa field password; tidak ada
-  input password dan tidak ada teks "Terhubung" di DOM.
+- `npm run verify` — **all passed**: 19 services, order (TikTok after Facebook, Chrome last in Akun after Shopee), generic Chrome URL, 11 starter Muse AI accounts, SVG logos for all services, `persist:` partition per account, per-account logout (`clearStorageData`), login popups in the same view, no password field, no fake "Terhubung" status. New in v1.1: main uses a `Map` for many views, IPC activate/close/navigate/go-forward for tabs, the `viewer:tab-updated` event, account tabs are not duplicated, the ••• menu doesn't close immediately, editing a name doesn't change id/partition, Refresh per active tab, internal browser tab `persist:browser`, no more paths to an outside browser, and **all 19 logos audited: every `url(#...)` gradient reference has its definition in the same SVG** (Instagram, Gemini, Dola, Outlook, which used to dangle, are now defined).
+- `npm run lint` (`node --check` all JS files) — **passed**.
+- **Tab + menu + edit + refresh + internal tab + minimize + icon buttons + proxy + country/region logic test (jsdom, /tmp — not part of the project)** — **73/73 passed**: clicking ••• opens the menu and doesn't close it right away; Edit account changes "3 Muse AI" to a new name, id `muse-03` and partition `persist:muse-muse-03` stay the same, the name is saved via `persist()`; opening the same account twice only creates 1 account tab; opening another account adds a tab without replacing the old one; switching tabs back and forth 3x doesn't recreate views / reload / close other tabs; Refresh calls reload for the active tab only; Back/Forward per tab; the tab-updated event changes the address bar; Open in New Tab uses the same account partition; typing a URL in a New Tab opens a browser tab with `persist:browser`; Daftar from a New Tab doesn't close the tab; the Tab (n) button returns to the viewer with tabs intact; minimizing a tab moves the active tab to a New Tab without closing anything; — window calls minimizeWindow; □ calls toggleMaximize and its icon changes to ❐; × in the — □ × group closes only the active tab; all address bar buttons are small icons (≤2 characters) and have tooltips; the country dropdown has 198 countries and is searchable; Indonesia has 38 provinces; proxy muse-03 is saved (SOCKS5 127.0.0.1:1080, ID/Indonesia/DKI Jakarta), changing the country to SG resets the region, proxy muse-07 is different (US/California), opening an account carries its proxy, the ••• menu toggle turns the proxy off, and after closing and reopening, both accounts' proxies stay saved and are not mixed up.
+- **Per-partition proxy test in real Electron (VM)** — **passed**: partition A `setProxy(http=127.0.0.1:18080)` → resolveProxy `PROXY 127.0.0.1:18080`; partition B direct → `DIRECT`; partition C SOCKS5 → `SOCKS5 127.0.0.1:11080`; after B is set to direct, A stays `PROXY 127.0.0.1:18080` (not mixed). This proves per-partition `setProxy` works — but with a dummy localhost proxy server (no real proxy server was listening); a real proxy with the user's own server has not been tested on Windows yet.
+- **Old-name migration test in real Electron (VM)** — **passed**: a simulated old folder `%APPDATA%\Istana Virtual\` (accounts.json with 2 accounts + `Partitions\persist-muse-muse-01/02`) was copied automatically to the new `AkunHub\` folder when the app first opened — accounts.json copied in full (including account proxies), the Partitions folder copied, and the old folder stays there as a backup (not deleted).
+- **Logo test (node + Electron screenshot, all 19 services)** — **passed**: each logoSVG returns an SVG containing a path/rect/circle, and the 4 gradient logos (Instagram, Gemini, Dola, Outlook) now have their gradient definitions. Before the fix, all four used `url(#...)` without a definition — Instagram showed as an empty white box. Screenshots rendering all 19 logos at 38px / 30px / 18px were inspected directly: every logo is recognizable at a glance (Gemini's sharp blue-purple-red gradient star, Instagram's gradient camera, full-colour Chrome, blue Muse M, TikTok, etc.) — none are blank white, cut off, or blurry.
+- **Electron smoke test in the VM** (`xvfb-run`, 30 seconds): the app opens and runs with no JavaScript errors. The only output is VM environment noise (no DBus, no GPU); the process stopped because of the 30-second timeout limit, not because of a crash. The viewer layout (tab strip + address bar icons) was tested via a screenshot of the viewer page at 1024px wide: no buttons cut off, the address bar still has room for the URL box.
+- **UI smoke test (jsdom, /tmp — not part of the project)** — **all passed**: 11 Muse AI cards with an 11/100 counter; searching "3 Muse" filters to 1 card; favorites are saved; BUKA on 2 Muse AI calls `openViewer` with `serviceId=muse`, `accountId=muse-02` (partition `persist:muse-muse-02`) and the viewer shows with a note about separate sessions; closing the viewer returns to the dashboard; the Media Sosial tab order is YouTube, Instagram, Threads, Facebook, TikTok; the Akun tab order is Gmail, Outlook, Proton Mail, Shopee, Chrome; adding a 12th account raises the counter to 12/100 with a stable id `muse-12` and no password field; there is no password input and no "Terhubung" text in the DOM.
 
-Belum diverifikasi:
+Not yet verified:
 
-- **Menjalankan aplikasi (`npm run dev`) dengan tampilan dan
-  WebContentsView yang terlihat** — VM ini Linux tanpa GPU/DBus;
-  jendela sempat terbuka di Xvfb tanpa error JS, tetapi tampilan
-  viewer (halaman Muse di dalam aplikasi) tidak dilihat secara visual.
-- **Tugas Muse yang sebenarnya berjalan lama di latar belakang di
-  Windows** — logika "pindah tab tidak destroy/reload view" sudah
-  diuji di jsdom (openViewer/navigate/closeTab tidak bertambah saat
-  pindah tab), tetapi tugas nyata yang berjalan berjam-jam di Muse 1
-  sementara Muse 2 dibuka belum bisa diuji di VM Linux.
-- **Tombol — □ × jendela di Windows** — IPC minimize/maximize-toggle
-  dan perubahan ikon □ → ❐ sudah diuji di jsdom, tetapi klik tombol
-  itu di jendela Windows asli belum diuji.
-- **Build installer `.exe` (`npm run build`)** — electron-builder
-  untuk target Windows memerlukan build di Windows (di Linux butuh
-  Wine, yang tidak terpasang di VM ini); **tidak dijalankan di sini**.
-  Jalankan `npm run build` di PC Windows sesuai langkah di atas.
-- **Login nyata 2 akun Muse (A dan B) secara bergantian di viewer**
-  — butuh akun Muse asli dan interaksi login di Windows; belum diuji.
-  Logika isolasinya (partition terpisah per akun) sudah diverifikasi
-  secara statis dan lewat smoke test IPC, tetapi bukti login A/B yang
-  sebenarnya hanya bisa didapat dari uji di Windows.
+- **Running the app (`npm run dev`) with a visible window and WebContentsView** — this VM is Linux without GPU/DBus; the window did open under Xvfb with no JS errors, but the viewer appearance (the Muse page inside the app) was not seen visually.
+- **A real Muse task running for a long time in the background on Windows** — the "switching tabs doesn't destroy/reload views" logic has been tested in jsdom (openViewer/navigate/closeTab don't increase when switching tabs), but a real task running for hours in Muse 1 while Muse 2 is open has not been testable in the Linux VM.
+- **The window — □ × buttons on Windows** — the minimize/maximize-toggle IPC and the □ → ❐ icon change have been tested in jsdom, but clicking those buttons in a real Windows window has not been tested.
+- **Building the `.exe` installer (`npm run build`)** — electron-builder for the Windows target needs a Windows build (on Linux it needs Wine, which is not installed in this VM); **not run here**. Run `npm run build` on a Windows PC as described above.
+- **Real login of 2 Muse accounts (A and B) in turns in the viewer** — needs real Muse accounts and login interaction on Windows; not tested yet. The isolation logic (separate partition per account) has been verified statically and through IPC smoke tests, but real A/B login proof can only come from testing on Windows.
 
-## Struktur proyek
+## Project structure
 
 ```
 istana-virtual-windows/
 ├── package.json          # Electron 34 + electron-builder
-├── main.js               # Main process: jendela, partition, viewer, penyimpanan
-├── preload.js            # Jembatan aman (contextBridge) ke renderer
+├── main.js               # Main process: window, partitions, viewer, storage
+├── preload.js            # Safe bridge (contextBridge) to the renderer
 ├── renderer/
 │   ├── index.html        # Dashboard + viewer
-│   ├── styles.css        # Tema gelap / teal
-│   ├── renderer.js       # Logika UI dashboard & viewer
-│   ├── services.js       # Katalog 19 layanan + 11 akun awal Muse AI
-│   └── logos.js          # Logo asli tiap layanan (glyph + warna resmi)
+│   ├── styles.css        # Dark / teal theme
+│   ├── renderer.js       # Dashboard & viewer UI logic
+│   ├── services.js       # Catalog of 19 services + 11 starter Muse AI accounts
+│   └── logos.js          # Original logos for each service (glyphs + official colours)
 ├── scripts/
-│   └── verify.js         # Pemeriksaan otomatis (npm run verify)
+│   └── verify.js         # Automatic checks (npm run verify)
 └── README.md
 ```
 
-## Lisensi
+## License
 
-MIT. Logo dan merek tiap layanan adalah milik pemiliknya masing-masing
-dan dipakai apa adanya sebagai penanda layanan.
+MIT. Each service's logos and trademarks belong to their respective owners and are used as-is as service markers.
