@@ -942,3 +942,80 @@ html[data-theme="light"] .menu{box-shadow:0 16px 40px rgba(15,23,42,.18)}
 html[data-theme="light"] #mainSidebar{box-shadow:2px 0 12px rgba(15,23,42,.06)}
 html[data-theme="light"] .tabs{box-shadow:0 2px 10px rgba(15,23,42,.08)}
 html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}
+
+/* ===== Menu Perintah universal + otomasi n8n (v1.1.58) ===== */
+.cmd-open-btn{flex:0 0 auto;border:1px solid var(--accent);background:transparent;color:var(--accent2);
+  border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.cmd-open-btn:hover{background:var(--accent-grad);color:var(--accent-text)}
+.cmd-open-btn.sm{padding:4px 10px;font-size:12px}
+/* Bar perintah ramping satu baris (v1.1.58 revisi user):
+ * chip contoh kecil di atas bar, hub tetap bersih. */
+.cmd-bar{margin:8px 0 10px;display:flex;flex-direction:column;gap:6px}
+.cmd-examples{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.cmd-examples.render-examples{margin:8px 0 2px}
+.cmd-example{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;
+  padding:3px 10px;font-size:11.5px;line-height:1.5;cursor:pointer;white-space:nowrap}
+.cmd-example:hover{border-color:var(--accent);color:var(--accent2)}
+#page-agent .cmd-example{background:#1a2145;border-color:#2b3560;color:#dbe4ff}
+.cmd-bar-row{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;
+  background:var(--card);padding:4px 4px 4px 13px;box-shadow:0 2px 10px rgba(0,0,0,.16)}
+#page-agent .cmd-bar-row{background:linear-gradient(160deg,#141a33,#101426);border-color:#2b3560;color:#e8eaed}
+.cmd-bar-ico{flex:0 0 auto;color:var(--accent2);font-size:15px;font-weight:800}
+.cmd-input{flex:1 1 auto;min-width:120px;box-sizing:border-box;border:0;background:transparent;
+  color:var(--text);padding:6px 2px;font:inherit;font-size:13.5px;line-height:1.4;outline:none}
+#page-agent .cmd-input{color:#eef1ff}
+.cmd-pick{flex:0 1 auto;max-width:170px;border:1px solid var(--line);border-radius:999px;background:var(--surface);
+  color:var(--text);padding:5px 8px;font:inherit;font-size:12px;min-height:30px}
+#page-agent .cmd-pick{background:#0d1226;border-color:#2b3560;color:#eef1ff}
+.cmd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.cmd-row label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--muted);font-weight:600}
+.cmd-row select,.cmd-row input[type="text"]{border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  color:var(--text);padding:8px 10px;font:inherit;font-size:13.5px;min-height:38px}
+.cmd-run{flex:0 0 auto;min-height:32px;padding:6px 16px;font-size:13px;border-radius:999px}
+.cmd-result{border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--surface);
+  display:flex;flex-direction:column;gap:8px}
+#page-agent .cmd-result{background:#0d1226;border-color:#2b3560;color:#eef1ff}
+.cmd-result-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cmd-result-note{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+#page-agent .cmd-result-note{color:#aab6dd}
+.cmd-result-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6;
+  border-top:1px dashed var(--line);padding-top:9px;max-height:420px;overflow-y:auto}
+.cmd-status{flex:0 0 auto;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:800;letter-spacing:.03em}
+.cmd-status.st-success{background:rgba(34,197,94,.16);color:#22c55e;border:1px solid rgba(34,197,94,.45)}
+.cmd-status.st-partial{background:rgba(245,158,11,.14);color:#f59e0b;border:1px solid rgba(245,158,11,.45)}
+.cmd-status.st-failed{background:rgba(239,68,68,.14);color:#ef4444;border:1px solid rgba(239,68,68,.45)}
+.cmd-status.st-unknown,.cmd-status.st-off{background:rgba(148,163,184,.14);color:#94a3b8;border:1px solid rgba(148,163,184,.4)}
+.cmd-status.st-running{background:rgba(59,130,246,.16);color:#60a5fa;border:1px solid rgba(59,130,246,.5)}
+.auto-section{margin:18px 0 8px;display:flex;flex-direction:column;gap:12px}
+.auto-head{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.auto-head>div{flex:1;min-width:220px}
+.auto-head h3{margin:0 0 3px;font-size:18px;color:#eef1ff}
+.auto-head p{margin:0;color:#9aa7d0;font-size:13px;line-height:1.55}
+.auto-card{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:18px;color:#eef1ff;
+  background:linear-gradient(150deg,#171e3d,#10142a);border:1px solid #2b3560;box-shadow:0 6px 22px rgba(3,6,20,.45)}
+.auto-card.off{opacity:.72}
+.auto-ico{flex:0 0 auto;width:52px;height:52px;border-radius:15px;display:flex;align-items:center;justify-content:center;
+  font-size:24px;background:linear-gradient(150deg,#3b2f7a,#1d2a6b);border:1px solid #4c3fa0;color:#d9c8ff}
+.auto-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.auto-title{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.auto-title b{font-size:16.5px}
+.auto-flow{color:#c7d2ff;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+.auto-meta{color:#8d99c4;font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.auto-detail{margin-top:8px;border-top:1px dashed #2b3560;padding-top:10px;display:flex;flex-direction:column;gap:7px}
+.auto-detail p{margin:0;color:#c7d2ff;font-size:13px;line-height:1.55}
+.auto-detail .auto-req{color:#fbbf24}
+.auto-actions{flex:0 0 auto;display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+.auto-toggle{width:52px;height:29px;border-radius:999px;border:1px solid #3a4678;background:#232b52;cursor:pointer;
+  position:relative;padding:0;flex:0 0 auto}
+.auto-toggle::after{content:'';position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;
+  background:#aab6dd;transition:left .16s ease,background .16s ease}
+.auto-toggle.on{background:#16a34a;border-color:#22c55e}
+.auto-toggle.on::after{left:26px;background:#ffffff}
+.auto-history-title{margin:8px 0 0;font-size:16px;color:#eef1ff}
+@media (max-width:720px){
+  .auto-card{flex-wrap:wrap}
+  .auto-actions{flex-direction:row;align-items:center;flex-wrap:wrap}
+  .cmd-bar-row{flex-wrap:wrap;border-radius:18px;padding:6px 8px}
+  .cmd-input{flex:1 1 160px}
+  .cmd-pick{max-width:140px}
+}

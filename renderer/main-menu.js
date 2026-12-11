@@ -95,13 +95,24 @@ function globalSearchEntries() {
       body: [r.topic, r.detail, r.synthesis, (r.entries || []).map((e) => e.name + ' ' + e.text).join(' ')].join(' '),
     });
   }
+  /* v1.1.58: pencarian global menemukan otomasi + hasil perintah. */
+  for (const a of (typeof automations !== 'undefined' ? automations : [])) {
+    out.push({ kind: 'Otomasi', id: a.id, svc: svcById('n8n'), title: a.name,
+      sub: a.flow + ' • ' + (a.enabled ? 'Aktif' : 'Nonaktif') + (a.lastStatus ? ' • terakhir ' + a.lastStatus : ''),
+      body: [a.name, a.flow, a.trigger, a.command].join(' ') });
+  }
+  for (const r of (typeof commandHistory !== 'undefined' ? commandHistory : [])) {
+    out.push({ kind: 'Hasil Perintah', id: r.id, svc: r.serviceId ? svcById(r.serviceId) : null,
+      title: r.title || r.command, sub: r.status + ' • ' + fmtLast(r.time) + (r.via ? ' • via ' + r.via : ''),
+      body: [r.title, r.command, r.text, r.note].join(' ') });
+  }
   for (const c of combos) {
     const names = (c.serviceIds || []).map((id) => { const s = svcById(id); return s ? s.name : id; });
     out.push({ kind: 'Combo', id: c.id, svc: null, title: c.name, sub: names.join(', '), body: [c.name, names.join(' ')].join(' ') });
   }
   return out;
 }
-const GLOBAL_SEARCH_KINDS = ['Akun', 'Layanan', 'Prompt', 'Catatan', 'Tugas', 'Proyek Studio', 'Media Vault', 'Riwayat', 'Laporan Riset', 'Combo'];
+const GLOBAL_SEARCH_KINDS = ['Akun', 'Layanan', 'Prompt', 'Catatan', 'Tugas', 'Proyek Studio', 'Media Vault', 'Riwayat', 'Laporan Riset', 'Otomasi', 'Hasil Perintah', 'Combo'];
 function globalSearchResultsHTML() {
   const q = globalSearchQuery.trim().toLowerCase();
   const all = globalSearchEntries();
@@ -177,6 +188,11 @@ async function openSearchResult(kind, id) {
     showHomePage('riwayat'); return;
   } else if (kind === 'Laporan Riset') {
     risetOpenId = id; showHomePage('riset'); return;
+  } else if (kind === 'Otomasi') {
+    if (typeof automationExpandedId !== 'undefined') automationExpandedId = id;
+    showAgentHub('n8n'); return;
+  } else if (kind === 'Hasil Perintah') {
+    if (typeof commandOpenResult === 'function') { commandOpenResult(id); return; }
   } else if (kind === 'Combo') {
     showHomePage('combos'); return;
   }
@@ -286,7 +302,7 @@ function checkTugasNotifications() {
 }
 const NOTIF_KIND_LABEL = {
   render: 'Render', group: 'Group Room', tugas: 'Tugas', update: 'Pembaruan',
-  proxy: 'Proxy', vault: 'Media Vault', info: 'Info',
+  proxy: 'Proxy', vault: 'Media Vault', info: 'Info', otomasi: 'Otomasi', perintah: 'Menu Perintah',
 };
 function renderNotificationsPage() {
   const el = $('#page-notifications');
@@ -342,7 +358,7 @@ document.addEventListener('click', async (e) => {
     n.read = true;
     await persist();
     updateNotifBadge();
-    if (n.page === 'dashboard') showHomePage('dashboard');
+    if (n.page === 'agent') showAgentHub('n8n');
     else showHomePage(n.page);
     return;
   }

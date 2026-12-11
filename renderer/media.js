@@ -212,7 +212,12 @@ function renderRenderPage() {
     + '<div class="media-svc-grid">' + cards + '</div>'
     + '<div class="prov-note">' + esc(cat.note) + '</div>'
     + accountBit
-    + '<div class="media-form"><label>Prompt render<textarea id="renderPrompt" rows="4" placeholder="cth. Diorama miniatur pasar pagi, kamera melayang pelan di atas lapak sayur, cahaya matahari pagi hangat, gaya sinematik">' + esc(prefillPrompt || keep.prompt) + '</textarea></label>'
+    /* v1.1.58: chip contoh kecil di atas prompt render (bar ramping). */
+    + '<div class="cmd-examples render-examples">'
+    + (typeof commandExamples === 'function' ? commandExamples('video', cat.name) : []).map((ex) =>
+        '<button type="button" class="cmd-example" data-cmd-render-example="' + esc(ex) + '">' + esc(ex) + '</button>').join('')
+    + '</div>'
+    + '<div class="media-form"><label>Prompt render<textarea id="renderPrompt" rows="2" placeholder="cth. Diorama miniatur pasar pagi, kamera melayang pelan di atas lapak sayur, cahaya matahari pagi hangat, gaya sinematik">' + esc(prefillPrompt || keep.prompt) + '</textarea></label>'
     + '<div class="media-form-row"><label>Rasio<select id="renderRatio"><option value="">Bawaan layanan</option><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option><option>3:4</option></select></label>'
     + '<label>Durasi<select id="renderDuration"><option value="">Bawaan layanan</option><option>5 detik</option><option>8 detik</option><option>10 detik</option><option>15 detik</option><option>30 detik</option></select></label>'
     + '<label>Gaya<input type="text" id="renderStyle" placeholder="cth. diorama miniatur, sinematik" /></label></div>'

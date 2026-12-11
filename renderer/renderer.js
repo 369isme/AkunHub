@@ -289,6 +289,9 @@ async function loadAccounts() {
       if (Array.isArray(data.activityHistory)) activityHistory = data.activityHistory;
       /* v1.1.47: notifikasi kejadian nyata. */
       if (Array.isArray(data.notifications)) notifications = data.notifications;
+      /* v1.1.58: otomasi + hasil menu perintah. */
+      if (Array.isArray(data.automations)) automations = data.automations;
+      if (Array.isArray(data.commandHistory)) commandHistory = data.commandHistory;
       /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
       if (Array.isArray(data.customServices)) {
         customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
@@ -312,7 +315,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -397,6 +400,7 @@ function render() {
       + '<span class="gname">' + esc(svc.name) + '</span>'
       + '<span class="gcount">' + list.length + '/' + MAX + '</span>'
       + '<span class="spacer"></span>'
+      + '<button class="cmd-open-btn" data-cmd-open="' + svc.id + '" title="Menu Perintah ' + esc(svc.name) + ' — ketik perintah, AkunHub menjalankannya lewat akun layanan ini">⌘ Perintah</button>'
       + '<button class="add-btn" data-add="' + svc.id + '" aria-label="Tambah akun ' + esc(svc.name) + '">+</button>'
       + '<button class="chev" data-toggle="' + svc.id + '" aria-label="Ciutkan / bentangkan">▲</button>'
       + '</div>';
@@ -431,7 +435,11 @@ function render() {
           + '<button class="dots-btn" data-menu="' + a.id + '" aria-label="Menu akun">•••</button>'
           + '</div></article>';
       }).join('') + '</div>';
-    g.innerHTML = head + body;
+    /* v1.1.58: panel Menu Perintah hanya dirender bila dibuka
+     * (lazy — Dashboard tetap seketika, tidak memuat berat). */
+    const cmdPanel = (typeof commandPanelHTML === 'function' && typeof commandOpenServiceId !== 'undefined' && commandOpenServiceId === svc.id)
+      ? commandPanelHTML('svc:' + svc.id) : '';
+    g.innerHTML = head + cmdPanel + body;
     wrap.appendChild(g);
   });
   /* v1.1.30: layanan yang belum ada akun dikumpulkan jadi satu grid
@@ -449,6 +457,7 @@ function render() {
           + '<span class="empty-name">' + esc(svc.name) + '</span>'
           + '<span class="empty-count">0/' + MAX + '</span>'
           + (svc.id === 'n8n' ? '<button class="agent-tile-btn" data-agent-hub="n8n" title="Buka hub AI Agent n8n">' + miniRobotHTML() + '</button>' : '')
+          + '<button class="cmd-open-btn sm" data-cmd-open="' + svc.id + '" title="Menu Perintah ' + esc(svc.name) + '">⌘ Perintah</button>'
           + '<span class="empty-add" aria-hidden="true">+</span>'
           + '</div>';
       }).join('') + '</div>';
@@ -1923,6 +1932,7 @@ document.addEventListener('click', (e) => {
 
 /* ---------------- Delegasi dashboard ---------------- */
 $('#groups').addEventListener('click', (e) => {
+  if (e.target.closest('[data-cmd-open]')) return; /* v1.1.58: tombol Perintah ditangani command.js */
   const ag = e.target.closest('[data-agent-hub]');
   if (ag) { e.stopPropagation(); showAgentHub(ag.dataset.agentHub); return; }
   const add = e.target.closest('[data-add]');
@@ -1999,6 +2009,8 @@ let workGroupOpen = true; /* grup sidebar AI & KERJA terbuka */
 let researchReports = []; /* laporan Riset Web (v1.1.44) */
 let activityHistory = []; /* bantuan render/terjemahan/riset utk Riwayat (v1.1.44) */
 let notifications = []; /* notifikasi kejadian nyata (v1.1.47) */
+let automations = []; /* daftar otomasi n8n (v1.1.58) — diisi command.js */
+let commandHistory = []; /* hasil Menu Perintah universal (v1.1.58) */
 let provTestResults = {}; /* nama provider -> {ok, status, ms, error} */
 let provTestingSection = null;
 let APP_LOG = []; /* log sesi ini saja (in-memory) */
@@ -2018,7 +2030,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.57 — running',
+    'side.running': 'AkunHub v1.1.58 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2159,7 +2171,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.57 — berjalan',
+    'side.running': 'AkunHub v1.1.58 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2551,6 +2563,7 @@ function providerCardHTML(p, withRouter) {
     + routerBit
     + '</span>'
     + '<button type="button" class="prov-toggle' + (disabled ? '' : ' on') + '" data-prov-act="toggle-provider" data-name="' + esc(p.name) + '" title="' + esc(disabled ? t('common.disabled') : t('common.connected')) + '" aria-label="Toggle ' + esc(p.name) + '"></button>'
+    + '<button type="button" class="cmd-open-btn sm" data-cmd-provider="' + esc(p.name) + '" title="Menu Perintah ' + esc(p.name) + '">⌘ Perintah</button>'
     + (window.AGENT_PRESET_IDS[p.name] ? '<button type="button" class="prov-agent-btn" data-prov-act="open-agent" data-agent="' + esc(window.AGENT_PRESET_IDS[p.name]) + '" title="Buka hub AI Agent">' + miniRobotHTML() + '</button>' : '')
     + '</article>';
 }
@@ -3516,7 +3529,12 @@ function renderAgentHubPage(id) {
     + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
     + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
     + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
-  out += '</div></div>';
+  out += '</div>';
+  /* v1.1.58: Menu Perintah universal di SEMUA hub agent +
+   * daftar otomasi khusus hub n8n (mockup disetujui user). */
+  if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
+  if (a.id === 'n8n' && typeof automationListHTML === 'function') out += automationListHTML();
+  out += '</div>';
   el.innerHTML = out;
   bindCustomLogoFallbacks();
   requestAnimationFrame(() => drawAgentWires());
@@ -3915,6 +3933,7 @@ $('#routerModalScrim').addEventListener('click', (e) => { if (e.target === e.cur
 
 /* ---------------- Delegasi klik halaman menu utama ---------------- */
 $('#homeContent').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-cmd-provider]')) return; /* v1.1.58: tombol Perintah kartu Providers */
   const el = e.target.closest('[data-prov-act]');
   if (!el) return;
   const act = el.dataset.provAct;
@@ -4169,6 +4188,8 @@ document.addEventListener('keydown', (e) => {
   /* v1.1.47: lencana notifikasi + cek tugas jatuh tempo/lewat. */
   if (typeof updateNotifBadge === 'function') updateNotifBadge();
   if (typeof checkTugasNotifications === 'function') checkTugasNotifications();
+  /* v1.1.58: seed 5 otomasi + timer jadwal lokal. */
+  if (typeof commandInit === 'function') commandInit();
   /* v1.1.35: log router (gagal start, fallback, dsb.) diteruskan ke
    * Console Log — tanpa token/key (modul router menjamin itu). */
   if (window.istana.onRouterStatus) {
