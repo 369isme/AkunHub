@@ -574,25 +574,34 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .agent-ring{position:relative;width:300px;height:300px;border-radius:50%;padding:3px;background:conic-gradient(from 180deg,#38bdf8,#8b5cf6,#d946ef,#38bdf8);box-shadow:0 0 42px rgba(139,92,246,.55),0 0 110px rgba(56,189,248,.22);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .agent-ring::before{content:"";position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle at 50% 32%,#171238,#070716 72%)}
 .agent-ring>*{position:relative;z-index:1}
-.agent-robot{width:220px}
+.agent-robot{width:205px;margin-top:-6px}
 .agent-robot-img{position:relative;display:block}
 .agent-robot-img img{width:100%;height:auto;display:block}
+/* v1.1.38: logo ASLI agent kecil nempel di dahi robot (pusat dahi
+ * 50%x37% file robot) + mulut senyum cyan di bawah visor (50%x80.5%).
+ * Logo terang diberi disc gelap; logo lain langsung di dahi putih
+ * robot dengan bayangan tipis supaya tepinya jelas. */
+.agent-forehead{position:absolute;left:50%;top:39%;width:27%;height:27%;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none}
+.agent-forehead img{max-width:100%;max-height:100%;object-fit:contain;display:block;filter:drop-shadow(0 1px 2px rgba(10,10,40,.35))}
+.agent-forehead.on-dark{background:#12102e;border-radius:50%;padding:3.5%;box-sizing:border-box;box-shadow:0 1px 4px rgba(10,10,40,.45)}
+.agent-forehead svg{width:82%;height:82%}
+.agent-mouth{position:absolute;left:50%;top:80.5%;width:17%;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 4px rgba(34,211,238,.8))}
 /* v1.1.33: mata robot berkedip — kelopak warna visor (#171233) di atas
  * tiap mata; keyframes ringan (CSS saja, tanpa JS). Mata terbuka =
  * kelopak scaleY(0) sehingga foto user terlihat utuh.
  * v1.1.36: foto di-crop persegi 300x300 — mata di (40.9%/60.1%, 61.5%),
  * ukuran kelopak 11% (mata 9.3% + margin). Posisi left/top = pusat
  * mata dikurangi setengah ukuran kelopak. */
-.agent-blink{position:absolute;width:11%;height:11%;border-radius:50%;background:#171233;transform:scaleY(0);transform-origin:center;animation:agentBlink 4.5s infinite;pointer-events:none}
-@keyframes agentBlink{0%,91%,100%{transform:scaleY(0)}93.5%{transform:scaleY(1)}96%{transform:scaleY(0)}}
+.agent-blink{position:absolute;width:13%;height:13%;border-radius:50%;background:#171233;transform:scaleY(0);transform-origin:center;animation:agentBlink 3.8s infinite;pointer-events:none}
+@keyframes agentBlink{0%,86%,100%{transform:scaleY(0)}89%,93%{transform:scaleY(1)}96%{transform:scaleY(0)}}
 /* v1.1.36: robot mini di tombol agen (kartu Providers + tile n8n
  * Dashboard) — gambar 217x202 berlatar gelap; kelopak memakai
  * keyframes agentBlink yang sama (4.5s, tanpa JS). Ukuran/posisi
  * kelopak 11% seperti robot hub; tombol overflow:hidden supaya
  * gambar tidak keluar dari kotak/lingkaran tombol. */
-.mini-robot{position:relative;display:block;width:100%;height:100%}
+.mini-robot{position:relative;display:block;width:100%;height:100%;transform:translateY(2px)}
 .mini-robot img{width:100%;height:100%;object-fit:cover;display:block}
-.mini-blink{position:absolute;width:11%;height:11%;border-radius:50%;background:#171233;transform:scaleY(0);transform-origin:center;animation:agentBlink 4.5s infinite;pointer-events:none}
+.mini-blink{position:absolute;width:16%;height:14%;border-radius:50%;background:#171233;transform:scaleY(0);transform-origin:center;animation:agentBlink 3.8s infinite;pointer-events:none}
 /* v1.1.33: modal detail modul agen (MEMORY/TOOLS/VECTOR STORE, ...). */
 .agent-module-modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center}
 .agent-module-modal[hidden]{display:none}
@@ -615,8 +624,10 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .agent-center-logo svg{width:88px;height:88px}
 .agent-center-logo.on-white{background:#fff;border-radius:50%}
 .agent-center-logo.on-white img{max-width:88px;max-height:88px}
-.agent-center-name{font-size:34px;font-weight:800;color:#fff;line-height:1.05}
-.agent-center-sub{font-size:13px;font-weight:700;letter-spacing:.35em;color:#b9a8ff}
+.agent-center-name{font-size:34px;font-weight:800;color:#fff;line-height:1.05;margin-top:-26px;text-align:center;max-width:92%}
+.agent-center-name.medium{font-size:29px}
+.agent-center-name.long{font-size:24px}
+.agent-center-sub{font-size:13px;font-weight:700;letter-spacing:.35em;color:#b9a8ff;margin-top:3px}
 .agent-actions{margin-top:18px;border:1px solid #2b2b5e;border-radius:16px;padding:14px;background:#0b0b22}
 .agent-actions-title{text-align:center;font-size:13px;font-weight:800;letter-spacing:.25em;color:#c7d2fe;margin-bottom:8px}
 .agent-actions-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -654,8 +665,11 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
   .agent-integration{padding:8px 10px}
   .agent-node-logo.sm{width:28px;height:28px}
   .agent-ring{width:180px;height:180px}
-  .agent-ring .agent-robot{width:130px}
-  .agent-center-name{font-size:26px}
+  .agent-ring .agent-robot{width:124px;margin-top:-4px}
+  .agent-center-name{font-size:25px;margin-top:-16px}
+  .agent-center-name.medium{font-size:22px}
+  .agent-center-name.long{font-size:18px}
+  .agent-center-sub{font-size:10px}
   .agent-actions-row{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
   .agent-wires{display:none}
   .agent-head{flex-wrap:wrap}

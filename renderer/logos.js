@@ -196,7 +196,7 @@ var LOCAL_PROVIDER_LOGOS = {
   'alibaba': 'alibabacloud.svg', 'alibaba intl': 'alibabacloud.svg',
   'anthropic': 'anthropic.svg', 'openai': 'openai.svg',
   'google ai studio': 'googlegemini.png', 'groq': 'groq.png',
-  'xai (grok)': 'xai.png', 'mistral': 'mistralai.svg',
+  'xai (grok)': 'xai.svg', 'mistral': 'mistralai.svg',
   'perplexity': 'perplexity.svg', 'together ai': 'together.png',
   'fireworks ai': 'fireworks.png', 'cerebras': 'cerebras.png',
   'cohere': 'cohere.png', 'nvidia nim': 'nvidia.svg', 'nebius ai': 'nebius.png',
@@ -208,12 +208,12 @@ var LOCAL_PROVIDER_LOGOS = {
    * baru. Open Interpreter sengaja TIDAK ada di sini: logonya memang
    * tidak ada di mana pun, jadi tabel CLI menampilkannya dengan ikon
    * terminal generik (bukan huruf awal, bukan logo karangan). */
-  'devin': 'devin.png', 'windsurf': 'windsurf.svg',
+  'devin': 'devin.svg', 'windsurf': 'windsurf.svg',
   'replit agent': 'replit.svg', 'microsoft copilot': 'microsoft-copilot.svg',
   'inflection pi': 'pi.png', 'llama': 'llama.png', 'yi': 'yi.svg',
   'ernie': 'baidu.svg', 'amazon nova': 'amazon.svg', 'ai21 jamba': 'ai21.svg',
   'aider': 'aider.svg', 'openclaw': 'openclaw.jpg',
-  'hermes agent': 'hermes-appicon.png', 'browser use': 'browseruse.png',
+  'hermes agent': 'hermes-agent.png', 'browser use': 'browseruse.png',
   'openhands': 'openhands.svg', 'crewai': 'crewai.svg',
   'autogen': 'autogen.svg', 'langgraph': 'langgraph.svg',
   'autogpt': 'autogpt.svg',

@@ -1764,7 +1764,7 @@ const I18N = {
     'nav.gratis': 'Free', 'nav.berbayar': 'Paid',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.37 — running',
+    'side.running': 'AkunHub v1.1.38 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1903,7 +1903,7 @@ const I18N = {
     'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.37 — berjalan',
+    'side.running': 'AkunHub v1.1.38 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2994,16 +2994,27 @@ function agentLogoHTML(logo) {
  * lingkaran. Mata terukur di file crop: kiri (40.9%, 61.5%), kanan
  * (60.1%, 61.5%), ukuran mata 9.3%; kelopak 11% → left/top =
  * pusat mata dikurangi 5.5%. */
-function agentRobotHTML() {
-  /* Robot foto n8n ASLI dari gambar yang dikirim user
-   * (renderer/assets/robot-agent.png — di-crop persegi dari
-   * image-2d56cc44.png, tidak digambar ulang, tidak diubah warnanya):
-   * kepala putih-ungu, antena + bola, telinga samping, visor gelap,
-   * dua mata biru cyan menyala. Menggantikan wajah
-   * minimal yang digambar tangan di semua tempat robot tampil. */
-  return '<span class="agent-robot-img"><img src="assets/robot-agent.png" alt="Robot n8n AI Agent" />'
-    + '<span class="agent-blink" style="left:35.4%;top:56.0%"></span>'
-    + '<span class="agent-blink" style="left:54.6%;top:56.0%"></span></span>';
+function agentRobotHTML(a) {
+  /* v1.1.38: SEMUA hub AI Agent memakai wajah robot yang sama
+   * (foto asli user, assets/robot-agent.png) di dalam lingkar,
+   * dengan logo ASLI agent itu kecil nempel di DAHI robot
+   * (mockup final yang disetujui user) + mulut senyum cyan kecil
+   * di bawah visor + mata berkedip. Logo tidak digambar ulang /
+   * tidak diubah warnanya; logo terang (LangGraph/OpenHands)
+   * diberi disc gelap kecil supaya terbaca di dahi putih robot.
+   * Open Interpreter tidak punya logo asli di mana pun: dahinya
+   * ikon terminal generik, bukan logo karangan.
+   * Posisi terukur di file robot 300x300: dahi tengah (50%, 37%),
+   * mata (40.9%/60.1%, 61.5%), mulut (50%, 80.5%). */
+  const c = (a && a.center) || {};
+  const forehead = c.logo
+    ? '<span class="agent-forehead' + (c.foreheadDark ? ' on-dark' : '') + '"><img src="' + esc(c.logo) + '" alt="' + esc(a.name) + '" /></span>'
+    : '<span class="agent-forehead on-dark agent-generic">' + agentIconSVG(c.icon || 'terminal', '#7dd3fc') + '</span>';
+  return '<span class="agent-robot-img"><img src="assets/robot-agent.png" alt="Robot ' + esc(a ? a.name : '') + ' AI Agent" />'
+    + forehead
+    + '<svg class="agent-mouth" viewBox="0 0 40 16" aria-hidden="true"><path d="M4 3 Q20 15 36 3" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/></svg>'
+    + '<span class="agent-blink" style="left:34.4%;top:55.0%"></span>'
+    + '<span class="agent-blink" style="left:53.6%;top:55.0%"></span></span>';
 }
 function miniRobotHTML() {
   /* v1.1.36: robot KECIL di tombol agen (kartu Providers + tile n8n
@@ -3012,14 +3023,16 @@ function miniRobotHTML() {
    * image-47b6edeb.png, 217x202, TIDAK digambar ulang): kepala
    * putih-ungu di latar gelap, dua mata cyan di visor gelap.
    * Mata TERUKUR di file: kiri 43.3%, kanan 59.1%, y 60.5%
-   * (mata 17px ≈ 7.8%). Kelopak 11% seperti robot hub, posisi =
-   * pusat mata − setengah kelopak (37.8%/53.6% × 55.0%); warna
+   * (mata 17px ≈ 7.8%). v1.1.38: kelopak diperbesar 16%x14%
+   * + kedip lebih lama supaya JELAS terlihat di tombol 26-30px
+   * (user: di layarnya tidak kelihatan berkedip), posisi =
+   * pusat mata − setengah kelopak (35.3%/51.1% × 53.5%); warna
    * kelopak #171233 = warna visor, jadi saat menutup, mata tampak
    * berkedip. JANGAN tertukar dengan robot-agent.png (foto hub n8n
    * yang di-crop — gambar lain). */
   return '<span class="mini-robot"><img src="assets/robot-agent-mini.png" alt="Robot AI Agent" />'
-    + '<span class="mini-blink" style="left:37.8%;top:55.0%"></span>'
-    + '<span class="mini-blink" style="left:53.6%;top:55.0%"></span></span>';
+    + '<span class="mini-blink" style="left:35.3%;top:53.5%"></span>'
+    + '<span class="mini-blink" style="left:51.1%;top:53.5%"></span></span>';
 }
 function renderAgentsPage() {
   const el = $('#page-agents');
@@ -3034,11 +3047,9 @@ function renderAgentsPage() {
      * v1.1.36: kartu n8n di DAFTAR ini memakai LOGO n8n asli
      * (assets/n8n.png — simbol node coral-red), BUKAN robot; robot
      * hanya di tengah halaman hub n8n (renderAgentHubPage). */
-    const centerLogo = a.center.type === 'robot'
-      ? '<span class="agent-card-logo"><img src="' + esc(a.center.logo || 'assets/n8n.png') + '" alt="' + esc(a.name) + '" /></span>'
-      : a.center.type === 'generic'
-        ? '<span class="agent-card-logo agent-generic">' + agentIconSVG(a.center.icon || 'terminal', '#8b9bb4') + '</span>'
-        : '<span class="agent-card-logo' + (a.center.onWhite ? ' on-white' : '') + '"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></span>';
+    const centerLogo = a.center.logo
+      ? '<span class="agent-card-logo' + (a.center.onWhite ? ' on-white' : '') + '"><img src="' + esc(a.center.logo) + '" alt="' + esc(a.name) + '" /></span>'
+      : '<span class="agent-card-logo agent-generic">' + agentIconSVG(a.center.icon || 'terminal', '#8b9bb4') + '</span>';
     return '<article class="agent-card" data-prov-act="open-agent" data-agent="' + esc(a.id) + '" title="' + esc(a.title) + '">'
       + centerLogo
       + '<span class="agent-card-name">' + esc(a.name) + '</span>'
@@ -3098,13 +3109,10 @@ function renderAgentHubPage(id) {
   out += '<div class="agent-top">' + a.modules.map((m, i) => '<button type="button" class="agent-module" data-wire-top data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(m.label) + ' — klik untuk melihat isi"><span class="agent-module-ico">' + agentIconSVG(m.icon, '#c084fc') + '</span><span>' + esc(m.label) + '</span></button>').join('') + '</div>';
   out += '<div class="agent-mid">';
   out += '<div class="agent-col agent-col-left">' + a.providers.map((p, i) => agentProviderHTML(a, p, i)).join('') + '</div>';
+  const nameCls = a.center.title.length > 13 ? ' long' : a.center.title.length > 10 ? ' medium' : '';
   out += '<div class="agent-center"><div class="agent-ring" id="agentRing">'
-    + (a.center.type === 'robot'
-      ? '<div class="agent-robot">' + agentRobotHTML() + '</div>'
-      : a.center.type === 'generic'
-        ? '<div class="agent-center-logo agent-generic">' + agentIconSVG(a.center.icon || 'terminal', '#8b9bb4') + '</div>'
-        : '<div class="agent-center-logo' + (a.center.onWhite ? ' on-white' : '') + '"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></div>')
-    + '<div class="agent-center-name">' + esc(a.center.title) + '</div>'
+    + '<div class="agent-robot">' + agentRobotHTML(a) + '</div>'
+    + '<div class="agent-center-name' + nameCls + '">' + esc(a.center.title) + '</div>'
     + '<div class="agent-center-sub">' + esc(a.center.sub) + '</div>'
     + '</div></div>';
   out += '<div class="agent-col agent-col-right">' + a.integrations.map((g, i) => agentIntegrationHTML(a, g, i)).join('') + '</div>';

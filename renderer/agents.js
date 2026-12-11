@@ -45,7 +45,7 @@ window.AGENTS = [
     title: 'n8n AI Agent',
     sub: 'Workflow automation + AI Agent — bangun agen di n8n dari akun yang kamu punya.',
     accent: '#8b5cf6',
-    center: { type: 'robot', title: 'n8n', sub: 'AI AGENT', logo: 'assets/n8n.png' }, /* v1.1.36: kartu daftar pakai logo ini; robot hanya di hub */
+    center: { type: 'robot', title: 'n8n', sub: 'AI AGENT', logo: 'assets/n8n.png' }, /* v1.1.38: robot + logo dahi di hub; kartu daftar pakai logo ini */
     primary: { label: 'Buka n8n', service: 'n8n' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf' },
@@ -80,7 +80,7 @@ window.AGENTS = [
     title: 'Claude Code — AI Agent',
     sub: 'Agen coding di terminal — model Claude, tools file/terminal/git/MCP.',
     accent: '#d97757',
-    center: { type: 'logo', src: 'assets/providers/claudecode.png', title: 'Claude Code', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/claudecode.png', title: 'Claude Code', sub: 'AI AGENT' },
     primary: { label: 'Buka Claude Code', preset: 'Claude Code' },
     providers: [
       { label: 'Claude', names: ['Claude', 'Anthropic'], logo: { kind: 'claude' }, color: '#fb923c', note: 'Model Sonnet / Opus' },
@@ -111,7 +111,7 @@ window.AGENTS = [
     title: 'OpenAI Codex — AI Agent',
     sub: 'Agen coding OpenAI — model GPT/Codex, sandbox, file AGENTS.md.',
     accent: '#6e7cff',
-    center: { type: 'logo', src: 'assets/providers/codex.png', title: 'Codex', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/codex.png', title: 'Codex', sub: 'AI AGENT' },
     primary: { label: 'Buka Codex', preset: 'OpenAI Codex' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', note: 'API key — model GPT / Codex' },
@@ -143,7 +143,7 @@ window.AGENTS = [
     title: 'Gemini CLI — AI Agent',
     sub: 'Agen coding Google di terminal — model Gemini, grounding web, MCP.',
     accent: '#3b82f6',
-    center: { type: 'logo', src: 'assets/gemini.png', title: 'Gemini CLI', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/gemini.png', title: 'Gemini CLI', sub: 'AI AGENT' },
     primary: { label: 'Buka Gemini CLI', preset: 'Gemini CLI' },
     providers: [
       { label: 'Gemini', names: ['Gemini'], logo: { kind: 'gemini' }, color: '#3b82f6', note: 'Model Gemini 2.5 Pro / Flash' },
@@ -175,7 +175,7 @@ window.AGENTS = [
     title: 'Antigravity — AI Agent',
     sub: 'IDE agen Google — editor + browser + terminal, model utama Gemini.',
     accent: '#a855f7',
-    center: { type: 'logo', src: 'assets/providers/antigravity.png', title: 'Antigravity', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/antigravity.png', title: 'Antigravity', sub: 'AI AGENT' },
     primary: { label: 'Buka Antigravity', preset: 'Antigravity' },
     providers: [
       { label: 'Gemini', names: ['Gemini', 'Google AI Studio'], logo: { kind: 'gemini' }, color: '#3b82f6', note: 'Model utama' },
@@ -208,7 +208,7 @@ window.AGENTS = [
     title: 'Manus AI — AI Agent',
     sub: 'Agen kerja umum — riset, buat dokumen, otomasi tugas dari satu perintah.',
     accent: '#e5e7eb',
-    center: { type: 'logo', src: 'assets/providers/manus.svg', title: 'Manus AI', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/manus.svg', title: 'Manus AI', sub: 'AI AGENT' },
     primary: { label: 'Buka Manus', service: 'Cue by Manus' },
     providers: [
       { label: 'Manus', names: ['Cue by Manus'], logo: { kind: 'file', src: 'assets/providers/manus.svg' }, color: '#e5e7eb', note: 'Akun Manus' },
@@ -238,7 +238,7 @@ window.AGENTS = [
     title: 'OpenClaw — AI Agent',
     sub: 'Agen pribadi otonom di PC kamu — berjalan di terminal, pakai model apa saja.',
     accent: '#e11d2e',
-    center: { type: 'logo', src: 'assets/providers/openclaw.jpg', title: 'OpenClaw', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/openclaw.jpg', title: 'OpenClaw', sub: 'AI AGENT' },
     primary: { label: 'Buka OpenClaw', url: 'https://openclaw.ai/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -271,7 +271,7 @@ window.AGENTS = [
     title: 'Hermes Agent — AI Agent',
     sub: 'Agen pribadi Nous Research — 40+ perkakas, memori persisten, model apa saja.',
     accent: '#a78bfa',
-    center: { type: 'logo', src: 'assets/providers/hermes-agent.png', title: 'Hermes Agent', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/hermes-agent.png', title: 'Hermes Agent', sub: 'AI AGENT' },
     primary: { label: 'Buka Hermes Agent', url: 'https://hermesagents.net/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -304,10 +304,10 @@ window.AGENTS = [
     title: 'Devin — AI Agent',
     sub: 'Software engineer otomatis — Devin mengerjakan tugas coding di cloud, kamu yang me-review.',
     accent: '#d1d5db',
-    center: { type: 'logo', src: 'assets/providers/devin.png', title: 'Devin', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/devin.svg', onWhite: true, title: 'Devin', sub: 'AI AGENT' },
     primary: { label: 'Buka Devin', preset: 'Devin' },
     providers: [
-      { label: 'Devin', names: ['Devin'], logo: { kind: 'file', src: 'assets/providers/devin.png' }, color: '#d1d5db', preset: 'Devin', addable: true, note: 'Akun Devin' },
+      { label: 'Devin', names: ['Devin'], logo: { kind: 'file', src: 'assets/providers/devin.svg', onWhite: true }, color: '#d1d5db', preset: 'Devin', addable: true, note: 'Akun Devin' },
     ],
     modules: [
       { icon: 'brain', label: 'MEMORY' },
@@ -335,7 +335,7 @@ window.AGENTS = [
     title: 'Cursor Agent — AI Agent',
     sub: 'Agen coding di editor Cursor — ubah kode & aplikasi dari perintah bahasa alami.',
     accent: '#f97316',
-    center: { type: 'logo', src: 'assets/providers/cursor.svg', onWhite: true, title: 'Cursor Agent', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/cursor.svg', onWhite: true, title: 'Cursor Agent', sub: 'AI AGENT' },
     primary: { label: 'Buka Cursor', preset: 'Cursor IDE' },
     providers: [
       { label: 'Cursor IDE', names: ['Cursor IDE'], logo: { kind: 'file', src: 'assets/providers/cursor.svg', onWhite: true }, color: '#f97316', preset: 'Cursor IDE', addable: true, note: 'Akun Cursor' },
@@ -368,7 +368,7 @@ window.AGENTS = [
     title: 'Windsurf — AI Agent',
     sub: 'IDE agen Codeium — coding agentic dengan alur kerja & pratinjau di editor.',
     accent: '#94a3b8',
-    center: { type: 'logo', src: 'assets/providers/windsurf.svg', onWhite: true, title: 'Windsurf', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/windsurf.svg', onWhite: true, title: 'Windsurf', sub: 'AI AGENT' },
     primary: { label: 'Buka Windsurf', preset: 'Windsurf' },
     providers: [
       { label: 'Windsurf', names: ['Windsurf'], logo: { kind: 'file', src: 'assets/providers/windsurf.svg', onWhite: true }, color: '#94a3b8', preset: 'Windsurf', addable: true, note: 'Akun Windsurf' },
@@ -401,7 +401,7 @@ window.AGENTS = [
     title: 'Replit Agent — AI Agent',
     sub: 'Bangun aplikasi dari perintah — Replit Agent menulis kode & men-deploy di cloud.',
     accent: '#f26207',
-    center: { type: 'logo', src: 'assets/providers/replit.svg', title: 'Replit Agent', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/replit.svg', title: 'Replit Agent', sub: 'AI AGENT' },
     primary: { label: 'Buka Replit Agent', preset: 'Replit Agent' },
     providers: [
       { label: 'Replit Agent', names: ['Replit Agent'], logo: { kind: 'file', src: 'assets/providers/replit.svg' }, color: '#f26207', preset: 'Replit Agent', addable: true, note: 'Akun Replit' },
@@ -432,7 +432,7 @@ window.AGENTS = [
     title: 'CrewAI — AI Agent',
     sub: 'Tim multi-agen — beberapa agen dengan peran berbeda bekerja sama menyelesaikan tugas.',
     accent: '#ff5a50',
-    center: { type: 'logo', src: 'assets/providers/crewai.svg', title: 'CrewAI', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/crewai.svg', title: 'CrewAI', sub: 'AI AGENT' },
     primary: { label: 'Buka CrewAI', url: 'https://www.crewai.com/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -465,7 +465,7 @@ window.AGENTS = [
     title: 'AutoGen — AI Agent',
     sub: 'Kolaborasi multi-agen Microsoft — agen percakapan yang saling bekerja sama.',
     accent: '#9ca3af',
-    center: { type: 'logo', src: 'assets/providers/autogen.svg', onWhite: true, title: 'AutoGen', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/autogen.svg', onWhite: true, title: 'AutoGen', sub: 'AI AGENT' },
     primary: { label: 'Buka AutoGen', url: 'https://github.com/microsoft/autogen' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -498,7 +498,7 @@ window.AGENTS = [
     title: 'LangGraph — AI Agent',
     sub: 'Orkestrasi agen LangChain — alur agen sebagai graf: cabang, loop & state.',
     accent: '#7fc8ff',
-    center: { type: 'logo', src: 'assets/providers/langgraph.svg', title: 'LangGraph', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/langgraph.svg', foreheadDark: true, title: 'LangGraph', sub: 'AI AGENT' },
     primary: { label: 'Buka LangGraph', url: 'https://www.langchain.com/langgraph' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -531,7 +531,7 @@ window.AGENTS = [
     title: 'Browser Use — AI Agent',
     sub: 'Agen yang mengendalikan browser — membuka situs, mengisi form & mengambil data.',
     accent: '#e5e7eb',
-    center: { type: 'logo', src: 'assets/providers/browseruse.png', title: 'Browser Use', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/browseruse.png', title: 'Browser Use', sub: 'AI AGENT' },
     primary: { label: 'Buka Browser Use', url: 'https://browser-use.com/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -564,7 +564,7 @@ window.AGENTS = [
     title: 'OpenHands — AI Agent',
     sub: 'Pengembangan perangkat lunak otonom — OpenHands menulis, menguji & memperbaiki kode.',
     accent: '#34d399',
-    center: { type: 'logo', src: 'assets/providers/openhands.svg', title: 'OpenHands', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/openhands.svg', foreheadDark: true, title: 'OpenHands', sub: 'AI AGENT' },
     primary: { label: 'Buka OpenHands', url: 'https://all-hands.dev/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -597,7 +597,7 @@ window.AGENTS = [
     title: 'Aider — AI Agent',
     sub: 'Coding lewat terminal — Aider mengedit kode di repositori kamu dari perintah chat.',
     accent: '#22c55e',
-    center: { type: 'logo', src: 'assets/providers/aider.svg', title: 'Aider', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/aider.svg', title: 'Aider', sub: 'AI AGENT' },
     primary: { label: 'Buka Aider', url: 'https://aider.chat/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -631,7 +631,7 @@ window.AGENTS = [
     title: 'Cline — AI Agent',
     sub: 'Agen coding di VS Code — Cline membaca file, menjalankan perintah & memakai MCP.',
     accent: '#4ade80',
-    center: { type: 'logo', src: 'assets/providers/cline.svg', onWhite: true, title: 'Cline', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/cline.svg', onWhite: true, title: 'Cline', sub: 'AI AGENT' },
     primary: { label: 'Buka Cline', preset: 'Cline' },
     providers: [
       { label: 'Cline', names: ['Cline'], logo: { kind: 'file', src: 'assets/providers/cline.svg', onWhite: true }, color: '#4ade80', preset: 'Cline', addable: true, note: 'Ekstensi Cline' },
@@ -665,7 +665,7 @@ window.AGENTS = [
     title: 'AutoGPT — AI Agent',
     sub: 'Eksekusi tugas otonom — AutoGPT merencanakan & menjalankan tugas lewat Platform (Docker).',
     accent: '#3b82f6',
-    center: { type: 'logo', src: 'assets/providers/autogpt.svg', onWhite: true, title: 'AutoGPT', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/autogpt.svg', onWhite: true, title: 'AutoGPT', sub: 'AI AGENT' },
     primary: { label: 'Buka AutoGPT', url: 'https://platform.agpt.co/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT — utama' },
@@ -697,7 +697,7 @@ window.AGENTS = [
     title: 'Open Interpreter — AI Agent',
     sub: 'Agen coding di terminal untuk model terbuka — jalankan perintah komputer dari chat.',
     accent: '#2dd4bf',
-    center: { type: 'generic', icon: 'terminal', title: 'Open Interpreter', sub: 'AI AGENT' },
+    center: { type: 'robot', icon: 'terminal', title: 'Open Interpreter', sub: 'AI AGENT' } /* tidak ada logo asli: ikon terminal generik di dahi */,
     primary: { label: 'Buka Open Interpreter', url: 'https://docs.openinterpreter.com/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
