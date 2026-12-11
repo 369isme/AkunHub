@@ -42,6 +42,18 @@
  * (DPAPI Windows) bila tersedia, dan HANYA dikirim ke base URL yang
  * user isi sendiri saat menekan Tes. Key tidak pernah dicatat di log.
  *
+ * ROUTER AI LOKAL (v1.1.35): AkunHub juga menjalankan server HTTP
+ * kecil di 127.0.0.1:8317 (modul router/ — tanpa dependensi baru).
+ * Claude Code / Codex diarahkan ke sana; router meneruskan permintaan
+ * ke provider dengan API key user (yang dihubungkan lewat Providers),
+ * menerjemahkan format Anthropic <-> OpenAI bila perlu, dan pindah
+ * provider saat kuota habis (429/5xx). API key router disimpan
+ * terenkripsi (router-providers.json, safeStorage/DPAPI) dan TIDAK
+ * PERNAH dikirim ke renderer — renderer hanya menerima nama provider,
+ * status, dan jumlah model. Token lokal dibuat otomatis sekali dan
+ * hanya ditampilkan saat user meminta di halaman Endpoint.
+ * Shutdown mematikan router dulu sebelum aplikasi ditutup.
+ *
  * Tidak ada status "Terhubung" palsu: kartu akun TIDAK menampilkan
  * status login. Yang ditampilkan hanya label email (jika user mengisinya)
  * dan "Terakhir dibuka". Apakah suatu akun sedang login atau tidak
@@ -54,7 +66,12 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.34';
+/* v1.1.35: Router AI lokal (modul router/ — Node bawaan saja). */
+const { createRouter } = require('./router/server.js');
+const { createRouterStore } = require('./router/store.js');
+const { seedProviders } = require('./router/seed.js');
+
+const APP_VERSION = '1.1.35';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -367,7 +384,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.34' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.35' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -548,6 +565,131 @@ function saveStore(data) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Router AI lokal (v1.1.35)                                          */
+/*  Server HTTP kecil di 127.0.0.1:8317 — Claude Code / Codex          */
+/*  diarahkan ke sini, router meneruskan ke provider dengan API key    */
+/*  user. Config di router-providers.json (terenkripsi safeStorage     */
+/*  bila tersedia, pola sama seperti accounts.json); log pemakaian di   */
+/*  router-usage.jsonl. API key + token TIDAK PERNAH dikirim ke        */
+/*  renderer kecuali lewat router:getToken (saat user meminta tampil   */
+/*  di halaman Endpoint).                                              */
+/* ------------------------------------------------------------------ */
+let routerStore = null;
+let routerCfg = null; /* { ok, data: { version, token, enabled, port, providers[] }, ... } */
+let router = null;
+let routerStartError = null;
+
+function routerConfigPath() { return path.join(app.getPath('userData'), 'router-providers.json'); }
+function routerUsagePath() { return path.join(app.getPath('userData'), 'router-usage.jsonl'); }
+
+/* Provider yang boleh dilayani router: didukung + sudah punya API key.
+ * Provider tanpa key tidak pernah masuk ke router — permintaan modelnya
+ * dijawab 404 jujur oleh router. */
+function routerLiveProviders() {
+  if (!routerCfg || !routerCfg.data || !Array.isArray(routerCfg.data.providers)) return [];
+  return routerCfg.data.providers
+    .filter((p) => p.supported && p.apiKey)
+    .map((p) => ({ name: p.name, format: p.format, baseUrl: p.baseUrl, apiKey: p.apiKey, models: Array.isArray(p.models) ? p.models : [], enabled: p.enabled !== false }));
+}
+function saveRouterConfig() {
+  if (routerStore && routerCfg && routerCfg.data) {
+    try { routerStore.save(routerCfg.data); } catch (err) { console.error('[router] gagal menyimpan config:', err.message); }
+  }
+}
+function applyRouterProviders() {
+  if (router) { try { router.setProviders(routerLiveProviders()); } catch (err) { console.error('[router] setProviders gagal:', err.message); } }
+}
+/* Status untuk renderer: TANPA token, TANPA API key — hanya nama,
+ * status dukungan, ada/tidaknya key, jumlah model, dan hasil tes. */
+function routerPublicStatus() {
+  const st = router ? router.getStatus() : { running: false, host: '127.0.0.1', port: 8317, url: 'http://127.0.0.1:8317', providers: [] };
+  const cfg = routerCfg && routerCfg.data ? routerCfg.data : { enabled: true, token: null, providers: [] };
+  return {
+    ok: true,
+    enabled: !!cfg.enabled,
+    running: !!st.running,
+    url: st.url,
+    port: st.port,
+    tokenSet: !!cfg.token,
+    startError: routerStartError,
+    providers: (cfg.providers || []).map((p) => ({
+      name: p.name, section: p.section, supported: !!p.supported, supportNote: p.supportNote || '',
+      format: p.format || '', enabled: p.enabled !== false, hasKey: !!p.apiKey,
+      models: Array.isArray(p.models) ? p.models : [], lastStatus: p.lastStatus || null, lastTested: p.lastTested || null,
+    })),
+  };
+}
+function sendRouterLog(msg) {
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('router:status', { msg: String(msg) });
+  } catch (err) { /* renderer belum siap — abaikan */ }
+}
+async function startRouter() {
+  if (!router) return { ok: false, error: 'Router belum diinisialisasi.' };
+  if (!routerCfg || !routerCfg.data || !routerCfg.data.enabled) return { ok: false, error: 'Router dimatikan di Pengaturan.' };
+  try {
+    routerStartError = null;
+    const st = await router.start();
+    return { ok: true, running: st.running, url: st.url };
+  } catch (e) {
+    routerStartError = e.message;
+    sendRouterLog('Router gagal start: ' + e.message);
+    return { ok: false, error: e.message };
+  }
+}
+async function stopRouter() {
+  if (router) { try { await router.stop(); } catch (err) { /* abaikan */ } }
+  return { ok: true };
+}
+function initRouter() {
+  try {
+    routerStore = createRouterStore({ filePath: routerConfigPath(), cryptoAdapter: safeStorage });
+    const loaded = routerStore.load();
+    if (!loaded.ok) {
+      console.error('[router] config router tidak bisa dibaca:', loaded.error);
+      routerCfg = { ok: false, data: null, encrypted: false };
+      return;
+    }
+    if (!loaded.data) {
+      routerCfg = { ok: true, data: { version: 1, token: null, enabled: true, port: 8317, providers: seedProviders() }, encrypted: loaded.encrypted };
+      routerStore.save(routerCfg.data);
+    } else {
+      routerCfg = loaded;
+      /* Seed bertambah (mis. preset baru v1.1.34): provider yang belum
+       * ada di config ditambahkan — config lama user tidak dihapus. */
+      const seeded = seedProviders();
+      const have = new Set((routerCfg.data.providers || []).map((p) => p.name));
+      const missing = seeded.filter((p) => !have.has(p.name));
+      if (missing.length) {
+        routerCfg.data.providers = [...(routerCfg.data.providers || []), ...missing];
+        routerStore.save(routerCfg.data);
+      }
+    }
+  } catch (e) {
+    console.error('[router] gagal menyiapkan config:', e.message);
+    routerCfg = { ok: false, data: null };
+    return;
+  }
+  if (!routerCfg || !routerCfg.data) return;
+  router = createRouter({
+    providers: routerLiveProviders(),
+    token: routerCfg.data.token,
+    usageFile: routerUsagePath(),
+    port: routerCfg.data.port || 8317,
+    onLog: (msg) => sendRouterLog(msg),
+  });
+  /* Token pertama dibuat router (acak) — simpan supaya tetap sama
+   * di restart berikutnya. */
+  if (!routerCfg.data.token) {
+    routerCfg.data.token = router.getToken();
+    saveRouterConfig();
+  }
+  if (routerCfg.data.enabled) {
+    startRouter().catch(() => { /* startError sudah dicatat */ });
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /*  Jendela utama                                                      */
 /* ------------------------------------------------------------------ */
 
@@ -664,6 +806,8 @@ app.whenReady().then(() => {
   /* v1.1.32: baca pengaturan Tab Tidur + jalankan timer pemeriksa. */
   loadSleepSetting();
   startSleepTimer();
+  /* v1.1.35: siapkan + jalankan router AI lokal (bila diaktifkan). */
+  initRouter();
   createMainWindow();
   /* Cek update otomatis saat dibuka (diam-diam; memberi tahu hanya
    * kalau ada update / ada masalah). */
@@ -680,6 +824,16 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+/* v1.1.35: Shutdown mematikan router dulu (port 8317 bebas) sebelum
+ * aplikasi ditutup — baik lewat menu Shutdown (app:quit) maupun lewat
+ * × jendela (window-all-closed -> app.quit -> before-quit). */
+app.on('before-quit', (e) => {
+  if (router && router.getStatus().running) {
+    e.preventDefault();
+    router.stop().then(() => app.quit()).catch(() => app.quit());
+  }
 });
 
 /* ------------------------------------------------------------------ */
@@ -1327,7 +1481,93 @@ ipcMain.handle('providers:test-compatible', async (_event, payload) => {
   if (!payload) throw new Error('Data tidak lengkap.');
   return testCompatible(payload.kind === 'anthropic' ? 'anthropic' : 'openai', payload.baseUrl, payload.apiKey);
 });
-ipcMain.handle('app:quit', () => { app.quit(); return { ok: true }; });
+ipcMain.handle('app:quit', async () => { await stopRouter(); app.quit(); return { ok: true }; });
+
+/* v1.1.35: Router AI lokal — IPC. Token/API key TIDAK PERNAH dikirim
+ * ke renderer kecuali lewat router:getToken (saat user meminta tampil
+ * atau salin di halaman Endpoint). */
+ipcMain.handle('router:getStatus', () => routerPublicStatus());
+ipcMain.handle('router:getToken', () => {
+  if (!routerCfg || !routerCfg.data || !routerCfg.data.token) return { ok: false, error: 'Token router belum dibuat.' };
+  return { ok: true, token: routerCfg.data.token };
+});
+ipcMain.handle('router:regenerateToken', () => {
+  if (!router) return { ok: false, error: 'Router belum diinisialisasi.' };
+  const token = router.regenerateToken();
+  if (routerCfg && routerCfg.data) { routerCfg.data.token = token; saveRouterConfig(); }
+  return { ok: true, token };
+});
+ipcMain.handle('router:setEnabled', async (_event, payload) => {
+  const enabled = !!(payload && payload.enabled);
+  if (!routerCfg || !routerCfg.data) return { ok: false, error: 'Config router belum siap.' };
+  routerCfg.data.enabled = enabled;
+  saveRouterConfig();
+  if (enabled) {
+    const r = await startRouter();
+    return { ok: r.ok, error: r.error || '', status: routerPublicStatus() };
+  }
+  await stopRouter();
+  return { ok: true, status: routerPublicStatus() };
+});
+ipcMain.handle('router:testProvider', async (_event, payload) => {
+  const name = String((payload && payload.name) || '');
+  const p = routerCfg && routerCfg.data ? (routerCfg.data.providers || []).find((x) => x.name === name) : null;
+  if (!p) return { ok: false, error: 'Provider tidak dikenal: ' + name };
+  if (!p.supported) return { ok: false, error: p.supportNote || 'Provider ini tidak didukung router.' };
+  const apiKey = payload && typeof payload.apiKey === 'string' && payload.apiKey ? payload.apiKey : p.apiKey;
+  if (!apiKey) return { ok: false, error: 'Belum ada API key untuk ' + name + ' — tekan Hubungkan dulu.' };
+  if (!router) return { ok: false, error: 'Router belum diinisialisasi.' };
+  const r = await router.testProviderModels({ name: p.name, format: p.format, baseUrl: p.baseUrl, apiKey });
+  return { ok: !!r.ok, status: r.status || 0, models: Array.isArray(r.models) ? r.models : [], error: r.error || '' };
+});
+ipcMain.handle('router:saveProviderKey', async (_event, payload) => {
+  const name = String((payload && payload.name) || '');
+  const apiKey = String((payload && payload.apiKey) || '').trim();
+  if (!name || !apiKey) return { ok: false, error: 'Nama provider dan API key wajib diisi.' };
+  if (!routerCfg || !routerCfg.data) return { ok: false, error: 'Config router belum siap.' };
+  const p = (routerCfg.data.providers || []).find((x) => x.name === name);
+  if (!p) return { ok: false, error: 'Provider tidak dikenal: ' + name };
+  if (!p.supported) return { ok: false, error: p.supportNote || 'Provider ini tidak didukung router.' };
+  if (!router) return { ok: false, error: 'Router belum diinisialisasi.' };
+  /* Tes dulu dengan key yang dimasukkan: hanya bila upstream menjawab
+   * 200 + daftar model, key disimpan (terenkripsi) + status
+   * 'connected'. Bila gagal (401 key salah, 429 kuota, timeout),
+   * key TIDAK disimpan sebagai terhubung — hanya lastStatus 'failed'
+   * yang dicatat supaya UI jujur. Daftar model kosong pada jawaban
+   * 200 tetap disimpan (key valid, belum ada model yang bisa dipakai). */
+  const r = await router.testProviderModels({ name: p.name, format: p.format, baseUrl: p.baseUrl, apiKey });
+  const now = new Date().toISOString();
+  if (r.ok) {
+    p.apiKey = apiKey;
+    p.models = Array.isArray(r.models) ? r.models : [];
+    p.lastStatus = 'connected';
+    p.lastTested = now;
+    p.enabled = true;
+    saveRouterConfig();
+    applyRouterProviders();
+    return { ok: true, status: r.status || 200, models: p.models, noModels: p.models.length === 0, routerStatus: routerPublicStatus() };
+  }
+  p.lastStatus = 'failed';
+  p.lastTested = now;
+  saveRouterConfig();
+  return { ok: false, status: r.status || 0, models: [], error: r.error || ('Upstream menjawab HTTP ' + (r.status || '?')) };
+});
+ipcMain.handle('router:setProviderEnabled', (_event, payload) => {
+  const name = String((payload && payload.name) || '');
+  const enabled = !!(payload && payload.enabled);
+  if (!routerCfg || !routerCfg.data) return { ok: false, error: 'Config router belum siap.' };
+  const p = (routerCfg.data.providers || []).find((x) => x.name === name);
+  if (!p) return { ok: false, error: 'Provider tidak dikenal: ' + name };
+  p.enabled = enabled;
+  saveRouterConfig();
+  applyRouterProviders();
+  return { ok: true, status: routerPublicStatus() };
+});
+ipcMain.handle('router:getUsage', () => {
+  if (!router) return { ok: false, error: 'Router belum diinisialisasi.' };
+  try { return { ok: true, usage: router.getUsage() }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
 
 ipcMain.handle('viewer:open', async (_event, payload) => openViewer(payload));
 

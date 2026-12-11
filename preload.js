@@ -66,4 +66,19 @@ contextBridge.exposeInMainWorld('istana', {
   onUpdateStatus: (callback) => {
     ipcRenderer.on('update:status', (_event, data) => callback(data));
   },
+  /* v1.1.35: Router AI lokal — status/token/tes/kunci/pemakaian.
+   * Token HANYA dikembalikan lewat routerToken() saat UI Endpoint
+   * memintanya untuk ditampilkan/disalin; routerStatus() tidak
+   * pernah membawa token atau API key. */
+  routerStatus: () => ipcRenderer.invoke('router:getStatus'),
+  routerToken: () => ipcRenderer.invoke('router:getToken'),
+  routerRegenerateToken: () => ipcRenderer.invoke('router:regenerateToken'),
+  routerSetEnabled: (payload) => ipcRenderer.invoke('router:setEnabled', payload),
+  routerTestProvider: (payload) => ipcRenderer.invoke('router:testProvider', payload),
+  routerSaveProviderKey: (payload) => ipcRenderer.invoke('router:saveProviderKey', payload),
+  routerSetProviderEnabled: (payload) => ipcRenderer.invoke('router:setProviderEnabled', payload),
+  routerUsage: () => ipcRenderer.invoke('router:getUsage'),
+  onRouterStatus: (callback) => {
+    ipcRenderer.on('router:status', (_event, data) => callback(data));
+  },
 });
