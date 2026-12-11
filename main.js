@@ -71,7 +71,7 @@ const { createRouter } = require('./router/server.js');
 const { createRouterStore } = require('./router/store.js');
 const { seedProviders } = require('./router/seed.js');
 
-const APP_VERSION = '1.1.36';
+const APP_VERSION = '1.1.37';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -124,8 +124,18 @@ let mainWindow = null;
 const views = new Map();
 let activeTabId = null;
 /** Jarak atas WebContentsView = tinggi tab strip + address bar + catatan.
- *  Diperbarui renderer lewat IPC 'viewer:set-bounds' setelah mengukur. */
+ *  Diperbarui renderer lewat IPC 'viewer:set-bounds' setelah mengukur.
+ *  Nilainya dalam px CSS renderer; bounds view memakai DIP jendela,
+ *  jadi dikalikan mainZoomFactor saat diterapkan (v1.1.37). */
 let viewerTop = 116;
+/** Faktor zoom jendela utama (UI menu + tab strip) — v1.1.37.
+ *  Zoom UI sekarang zoom browser beneran lewat
+ *  mainWindow.webContents.setZoomFactor (layout reflow, konten
+ *  memenuhi jendela di semua level), BUKAN CSS zoom di #homeView
+ *  seperti v1.1.36 (di zoom <100% UI menyusut jadi separuh jendela,
+ *  sisanya kosong). Satu nilai yang sama dengan zoomLevel renderer
+ *  dan zoom tab akun. */
+let mainZoomFactor = 1;
 
 /* ------------------------------------------------------------------ */
 /*  Tab Tidur — hemat memori/CPU (v1.1.32)                             */
@@ -384,7 +394,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.36' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.37' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -739,7 +749,16 @@ function createMainWindow() {
    * tidak ada kilatan gelap saat aplikasi dibuka dalam mode terang
    * (renderer menerapkan data-theme setelah store dimuat). */
   let startTheme = 'dark';
-  try { const prev = loadStore(); if (prev && prev.settings && prev.settings.theme === 'light') startTheme = 'light'; } catch (err) { /* abaikan */ }
+  try {
+    const prev = loadStore();
+    if (prev && prev.settings && prev.settings.theme === 'light') startTheme = 'light';
+    /* v1.1.37: zoom jendela utama dari settings tersimpan diterapkan
+     * sejak jendela dibuat supaya tidak ada kilatan 100% sebelum
+     * renderer selesai memuat store (renderer menerapkan ulang nilai
+     * yang sama lewat IPC 'window:set-zoom' di applyZoom). */
+    const z = prev && prev.settings ? Number(prev.settings.zoom) : NaN;
+    if (Number.isFinite(z)) mainZoomFactor = Math.min(150, Math.max(50, Math.round(z / 10) * 10)) / 100;
+  } catch (err) { /* abaikan */ }
   mainWindow = new BrowserWindow({
     width: savedBounds ? savedBounds.width : 1280,
     height: savedBounds ? savedBounds.height : 860,
@@ -771,6 +790,10 @@ function createMainWindow() {
   });
   hardenSession('');
 
+  /* v1.1.37: terapkan zoom tersimpan ke jendela utama sebelum halaman
+   * dimuat (anti-kilatan); renderer mengonfirmasi nilai yang sama
+   * lewat applyZoom() setelah store termuat. */
+  try { mainWindow.webContents.setZoomFactor(mainZoomFactor); } catch (err) { /* abaikan */ }
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
   mainWindow.on('close', () => {
@@ -1042,7 +1065,13 @@ function applyBoundsToActive() {
   const tab = activeTabId ? views.get(activeTabId) : null;
   if (!tab || !tab.view) return;
   const [w, h] = mainWindow.getContentSize();
-  tab.view.setBounds({ x: 0, y: viewerTop, width: w, height: Math.max(0, h - viewerTop) });
+  /* v1.1.37: viewerTop diukur renderer dalam px CSS; bounds view
+   * dalam DIP jendela. Saat jendela utama di-zoom (setZoomFactor),
+   * tab strip + address bar ikut membesar/mengecil, jadi jarak atas
+   * view harus diskalakan faktor yang sama supaya view tetap persis
+   * di bawah address bar. */
+  const y = Math.round(viewerTop * mainZoomFactor);
+  tab.view.setBounds({ x: 0, y, width: w, height: Math.max(0, h - y) });
 }
 
 /** Sembunyikan semua view dari jendela utama (tanpa destroy). Tab tidur
@@ -1634,6 +1663,23 @@ ipcMain.handle('viewer:refresh', (_event, payload) => {
   const { tab } = resolveTab(payload);
   if (tab && tab.view) tab.view.webContents.reload();
   return { ok: true };
+});
+
+ipcMain.handle('window:set-zoom', (_event, payload) => {
+  /* v1.1.37: zoom UI menu utama = zoom browser beneran di jendela
+   * utama (webContents.setZoomFactor): layout reflow dan konten
+   * memenuhi jendela di semua level (50–150%). Menggantikan CSS
+   * zoom di #homeView (v1.1.36) yang membuat UI menyusut jadi
+   * separuh jendela di zoom <100%. Tab strip ikut ter-zoom (bagian
+   * renderer utama). Bounds view tab aktif diskalakan ulang lewat
+   * applyBoundsToActive (viewerTop px CSS × mainZoomFactor). */
+  if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, error: 'Jendela utama belum siap.' };
+  const f = Number(payload && payload.factor);
+  if (!Number.isFinite(f) || f < 0.5 || f > 1.5) return { ok: false, error: 'Faktor zoom harus 0.5-1.5.' };
+  mainZoomFactor = f;
+  try { mainWindow.webContents.setZoomFactor(f); } catch (err) { return { ok: false, error: err.message }; }
+  applyBoundsToActive();
+  return { ok: true, factor: f };
 });
 
 ipcMain.handle('viewer:set-zoom', (_event, payload) => {

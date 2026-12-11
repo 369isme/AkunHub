@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld('istana', {
   openBrowserTab: (payload) => ipcRenderer.invoke('viewer:open-browser-tab', payload),
   setProxy: (payload) => ipcRenderer.invoke('viewer:set-proxy', payload),
   setZoomFactor: (payload) => ipcRenderer.invoke('viewer:set-zoom', payload),
+  /* v1.1.37: zoom jendela utama (UI menu) lewat setZoomFactor di
+   * main — menggantikan CSS zoom #homeView. */
+  setWindowZoom: (payload) => ipcRenderer.invoke('window:set-zoom', payload),
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximize: () => ipcRenderer.invoke('window:maximize-toggle'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
