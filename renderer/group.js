@@ -218,7 +218,7 @@ function groupRole(p) {
   return 'kontributor — beri sudut pandang terbaikmu';
 }
 function groupStatusLabel(st) {
-  return { idle: 'Siap', queued: 'Antre', sending: 'Mengirim…', waiting: 'Menunggu balasan…', done: 'Selesai', failed: 'Gagal', stopped: 'Dihentikan', manual: 'Manual', support: 'Pendukung siap' }[st] || st;
+  return { idle: 'Siap', queued: 'Antre', sending: 'Mengirim…', waiting: 'Menunggu balasan…', writing: 'Menulis…', done: 'Selesai', failed: 'Gagal', stopped: 'Dihentikan', manual: 'Manual', support: 'Pendukung siap' }[st] || st;
 }
 function groupCardHTML(p) {
   const st = groupRunState.get(p.id) || { status: 'idle' };
@@ -228,7 +228,7 @@ function groupCardHTML(p) {
     + '<span class="group-status st-' + esc(st.status) + '">' + esc(groupStatusLabel(st.status)) + '</span></div>'
     + (st.task ? '<p class="group-task">' + esc(st.task) + '</p>' : '')
     + (st.error ? '<p class="group-error">' + esc(st.error) + '</p>' : '')
-    + (st.result ? '<div class="group-result"><div class="group-result-head"><span class="logo-tile xs">' + groupLogoHTML(p) + '</span>' + groupNameHTML(p) + '</div>' + esc(st.result) + '</div>' : '')
+    + (st.result ? '<div class="group-result"><div class="group-result-head"><span class="logo-tile xs">' + groupLogoHTML(p) + '</span>' + groupNameHTML(p) + '</div><div class="group-result-body">' + esc(st.result) + '</div></div>' : '')
     + '<div class="group-card-btns">'
     + '<button type="button" class="prov-btn primary" data-group-act="send-one" data-id="' + esc(p.id) + '">Kirim Otomatis</button>'
     + (p.account ? '<button type="button" class="prov-btn" data-group-act="open" data-id="' + esc(p.id) + '">Buka Akun</button>' : '')
@@ -240,7 +240,7 @@ function groupCardHTML(p) {
 function groupProgressText() {
   const counts = {};
   for (const st of groupRunState.values()) counts[st.status] = (counts[st.status] || 0) + 1;
-  const parts = [['queued', 'Antre'], ['sending', 'Mengirim'], ['waiting', 'Menunggu'], ['done', 'Selesai'], ['failed', 'Gagal'], ['stopped', 'Dihentikan']]
+  const parts = [['queued', 'Antre'], ['sending', 'Mengirim'], ['waiting', 'Menunggu'], ['writing', 'Menulis'], ['done', 'Selesai'], ['failed', 'Gagal'], ['stopped', 'Dihentikan']]
     .filter(([k]) => counts[k]).map(([k, label]) => label + ' ' + counts[k]);
   return parts.length ? 'Progres: ' + parts.join(' • ') : '';
 }
@@ -312,6 +312,24 @@ function groupSet(p, patch, ctx) {
   const prog = document.getElementById('groupProgress');
   if (prog) prog.textContent = groupProgressText();
 }
+/* v1.1.60: parsial mengalir — update HANYA teks hasil + chip
+ * status kartu itu (textContent), bukan ganti seluruh kartu.
+ * 35 peserta streaming bersamaan tidak membebani renderer. */
+function groupSetPartial(p, text, ctx) {
+  if (ctx && ctx.superseded) return;
+  const prev = groupRunState.get(p.id) || { status: 'waiting' };
+  groupRunState.set(p.id, { ...prev, status: 'writing', result: text, error: '' });
+  if (homePage !== 'group') return;
+  const card = document.querySelector('.group-card[data-participant="' + CSS.escape(p.id) + '"]');
+  if (!card) return;
+  const body = card.querySelector('.group-result-body');
+  if (!body) { groupSet(p, { status: 'writing', result: text, error: '' }, ctx); return; }
+  if (body.textContent !== text) body.textContent = text;
+  const chip = card.querySelector('.group-status');
+  if (chip && chip.textContent !== 'Menulis…') { chip.textContent = 'Menulis…'; chip.className = 'group-status st-writing'; }
+  const prog = document.getElementById('groupProgress');
+  if (prog) prog.textContent = groupProgressText();
+}
 function groupSleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 /* v1.1.46: hanya balasan BARU sesudah baseline yang boleh jadi
  * hasil — teks lama di halaman (mis. jawaban generik sebelumnya)
@@ -332,11 +350,37 @@ function groupNewReply(baselineTexts, texts, prompt) {
   }
   return found;
 }
+/* v1.1.60: fase KIRIM (muat halaman + isi + klik + verifikasi)
+ * adalah kerja berat; 35 sekaligus membuat CPU/network sesak dan
+ * semuanya melambat (thundering herd). Dispatch tetap seketika —
+ * semua peserta berangkat pada tick yang sama — tapi fase kirim
+ * dibatasi 10 bersamaan; sisanya status jujur "Antre" dan masuk
+ * begitu slot bebas (fase kirim kini hitungan detik). Fase
+ * panen TIDAK dibatasi: membaca cache MutationObserver ringan. */
+let groupSendActive = 0;
+const groupSendQueue = [];
+async function groupSendSlot(ctx, fn) {
+  if (groupSendActive >= 10) {
+    await new Promise((r) => groupSendQueue.push(r));
+    if (ctx && ctx.stopped) { const n = groupSendQueue.shift(); if (n) n(); throw groupStoppedError(); }
+  }
+  groupSendActive += 1;
+  try { return await fn(); } finally {
+    groupSendActive -= 1;
+    const next = groupSendQueue.shift();
+    if (next) next();
+  }
+}
 async function groupSendWeb(p, text, ctx) {
   const acc = p.account;
   const svc = svcById(acc.serviceId);
   if (ctx && ctx.stopped) throw groupStoppedError();
-  const sent = await window.istana.groupSendToAccount({ serviceId: svc.id, accountId: acc.id, name: acc.name, serviceName: svc.name, url: accountUrl(acc), proxy: effectiveProxyOf(acc), text, runId: ctx ? ctx.id : '' });
+  groupSet(p, { status: 'queued', error: '' }, ctx);
+  const sent = await groupSendSlot(ctx, async () => {
+    if (ctx && ctx.stopped) throw groupStoppedError();
+    groupSet(p, { status: 'sending', error: '' }, ctx);
+    return window.istana.groupSendToAccount({ serviceId: svc.id, accountId: acc.id, name: acc.name, serviceName: svc.name, url: accountUrl(acc), proxy: effectiveProxyOf(acc), text, runId: ctx ? ctx.id : '' });
+  });
   if (ctx && ctx.stopped) throw groupStoppedError();
   if (!sent || !sent.ok) {
     if (sent && sent.cancelled) throw groupStoppedError();
@@ -344,31 +388,43 @@ async function groupSendWeb(p, text, ctx) {
   }
   groupSet(p, { status: 'waiting', error: '' }, ctx);
   const baselineTexts = sent.baselineTexts || (sent.baselineText ? [sent.baselineText] : []);
+  const baselineCount = sent.baselineCount != null ? sent.baselineCount : baselineTexts.length;
+  const needle = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const startedAt = Date.now();
   const deadline = startedAt + 120000;
   let last = '';
   let stablePolls = 0;
+  let writingShown = false;
   while (Date.now() < deadline) {
     if (ctx && ctx.stopped) throw groupStoppedError();
-    /* v1.1.57: polling panen rapat di awal (target user: balasan
-     * tampil secepat munculnya, tanpa tunggu buatan aplikasi):
-     * 250ms pada 5 detik pertama, 700ms sampai 20 detik, lalu
-     * 1,5 detik. Dulu tetap 2,5 detik = minimal 5 detik per peserta
-     * walau balasannya instan. */
+    /* v1.1.60: panen membaca cache MutationObserver di halaman
+     * (ringan) tiap 300ms di awal — parsial pertama tampil di
+     * kartu <=1 detik sesudah AI mulai menulis, lalu mengalir.
+     * Kecepatan AI membalas sendiri di luar kendali aplikasi;
+     * yang dijamin: kirim seketika + parsial tampil seketika. */
     const elapsed = Date.now() - startedAt;
-    await groupSleep(elapsed < 5000 ? 250 : elapsed < 20000 ? 700 : 1500);
+    await groupSleep(elapsed < 10000 ? 300 : elapsed < 30000 ? 700 : 1200);
     if (ctx && ctx.stopped) throw groupStoppedError();
     const h = await window.istana.groupHarvestAccount({ serviceId: svc.id, accountId: acc.id, serviceName: svc.name }).catch(() => null);
     if (!h || !h.ok) continue;
-    const fresh = groupNewReply(baselineTexts, h.texts || (h.text ? [h.text] : []), text);
-    if (!fresh) { stablePolls = 0; continue; }
-    if (fresh === last && !h.generating) {
-      stablePolls += 1;
-      if (stablePolls >= 1) return fresh;
-    } else {
-      last = fresh;
+    const freshText = String(h.text || '');
+    const isNew = freshText && (h.count > baselineCount || !baselineTexts.includes(freshText)) && !(needle && freshText.includes(needle));
+    if (!isNew) {
       stablePolls = 0;
+      if (h.generating && !writingShown) { writingShown = true; groupSet(p, { status: 'writing', error: '' }, ctx); }
+      continue;
     }
+    if (freshText !== last) {
+      last = freshText;
+      stablePolls = 0;
+      writingShown = true;
+      groupSetPartial(p, freshText, ctx);
+      continue;
+    }
+    if (!h.generating) {
+      stablePolls += 1;
+      if (stablePolls >= 2) return freshText;
+    } else stablePolls = 0;
   }
   if (last) return last;
   throw new Error('Tidak ada balasan baru yang bisa dipanen dalam 120 detik. Buka akun untuk memeriksa, tekan Kirim Otomatis untuk coba lagi, atau Simpan Hasil manual.');
@@ -466,7 +522,7 @@ async function groupRun(task, sessionId) {
     groupCancelRun(old);
     for (const p of old.participants || []) {
       const st = groupRunState.get(p.id);
-      if (st && ['queued', 'sending', 'waiting'].includes(st.status)) groupRunState.set(p.id, { ...st, status: 'stopped', error: '' });
+      if (st && ['queued', 'sending', 'waiting', 'writing'].includes(st.status)) groupRunState.set(p.id, { ...st, status: 'stopped', error: '' });
     }
     old.superseded = true;
     await groupFinalizeRun(old);
@@ -539,7 +595,7 @@ document.addEventListener('click', async (e) => {
       groupCancelRun(ctx);
       for (const p of ctx.participants || []) {
         const st = groupRunState.get(p.id);
-        if (st && ['queued', 'sending', 'waiting'].includes(st.status)) groupRunState.set(p.id, { ...st, status: 'stopped', error: '' });
+        if (st && ['queued', 'sending', 'waiting', 'writing'].includes(st.status)) groupRunState.set(p.id, { ...st, status: 'stopped', error: '' });
       }
       groupSay('Stop diminta user.');
       ctx.superseded = true; /* hasil terlambat tidak menimpa kartu */

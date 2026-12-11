@@ -212,19 +212,8 @@ function renderRenderPage() {
     + '<div class="media-svc-grid">' + cards + '</div>'
     + '<div class="prov-note">' + esc(cat.note) + '</div>'
     + accountBit
-    /* v1.1.59: chip contoh render SEMBUNYI di balik tombol
-     * robot kecil — dipencet muncul, diklik lagi tenggelam. */
-    + '<div class="cmd-render-toggle-row"><button type="button" class="cmd-robot-btn'
-    + (typeof commandRenderExamplesOpen !== 'undefined' && commandRenderExamplesOpen ? ' on' : '')
-    + '" data-cmd-render-toggle aria-expanded="'
-    + (typeof commandRenderExamplesOpen !== 'undefined' && commandRenderExamplesOpen ? 'true' : 'false')
-    + '" aria-label="Contoh perintah render" title="Contoh perintah render — pencet robot untuk memunculkan, klik lagi untuk menyembunyikan">'
-    + miniRobotHTML() + '</button></div>'
-    + '<div class="cmd-examples render-examples"'
-    + (typeof commandRenderExamplesOpen !== 'undefined' && commandRenderExamplesOpen ? '' : ' hidden') + '>'
-    + (typeof commandExamples === 'function' ? commandExamples('video', cat.name) : []).map((ex) =>
-        '<button type="button" class="cmd-example" data-cmd-render-example="' + esc(ex) + '">' + esc(ex) + '</button>').join('')
-    + '</div>'
+    /* Revisi v1.1.60 (user 06:36): Render langsung kotak
+     * Prompt render di bawah — tanpa robot, tanpa chip contoh. */
     + '<div class="media-form"><label>Prompt render<textarea id="renderPrompt" rows="2" placeholder="cth. Diorama miniatur pasar pagi, kamera melayang pelan di atas lapak sayur, cahaya matahari pagi hangat, gaya sinematik">' + esc(prefillPrompt || keep.prompt) + '</textarea></label>'
     + '<div class="media-form-row"><label>Rasio<select id="renderRatio"><option value="">Bawaan layanan</option><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option><option>3:4</option></select></label>'
     + '<label>Durasi<select id="renderDuration"><option value="">Bawaan layanan</option><option>5 detik</option><option>8 detik</option><option>10 detik</option><option>15 detik</option><option>30 detik</option></select></label>'

@@ -240,7 +240,8 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .dots-btn{width:46px;flex:0 0 auto;border:1.5px solid var(--line2);border-radius:999px;color:var(--teal);font-size:15px;letter-spacing:2px;display:grid;place-items:center;min-height:36px;background:var(--dots-bg)}
 /* --- Grid layanan kosong (v1.1.30): kotak kecil rapi, gaya kartu
  * Providers tapi lebih padat — logo + nama + 0/100 + tombol +. --- */
-.empty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;padding-top:2px}
+/* minmax 330px: pill Suruh AI di tile kosong tidak menjepit nama layanan */
+.empty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;padding-top:2px}
 .empty-tile{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:var(--text);cursor:pointer;min-width:0}
 .empty-tile:hover{border-color:var(--teal)}
 /* v1.1.32: nama tile BOLEH 2 baris (dulu 1 baris + ellipsis) — dengan
@@ -791,6 +792,10 @@ html[data-theme="light"] .group-name{color:var(--group-brand-light,var(--text))}
 .group-status.st-done,.group-status.st-manual{color:#22c55e;border-color:#22c55e}
 .group-status.st-failed{color:#ef4444;border-color:#ef4444}
 .group-status.st-sending,.group-status.st-waiting{color:#f59e0b;border-color:#f59e0b}
+.group-status.st-writing{color:#2dd4bf;border-color:#2dd4bf}
+.cmd-live{margin-top:8px;border:1px solid var(--line2);border-radius:10px;padding:8px 10px}
+.cmd-live-status{font-size:12px;font-weight:700;color:#2dd4bf}
+.cmd-live-text{white-space:pre-wrap;font-size:13px;line-height:1.55;margin-top:4px;max-height:180px;overflow:auto}
 .group-status.st-queued{color:var(--muted)}
 .group-status.st-stopped{color:#f97316;border-color:#f97316}
 .group-task{color:var(--muted);font-size:12px}
@@ -944,18 +949,23 @@ html[data-theme="light"] .tabs{box-shadow:0 2px 10px rgba(15,23,42,.08)}
 html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}
 
 /* ===== Menu Perintah universal + otomasi n8n (v1.1.59) ===== */
-/* SEMBUNYI di balik tombol robot kecil (user 2026-12-12 05:58):
- * default hanya robot mini mata cyan yang terlihat; dipencet
- * bar muncul, diklik lagi tenggelam. Animasi CSS ringan saja. */
-.cmd-robot-btn{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid #2b3560;
-  background:linear-gradient(160deg,#141a33,#0d1226);cursor:pointer;padding:2px;overflow:hidden;
-  display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.28);
-  transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
-.cmd-robot-btn:hover{border-color:#22d3ee;transform:translateY(-1px)}
-.cmd-robot-btn.on{border-color:#22d3ee;box-shadow:0 0 0 2px rgba(34,211,238,.35),0 2px 10px rgba(0,0,0,.3)}
-.cmd-robot-btn.sm{width:28px;height:28px;padding:1px;align-self:flex-end}
-.cmd-robot-btn .mini-robot{transform:scale(1.55) translateY(-3%)}
-.cmd-render-toggle-row{display:flex;margin:8px 0 2px}
+/* SEMBUNYI di balik pill kecil bintang + tulisan (revisi
+ * v1.1.60, user 06:38): layanan "Suruh AI", hub agent
+ * "Suruh AI Agent"; dipencet bar muncul, klik lagi
+ * tenggelam. Kecil, rapi, tidak terlalu kelihatan.
+ * Animasi CSS ringan saja. */
+.cmd-pill-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;border-radius:999px;
+  border:1px solid var(--line);background:var(--surface);color:var(--muted);
+  padding:4px 11px 4px 8px;font:inherit;font-size:12px;font-weight:700;line-height:1.4;cursor:pointer;
+  box-shadow:0 1px 5px rgba(0,0,0,.14);white-space:nowrap;
+  transition:transform .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+.cmd-pill-btn:hover{border-color:#8b5cf6;color:var(--text);transform:translateY(-1px)}
+.cmd-pill-btn.on{border-color:#8b5cf6;color:var(--text);box-shadow:0 0 0 2px rgba(139,92,246,.32),0 2px 8px rgba(0,0,0,.22)}
+.cmd-pill-btn.sm{padding:3px 9px 3px 7px;font-size:11px;align-self:flex-end}
+.cmd-pill-ico{width:13px;height:13px;flex:0 0 auto;fill:#a78bfa}
+.cmd-pill-btn.sm .cmd-pill-ico{width:11px;height:11px}
+#page-agent .cmd-pill-btn{background:linear-gradient(160deg,#1a2145,#121830);border-color:#2b3560;color:#aab6dd}
+#page-agent .cmd-pill-btn:hover,#page-agent .cmd-pill-btn.on{color:#eef1ff;border-color:#8b5cf6}
 /* Bar perintah ramping satu baris: chip contoh kecil di atas
  * bar, hub tetap bersih. */
 .cmd-bar{margin:8px 0 10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
@@ -963,9 +973,8 @@ html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}
 .cmd-collapse{display:flex;flex-direction:column;gap:6px;width:100%;transform-origin:top left;
   animation:cmd-sink-in .18s ease}
 @keyframes cmd-sink-in{from{opacity:0;transform:translateY(-6px) scale(.99)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.cmd-collapse{animation:none}.cmd-robot-btn{transition:none}}
+@media (prefers-reduced-motion:reduce){.cmd-collapse{animation:none}.cmd-pill-btn{transition:none}}
 .cmd-examples{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
-.cmd-examples.render-examples{margin:8px 0 2px}
 .cmd-example{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;
   padding:3px 10px;font-size:11.5px;line-height:1.5;cursor:pointer;white-space:nowrap}
 .cmd-example:hover{border-color:var(--accent);color:var(--accent2)}

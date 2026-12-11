@@ -435,7 +435,7 @@ function render() {
           + '</div></article>';
       }).join('') + '</div>';
     /* v1.1.59: Menu Perintah SEMBUNYI — default hanya tombol
-     * robot kecil; bar+chip baru dirender saat robot dipencet
+     * pill kecil Suruh AI; bar+chip baru dirender saat dipencet
      * (lazy — Dashboard tetap seketika, tidak memuat berat). */
     const cmdPanel = (typeof commandPanelHTML === 'function')
       ? commandPanelHTML('svc:' + svc.id) : '';
@@ -457,7 +457,7 @@ function render() {
           + '<span class="empty-name">' + esc(svc.name) + '</span>'
           + '<span class="empty-count">0/' + MAX + '</span>'
           + (svc.id === 'n8n' ? '<button class="agent-tile-btn" data-agent-hub="n8n" title="Buka hub AI Agent n8n">' + miniRobotHTML() + '</button>' : '')
-          + '<button type="button" class="cmd-robot-btn sm" data-cmd-open="' + svc.id + '" aria-label="Menu Perintah ' + esc(svc.name) + '" title="Menu Perintah ' + esc(svc.name) + ' — pencet robot untuk memunculkan bar perintah">' + miniRobotHTML() + '</button>'
+          + (typeof commandPillButtonHTML === 'function' ? commandPillButtonHTML('data-cmd-open="' + svc.id + '"', svc.name, false, false, true) : '')
           + '<span class="empty-add" aria-hidden="true">+</span>'
           + '</div>';
       }).join('') + '</div>'
@@ -2033,7 +2033,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.59 — running',
+    'side.running': 'AkunHub v1.1.60 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2174,7 +2174,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.59 — berjalan',
+    'side.running': 'AkunHub v1.1.60 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2566,7 +2566,7 @@ function providerCardHTML(p, withRouter) {
     + routerBit
     + '</span>'
     + '<button type="button" class="prov-toggle' + (disabled ? '' : ' on') + '" data-prov-act="toggle-provider" data-name="' + esc(p.name) + '" title="' + esc(disabled ? t('common.disabled') : t('common.connected')) + '" aria-label="Toggle ' + esc(p.name) + '"></button>'
-    + '<button type="button" class="cmd-robot-btn sm" data-cmd-provider="' + esc(p.name) + '" aria-label="Menu Perintah ' + esc(p.name) + '" title="Menu Perintah ' + esc(p.name) + ' — pencet robot untuk memunculkan bar perintah">' + miniRobotHTML() + '</button>'
+    + (typeof commandPillButtonHTML === 'function' ? commandPillButtonHTML('data-cmd-provider="' + esc(p.name) + '"', p.name, false, false, true) : '')
     + (window.AGENT_PRESET_IDS[p.name] ? '<button type="button" class="prov-agent-btn" data-prov-act="open-agent" data-agent="' + esc(window.AGENT_PRESET_IDS[p.name]) + '" title="Buka hub AI Agent">' + miniRobotHTML() + '</button>' : '')
     + '</article>';
 }
@@ -3534,7 +3534,7 @@ function renderAgentHubPage(id) {
     + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
   out += '</div>';
   /* v1.1.59: Menu Perintah SEMBUNYI di SEMUA hub agent —
-   * hanya tombol robot kecil; bar muncul saat dipencet, klik
+   * hanya pill kecil Suruh AI Agent; bar muncul saat dipencet, klik
    * lagi tenggelam. Daftar otomasi khusus hub n8n. */
   if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
   if (a.id === 'n8n' && typeof automationListHTML === 'function') out += automationListHTML();

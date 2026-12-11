@@ -1,11 +1,12 @@
 'use strict';
 /* Menu Perintah universal + daftar otomasi n8n (v1.1.59).
  *
- * SEMBUNYI di balik tombol robot kecil (pilihan user
- * 2026-12-12 05:58: menu perintah jangan terlalu kelihatan):
- * default hanya tombol robot mini mata cyan yang terlihat di
- * SEMUA tempat (21 hub agent, Dashboard layanan, Providers,
- * Render Video); dipencet, bar ramping + chip contoh muncul;
+ * SEMBUNYI di balik pill kecil bintang + tulisan (user
+ * 2026-12-12 06:38: wajah robot tidak cocok; label layanan
+ * "Suruh AI", hub agent "Suruh AI Agent"): default hanya
+ * pill ramping itu yang terlihat di SEMUA tempat (21 hub
+ * agent, Dashboard layanan, Providers); dipencet, bar
+ * ramping + chip contoh muncul;
  * diklik lagi, tenggelam/sembunyi. Bar-nya sendiri tetap
  * ramping satu baris: chip contoh kecil di atas bar, kotak
  * ketik perintah, pilihan akun/agen ringkas, tombol Jalankan. Contoh perintah menyesuaikan
@@ -34,7 +35,6 @@ const commandPanelState = new Map(); /* key -> {text, accountId, agentId, execut
 let automationExpandedId = '';
 let automationRunningId = '';
 let commandTimer = null;
-let commandRenderExamplesOpen = false; /* chip contoh Render: sembunyi sampai robot dipencet */
 
 function commandUid(prefix) {
   return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
@@ -119,29 +119,36 @@ function commandResultHTML(result) {
     + (result.status !== 'SUCCESS' ? '<button type="button" class="prov-btn primary" data-cmd-act="to-group" data-id="' + esc(result.id) + '">Coba via Group Room</button>' : '')
     + '</div></article>';
 }
-/* Tombol robot kecil pemicu Menu Perintah (v1.1.59): aset robot
- * mini yang sudah ada (mata cyan, berkedip), sekecil mungkin,
- * tidak mengganggu hub/kartu. Dipencet = bar muncul, diklik
- * lagi = tenggelam/sembunyi. */
-function commandRobotButtonHTML(key, name, open) {
-  return '<button type="button" class="cmd-robot-btn' + (open ? ' on' : '') + '" data-cmd-toggle="' + esc(key) + '"'
-    + ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="Menu Perintah ' + esc(name) + '"'
-    + ' title="Menu Perintah ' + esc(name) + ' — pencet robot untuk ' + (open ? 'menyembunyikan' : 'memunculkan') + ' bar perintah">'
-    + (typeof miniRobotHTML === 'function' ? miniRobotHTML() : '<img src="assets/robot-agent-mini.png" alt="Robot Menu Perintah" />')
-    + '</button>';
+/* Pill kecil pemicu Menu Perintah (revisi v1.1.60, user
+ * 06:34-06:38: wajah robot tidak cocok ditempel di menu
+ * perintah): bintang + tulisan, label per konteks —
+ * layanan/AI biasa "Suruh AI", hub AI Agent "Suruh AI
+ * Agent". Kecil, rapi, tidak terlalu kelihatan. Dipencet =
+ * bar muncul, klik lagi = tenggelam/sembunyi. */
+const COMMAND_SPARKLE_SVG = '<svg class="cmd-pill-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 6.6L20.5 10l-6.6 1.9L12 18.5l-1.9-6.6L3.5 10l6.6-1.4z"/><path d="M19 15.5l.8 2.7 2.7.8-2.7.8L19 22.5l-.8-2.7-2.7-.8 2.7-.8z"/></svg>';
+function commandPillLabel(isAgent) { return isAgent ? 'Suruh AI Agent' : 'Suruh AI'; }
+function commandPillButtonHTML(attrs, name, open, isAgent, small) {
+  const label = commandPillLabel(isAgent);
+  return '<button type="button" class="cmd-pill-btn' + (small ? ' sm' : '') + (open ? ' on' : '') + '" ' + attrs
+    + ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="' + label + ' — Menu Perintah ' + esc(name) + '"'
+    + ' title="' + label + ' (' + esc(name) + ') — pencet untuk ' + (open ? 'menyembunyikan' : 'memunculkan') + ' bar perintah">'
+    + COMMAND_SPARKLE_SVG + '<span>' + label + '</span></button>';
+}
+function commandToggleButtonHTML(key, name, open, isAgent) {
+  return commandPillButtonHTML('data-cmd-toggle="' + esc(key) + '"', name, open, isAgent, false);
 }
 /* Bar perintah ramping satu baris, SEMBUNYI default: yang
- * dirender hanya tombol robot kecil; chip contoh + bar +
- * pilihan + kartu hasil baru dirender saat robot dipencet
+ * dirender hanya pill kecil Suruh AI / Suruh AI Agent; chip
+ * contoh + bar + pilihan + hasil baru dirender saat dipencet
  * (lazy — Dashboard/hub tetap seketika dan bersih). Enter
  * ikut menjalankan. */
 function commandPanelHTML(key) {
   const info = commandContextInfo(key);
   const st = commandState(key);
-  const robot = commandRobotButtonHTML(key, info.name, st.open);
+  const pill = commandToggleButtonHTML(key, info.name, st.open, info.type === 'agent');
   if (!st.open) {
     return '<section class="cmd-bar cmd-hidden" id="cmd-panel-' + esc(key.replace(/[^a-z0-9]/gi, '-')) + '" data-cmd-key="' + esc(key) + '">'
-      + robot + '</section>';
+      + pill + '</section>';
   }
   const examples = commandExamples(info.category, info.name);
   let picker = '';
@@ -165,7 +172,7 @@ function commandPanelHTML(key) {
   }
   const result = st.resultId ? commandResultById(st.resultId) : null;
   return '<section class="cmd-bar" id="cmd-panel-' + esc(key.replace(/[^a-z0-9]/gi, '-')) + '" data-cmd-key="' + esc(key) + '">'
-    + robot
+    + pill
     + '<div class="cmd-collapse">'
     + '<div class="cmd-examples">' + examples.map((ex) =>
       '<button type="button" class="cmd-example" data-cmd-act="example" data-key="' + esc(key) + '" data-text="' + esc(ex) + '">' + esc(ex) + '</button>').join('') + '</div>'
@@ -175,10 +182,12 @@ function commandPanelHTML(key) {
     + picker
     + '<button type="button" class="prov-add-btn cmd-run" data-cmd-act="run" data-key="' + esc(key) + '"' + (st.running ? ' disabled' : '') + '>'
     + (st.running ? 'Menjalankan…' : '▶ Jalankan') + '</button></div>'
+    + (st.running ? '<div class="cmd-live"><span class="cmd-live-status">' + esc(st.progress || 'Menjalankan…') + '</span>'
+      + '<div class="cmd-live-text">' + esc(st.partial || '') + '</div></div>' : '')
     + (result ? commandResultHTML(result) : '')
     + '</div></section>';
 }
-/* Pencet robot = bar muncul; klik lagi = tenggelam/sembunyi.
+/* Pencet pill = bar muncul; klik lagi = tenggelam/sembunyi.
  * State per key tersimpan, jadi hasil/teks tidak hilang. */
 function commandTogglePanel(key) {
   const st = commandState(key);
@@ -241,11 +250,38 @@ function commandAiParticipant() {
   }
   return ai[0] || null;
 }
-async function commandAskAi(prompt, ctx) {
+/* v1.1.60: progres HIDUP menu perintah — dulu tombol hanya
+ * "Menjalankan…" menit-menitan tanpa kabar (bukti user: caption
+ * Facebook macet). Status peserta (Antre/Mengirim/Menunggu/
+ * Menulis…) + teks parsial mengalir ditampilkan di panel,
+ * update teks saja tiap 250ms tanpa render ulang panel. */
+function commandWatchParticipant(key, p) {
+  if (!key || !p) return () => {};
+  const st = commandState(key);
+  st.progress = 'Menjalankan…'; st.partial = '';
+  const iv = setInterval(() => {
+    const gst = (typeof groupRunState !== 'undefined' && groupRunState.get(p.id)) || null;
+    if (!gst) return;
+    const label = (typeof groupStatusLabel === 'function' ? groupStatusLabel(gst.status) : gst.status) + ' — ' + p.name;
+    st.progress = label;
+    if (gst.result) st.partial = gst.result;
+    const panel = document.getElementById('cmd-panel-' + key.replace(/[^a-z0-9]/gi, '-'));
+    if (!panel) return;
+    const statusEl = panel.querySelector('.cmd-live-status');
+    const textEl = panel.querySelector('.cmd-live-text');
+    if (statusEl && statusEl.textContent !== label) statusEl.textContent = label;
+    if (textEl && gst.result && textEl.textContent !== gst.result) textEl.textContent = gst.result;
+  }, 250);
+  return () => clearInterval(iv);
+}
+async function commandAskAi(prompt, ctx, key) {
   const p = commandAiParticipant();
   if (!p) return { ok: false, error: 'Belum ada akun AI di AkunHub untuk membantu perintah ini.' };
-  const r = await groupSendParticipant(p, prompt, ctx || groupNewRun('perintah'));
-  return { ...r, participant: p };
+  const unwatch = commandWatchParticipant(key, p);
+  try {
+    const r = await groupSendParticipant(p, prompt, ctx || groupNewRun('perintah'));
+    return { ...r, participant: p };
+  } finally { unwatch(); }
 }
 function commandSearchUrl(svc, acc, query) {
   const q = encodeURIComponent(query);
@@ -284,6 +320,8 @@ function commandExtractQuery(text) {
     .trim();
 }
 async function commandReadAndAnswer(info, acc, text, readKind, readUrl) {
+  const st = commandState(info.key); st.progress = 'Membaca halaman ' + acc.name + '…'; st.partial = '';
+  commandRerenderPanel(info.key);
   const read = await window.istana.commandReadAccount({
     serviceId: info.svc.id, accountId: acc.id, name: acc.name,
     serviceName: info.svc.name, url: readUrl, proxy: effectiveProxyOf(acc), kind: readKind,
@@ -305,7 +343,7 @@ async function commandReadAndAnswer(info, acc, text, readKind, readUrl) {
     + rowsText.slice(0, 6000) + '\n\n'
     + 'Jawab perintah user HANYA berdasarkan isi di atas. Sebutkan pengirim/harga/nama persis seperti tertulis bila ada. '
     + 'Kalau isinya tidak cukup untuk menjawab, katakan apa adanya bagian mana yang tidak terbaca. Bahasa Indonesia, ringkas dan jelas.';
-  const ai = await commandAskAi(prompt);
+  const ai = await commandAskAi(prompt, null, info.key);
   if (ai.ok) {
     return {
       status: 'SUCCESS', via: acc.name + ' + ' + ai.participant.name,
@@ -348,20 +386,21 @@ async function commandExecuteService(info, text) {
     tugasList = [{ id: commandUid('tugas'), title: 'Posting ' + info.name + ' jam ' + hh + '.' + mm + ': ' + text.slice(0, 100), priority: 'sedang', due: dueStr, done: false, fav: false, createdAt: now.toISOString(), updatedAt: now.toISOString() }, ...tugasList];
     await persist();
     if (typeof checkTugasNotifications === 'function') checkTugasNotifications();
-    const ai = await commandAskAi('Buatkan caption siap posting untuk ' + info.name + ' berdasarkan perintah ini: ' + text + '\nTulis HANYA caption-nya (boleh hashtag), bahasa Indonesia.');
+    const ai = await commandAskAi('Buatkan caption siap posting untuk ' + info.name + ' berdasarkan perintah ini: ' + text + '\nTulis HANYA caption-nya (boleh hashtag), bahasa Indonesia.', null, info.key);
     return commandRecord({ ...base, status: ai.ok ? 'SUCCESS' : 'PARTIAL', title: text, via: acc.name + (ai.ok ? ' + ' + ai.participant.name : ''),
       note: 'Pengingat posting dibuat di Tugas untuk ' + dueStr + ' jam ' + hh + '.' + mm + '. Postingnya sendiri tetap kamu lakukan/ setujui di akun ' + info.name + ' — tidak otomatis.',
       text: ai.ok ? ai.text : ('Draf caption gagal dibuat: ' + ai.error) });
   }
   if (cat === 'social' && /(caption|hashtag|ide konten|buatkan postingan|tulis postingan)/.test(lower)) {
-    const ai = await commandAskAi('Kamu membantu akun ' + info.name + ' (' + acc.name + ') di AkunHub. Perintah user: ' + text + '\nKerjakan langsung hasilnya (caption/hashtag/ide), bahasa Indonesia, siap salin. Jangan mengaku sudah memposting apa pun.');
+    const ai = await commandAskAi('Kamu membantu akun ' + info.name + ' (' + acc.name + ') di AkunHub. Perintah user: ' + text + '\nKerjakan langsung hasilnya (caption/hashtag/ide), bahasa Indonesia, siap salin. Jangan mengaku sudah memposting apa pun.', null, info.key);
     return commandRecord({ ...base, status: ai.ok ? 'SUCCESS' : 'FAILED', title: text,
       via: ai.ok ? ai.participant.name : acc.name, note: ai.ok ? 'Draf dibuat AI — posting tetap persetujuanmu di akun ' + info.name + '.' : ai.error,
       text: ai.ok ? ai.text : '' });
   }
   if (cat === 'ai') {
     const p = { id: 'acc:' + acc.id, kind: 'ai', name: acc.name, serviceName: info.svc.name, serviceId: info.svc.id, accountId: acc.id, account: acc, logoName: info.svc.name };
-    const r = await groupSendParticipant(p, text, groupNewRun('perintah'));
+    const unwatch = commandWatchParticipant(info.key, p);
+    const r = await groupSendParticipant(p, text, groupNewRun('perintah')).finally(unwatch);
     return commandRecord({ ...base, status: r.ok ? 'SUCCESS' : 'FAILED', title: text, via: acc.name,
       note: r.ok ? 'Balasan asli dari akun ' + acc.name + '.' : r.error, text: r.ok ? r.text : '' });
   }
@@ -420,7 +459,8 @@ async function commandExecuteAgent(info, text) {
       text: auto.flow });
   }
   const p = { id: 'agent:' + agent.id, kind: 'agent', name: agent.name, agentId: agent.id, logoName: agent.name, sub: agent.sub || '' };
-  const r = await groupSendParticipant(p, text, groupNewRun('perintah-agent'));
+  const unwatch = commandWatchParticipant(info.key, p);
+  const r = await groupSendParticipant(p, text, groupNewRun('perintah-agent')).finally(unwatch);
   return commandRecord({ ...base, status: r.ok ? 'SUCCESS' : 'FAILED', title: text, via: agent.name,
     note: r.ok ? 'Hasil asli dari ' + agent.name + '.' : (r.error + ' Coba pelaksana Group Room (Semua AI) di pilihan di atas.'),
     text: r.ok ? r.text : '' });
@@ -431,7 +471,7 @@ async function commandRun(key) {
   const text = String(st.text || '').trim();
   if (!text) { toast('Ketik perintahnya dulu.'); return; }
   if (st.running) return;
-  st.running = true;
+  st.running = true; st.progress = 'Menjalankan…'; st.partial = '';
   commandRerenderPanel(key);
   try {
     const entry = info.type === 'agent'
@@ -445,7 +485,7 @@ async function commandRun(key) {
     const entry = commandRecord({ command: text, contextKey: key, status: 'FAILED', title: text, note: e.message });
     st.resultId = entry.id;
   } finally {
-    st.running = false;
+    st.running = false; st.progress = ''; st.partial = '';
     commandRerenderPanel(key);
     if (info.agent && info.agent.id === 'n8n' && homePage === 'agent') renderAgentHubPage(currentAgent);
   }
@@ -622,7 +662,7 @@ async function automationExecute(a) {
     : a.kind === 'trend-research'
       ? 'Riset tren video dan topik yang sedang naik hari ini untuk kreator Indonesia. Ringkas: tren teratas, kenapa naik, dan 5 peluang konten konkret. Jujur bila data terkinimu terbatas.'
       : 'Kamu menjalankan otomasi AkunHub bernama "' + a.name + '". Perintah otomasi: ' + a.command + '\nKerjakan dan tulis hasilnya langsung, bahasa Indonesia. Jangan mengaku sudah mengirim/memposting/membeli apa pun.';
-  const ai = await commandAskAi(prompt);
+  const ai = await commandAskAi(prompt, null, info.key);
   if (!ai.ok) return { status: 'FAILED', note: ai.error, text: '' };
   const now = new Date().toISOString();
   catatanList = [{ id: commandUid('catatan'), title: a.name + ' ' + now.slice(0, 10), body: ai.text, fav: false, createdAt: now, updatedAt: now }, ...catatanList];
@@ -730,18 +770,8 @@ function commandOpenResult(id) {
   showAgentHub('n8n');
 }
 document.addEventListener('click', async (e) => {
-  const robotBtn = e.target.closest('[data-cmd-toggle]');
-  if (robotBtn) { e.stopPropagation(); commandTogglePanel(robotBtn.dataset.cmdToggle); return; }
-  const renderToggle = e.target.closest('[data-cmd-render-toggle]');
-  if (renderToggle) {
-    e.stopPropagation();
-    commandRenderExamplesOpen = !commandRenderExamplesOpen;
-    renderToggle.classList.toggle('on', commandRenderExamplesOpen);
-    renderToggle.setAttribute('aria-expanded', commandRenderExamplesOpen ? 'true' : 'false');
-    const chips = document.querySelector('.render-examples');
-    if (chips) chips.hidden = !commandRenderExamplesOpen;
-    return;
-  }
+  const pillBtn = e.target.closest('[data-cmd-toggle]');
+  if (pillBtn) { e.stopPropagation(); commandTogglePanel(pillBtn.dataset.cmdToggle); return; }
   const openBtn = e.target.closest('[data-cmd-open]');
   if (openBtn) { e.stopPropagation(); await commandOpenServicePanel(openBtn.dataset.cmdOpen); return; }
   const provBtn = e.target.closest('[data-cmd-provider]');
@@ -756,12 +786,6 @@ document.addEventListener('click', async (e) => {
         || SERVICES.find((s) => s.id === window.presetServiceId(name));
     }
     if (svc) { commandOpenServiceId = ''; await commandOpenServicePanel(svc.id); }
-    return;
-  }
-  const renderExample = e.target.closest('[data-cmd-render-example]');
-  if (renderExample) {
-    const box = $('#renderPrompt');
-    if (box) { box.value = renderExample.dataset.cmdRenderExample; box.focus(); }
     return;
   }
   const el = e.target.closest('[data-cmd-act]');
