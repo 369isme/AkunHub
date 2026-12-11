@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.45';
+const APP_VERSION = '1.1.46';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -433,7 +433,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.45' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.46' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2137,6 +2137,17 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
     const tab = views.get(tabId);
     await applyProxy(tab.partition, proxy);
     if (tab.sleeping || !tab.view) await wakeTab(tabId);
+    tab.lastActiveAt = Date.now();
+    /* v1.1.46: tab lama bisa sedang di halaman lain (riset FB/GitHub
+     * di sesi akun ini, halaman login, about:blank). Kalau host-nya
+     * bukan host layanan, navigasi kembali ke halaman chat layanan
+     * — sesi/partisi tetap akun yang sama. */
+    let curHost = '';
+    try { curHost = new URL(tab.view.webContents.getURL() || tab.currentUrl || '').host; } catch (err) { curHost = ''; }
+    if (curHost !== target.host) {
+      tab.view.webContents.loadURL(target.toString());
+      tab.currentUrl = target.toString();
+    }
     await waitTabLoaded(tab, 20000);
     return { ok: true, tabId, tab };
   }
@@ -2155,27 +2166,136 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
   }
   return { ok: true, tabId, tab };
 }
+/* v1.1.46: orkestrasi kirim Group Room dari main process.
+ * Halaman SPA merender composer sesudah load, tab latar tidak
+ * terpasang di jendela (rect 0), tombol kirim bisa aktif terlambat,
+ * dan Enter sintetis diabaikan framework — jadi: polling composer,
+ * isi teks terpercaya (insertText), polling tombol kirim, Enter
+ * terpercaya (sendInputEvent) sebagai cadangan, lalu VERIFIKASI
+ * terkirim sebelum dinyatakan terkirim. Gagal = jujur + diagnostik. */
+const groupSleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+async function groupEval(tab, script) {
+  return tab.view.webContents.executeJavaScript(script, true);
+}
+async function waitForComposer(tab, adapter, targetUrl, timeoutMs) {
+  const deadline = Date.now() + (timeoutMs || 30000);
+  let last = null;
+  let navigated = false;
+  while (Date.now() < deadline) {
+    tab.lastActiveAt = Date.now();
+    try { last = await groupEval(tab, groupHelpers.probeScript(adapter)); } catch (err) { last = null; }
+    if (last && last.hasComposer) return last;
+    /* Separuh jalan belum ada composer dan URL bukan halaman chat
+     * layanan: navigasi sekali ke URL chat, lalu polling lagi. */
+    if (!navigated && targetUrl && Date.now() > deadline - (timeoutMs || 30000) / 2) {
+      let cur = '';
+      try { cur = tab.view.webContents.getURL() || ''; } catch (err) { cur = ''; }
+      if (cur !== targetUrl) {
+        navigated = true;
+        tab.view.webContents.loadURL(targetUrl);
+        tab.currentUrl = targetUrl;
+        await waitTabLoaded(tab, 20000);
+        continue;
+      }
+      navigated = true;
+    }
+    await groupSleepMs(700);
+  }
+  return last;
+}
+async function verifySent(tab, adapter, text, baselineCount, timeoutMs) {
+  const deadline = Date.now() + (timeoutMs || 8000);
+  let last = null;
+  while (Date.now() < deadline) {
+    tab.lastActiveAt = Date.now();
+    try { last = await groupEval(tab, groupHelpers.stateScript(text, adapter)); } catch (err) { last = null; }
+    if (last && (!last.composerHasText || last.generating || last.userEcho || last.replyCount > baselineCount)) return { sent: true, state: last };
+    await groupSleepMs(600);
+  }
+  return { sent: false, state: last };
+}
 ipcMain.handle('group:send-to-account', async (_event, payload) => {
-  const text = String((payload && payload.text) || '').trim();
+  const text = String((payload && payload.text) || '').trim().slice(0, 20000);
   if (!text) return { ok: false, error: 'Pesan kosong.' };
   const ensured = await ensureGroupTab(payload || {});
   if (!ensured.ok) return ensured;
+  const tab = ensured.tab;
   const adapter = groupHelpers.adapterFor(payload.serviceName || payload.serviceId);
   try {
-    const baseline = await ensured.tab.view.webContents.executeJavaScript(groupHelpers.harvestScript(adapter), true).catch(() => ({ count: 0, text: '' }));
-    const r = await ensured.tab.view.webContents.executeJavaScript(groupHelpers.sendScript(text.slice(0, 20000), adapter), true);
-    if (!r || !r.ok) return { ok: false, tabId: ensured.tabId, error: (r && r.error) || 'Gagal mengirim ke akun.' };
-    return { ok: true, tabId: ensured.tabId, sent: !!r.sent, note: r.note || '', baselineCount: baseline ? baseline.count || 0 : 0, baselineText: baseline ? baseline.text || '' : '' };
+    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), 30000);
+    if (!probe || !probe.hasComposer) {
+      const d = probe && probe.diag;
+      const loginHint = d && d.passwordFields ? ' Halaman ini tampaknya halaman login — login dulu di tab akun itu.' : ' Pastikan sudah login dan halaman chat terbuka.';
+      return { ok: false, tabId: ensured.tabId, error: 'Kolom chat tidak ditemukan setelah menunggu halaman termuat.' + loginHint + ' Lalu pakai Buka Akun + Simpan Hasil manual. ' + groupHelpers.diagText(d), diag: d || null };
+    }
+    const baseline = await groupEval(tab, groupHelpers.harvestScript(adapter)).catch(() => ({ count: 0, text: '', texts: [] }));
+    const baselineTexts = (baseline && baseline.texts) || [];
+    /* Isi teks: fokus + insertText terpercaya dulu (memicu framework
+     * seperti ketikan asli), strategi DOM cadangan bila belum masuk. */
+    await groupEval(tab, groupHelpers.focusScript(adapter)).catch(() => null);
+    try { await tab.view.webContents.insertText(text); } catch (err) { /* cadangan di bawah */ }
+    await groupSleepMs(450);
+    let state = await groupEval(tab, groupHelpers.stateScript(text, adapter)).catch(() => null);
+    if (!state || !state.composerHasText) {
+      const filled = await groupEval(tab, groupHelpers.fillScript(text, adapter)).catch(() => null);
+      await groupSleepMs(450);
+      state = await groupEval(tab, groupHelpers.stateScript(text, adapter)).catch(() => null);
+      if ((!state || !state.composerHasText) && !(filled && filled.ok)) {
+        const d = (state && state.diag) || (filled && filled.diag) || probe.diag;
+        return { ok: false, tabId: ensured.tabId, error: 'Teks tidak berhasil masuk ke kolom chat. Pakai Buka Akun + Simpan Hasil manual. ' + groupHelpers.diagText(d), diag: d || null };
+      }
+    }
+    /* Klik tombol kirim: polling sampai tombol aktif (framework
+     * mendaftarkan input dulu), lalu verifikasi terkirim. */
+    let clicked = null;
+    const clickDeadline = Date.now() + 6000;
+    while (Date.now() < clickDeadline && !clicked) {
+      const c = await groupEval(tab, groupHelpers.clickSendScript(adapter)).catch(() => null);
+      if (c && c.ok) clicked = c;
+      else await groupSleepMs(600);
+    }
+    let verdict = clicked
+      ? await verifySent(tab, adapter, text, baselineTexts.length, 8000)
+      : { sent: false, state: null };
+    if (!verdict.sent) {
+      /* Cadangan: Enter TERPERCAYA (sendInputEvent), bukan
+       * KeyboardEvent sintetis yang diabaikan Angular/React. */
+      await groupEval(tab, groupHelpers.focusScript(adapter)).catch(() => null);
+      const wc = tab.view.webContents;
+      wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
+      wc.sendInputEvent({ type: 'char', keyCode: 'Return' });
+      wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
+      verdict = await verifySent(tab, adapter, text, baselineTexts.length, 8000);
+    }
+    if (!verdict.sent && !clicked) {
+      /* Enter belum menggerakkan apa-apa: coba tombol sekali lagi
+       * (mungkin baru aktif sekarang), lalu verifikasi lagi. */
+      const c = await groupEval(tab, groupHelpers.clickSendScript(adapter)).catch(() => null);
+      if (c && c.ok) verdict = await verifySent(tab, adapter, text, baselineTexts.length, 8000);
+    }
+    if (!verdict.sent) {
+      const d = (verdict.state && verdict.state.diag) || probe.diag;
+      return { ok: false, tabId: ensured.tabId, sent: false, error: 'Teks terisi tapi pengiriman tidak terverifikasi (kolom chat tidak kosong, tidak ada indikator membalas). Periksa tab akun, tekan kirim sendiri di sana, lalu Simpan Hasil. ' + groupHelpers.diagText(d), diag: d || null };
+    }
+    return {
+      ok: true, tabId: ensured.tabId, sent: true,
+      note: 'Kolom chat diisi, terkirim, dan terverifikasi di halaman akun.',
+      baselineCount: baselineTexts.length,
+      baselineText: baselineTexts.length ? baselineTexts[baselineTexts.length - 1] : '',
+      baselineTexts,
+      diag: (verdict.state && verdict.state.diag) || probe.diag,
+    };
   } catch (err) { return { ok: false, tabId: ensured.tabId, error: err.message }; }
 });
 ipcMain.handle('group:harvest-account', async (_event, payload) => {
   const tabId = tabIdFor(String(payload && payload.serviceId || ''), String(payload && payload.accountId || ''));
   const tab = views.get(tabId);
   if (!tab || !tab.view) return { ok: false, error: 'Tab akun belum terbuka.' };
+  tab.lastActiveAt = Date.now();
   const adapter = groupHelpers.adapterFor(payload.serviceName || payload.serviceId);
   try {
     const r = await tab.view.webContents.executeJavaScript(groupHelpers.harvestScript(adapter), true);
-    return { ok: true, count: r ? r.count || 0 : 0, text: r ? r.text || '' : '', generating: !!(r && r.generating) };
+    return { ok: true, count: r ? r.count || 0 : 0, text: r ? r.text || '' : '', texts: (r && r.texts) || [], generating: !!(r && r.generating), diag: (r && r.diag) || null };
   } catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle('bridge:status', () => ({ ok: true, running: !!(bridge && bridge.running()), port: 47821, url: 'http://127.0.0.1:47821', agent: 'Antigravity', error: bridgeStartError }));

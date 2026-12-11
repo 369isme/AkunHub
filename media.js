@@ -96,7 +96,7 @@ function composePrompt({ prompt, ratio, duration, style }) {
 function sendRenderScript(text, adapterName) {
   const a = ADAPTERS[adapterName] || ADAPTERS.generic;
   return `(function(){var t=${JSON.stringify(String(text || ''))};var inputSels=${JSON.stringify(a.inputs)};var genSels=${JSON.stringify(a.generate)};var genRe=new RegExp(${JSON.stringify(a.generateText.source)},'i');
-function vis(e){if(!e)return false;var r=e.getBoundingClientRect();var s=getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden';}
+function vis(e){if(!e)return false;var s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden';}/* v1.1.46: tanpa syarat rect — tab latar tidak terpasang di jendela, rect-nya 0. */
 var box=null;for(var i=0;i<inputSels.length&&!box;i++){var els=Array.from(document.querySelectorAll(inputSels[i])).filter(vis);els.sort(function(x,y){return (y.offsetHeight*y.offsetWidth)-(x.offsetHeight*x.offsetWidth);});box=els[0]||null;}
 if(!box)return{ok:false,error:'Kolom prompt tidak ditemukan di halaman ini. Pastikan sudah login dan halaman buat/render terbuka, lalu pakai Buka Akun dan tempel prompt manual.'};
 try{box.focus();}catch(e){}
@@ -114,11 +114,11 @@ return{ok:true,sent:false,note:'Prompt sudah diisi, tombol generate tidak ditemu
  * ada/tidaknya tombol unduh. Bukan persen karangan. */
 function probeRenderScript() {
   return `(function(){
-function vis(e){if(!e)return false;var r=e.getBoundingClientRect();var s=getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden';}
+function vis(e){if(!e)return false;var s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden';}/* v1.1.46: tanpa syarat rect — tab latar tidak terpasang di jendela, rect-nya 0. */
 var generating=Array.from(document.querySelectorAll('button,[role="button"],[role="progressbar"],[class*="progress" i],[class*="loading" i],[class*="generating" i]')).some(function(b){if(!vis(b))return false;var s=((b.getAttribute('aria-label')||'')+' '+(b.textContent||'')+' '+(b.className||''));return /generating|rendering|processing|in queue|queued|sedang|memproses|antrean/i.test(s);});
 var videos=Array.from(document.querySelectorAll('video')).filter(vis).length;
 var audios=Array.from(document.querySelectorAll('audio')).filter(vis).length;
-var images=Array.from(document.querySelectorAll('img')).filter(function(im){var r=im.getBoundingClientRect();return vis(im)&&r.width>=160&&r.height>=90;}).length;
+var images=Array.from(document.querySelectorAll('img')).filter(function(im){var r=im.getBoundingClientRect();return vis(im)&&((r.width>=160&&r.height>=90)||(im.naturalWidth>=320&&im.naturalHeight>=180));}).length;
 var downloadBtn=Array.from(document.querySelectorAll('button,a,[role="button"]')).some(function(b){if(!vis(b))return false;var s=((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||''));return /download|unduh/i.test(s)&&s.length<60;});
 return{generating:generating,videos:videos,audios:audios,images:images,mediaCount:videos+audios+images,downloadBtn:downloadBtn,url:location.href,title:document.title};
 })()`;
