@@ -156,7 +156,7 @@ const legitTerhubung = ["'common.connected': 'Terhubung'", '<b>Terhubung</b> han
 let scrubbedRenderer = stripComments(renderer);
 for (const s of legitTerhubung) scrubbedRenderer = scrubbedRenderer.split(s).join('');
 check('renderer tidak menampilkan "Terhubung" palsu (hanya status kompatibel hasil tes nyata)', !/Terhubung/.test(scrubbedRenderer) && !/Terhubung/.test(html));
-check('renderer tidak punya input password akun (hanya field API Key kompatibel yang ter-mask)', (function(){ const pw = html.match(/<input[^>]*type="password"[^>]*>/g) || []; return pw.length === 1 && pw[0].includes('id="fCompatKey"') && !/password/i.test(stripComments(renderer)); })());
+check('renderer tidak punya input password akun (hanya 2 field API Key yang ter-mask: kompatibel + router)', (function(){ const pw = html.match(/<input[^>]*type="password"[^>]*>/g) || []; return pw.length === 2 && pw.some((x) => x.includes('id="fCompatKey"')) && pw.some((x) => x.includes('id="fRouterKey"')) && !/password/i.test(stripComments(renderer)); })());
 check('renderer memakai window.istana (preload), bukan Node langsung', renderer.includes('window.istana.') && !/require\(['"]electron/.test(renderer));
 check('BUKA memanggil openViewer (di dalam aplikasi)', renderer.includes('openViewer'));
 check('Cek Update jujur (tanpa server update)', renderer.includes('Tidak ada server update'));
@@ -171,7 +171,7 @@ check('tambah layanan: CSP mengizinkan gambar dari cdn.simpleicons.org', html.in
 check('tambah layanan: layanan tambahan disimpan di store (customServices) + digabung ke katalog', renderer.includes('customServices') && renderer.includes('mergeServices') && renderer.includes('customServices, combos, compatConfigs });'));
 check('tambah layanan: main menyimpan customServices (hanya field aman, URL harus https)', main.includes('customServices') && main.includes("tab: ['ai', 'sosial', 'akun'].includes(s.tab)"));
 check('tambah layanan: URL layanan ditebak dari nama yang dikenal (CapCut -> capcut.com)', renderer.includes('KNOWN_URLS') && renderer.includes("'capcut': 'https://www.capcut.com'"));
-check('tambah layanan: layanan tambahan bisa dihapus (tombol ✕ di grup, diblokir kalau masih ada akun)', renderer.includes('data-del-service') && renderer.includes('deleteCustomService') && renderer.includes('Hapus dulu semua akun'));
+check('tambah layanan v1.1.35: TIDAK ada lagi tombol ✕ hapus di Dashboard (grup + grid kosong + CSS mati dihapus)', !renderer.includes('data-del-service') && !renderer.includes('deleteCustomService') && !renderer.includes('del-svc-btn') && !renderer.includes('Hapus dulu semua akun') && !html.includes('data-del-service') && !html.includes('bisa dihapus lewat tombol') && !read('renderer/styles.css').includes('.del-svc-btn'));
 check('tambah layanan: katalog bawaan tetap 20 (layanan tambahan hanya runtime, bukan hardcode)', SERVICES.length === 20);
 
 /* --- 6. Tab seperti Chrome (v1.1) --- */
@@ -304,7 +304,7 @@ check('providers v1.1.28: renderer punya navigasi + semua render halaman', ['fun
 check('providers v1.1.28: kartu provider = komponen preset + status akun jujur (N akun, bukan status koneksi palsu)', renderer.includes('function providerCardHTML(') && renderer.includes('function fmtAccounts(') && !/1 Connected/.test(stripComments(renderer)));
 check('providers v1.1.28: Test All pakai ping main (tes keterjangkauan nyata)', renderer.includes('function testAllSection(') && renderer.includes('window.istana.pingProvider(') && renderer.includes('function testEndpoint('));
 check('providers v1.1.28: TIDAK ada endpoint localhost (AkunHub bukan router lokal)', (function(){ const m = renderer.match(/const PROVIDER_ENDPOINTS = (\{[\s\S]*?\r?\n\});/); if (!m) return false; const obj = vm.runInNewContext('(' + m[1] + ')'); return Object.values(obj).every((v) => !/localhost|127\.0\.0\.1/.test(String(v))); })());
-check('providers v1.1.28: Endpoint jujur — halaman bilang AkunHub bukan router lokal', renderer.includes('BUKAN router AI lokal') || renderer.includes('is NOT a local AI router'));
+check('providers v1.1.35: Endpoint JUJUR router lokal — panel router ada, teks lama "BUKAN router" sudah diganti', !renderer.includes('BUKAN router AI lokal') && !renderer.includes('is NOT a local AI router') && renderer.includes('AkunHub ADALAH router AI lokal') && renderer.includes('AkunHub IS a local AI router') && renderer.includes('function routerPanelHTML(') && renderer.includes('127.0.0.1:8317'));
 check('providers v1.1.28: MITM hanya penjelasan (tanpa tombol/kontrol)', (function(){ const m = renderer.match(/function renderMitmPage\(\) \{([\s\S]*?)\n\}/); return !!m && !m[1].includes('<button') && !m[1].includes('data-prov-act'); })());
 check('providers v1.1.28: Quota Tracker jujur (tidak bisa membaca kuota, tanpa angka karangan)', renderer.includes('tidak bisa membaca kuota') && renderer.includes('common.openSite'));
 check('providers v1.1.28: Usage hanya statistik akun nyata', renderer.includes('function renderUsagePage(') && renderer.includes('Statistik akun AkunHub') && !/token|Token/.test(renderer.match(/function renderUsagePage\(\) \{([\s\S]*?)\n\}/)?.[1] || ''));
@@ -444,8 +444,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.34', JSON.parse(read('package.json')).version === '1.1.34');
-check('APP_VERSION di main.js = 1.1.34', /APP_VERSION = '1.1.34'/.test(main));
+check('versi package.json = 1.1.35', JSON.parse(read('package.json')).version === '1.1.35');
+check('APP_VERSION di main.js = 1.1.35', /APP_VERSION = '1.1.35'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -571,9 +571,9 @@ check('v1.1.33 vivid: kontras kartu lebih kuat (permukaan lebih terang dari lata
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.33 vivid: gradasi brand biru→ungu tetap untuk tombol utama', css133.includes('.open-btn{flex:1;background:var(--accent-grad)') && css133.includes('.btn-ok{background:var(--accent-grad)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.34: versi package.json + package-lock = 1.1.34', pkg.version === '1.1.34' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.34'; } catch (e) { return false; } })());
-check('v1.1.34: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.34';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.34'"));
-check('v1.1.34 vivid: status sidebar memakai versi 1.1.34 (bukan hardcode v1.1.33)', renderer.includes("'side.running': 'AkunHub v1.1.34 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.34 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.33"));
+check('v1.1.35: versi package.json + package-lock = 1.1.35', pkg.version === '1.1.35' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.35'; } catch (e) { return false; } })());
+check('v1.1.35: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.35';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.35'"));
+check('v1.1.35 vivid: status sidebar memakai versi 1.1.35 (bukan hardcode v1.1.34)', renderer.includes("'side.running': 'AkunHub v1.1.35 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.35 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.34"));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar + Marketplace (v1.1.34) --- */
@@ -723,6 +723,65 @@ check('marketplace v1.1.34: klik pertama tambah layanan tab Akun lalu buka (buka
 /* (i) Tanpa regresi: 40 preset lama + 7 CLI lama + 5 hub lama tetap ada. */
 check('v1.1.34: tanpa regresi — 40 preset lama + 7 CLI lama + 5 hub lama tetap ada', ['Claude Code', 'Antigravity', 'OpenAI Codex', 'GitHub Copilot', 'Cursor IDE', 'Kilo Code', 'Cline', 'iFlow AI', 'Qwen Code', 'Gemini CLI', 'Kiro AI', 'OpenRouter', 'DeepSeek', 'Anthropic', 'OpenAI'].every((n) => PRESETS.some((p) => p.name === n)) && ['Claude Code', 'OpenAI Codex', 'Gemini CLI', 'Qwen Code', 'Kilo Code', 'Cline', 'OpenCode'].every((n) => CLI_TOOLS.some((c) => c.name === n)) && ['n8n', 'claude-code', 'codex', 'gemini-cli', 'antigravity'].every((id) => AGENT_IDS.includes(id)));
 check('v1.1.34: README punya entri changelog v1.1.34 (English) + Marketplace', read('README.md').includes('**v1.1.34') && read('README.md').includes('Marketplace menu:'));
+
+/* --- 15. Router AI lokal + workflow Node 24 + tanpa ✕ (v1.1.35) --- */
+/* (a) File router ada, tanpa process.exit / console.log token. */
+const ROUTER_FILES = ['server.js', 'translate.js', 'store.js', 'seed.js'];
+for (const f of ROUTER_FILES) {
+  check(`router v1.1.35: file router/${f} ada`, fs.existsSync(path.join(root, 'router', f)));
+  const src = stripComments(read('router/' + f));
+  check(`router v1.1.35: router/${f} tanpa process.exit`, !/process\.exit/.test(src));
+  check(`router v1.1.35: router/${f} tanpa console.log`, !/console\.log\(/.test(src));
+}
+check('router v1.1.35: translate.js = modul staging yang sudah dites (md5 tidak berubah)', require('node:crypto').createHash('md5').update(fs.readFileSync(path.join(root, 'router', 'translate.js'))).digest('hex') === '787cc2290934300cf712573d7603ea34');
+/* (b) Seed re-sync 50 preset (bukan 40): nama/seksi/baseUrl cocok preset + endpoint. */
+const routerSeedMod = require(path.join(root, 'router', 'seed.js'));
+const ROUTER_SEED = routerSeedMod.seedProviders();
+const ROUTER_SEED_RAW = routerSeedMod.SEED;
+check('router v1.1.35: seed 50 preset (30 didukung, 20 jujur tidak didukung)', ROUTER_SEED.length === 50 && ROUTER_SEED.filter((p) => p.supported).length === 30 && ROUTER_SEED.filter((p) => !p.supported).length === 20, `total=${ROUTER_SEED.length} didukung=${ROUTER_SEED.filter((p) => p.supported).length} tidak=${ROUTER_SEED.filter((p) => !p.supported).length}`);
+check('router v1.1.35: nama seed = nama preset 50/50', PRESETS.length === 50 && PRESETS.every((pr) => ROUTER_SEED_RAW.some((s) => s.name === pr.name)) && ROUTER_SEED_RAW.every((s) => PRESETS.some((pr) => pr.name === s.name)));
+check('router v1.1.35: seksi + baseUrl seed cocok preset + PROVIDER_ENDPOINTS', PRESETS.every((pr) => { const s = ROUTER_SEED_RAW.find((x) => x.name === pr.name); return s && s.section === pr.section && s.baseUrl === (ENDPOINTS[pr.name] || '') && s.url === pr.url; }));
+check('router v1.1.35: seed tidak mengarang model / tidak ada yang aktif sebelum Hubungkan', ROUTER_SEED.every((p) => Array.isArray(p.models) && p.models.length === 0 && p.enabled === false && p.apiKey === ''));
+check('router v1.1.35: OpenRouter didukung DENGAN model gratis (discovery live, bukan hardcode)', (function(){ const s = ROUTER_SEED_RAW.find((x) => x.name === 'OpenRouter'); return !!s && s.supported === true && s.format === 'openai-compatible' && s.baseUrl === 'https://openrouter.ai/api/v1' && !/openrouter.*:free|:free/.test(read('router/seed.js')); })());
+check('router v1.1.35: Amazon Nova jujur tidak didukung (butuh AWS SigV4)', (function(){ const s = ROUTER_SEED_RAW.find((x) => x.name === 'Amazon Nova'); return !!s && s.supported === false && /SigV4/.test(s.supportNote); })());
+for (const n of ['Microsoft Copilot', 'Inflection Pi', 'Devin', 'Windsurf', 'Replit Agent']) {
+  check(`router v1.1.35: ${n} jujur tidak didukung (tanpa endpoint API publik)`, (function(){ const s = ROUTER_SEED_RAW.find((x) => x.name === n); return !!s && s.supported === false && typeof s.supportNote === 'string' && s.supportNote.length > 10; })());
+}
+/* (c) main.js: lifecycle + IPC router. */
+check('router v1.1.35: main require modul router + initRouter dipanggil di app.whenReady', main.includes("require('./router/server.js')") && main.includes("require('./router/store.js')") && main.includes("require('./router/seed.js')") && main.slice(main.indexOf('app.whenReady')).includes('initRouter();'));
+check('router v1.1.35: main start router saat enabled + simpan token pertama', main.includes('startRouter()') && main.includes('router.getToken()') && main.includes('routerCfg.data.token = router.getToken()'));
+check('router v1.1.35: Shutdown hentikan router dulu (app:quit + before-quit)', main.includes("ipcMain.handle('app:quit', async () => { await stopRouter(); app.quit();") && main.includes("app.on('before-quit'") && main.includes('router.stop()'));
+check('router v1.1.35: store router terenkripsi safeStorage (pola accounts.json)', main.includes('createRouterStore({ filePath: routerConfigPath(), cryptoAdapter: safeStorage })') && main.includes('router-providers.json') && main.includes('router-usage.jsonl'));
+check('router v1.1.35: main punya 8 IPC router', ['router:getStatus', 'router:getToken', 'router:regenerateToken', 'router:setEnabled', 'router:testProvider', 'router:saveProviderKey', 'router:setProviderEnabled', 'router:getUsage'].every((h) => main.includes("ipcMain.handle('" + h + "'")));
+check('router v1.1.35: saveProviderKey tes dulu, simpan hanya bila 200 (tanpa klaim palsu)', main.includes("router.testProviderModels({ name: p.name, format: p.format, baseUrl: p.baseUrl, apiKey })") && main.includes("p.lastStatus = 'connected'") && main.includes("p.lastStatus = 'failed'"));
+check('router v1.1.35: getStatus TIDAK mengembalikan token/key (hanya tokenSet + hasKey)', (function(){ const s = main.slice(main.indexOf('function routerPublicStatus'), main.indexOf('function sendRouterLog')); return main.includes('tokenSet: !!cfg.token') && main.includes('hasKey: !!p.apiKey') && !/token: (routerCfg\.data\.token|cfg\.token)/.test(s) && !/apiKey: p\.apiKey/.test(s); })());
+check('router v1.1.35: providers:ping + test-compatible lama tetap ada', main.includes("ipcMain.handle('providers:ping'") && main.includes("ipcMain.handle('providers:test-compatible'"));
+check('router v1.1.35: tanpa dependensi baru (hanya electron-updater)', Object.keys(pkg.dependencies || {}).length === 1 && pkg.dependencies['electron-updater'] === '^6.8.11');
+check('router v1.1.35: package.json build.files mencakup router/**/*', JSON.stringify(pkg.build.files || []).includes('router/**/*'));
+check('router v1.1.35: lint mencakup 4 file router', read('package.json').includes('node --check router/server.js') && read('package.json').includes('node --check router/seed.js'));
+/* (d) preload mengekspos IPC router. */
+check('router v1.1.35: preload expose 8 API router + onRouterStatus', ['routerStatus', 'routerToken', 'routerRegenerateToken', 'routerSetEnabled', 'routerTestProvider', 'routerSaveProviderKey', 'routerSetProviderEnabled', 'routerUsage', 'onRouterStatus'].every((f) => read('preload.js').includes(f)));
+check('router v1.1.35: preload TIDAK membungkus ulang payload (setEnabled/testProvider passthrough objek)', read('preload.js').includes("routerSetEnabled: (payload) => ipcRenderer.invoke('router:setEnabled', payload)") && read('preload.js').includes("routerTestProvider: (payload) => ipcRenderer.invoke('router:testProvider', payload)"));
+/* (e) Halaman Endpoint: panel + kolom Router + tes lewat router. */
+check('router v1.1.35: panel router (status + token tampil/salin/regenerasi) di Endpoint', renderer.includes('function routerPanelHTML(') && renderer.includes("act === 'router-show-token'") && renderer.includes("act === 'router-copy-token'") && renderer.includes("act === 'router-regen-token'") && renderer.includes('routerTokenShown'));
+check('router v1.1.35: token TIDAK tampil otomatis (hanya setelah Tampilkan token)', renderer.includes("act === 'router-show-token'") && !/routerTokenShown = [^;]*routerToken\(\)/.test(renderer) && renderer.includes('routerTokenShown = r.token'));
+check('router v1.1.35: kolom Router di tabel Endpoint (header + sel per provider)', renderer.includes("'endpoint.colRouter': 'Router'") && renderer.includes('function routerCellHTML(') && renderer.includes("esc(t('endpoint.colRouter'))") && read('renderer/styles.css').includes('.prov-table.ep-table th:nth-child(5),.prov-table.ep-table td:nth-child(5){width:210px}'));
+check('router v1.1.35: sel Router jujur (model / tanpa model / gagal / tidak didukung)', renderer.includes("t('router.noModels')") && renderer.includes("t('router.unsupported')") && renderer.includes("rp.lastStatus === 'failed'") && renderer.includes('rp.supportNote'));
+check('router v1.1.35: Tes per baris pakai router bila provider sudah punya key', renderer.includes("rp.supported && rp.hasKey") && renderer.includes("window.istana.routerTestProvider({ name: p.name })") && renderer.includes('routerModels:'));
+/* (f) Providers: Hubungkan di kartu + toggle sinkron router. */
+check('router v1.1.35: kartu Providers punya Hubungkan/Ubah key + alasan bila tidak didukung', renderer.includes("act === 'router-connect'") && renderer.includes('function openRouterModal(') && renderer.includes('function saveRouterKey(') && renderer.includes("t('router.changeKey')") && renderer.includes('routerShortNote'));
+check('router v1.1.35: modal Hubungkan ada di HTML (nama + key + Tes & Simpan)', html.includes('id="routerModalScrim"') && html.includes('id="fRouterKey"') && html.includes('id="routerTestSaveBtn"') && html.includes('id="routerTestResult"'));
+check('router v1.1.35: toggle kartu sinkron ke router (setProviderEnabled, tanpa restart)', renderer.includes("window.istana.routerSetProviderEnabled({ name: p.name, enabled: !disabledServices.includes(svc.id) })"));
+check('router v1.1.35: kartu Gratis tetap tanpa Hubungkan router (tanpa withRouter)', renderer.includes("cards(['iFlow AI', 'Qwen Code', 'Gemini CLI', 'Kiro AI'])") && renderer.includes('function providerCardHTML(p, withRouter)'));
+/* (g) Usage / Quota / Settings. */
+check('router v1.1.35: Usage punya seksi Pemakaian Router dari log nyata', renderer.includes("t('router.usageTitle')") && renderer.includes('function fillRouterUsageSlot(') && renderer.includes('routerUsageSlot') && renderer.includes('routerUsageCache'));
+check('router v1.1.35: Quota punya kolom Pemakaian router (angka log, bukan kuota karangan)', renderer.includes("t('router.quotaCol')") && renderer.includes('function routerUsageForService(') && renderer.includes('routerUsageForService(s ? s.name'));
+check('router v1.1.35: Settings punya baris Router AI Lokal ON/OFF', renderer.includes("t('settings.routerNote')") && renderer.includes("act === 'router-toggle'") && renderer.includes('routerSetEnabled'));
+check('router v1.1.35: log router diteruskan ke Console Log (onRouterStatus)', renderer.includes('window.istana.onRouterStatus') && renderer.includes("logEvent(d.msg)"));
+/* (h) Workflow Node 24 + README + panduan. */
+check('workflow v1.1.35: checkout@v5 + setup-node@v5 + Node 24 (bukan v4/20/22)', read('.github/workflows/build-release.yml').includes('actions/checkout@v5') && read('.github/workflows/build-release.yml').includes('actions/setup-node@v5') && read('.github/workflows/build-release.yml').includes('node-version: "24"') && !read('.github/workflows/build-release.yml').includes('@v4') && !read('.github/workflows/build-release.yml').includes('node-version: "22"'));
+check('v1.1.35: README punya entri changelog v1.1.35 (English) + PANDUAN-SETUP.md', read('README.md').includes('**v1.1.35') && read('README.md').includes('PANDUAN-SETUP.md') && read('README.md').includes('127.0.0.1:8317'));
+check('v1.1.35: PANDUAN-SETUP.md ada + cara Claude Code/Codex lewat router', fs.existsSync(path.join(root, 'PANDUAN-SETUP.md')) && read('PANDUAN-SETUP.md').includes('ANTHROPIC_BASE_URL') && read('PANDUAN-SETUP.md').includes('OPENAI_BASE_URL') && read('PANDUAN-SETUP.md').includes('127.0.0.1:8317'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
