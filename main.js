@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.42';
+const APP_VERSION = '1.1.43';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -433,7 +433,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.42' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.43' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -674,6 +674,41 @@ function saveStore(data) {
     jobId: str(v && v.jobId, 80),
     addedAt: str(v && v.addedAt, 40),
   })).filter((v) => v.id && v.path);
+  /* v1.1.43: AI & Kerja — Prompt Library, Catatan, Tugas. Data
+   * lokal user sendiri; hanya field aman, dibatasi jumlahnya. */
+  let promptLibrary = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.promptLibrary)) promptLibrary = prev.promptLibrary; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.promptLibrary)) promptLibrary = data.promptLibrary;
+  clean.promptLibrary = promptLibrary.slice(-1000).map((p) => ({
+    id: str(p && p.id, 80),
+    title: str(p && p.title, 300),
+    tag: str(p && p.tag, 80),
+    body: str(p && p.body, 50000),
+    createdAt: str(p && p.createdAt, 40),
+    updatedAt: str(p && p.updatedAt, 40),
+  })).filter((p) => p.id && p.title && p.body);
+  let catatanList = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.catatanList)) catatanList = prev.catatanList; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.catatanList)) catatanList = data.catatanList;
+  clean.catatanList = catatanList.slice(-1000).map((n) => ({
+    id: str(n && n.id, 80),
+    title: str(n && n.title, 300),
+    body: str(n && n.body, 100000),
+    createdAt: str(n && n.createdAt, 40),
+    updatedAt: str(n && n.updatedAt, 40),
+  })).filter((n) => n.id && (n.title || n.body));
+  let tugasList = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.tugasList)) tugasList = prev.tugasList; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.tugasList)) tugasList = data.tugasList;
+  clean.tugasList = tugasList.slice(-1000).map((t) => ({
+    id: str(t && t.id, 80),
+    title: str(t && t.title, 500),
+    priority: ['tinggi', 'sedang', 'rendah'].includes(t && t.priority) ? t.priority : 'sedang',
+    due: /^\d{4}-\d{2}-\d{2}$/.test(String((t && t.due) || '')) ? String(t.due) : '',
+    done: !!(t && t.done),
+    createdAt: str(t && t.createdAt, 40),
+    updatedAt: str(t && t.updatedAt, 40),
+  })).filter((t) => t.id && t.title);
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.
