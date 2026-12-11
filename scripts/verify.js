@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.58', JSON.parse(read('package.json')).version === '1.1.58');
-check('APP_VERSION di main.js = 1.1.58', /APP_VERSION = '1.1.58'/.test(main));
+check('versi package.json = 1.1.59', JSON.parse(read('package.json')).version === '1.1.59');
+check('APP_VERSION di main.js = 1.1.59', /APP_VERSION = '1.1.59'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.58: versi package.json + package-lock = 1.1.58', pkg.version === '1.1.58' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.58'; } catch (e) { return false; } })());
-check('v1.1.58: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.58';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.58'"));
-check('v1.1.58: status sidebar memakai versi 1.1.58 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.58 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.58 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.58<'));
+check('v1.1.59: versi package.json + package-lock = 1.1.59', pkg.version === '1.1.59' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.59'; } catch (e) { return false; } })());
+check('v1.1.59: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.59';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.59'"));
+check('v1.1.59: status sidebar memakai versi 1.1.59 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.59 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.59 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.59<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1149,7 +1149,7 @@ check('v1.1.57: README punya entri changelog v1.1.57 (English) + batas jujur kec
 check('command v1.1.58: file command.js dimuat sesudah main-menu + masuk lint', read('renderer/index.html').includes('<script src="main-menu.js"></script>\n  <script src="command.js"></script>') && read('package.json').includes('node --check renderer/command.js'));
 check('command v1.1.58: contoh perintah per kategori (email/medsos/Shopee/video/agent)', (function(){ const c = read('renderer/command.js'); return c.includes('Cek email baru dari siapa saja') && c.includes('Buatkan caption untuk foto produk') && c.includes('Cari sepatu lari di bawah 300 ribu') && c.includes('Diorama miniatur pasar pagi') && c.includes('Buatkan aplikasi kasir sederhana') && c.includes('function commandCategory'); })());
 check('command v1.1.58: tombol Perintah di Dashboard (grup + tile kosong) + kartu Providers + semua hub agent', renderer.includes('data-cmd-open=') && renderer.includes('data-cmd-provider=') && renderer.includes("commandPanelHTML('agent:' + a.id)") && renderer.includes('automationListHTML()'));
-check('command v1.1.58: panel lazy (hanya dirender bila dibuka) — Dashboard tetap seketika', renderer.includes('commandOpenServiceId === svc.id') && read('renderer/command.js').includes('dirender lazy hanya saat dibuka'));
+check('command v1.1.59: bar lazy (hanya dirender saat robot dipencet) — Dashboard tetap seketika', renderer.includes("commandPanelHTML('svc:' + svc.id)") && read('renderer/command.js').includes('baru dirender saat robot dipencet'));
 check('command v1.1.58: gerbang persetujuan kirim email/posting/beli tidak pernah otomatis', (function(){ const c = read('renderer/command.js'); return c.includes('function commandNeedsApproval') && c.includes('tidak pernah otomatis') && c.includes("return 'mengirim email'") && c.includes("return 'membeli/membayar'"); })());
 check('command v1.1.58: status hasil jujur SUCCESS/PARTIAL/FAILED/UNKNOWN', (function(){ const c = read('renderer/command.js'); return c.includes('COMMAND_STATUS_LABEL') && c.includes('SUCCESS — berhasil') && c.includes('PARTIAL — sebagian') && c.includes('FAILED — gagal') && c.includes('UNKNOWN — belum pasti'); })());
 check('command v1.1.58: eksekusi lewat akun layanan (Group Room kirim/panen + baca halaman akun)', (function(){ const c = read('renderer/command.js'); return c.includes('groupSendParticipant(p, text') && c.includes('commandReadAccount') && c.includes('commandSearchUrl') && c.includes('shopee.co.id/search?keyword='); })());
@@ -1165,6 +1165,18 @@ check('command v1.1.58 revisi: menu perintah BAR RAMPING satu baris (chip kecil 
 check('command v1.1.58 revisi: Enter di bar ikut menjalankan perintah', read('renderer/command.js').includes("closest('.cmd-bar .cmd-input')"));
 check('otomasi v1.1.58: sanitizer store main.js menyimpan automations + commandHistory (tidak hilang restart)', main.includes('clean.automations') && main.includes('clean.commandHistory') && main.includes("'otomasi', 'perintah'"));
 check('v1.1.58: README changelog English Menu Perintah + otomasi + gerbang persetujuan', read('README.md').includes('**v1.1.58: Universal Command Menu') && read('README.md').includes('never** automatic'));
+
+
+/* --- 35. Menu perintah sembunyi tombol robot (v1.1.59) --- */
+check('command v1.1.59: default SEMBUNYI, hanya tombol robot kecil (state open=false, panel cmd-hidden tanpa bar)', (function(){ const c = read('renderer/command.js'); return c.includes('open: false') && c.includes('class="cmd-bar cmd-hidden"') && c.includes('function commandRobotButtonHTML') && c.includes('data-cmd-toggle=') && c.includes('aria-expanded='); })());
+check('command v1.1.59: tombol robot memakai aset robot mini yang ada (mata cyan), bukan gambar baru', (function(){ const c = read('renderer/command.js'); return c.includes('miniRobotHTML()') && c.includes('assets/robot-agent-mini.png') && read('renderer/renderer.js').includes('assets/robot-agent-mini.png'); })());
+check('command v1.1.59: pencet robot muncul, klik lagi tenggelam (toggle per key + fokus input)', (function(){ const c = read('renderer/command.js'); return c.includes('function commandTogglePanel') && c.includes('st.open = !st.open') && c.includes("closest('[data-cmd-toggle]')") && c.includes('commandTogglePanel(robotBtn.dataset.cmdToggle)'); })());
+check('command v1.1.59: berlaku SEMUA tempat — 21 hub, Dashboard grup+tile kosong, Providers, Render', (function(){ const c = read('renderer/command.js'); const m = read('renderer/media.js'); return renderer.includes("commandPanelHTML('agent:' + a.id)") && renderer.includes("commandPanelHTML('svc:' + svc.id)") && renderer.includes('cmd-robot-btn sm') && renderer.includes('data-cmd-provider=') && m.includes('data-cmd-render-toggle') && m.includes('render-examples') && c.includes('commandRenderExamplesOpen'); })());
+check('command v1.1.59: tidak ada lagi tombol teks Perintah yang kelihatan (cmd-open-btn hilang)', !renderer.includes('cmd-open-btn') && !read('renderer/styles.css').includes('.cmd-open-btn') && !renderer.includes('⌘ Perintah</button>'));
+check('command v1.1.59: animasi ringan CSS saja + hormati prefers-reduced-motion', (function(){ const css = read('renderer/styles.css'); return css.includes('.cmd-robot-btn{') && css.includes('@keyframes cmd-sink-in') && css.includes('prefers-reduced-motion') && css.includes('.cmd-bar.cmd-hidden'); })());
+check('command v1.1.59: fungsi tetap — contoh kategori, pilihan akun/agen, Jalankan, hasil, gerbang persetujuan', (function(){ const c = read('renderer/command.js'); return c.includes('cmd-collapse') && c.includes('data-cmd-field="agentId"') && c.includes('data-cmd-field="accountId"') && c.includes('▶ Jalankan') && c.includes('commandResultHTML(result)') && c.includes('tidak pernah otomatis'); })());
+check('command v1.1.59: hasil/otomasi membuka bar (open result + Tambah Otomasi memunculkan input)', (function(){ const c = read('renderer/command.js'); return c.includes('commandState(r.contextKey).open = true') && c.includes("commandState('agent:n8n').open = true"); })());
+check('v1.1.59: README changelog English robot sembunyi', read('README.md').includes('**v1.1.59: The command menu hides behind a small robot button.**') && read('README.md').includes('click it again and the bar sinks away'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
