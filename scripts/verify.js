@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.45', JSON.parse(read('package.json')).version === '1.1.45');
-check('APP_VERSION di main.js = 1.1.45', /APP_VERSION = '1.1.45'/.test(main));
+check('versi package.json = 1.1.46', JSON.parse(read('package.json')).version === '1.1.46');
+check('APP_VERSION di main.js = 1.1.46', /APP_VERSION = '1.1.46'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.45: versi package.json + package-lock = 1.1.45', pkg.version === '1.1.45' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.45'; } catch (e) { return false; } })());
-check('v1.1.45: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.45';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.45'"));
-check('v1.1.45: status sidebar memakai versi 1.1.45 (bukan hardcode v1.1.44)', renderer.includes("'side.running': 'AkunHub v1.1.45 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.45 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.44") && read('renderer/index.html').includes('id="sideVer">v1.1.45<'));
+check('v1.1.46: versi package.json + package-lock = 1.1.46', pkg.version === '1.1.46' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.46'; } catch (e) { return false; } })());
+check('v1.1.46: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.46';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.46'"));
+check('v1.1.46: status sidebar memakai versi 1.1.46 (bukan hardcode v1.1.45)', renderer.includes("'side.running': 'AkunHub v1.1.46 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.46 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.45") && read('renderer/index.html').includes('id="sideVer">v1.1.46<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1020,6 +1020,16 @@ check('tab v1.1.45: Ctrl+T tab baru + Ctrl+W tutup, di renderer dan dari dalam h
 check('tab v1.1.45: klik tengah/Ctrl+klik tautan = tab turunan sesi sama (disposition tab), popup OAuth tetap jendela', main.includes("disposition === 'foreground-tab'") && main.includes("disposition === 'background-tab'") && main.includes('openExternalInNewTab(ownerTab, popupUrl') && main.includes('background: !!background'));
 check('tab v1.1.45: ganti nama akun memperbarui tab utama + turunan (label dari daftar akun tiap render)', renderer.includes('const accName = tabAcc ? tabAcc.name :') && renderer.includes('openTabs.forEach((t) => { t.name = newName; });'));
 check('v1.1.45: README punya entri changelog v1.1.45 (English)', read('README.md').includes('**v1.1.45: browser-style new tabs per account.**'));
+
+/* --- 24. Perbaikan kirim/panen live Group Room (v1.1.46) --- */
+check('group v1.1.46: composer/tombol dicari TANPA syarat rect (tab latar tidak terpasang di jendela)', (function(){ const gh = read('group.js'); return !gh.includes('r.width>0&&r.height>0') && gh.includes('function composerCandidates') && gh.includes('function sendCandidates') && gh.includes('BAD_INPUT') && gh.includes('CHAT_WORD'); })());
+check('group v1.1.46: adapter per layanan diperluas (Gemini rich-textarea/send-button, ChatGPT prompt-textarea, Claude ProseMirror, DeepSeek chat-input)', (function(){ const gh = require(path.join(root, 'group.js')); return gh.ADAPTERS.gemini.inputs[0].includes('rich-textarea') && gh.ADAPTERS.gemini.send[0] === 'button.send-button' && gh.ADAPTERS.chatgpt.inputs[0] === '#prompt-textarea' && gh.ADAPTERS.claude.inputs[0].includes('ProseMirror') && gh.ADAPTERS.deepseek.inputs[0] === 'textarea#chat-input' && gh.ADAPTERS.muse.inputs.length >= 3; })());
+check('group v1.1.46: main polling composer + navigasi balik ke chat + insertText/Enter terpercaya + verifikasi terkirim', main.includes('async function waitForComposer') && main.includes('webContents.insertText(text)') && main.includes("sendInputEvent({ type: 'keyDown', keyCode: 'Return' })") && main.includes('async function verifySent') && main.includes('pengiriman tidak terverifikasi') && main.includes('curHost !== target.host'));
+check('group v1.1.46: baseline = daftar teks lama, hanya balasan baru dipanen (teks lama/gema prompt ditolak)', (function(){ const gh = require(path.join(root, 'group.js')); return gh.newReply(['lama'], ['lama', 'baru'], 'tugas') === 'baru' && gh.newReply(['lama'], ['lama'], 'tugas') === '' && gh.newReply([], ['tugas saya sendiri'], 'tugas saya sendiri') === '' && read('renderer/group.js').includes('function groupNewReply') && read('renderer/group.js').includes('baselineTexts'); })());
+check('group v1.1.46: menunggu berbatas jelas 120 detik + stabil + coba lagi, tidak mentok; sent palsu tidak masuk menunggu', (function(){ const g = read('renderer/group.js'); return g.includes('Date.now() + 120000') && g.includes('stablePolls') && g.includes('Kirim Otomatis untuk coba lagi') && !g.includes('sent.sent ?') && main.includes('sent: false, error:'); })());
+check('group v1.1.46: diagnostik jujur tanpa isi chat (host/judul/kandidat) + petunjuk halaman login', (function(){ const gh = require(path.join(root, 'group.js')); const d = gh.diagText({ url: 'https://gemini.google.com/app', title: 'Gemini', composerCount: 1, sendCount: 1, sendEnabled: 0, replyCount: 2, passwordFields: 0 }); return d.includes('gemini.google.com') && d.includes('kolom chat kandidat 1') && main.includes('halaman login') && gh.probeScript('gemini').includes('passwordFields'); })());
+check('media v1.1.46: kirim render tanpa syarat rect di tab latar + gambar dari natural size', (function(){ const m = read('media.js'); return !m.includes('r.width>0&&r.height>0') && m.includes('naturalWidth>=320'); })());
+check('v1.1.46: README punya entri changelog v1.1.46 (English)', read('README.md').includes('**v1.1.46: Group Room send/harvest fixed for background tabs.**'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
