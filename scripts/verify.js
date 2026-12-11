@@ -264,7 +264,7 @@ check('logo v1.1.28: customLogoUrl preset = aset lokal (bukan CDN)', PRESETS.eve
 check('logo v1.1.28: preset tanpa logo Simple Icons pun dapat aset lokal (bukan huruf awal)', noLogo.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug, logo: p.logo, custom: true }) === 'assets/providers/' + p.logo));
 check('logo v1.1.28: logoForService preset = <img> aset lokal', PRESETS.every((p) => { const h = sandbox.window.logoForService({ name: p.name, slug: p.slug, logo: p.logo, custom: true }); return h.includes('<img') && h.includes('assets/providers/' + p.logo); }));
 check('logo v1.1.28: nama file logo jahat ditolak (path traversal)', sandbox.window.customLogoUrl({ name: 'X', slug: 'x', logo: '../muse.png', custom: true }) === 'https://cdn.simpleicons.org/x');
-check('logo v1.1.32: 34 file aset logo di renderer/assets/providers (33 v1.1.28 − googlegemini.svg + codex.png + googlegemini.png)', fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length === 34, String(fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length));
+check('logo v1.1.33: 35 file aset logo di renderer/assets/providers (34 v1.1.32 − claudecode.svg + claudecode.png + opencode.svg)', fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length === 35, String(fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length));
 check('preset v1.1.26: id preset unik & tidak bentrok dengan id bawaan', (function(){ const ids = PRESETS.map((p) => sandbox.window.presetServiceId(p.name)); const builtin = new Set(SERVICES.map((s) => s.id)); return new Set(ids).size === ids.length && ids.every((id) => !builtin.has(id) && id.startsWith('custom-')); })());
 check('preset v1.1.26: id Google AI Studio & NanoBanana beda (slug logo sama)', sandbox.window.presetServiceId('Google AI Studio') !== sandbox.window.presetServiceId('NanoBanana'));
 /* KNOWN_URLS: mengetik nama preset manual harus terisi URL resminya. */
@@ -346,8 +346,8 @@ check('logo v1.1.32: Gmail = file SVG resmi "M" 2020 (bukan gambar ulang rect/po
 check('logo v1.1.32: Instagram = file SVG resmi 2016 (bukan gradient inline url(#igGrad))', (function(){ const h = sandbox.window.logoSVG('instagram'); return h.includes('<img') && h.includes('assets/instagram.svg') && !h.includes('url(#'); })());
 check('logo v1.1.32: Outlook = file SVG resmi 2018 (bukan gambar ulang)', (function(){ const h = sandbox.window.logoSVG('outlook'); return h.includes('<img') && h.includes('assets/outlook.svg') && !h.includes('url(#'); })());
 check('logo v1.1.32: file logo Gmail berisi "M" asli 5 path warna Google', (function(){ const f = read('renderer/assets/gmail.svg'); return f.includes('#4285f4') && f.includes('#34a853') && f.includes('#fbbc04') && f.includes('#ea4335') && (f.match(/<path/g) || []).length >= 5; })());
-check('logo v1.1.32: file logo Gemini = PNG RGBA transparan 143x172 (gambar user, bintang 4 sisi)', (function(){ const info = pngInfo(readBin('renderer/assets/gemini.png')); return !!info && info.w === 143 && info.h === 172 && info.colorType === 6; })());
-check('logo v1.1.32: providers/googlegemini.png juga PNG RGBA transparan yang sama', (function(){ const info = pngInfo(readBin('renderer/assets/providers/googlegemini.png')); return !!info && info.w === 143 && info.h === 172 && info.colorType === 6; })());
+check('logo v1.1.33: file logo Gemini = PNG RGBA transparan 256x256 (gambar user, bintang 4 sisi, kanvas persegi)', (function(){ const info = pngInfo(readBin('renderer/assets/gemini.png')); return !!info && info.w === 256 && info.h === 256 && info.colorType === 6; })());
+check('logo v1.1.33: providers/googlegemini.png juga PNG RGBA transparan 256x256 yang sama', (function(){ const info = pngInfo(readBin('renderer/assets/providers/googlegemini.png')); return !!info && info.w === 256 && info.h === 256 && info.colorType === 6; })());
 check('logo v1.1.32: id gradient lama yang rapuh sudah tidak ada di logos.js (gemGrad/igGrad/outlookGrad)', !/gemGrad|igGrad|outlookGrad/.test(stripComments(read('renderer/logos.js'))));
 check('logo v1.1.32: OpenAI Codex memakai gambar awan ">_" biru-ungu user (codex.png, bukan Blossom) — openai.svg tetap untuk OpenAI/ChatGPT', (function(){ const p = read('renderer/presets.js'); const l = read('renderer/logos.js'); const info = pngInfo(readBin('renderer/assets/providers/codex.png')); const openai = read('renderer/assets/providers/openai.svg'); return p.includes('name: "OpenAI Codex"') && p.includes('logo: "codex.png"') && l.includes("'openai codex': 'codex.png'") && !!info && info.w === 340 && info.h === 330 && info.colorType === 6 && (openai.match(/<path/g) || []).length === 1 && openai.includes('M22.2819 9.8211'); })());
 check('logo v1.1.32: Dola pakai id gradient unik per render (bukan satu id tetap)', (function(){ const a = sandbox.window.logoSVG('dola'); const b = sandbox.window.logoSVG('dola'); const ia = (a.match(/id="(dolaGrad-[0-9]+)"/) || [])[1]; const ib = (b.match(/id="(dolaGrad-[0-9]+)"/) || [])[1]; return !!ia && !!ib && ia !== ib && a.includes('url(#' + ia + ')') && b.includes('url(#' + ib + ')'); })());
@@ -355,7 +355,7 @@ check('logo v1.1.32: logoSVG tidak lagi memakai url(#...) kecuali Dola ber-id un
 /* Halaman AI Agent (v1.1.32): n8n + Claude Code + Codex + Gemini CLI + Antigravity. */
 check('agen v1.1.32: agents.js ada + 5 agen terdefinisi', fs.existsSync(path.join(root, 'renderer', 'agents.js')) && read('renderer/agents.js').includes('id: \'n8n\'') && read('renderer/agents.js').includes('id: \'claude-code\'') && read('renderer/agents.js').includes('id: \'codex\'') && read('renderer/agents.js').includes('id: \'gemini-cli\'') && read('renderer/agents.js').includes('id: \'antigravity\''));
 check('agen v1.1.32: sidebar "AI Agent" + halaman index/hub + script agents.js ter-load', read('renderer/index.html').includes('data-page="agents"') && read('renderer/index.html').includes('id="page-agents"') && read('renderer/index.html').includes('id="page-agent"') && read('renderer/index.html').includes('src="agents.js"'));
-check('agen v1.1.32: fungsi render + wires + robot ada di renderer.js', renderer.includes('function renderAgentsPage(') && renderer.includes('function renderAgentHubPage(') && renderer.includes('function drawAgentWires(') && renderer.includes('function agentRobotSVG(') && renderer.includes('agRobotHead') && renderer.includes('agEyeGlow'));
+check('agen v1.1.33: fungsi render + wires + robot foto ada di renderer.js', renderer.includes('function renderAgentsPage(') && renderer.includes('function renderAgentHubPage(') && renderer.includes('function drawAgentWires(') && renderer.includes('function agentRobotHTML(') && renderer.includes('assets/robot-agent.png') && renderer.includes('agentBlink'));
 check('agen v1.1.32: halaman agen jujur — blok agen tidak pernah menulis "Terhubung" manual', (function(){ const b = stripComments(renderer.slice(renderer.indexOf('Halaman AI Agent'), renderer.indexOf('Halaman Settings'))); const a = stripComments(read('renderer/agents.js')); return !b.includes('Terhubung') && !a.includes('Terhubung') && b.includes('agentAccountCount'); })());
 check('agen v1.1.32: file logo integrasi agen ada (Slack, Salesforce, VS Code, Claude, Figma, GitHub)', ['slack.svg', 'salesforce.svg', 'vscode.svg', 'claude.svg', 'figma.svg', 'github.svg'].every((f) => fs.existsSync(path.join(root, 'renderer', 'assets', f))));
 check('agen v1.1.32: Figma 5 warna asli (bukan monokrom hitam)', (function(){ const f = read('renderer/assets/claude.svg'); const g = read('renderer/assets/figma.svg'); return g.includes('#0acf83') && g.includes('#a259ff') && g.includes('#f24e1e') && f.includes('#D97757'); })());
@@ -439,13 +439,13 @@ check('tema v1.1.28: tema tersimpan di store settings dan dimuat lagi', renderer
 check('tema v1.1.28: tombol tema dihubungkan ke setTheme (klik = ganti tema)', renderer.includes("$('#themeToggleBtn')") && renderer.includes("setTheme(theme === 'dark' ? 'light' : 'dark')"));
 check('tema v1.1.28: CSS punya override tema terang (html[data-theme="light"])', css.includes('html[data-theme="light"]'));
 check('tema v1.1.28: tema terang mendefinisikan ulang warna utama (latar, teks, kartu)', /html\[data-theme="light"\][\s\S]*?--bg:#f5f6f8/.test(css) && /html\[data-theme="light"\][\s\S]*?--text:#17181c/.test(css) && /html\[data-theme="light"\][\s\S]*?--card:#ffffff/.test(css));
-check('tema v1.1.28: tema gelap = palet v1.1.32 (nilai :root sesuai skema baru)', css.includes('--bg:#0f1115') && css.includes('--text:#e8eaed') && css.includes('--card:#1e2128') && css.includes('--surface:#1e2128'));
+check('tema v1.1.28: tema gelap = palet v1.1.32 + vivid v1.1.33 (nilai :root sesuai skema baru)', css.includes('--bg:#0f1115') && css.includes('--text:#e8eaed') && css.includes('--card:#1e2128') && css.includes('--surface:#232833'));
 check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar blok tema)', !/#141b23|#122029|#0d141c|#0b1219|#111922|#0d161d/.test(css.replace(/:root\{[\s\S]*?\r?\n\}/, '').replace(/html\[data-theme="light"\]\{[\s\S]*?\r?\n\}/, '')));
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.32', JSON.parse(read('package.json')).version === '1.1.32');
-check('APP_VERSION di main.js = 1.1.32', /APP_VERSION = '1.1.32'/.test(main));
+check('versi package.json = 1.1.33', JSON.parse(read('package.json')).version === '1.1.33');
+check('APP_VERSION di main.js = 1.1.33', /APP_VERSION = '1.1.33'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -545,6 +545,36 @@ check('tab browser internal memakai partition akun yang sama / persist:browser',
 check('New Tab bisa jadi browser internal (address bar aktif di New Tab)', renderer.includes('openBrowserTabFromNewTab') && renderer.includes("'persist:browser'"));
 check('preload expose openBrowserTab', read('preload.js').includes('openBrowserTab'));
 check('partition tetap dari id akun (bukan nama/email)', /partitionName\(serviceId, accountId\)/.test(renderer) || renderer.includes("partitionName(t.serviceId, t.accountId)"));
+
+/* --- 13. Logo di semua tabel + Gemini bersih + robot foto + nama utuh (v1.1.33) --- */
+const logosJs = read('renderer/logos.js');
+const css133 = read('renderer/styles.css');
+check('v1.1.33: tidak ada lagi path SVG inline Gemini (P.gemini dihapus)', !logosJs.includes('P.gemini') && !logosJs.includes('gemini:"M11.04'));
+check('v1.1.33: Gemini memakai PNG gambar user (logoSVG gemini -> assetImg gemini.png)', logosJs.includes("if (key === \"gemini\") return assetImg('gemini.png', 'Gemini')"));
+check('v1.1.33: gemini.png 256x256 RGBA (kanvas persegi, transparan)', (function(){ const i = pngInfo(readBin('renderer/assets/gemini.png')); return i && i.w === 256 && i.h === 256 && i.colorType === 6; })());
+check('v1.1.33: providers/googlegemini.png sama dengan gemini.png', readBin('renderer/assets/gemini.png').equals(readBin('renderer/assets/providers/googlegemini.png')));
+check('v1.1.33: Claude Code memakai sunburst PNG (bukan SVG pixel-block)', fs.existsSync(path.join(root, 'renderer/assets/providers/claudecode.png')) && !fs.existsSync(path.join(root, 'renderer/assets/providers/claudecode.svg')) && logosJs.includes("'claude code': 'claudecode.png'") && read('renderer/presets.js').includes('logo: "claudecode.png"'));
+check('v1.1.33: OpenCode punya logo resmi (providers/opencode.svg)', fs.existsSync(path.join(root, 'renderer/assets/providers/opencode.svg')) && logosJs.includes("'opencode': 'opencode.svg'"));
+check('v1.1.33: robot agent = foto user (assets/robot-agent.png ada + dipakai)', fs.existsSync(path.join(root, 'renderer/assets/robot-agent.png')) && renderer.includes('assets/robot-agent.png'));
+check('v1.1.33: tidak ada lagi agentRobotSVG (wajah minimal digambar dihapus)', !renderer.includes('agentRobotSVG') && renderer.includes('function agentRobotHTML()'));
+check('v1.1.33: mata robot berkedip via CSS keyframes (agentBlink)', css133.includes('@keyframes agentBlink') && css133.includes('.agent-blink') && renderer.includes('agent-blink'));
+check('v1.1.33: tabel Usage memakai logoForService di tiap baris', renderer.includes("window.logoForService(s) + '</span><b>' + esc(s.name)"));
+check('v1.1.33: tabel CLI Tools memakai logoForService di tiap baris', renderer.includes("window.logoForService({ name: c.name, custom: true })"));
+check('v1.1.33: tabel Quota/Proxy Pools/Combos/Settings memakai logo layanan', renderer.includes("window.logoForService(s) + '</span>'"));
+check('v1.1.33: nama kartu tidak terpotong (preset-name tanpa ellipsis + ruang toggle)', css133.includes('.prov-card .preset-text{padding-right:44px}') && !/\.preset-name\{[^}]*text-overflow:ellipsis/.test(css133));
+check('v1.1.33: sel Provider Endpoint boleh membungkus (tanpa ellipsis)', !/\.prov-table\.ep-table td:nth-child\(1\)\{[^}]*text-overflow:ellipsis/.test(css133));
+check('v1.1.33: toggle tabel statis di selnya (bukan absolute)', css133.includes('.prov-table .prov-toggle{position:static'));
+check('v1.1.33 vivid: aksen oranye hidup ada di dark + light', css133.includes('--vivid:#f97316') && css133.includes('--vivid-grad:linear-gradient(135deg,#f97316,#ea580c)') && css133.includes('--vivid-bg:#2b1a0d') && css133.includes('--vivid-text:#fdba74') && css133.includes('--vivid:#ea580c') && css133.includes('--vivid-bg:#ffedd5') && css133.includes('--vivid-text:#c2410c'));
+check('v1.1.33 vivid: sidebar aktif + toggle provider + tombol Providers oranye', css133.includes('.side-item.active{background:var(--vivid-bg);color:var(--vivid-text)') && css133.includes('.prov-toggle.on{background:var(--vivid)}') && css133.includes('background:var(--vivid-grad)') && css133.includes('.prov-test-all{') && css133.includes('color:var(--vivid-text)'));
+check('v1.1.33 vivid: kartu Providers 2 kolom lebar (prov-2col)', css133.includes('.preset-items.prov-2col{grid-template-columns:repeat(2,minmax(0,1fr))') && renderer.includes('preset-items prov-2col'));
+check('v1.1.33 vivid: kontras kartu lebih kuat (permukaan lebih terang dari latar)', css133.includes('--modal-bg:#242932') && css133.includes('--surface:#232833') && css133.includes('--line2:#3d4453'));
+check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
+check('v1.1.33 vivid: gradasi brand biru→ungu tetap untuk tombol utama', css133.includes('.open-btn{flex:1;background:var(--accent-grad)') && css133.includes('.btn-ok{background:var(--accent-grad)'));
+check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
+check('v1.1.33: versi package.json + package-lock = 1.1.33', pkg.version === '1.1.33' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.33'; } catch (e) { return false; } })());
+check('v1.1.33: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.33';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.33'"));
+check('v1.1.33 vivid: status sidebar memakai versi 1.1.33 (bukan hardcode v1.1.32)', renderer.includes("'side.running': 'AkunHub v1.1.33 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.33 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.32"));
+check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
