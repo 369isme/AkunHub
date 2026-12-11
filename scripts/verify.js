@@ -424,11 +424,11 @@ check('grid v1.1.32: nama tile boleh 2 baris (line-clamp 2, bukan 1 baris + elli
 check('tidur v1.1.32: main punya sleepTab/wakeTab/sleepBackgroundTabs/checkTabSleep/startSleepTimer', main.includes('function sleepTab(') && main.includes('function wakeTab(') && main.includes('function sleepBackgroundTabs(') && main.includes('function checkTabSleep(') && main.includes('function startSleepTimer('));
 check('tidur v1.1.32: tidur = destroy view, tab + partition tetap (bukan hapus tab)', (function(){ const b = main.slice(main.indexOf('function sleepTab('), main.indexOf('function wakeTab(')); return b.includes('tab.view.webContents.destroy()') && b.includes('tab.view = null') && b.includes('tab.sleeping = true') && !b.includes('views.delete'); })());
 check('tidur v1.1.32: bangun = view baru dengan partition yang sama + proxy diterapkan + halaman dimuat lagi', main.includes('await applyProxy(tab.partition, tab.proxy)') && main.includes('createViewForTab(tab)') && main.includes("tab.view.webContents.loadURL(tab.currentUrl || tab.url)"));
-check('tidur v1.1.32: timer 60 detik + batas default 15 menit (0 = mati, maks 120)', main.includes('SLEEP_CHECK_MS = 60000') && main.includes('SLEEP_MINUTES_DEFAULT = 15') && main.includes('SLEEP_MINUTES_MAX = 120') && main.includes('setInterval(checkTabSleep, SLEEP_CHECK_MS)'));
+check('tidur: timer 60 detik + batas default 5 menit v1.1.49 (0 = mati, maks 120)', main.includes('SLEEP_CHECK_MS = 60000') && main.includes('SLEEP_MINUTES_DEFAULT = 5') && main.includes('SLEEP_MINUTES_MAX = 120') && main.includes('setInterval(checkTabSleep, SLEEP_CHECK_MS)'));
 check('tidur v1.1.32: tab aktif tidak pernah ditidurkan (otomatis & manual)', main.includes("if (tabId === activeTabId) return { ok: false, error: 'Tab yang sedang aktif tidak bisa ditidurkan.' }") && main.includes('if (tabId === activeTabId || tab.sleeping || !tab.view) continue'));
 check('tidur v1.1.32: IPC sleep-tab + sleep-background + event tab-sleep-state', main.includes("'viewer:sleep-tab'") && main.includes("'viewer:sleep-background'") && main.includes("'viewer:tab-sleep-state'"));
 check('tidur v1.1.32: preload expose sleepTab/sleepBackgroundTabs/onTabSleepState', read('preload.js').includes('sleepTab') && read('preload.js').includes('sleepBackgroundTabs') && read('preload.js').includes('onTabSleepState'));
-check('tidur v1.1.32: renderer simpan menit tidur di settings + muat lagi', renderer.includes('let tabSleepMinutes = 15') && renderer.includes('tabSleepMinutes, mediaGroupOpen, workGroupOpen }') && renderer.includes('data.settings.tabSleepMinutes') && main.includes('tabSleepMinutes'));
+check('tidur v1.1.32: renderer simpan menit tidur di settings + muat lagi', renderer.includes('let tabSleepMinutes = 5') && renderer.includes('tabSleepMinutes, mediaGroupOpen, workGroupOpen }') && renderer.includes('data.settings.tabSleepMinutes') && main.includes('tabSleepMinutes'));
 check('tidur v1.1.32: renderer tandai tab tidur (☾) hanya dari event main', renderer.includes('sleepingTabs') && renderer.includes('onTabSleepState') && renderer.includes('tab-sleeping') && renderer.includes('tab-sleep-mark'));
 check('tidur v1.1.32: Settings punya baris Tab Tidur (menit + tidur manual)', renderer.includes("data-prov-act=\"set-sleep-minutes\"") && renderer.includes("data-prov-act=\"sleep-background-now\"") && renderer.includes('common.sleep'));
 check('tidur v1.1.32: menu ••• punya "Tidurkan tab ini"', html.includes('data-act="sleep"') && renderer.includes("act === 'sleep'"));
@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.48', JSON.parse(read('package.json')).version === '1.1.48');
-check('APP_VERSION di main.js = 1.1.48', /APP_VERSION = '1.1.48'/.test(main));
+check('versi package.json = 1.1.49', JSON.parse(read('package.json')).version === '1.1.49');
+check('APP_VERSION di main.js = 1.1.49', /APP_VERSION = '1.1.49'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.48: versi package.json + package-lock = 1.1.48', pkg.version === '1.1.48' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.48'; } catch (e) { return false; } })());
-check('v1.1.48: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.48';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.48'"));
-check('v1.1.48: status sidebar memakai versi 1.1.48 (bukan hardcode v1.1.47)', renderer.includes("'side.running': 'AkunHub v1.1.48 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.48 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.47") && read('renderer/index.html').includes('id="sideVer">v1.1.48<'));
+check('v1.1.49: versi package.json + package-lock = 1.1.49', pkg.version === '1.1.49' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.49'; } catch (e) { return false; } })());
+check('v1.1.49: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.49';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.49'"));
+check('v1.1.49: status sidebar memakai versi 1.1.49 (bukan hardcode v1.1.48)', renderer.includes("'side.running': 'AkunHub v1.1.49 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.49 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.48") && read('renderer/index.html').includes('id="sideVer">v1.1.49<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1046,6 +1046,17 @@ check('desain v1.1.48: menu aktif hijau #16a34a teks+ikon putih di gelap dan ter
 check('desain v1.1.48: mode terang tegas (latar #e8edf4, sidebar putih, kartu putih border #c3cedd + bayangan, teks #0f172a)', (function(){ const m = styles.match(/html\[data-theme="light"\]\{([\s\S]*?)\n\}/); return !!m && m[1].includes('--bg:#e8edf4') && m[1].includes('--tabstrip-bg:#ffffff') && m[1].includes('--card:#ffffff') && m[1].includes('--line:#c3cedd') && m[1].includes('--text:#0f172a') && m[1].includes('--ico-dashboard:#16a34a') && styles.includes('html[data-theme="light"] .card') && styles.includes('box-shadow:0 2px 10px rgba(15,23,42,.09)'); })());
 check('desain v1.1.48: gelap kanan tidak berubah (hitam pekat, kartu #141414, BUKA teal ramping, tile logo putih)', styles.includes('--bg:#000000') && styles.includes('--card:#141414') && styles.includes('.open-btn{flex:1;background:var(--accent-grad)') && styles.includes('min-height:36px') && styles.includes('.logo-tile{width:38px;height:38px;flex:0 0 auto;border-radius:9px;overflow:hidden;display:grid;place-items:center;background:#fff}'));
 check('v1.1.48: README punya entri changelog v1.1.48 (English)', read('README.md').includes('**v1.1.48: Night Purple capsule, colourful sidebar, light mode rebuilt.**'));
+
+/* --- 27. Performa v1.1.49: batas view latar + jalur buka cepat --- */
+check('performa v1.1.49: batas view latar hidup 4 + enforceLiveTabCap dipanggil saat aktivasi & cek tidur', main.includes('MAX_LIVE_BACKGROUND_TABS = 4') && main.includes('function enforceLiveTabCap()') && (main.match(/enforceLiveTabCap\(\)/g) || []).length >= 4);
+check('performa v1.1.49: tab sibuk kirim/panen/render tidak ditidurkan (busyUntil)', main.includes('tab.busyUntil = Date.now() + 180000') && main.includes('tab.busyUntil && tab.busyUntil > now'));
+check('performa v1.1.49: Tab Tidur Mati (0) dihormati — tanpa batas paksa', main.includes('if (!sleepMinutes || sleepMinutes <= 0) return 0;'));
+check('performa v1.1.49: saveStore baca store lama sekali (prevStore)', main.includes('let prevStore = null;') && !main.slice(main.indexOf('function saveStore('), main.indexOf('function saveStore(') + 14000).includes('const prev = loadStore()'));
+check('performa v1.1.49: buka akun tampil dulu, simpan menyusul, tanpa render dashboard tersembunyi', (function(){ const b = renderer.slice(renderer.indexOf('async function openAccount('), renderer.indexOf('async function closeTab(')); return b.indexOf('showViewer()') < b.indexOf('\n  persist();') && !b.includes('await persist()'); })());
+check('performa v1.1.49: update tab dedupe + kartu tersembunyi tidak diukur', renderer.includes('if (changed) renderTabStrip();') && renderer.includes('if (!n.offsetParent) return;'));
+check('performa v1.1.49: proxy + favicon di-cache', main.includes('appliedProxyRules') && main.includes('faviconCache'));
+check('v1.1.49: README punya entri changelog v1.1.49 (English)', read('README.md').includes('**v1.1.49: Performance'));
+
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
