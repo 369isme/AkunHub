@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.57';
+const APP_VERSION = '1.1.58';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -434,7 +434,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.57' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.58' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -764,7 +764,7 @@ function saveStore(data) {
   if (Array.isArray(data.notifications)) notifications = data.notifications;
   clean.notifications = notifications.slice(0, 300).map((n) => ({
     id: str(n && n.id, 80),
-    kind: ['render', 'group', 'tugas', 'update', 'proxy', 'vault', 'info'].includes(n && n.kind) ? n.kind : 'info',
+    kind: ['render', 'group', 'tugas', 'update', 'proxy', 'vault', 'info', 'otomasi', 'perintah'].includes(n && n.kind) ? n.kind : 'info',
     title: str(n && n.title, 300),
     body: str(n && n.body, 2000),
     page: str(n && n.page, 40),
@@ -772,6 +772,50 @@ function saveStore(data) {
     time: str(n && n.time, 40),
     read: !!(n && n.read),
   })).filter((n) => n.id && n.title);
+  /* v1.1.58: daftar otomasi n8n + hasil Menu Perintah universal.
+   * Tanpa sanitizer ini keduanya hilang tiap aplikasi ditutup. */
+  let automations = [];
+  try { const prev = prevStore; if (prev && Array.isArray(prev.automations)) automations = prev.automations; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.automations)) automations = data.automations;
+  clean.automations = automations.slice(0, 100).map((a) => {
+    const s = (a && a.schedule) || {};
+    return {
+      id: str(a && a.id, 80),
+      name: str(a && a.name, 200),
+      icon: str(a && a.icon, 8),
+      flow: str(a && a.flow, 500),
+      trigger: str(a && a.trigger, 300),
+      schedule: ['daily', 'interval', 'manual'].includes(s.type)
+        ? { type: s.type, time: /^\d{2}:\d{2}$/.test(String(s.time || '')) ? String(s.time) : '08:00',
+            minutes: Math.min(10080, Math.max(5, Math.round(Number(s.minutes) || 60))) }
+        : { type: 'manual' },
+      enabled: !!(a && a.enabled),
+      kind: ['email-summary', 'social-draft', 'trend-research', 'dm-draft', 'quota-report', 'custom'].includes(a && a.kind) ? a.kind : 'custom',
+      command: str(a && a.command, 4000),
+      lastRun: str(a && a.lastRun, 40),
+      lastStatus: ['SUCCESS', 'PARTIAL', 'FAILED', 'UNKNOWN', ''].includes(a && a.lastStatus) ? a.lastStatus : '',
+      lastNote: str(a && a.lastNote, 500),
+      lastScheduledDate: str(a && a.lastScheduledDate, 40),
+      custom: !!(a && a.custom),
+    };
+  }).filter((a) => a.id && a.name);
+  let commandHistory = [];
+  try { const prev = prevStore; if (prev && Array.isArray(prev.commandHistory)) commandHistory = prev.commandHistory; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.commandHistory)) commandHistory = data.commandHistory;
+  clean.commandHistory = commandHistory.slice(0, 100).map((r) => ({
+    id: str(r && r.id, 80),
+    time: str(r && r.time, 40),
+    status: ['SUCCESS', 'PARTIAL', 'FAILED', 'UNKNOWN'].includes(r && r.status) ? r.status : 'UNKNOWN',
+    title: str(r && r.title, 300),
+    command: str(r && r.command, 4000),
+    text: str(r && r.text, 20000),
+    note: str(r && r.note, 1000),
+    via: str(r && r.via, 200),
+    contextKey: str(r && r.contextKey, 100),
+    serviceId: str(r && r.serviceId, 80),
+    accountId: str(r && r.accountId, 80),
+    agentId: str(r && r.agentId, 80),
+  })).filter((r) => r.id && (r.title || r.command));
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.
@@ -2266,7 +2310,7 @@ function waitTabLoaded(tab, timeoutMs) {
     wc.once('did-fail-load', onFail);
   });
 }
-async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
+async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl }) {
   if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
   let target;
   try { target = new URL(url); } catch (err) { return { ok: false, error: 'URL layanan tidak valid.' }; }
@@ -2284,7 +2328,12 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
      * — sesi/partisi tetap akun yang sama. */
     let curHost = '';
     try { curHost = new URL(tab.view.webContents.getURL() || tab.currentUrl || '').host; } catch (err) { curHost = ''; }
-    if (curHost !== target.host) {
+    /* v1.1.58: Menu Perintah baca halaman (mis. hasil cari Shopee)
+     * memaksa navigasi ke URL tujuan walau host sama; kirim chat
+     * Group Room tidak memakai forceUrl (perilaku lama utuh). */
+    let curUrl = '';
+    try { curUrl = tab.view.webContents.getURL() || tab.currentUrl || ''; } catch (err) { curUrl = ''; }
+    if (curHost !== target.host || (forceUrl && curUrl !== target.toString())) {
       tab.view.webContents.loadURL(target.toString());
       tab.currentUrl = target.toString();
     }
@@ -2494,6 +2543,89 @@ ipcMain.handle('group:harvest-account', async (_event, payload) => {
     const r = await tab.view.webContents.executeJavaScript(groupHelpers.harvestScript(adapter), true);
     return { ok: true, count: r ? r.count || 0 : 0, text: r ? r.text || '' : '', texts: (r && r.texts) || [], generating: !!(r && r.generating), diag: (r && r.diag) || null };
   } catch (err) { return { ok: false, error: err.message }; }
+});
+/* v1.1.58: Menu Perintah universal — baca halaman akun asli
+ * (kotak masuk email, feed/DM medsos, hasil cari marketplace)
+ * di tab latar tersembunyi partisi akun itu sendiri. Hanya
+ * membaca teks terlihat; tidak pernah klik kirim/posting/beli.
+ * Hasil mentah dikembalikan ke renderer untuk diringkas AI atau
+ * ditampilkan apa adanya — tidak ada data karangan. */
+function commandReadScript(kind) {
+  return `(function(){
+    var kind = ${JSON.stringify('KIND')};
+    var clean = function(s){ return String(s||'').replace(/\s+/g,' ').trim(); };
+    var visible = function(el){
+      var r = el.getBoundingClientRect();
+      var st = window.getComputedStyle(el);
+      return st.display !== 'none' && st.visibility !== 'hidden' && (r.width > 0 || r.height > 0 || el.children.length > 0);
+    };
+    var passwordFields = document.querySelectorAll('input[type="password"]').length;
+    var seen = {}; var rows = [];
+    var push = function(text, href){
+      text = clean(text);
+      if (text.length < 3 || text.length > 400) return;
+      var key = text.toLowerCase();
+      if (seen[key]) return; seen[key] = 1;
+      rows.push({ text: text, href: href || '' });
+    };
+    var sels = kind === 'email'
+      ? 'tr, [role="row"], [role="listitem"], li, article'
+      : kind === 'marketplace'
+        ? 'a, article, li, [class*="product"], [class*="item"]'
+        : 'article, li, [role="article"], [role="listitem"], a';
+    var els = document.querySelectorAll(sels);
+    for (var i = 0; i < els.length && rows.length < 80; i++) {
+      var el = els[i];
+      if (!visible(el)) continue;
+      var text = clean(el.innerText || el.textContent || '');
+      if (kind === 'marketplace' && text.length > 220) continue;
+      var href = '';
+      var a = el.tagName === 'A' ? el : el.querySelector('a[href]');
+      if (a) href = a.href || '';
+      push(text, href);
+    }
+    if (rows.length < 5) {
+      var blocks = document.querySelectorAll('h1,h2,h3,h4,p');
+      for (var j = 0; j < blocks.length && rows.length < 80; j++) {
+        if (visible(blocks[j])) push(blocks[j].innerText || blocks[j].textContent || '', '');
+      }
+    }
+    return {
+      title: document.title || '',
+      url: location.href,
+      passwordFields: passwordFields,
+      rows: rows.slice(0, 80),
+      bodyText: clean(document.body ? (document.body.innerText || '') : '').slice(0, 12000),
+    };
+  })()`.replace('KIND', kind);
+}
+ipcMain.handle('command:read-account', async (_event, payload) => {
+  const p = payload || {};
+  const tabId = tabIdFor(String(p.serviceId || ''), String(p.accountId || ''));
+  return groupWithTabLock(tabId, async () => {
+    const ensured = await ensureGroupTab({ ...p, forceUrl: true });
+    if (!ensured.ok) return ensured;
+    const tab = ensured.tab;
+    const kind = ['email', 'social', 'marketplace', 'generic'].includes(p.kind) ? p.kind : 'generic';
+    /* Halaman SPA (Gmail/Shopee) merender isi sesudah load:
+     * polling ekstraksi sampai baris cukup atau batas 12 detik. */
+    const deadline = Date.now() + 12000;
+    let last = null;
+    while (Date.now() < deadline) {
+      tab.lastActiveAt = Date.now();
+      tab.busyUntil = Date.now() + 180000;
+      try { last = await tab.view.webContents.executeJavaScript(commandReadScript(kind), true); } catch (err) { last = null; }
+      if (last && last.passwordFields > 0) {
+        return { ok: false, tabId: ensured.tabId, login: true, error: 'Halaman ini tampaknya halaman login — login dulu di tab akun itu, lalu jalankan perintah lagi.', title: last.title, url: last.url };
+      }
+      if (last && (last.rows || []).length >= 5) break;
+      await groupSleepMs(600);
+    }
+    if (!last || !(last.rows || []).length) {
+      return { ok: false, tabId: ensured.tabId, error: 'Tidak ada isi yang bisa dibaca dari halaman akun ini. Buka akunnya untuk memeriksa (mungkin belum login / UI berubah), lalu coba lagi.', title: last ? last.title : '', url: last ? last.url : String(p.url || '') };
+    }
+    return { ok: true, tabId: ensured.tabId, title: last.title, url: last.url, rows: last.rows, bodyText: last.bodyText };
+  });
 });
 ipcMain.handle('bridge:status', () => ({ ok: true, running: !!(bridge && bridge.running()), port: 47821, url: 'http://127.0.0.1:47821', agent: 'Antigravity', error: bridgeStartError }));
 ipcMain.handle('bridge:token', () => bridgeToken ? { ok: true, token: bridgeToken } : { ok: false, error: 'Token bridge belum dibuat.' });
