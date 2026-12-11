@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.55';
+const APP_VERSION = '1.1.56';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -434,7 +434,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.55' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.56' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1230,6 +1230,48 @@ function isAllowedPopupUrl(url) {
   const u = String(url || '');
   return u === '' || /^about:blank([#?].*)?$/.test(u) || u.startsWith('https:');
 }
+/* v1.1.56: link eksternal = tab anak AkunHub penuh (permintaan user:
+ * YouTube dari Muse kebuka sebagai tab "YouTube • 12 Muse AI" di
+ * strip atas, bukan jendela popup / panel samping). Yang TETAP
+ * jendela popup: pola OAuth/Connect/login — blank-first
+ * about:blank (v1.1.42), URL auth (oauth/authorize/login/connect/
+ * sso/consent, host accounts./login./auth./sso.), dan popup berukuran
+ * eksplisit (width=/height=/popup=, pola jendela OAuth/share).
+ * window.open/target=_blank HTTPS beda host di luar pola itu dibuka
+ * sebagai tab anak sesi/partisi akun yang sama. Panel browser
+ * internal muse.ai adalah UI di dalam halaman Muse sendiri (stream
+ * browser jarak jauh) — tidak ada window.open/navigasi lokal yang
+ * bisa dicegat Electron; yang bisa dicegat adalah link/window.open
+ * nyata dari halaman akun, dan itu sekarang jadi tab anak. */
+function isAuthPopupUrl(url) {
+  let u;
+  try { u = new URL(String(url || '')); } catch (err) { return false; }
+  const host = u.hostname.toLowerCase();
+  if (/^(accounts|login|auth|sso|id|identity|oauth)\./.test(host)) return true;
+  const seg = u.pathname.toLowerCase().split('/').filter(Boolean);
+  const authSeg = ['oauth', 'oauth2', 'authorize', 'authorization', 'login', 'signin', 'sign-in',
+    'log-in', 'auth', 'authentication', 'connect', 'consent', 'sso', 'saml', 'oidc',
+    'openid-connect', 'checkpoint', 'dialog'];
+  if (seg.some((s) => authSeg.includes(s))) return true;
+  const q = u.searchParams;
+  if (q.has('client_id') && (q.has('redirect_uri') || q.get('response_type') === 'code')) return true;
+  return false;
+}
+function hasPopupFeatures(features) {
+  return /(^|,)\s*(width|height)\s*=/.test(String(features || ''))
+    || /(^|,)\s*popup\s*=\s*(yes|true|1)/i.test(String(features || ''));
+}
+function shouldOpenAsChildTab(ownerTab, isPopup, popupUrl, features) {
+  if (!ownerTab || isPopup || ownerTab.hidden) return false;
+  if (!String(popupUrl).startsWith('https:')) return false;
+  const current = ownerTab.currentUrl || ownerTab.url || '';
+  /* Host/situs sama: perilaku lama (popup aplikasi) dipertahankan;
+   * navigasi biasa host sama tetap di tab yang sama. */
+  if (current && isSameSite(current, popupUrl)) return false;
+  if (hasPopupFeatures(features)) return false;
+  if (isAuthPopupUrl(popupUrl)) return false;
+  return true;
+}
 function popupBrowserWindowOptions(partition, features) {
   /* Ukuran yang diminta situs (mis. width=500,height=600) dipakai
    * kalau masuk akal; kalau tidak, ukuran popup OAuth yang wajar. */
@@ -1266,11 +1308,24 @@ function attachPopupHandlers(contents, partition, isPopup, ownerTab) {
   contents.setWindowOpenHandler(({ url: popupUrl, features, disposition }) => {
     /* v1.1.45: klik tengah / Ctrl+klik tautan (disposition tab)
      * membuka TAB TURUNAN di sesi akun yang sama seperti Chrome —
-     * bukan jendela popup. Popup OAuth (disposition new-window /
-     * default, termasuk about:blank-dulu) tetap jendela popup. */
+     * bukan jendela popup. v1.1.56: link eksternal biasa juga
+     * (target=_blank / window.open HTTPS beda host, disposition
+     * default/new-window) jadi tab anak penuh di strip. Popup
+     * OAuth (about:blank-dulu, URL auth, berukuran eksplisit) dan
+     * window.open host sama tetap jendela popup. */
     if (ownerTab && (disposition === 'foreground-tab' || disposition === 'background-tab')
-      && String(popupUrl).startsWith('https:')) {
-      openExternalInNewTab(ownerTab, popupUrl, disposition === 'background-tab');
+      && String(popupUrl).startsWith('https:')
+      /* window.open tanpa ukuran juga datang sebagai disposition tab:
+       * URL auth / popup berukuran tetap jendela popup (OAuth wajib),
+       * bukan tab anak. */
+      && !isAuthPopupUrl(popupUrl) && !hasPopupFeatures(features)) {
+      /* Tab peserta tersembunyi (Group Room) tidak melahirkan tab
+       * terlihat — strip tetap satu tab room (v1.1.50). */
+      if (!ownerTab.hidden) openExternalInNewTab(ownerTab, popupUrl, disposition === 'background-tab');
+      return { action: 'deny' };
+    }
+    if (shouldOpenAsChildTab(ownerTab, isPopup, popupUrl, features)) {
+      openExternalInNewTab(ownerTab, popupUrl, false);
       return { action: 'deny' };
     }
     if (!isAllowedPopupUrl(popupUrl)) return { action: 'deny' };
@@ -1467,29 +1522,43 @@ function attachTabEvents(tabId, tab) {
     if (title) tab.title = title;
     sendTabUpdate(tabId);
   });
-  wc.on('did-finish-load', () => update(wc.getURL()));
+  wc.on('did-finish-load', () => {
+    update(wc.getURL());
+    /* v1.1.56: cadangan favicon tab anak — sebagian halaman tidak
+     * memicu page-favicon-updated; ambil /favicon.ico asal situs. */
+    if (tab.isBrowser && !tab.favicon) {
+      try { fetchTabFavicon(tabId, tab, new URL(wc.getURL()).origin + '/favicon.ico'); } catch (err) { /* abaikan */ }
+    }
+  });
   /* v1.1.45: favicon situs untuk tab turunan/riset. Diambil di main
    * dan dikirim sebagai data URI kecil (CSP renderer tidak membuka
    * img-src ke semua domain). Gagal/besar = tanpa favicon, renderer
    * memakai logo layanan akun. */
-  wc.on('page-favicon-updated', async (_e, favicons) => {
+  wc.on('page-favicon-updated', (_e, favicons) => {
     const fav = Array.isArray(favicons) ? favicons.find((f) => /^https:/.test(String(f))) : null;
-    if (!fav || tab.faviconSource === fav) return;
-    tab.faviconSource = fav;
-    if (faviconCache.has(fav)) { tab.favicon = faviconCache.get(fav); sendTabUpdate(tabId); return; }
-    try {
-      const res = await net.fetch(fav, { signal: AbortSignal.timeout(5000) });
-      if (!res.ok) return;
-      const type = String(res.headers.get('content-type') || '');
-      if (!/^image\//.test(type)) return;
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (!buf.length || buf.length > 65536) return;
-      tab.favicon = 'data:' + type.split(';')[0] + ';base64,' + buf.toString('base64');
-      if (faviconCache.size > 200) faviconCache.clear();
-      faviconCache.set(fav, tab.favicon);
-      sendTabUpdate(tabId);
-    } catch (err) { /* tanpa favicon */ }
+    if (fav) fetchTabFavicon(tabId, tab, fav);
   });
+}
+
+async function fetchTabFavicon(tabId, tab, fav) {
+  if (!fav || tab.faviconSource === fav) return;
+  tab.faviconSource = fav;
+  if (faviconCache.has(fav)) { tab.favicon = faviconCache.get(fav); sendTabUpdate(tabId); return; }
+  try {
+    /* Lewat sesi partisi akun itu sendiri: proxy akun ikut dipakai,
+     * sama seperti halaman tab anaknya. */
+    const ses = session.fromPartition(tab.partition);
+    const res = await ses.fetch(fav, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return;
+    const type = String(res.headers.get('content-type') || '');
+    if (!/^image\//.test(type)) return;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf.length || buf.length > 65536) return;
+    tab.favicon = 'data:' + type.split(';')[0] + ';base64,' + buf.toString('base64');
+    if (faviconCache.size > 200) faviconCache.clear();
+    faviconCache.set(fav, tab.favicon);
+    sendTabUpdate(tabId);
+  } catch (err) { /* tanpa favicon */ }
 }
 
 function closeTab(tabId) {
