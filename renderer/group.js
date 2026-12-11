@@ -14,7 +14,43 @@ let groupTarget = 'all';
 let groupAutoRelay = true;
 let groupRounds = 2;
 let groupRunning = false;
-let groupStop = false;
+/* v1.1.57: state stop PER RUN (bukan boolean global). Dulu
+ * groupStop global bocor antar menu: sesudah Stop di Group Room,
+ * Terjemahan/Riset/Pembantu Render ikut gagal "Dihentikan user",
+ * dan run lama yang masih winding-down menahan tombol kirim
+ * (groupRunning tetap true) sehingga kirim ulang tidak direspon
+ * sampai aplikasi direstart. Sekarang tiap run punya konteks
+ * sendiri; Stop membatalkan konteks itu saja, membebaskan tombol
+ * seketika, dan hasil terlambat run lama tidak menimpa run baru. */
+let groupActiveRun = null;
+let groupRunSeq = 0;
+/* Dispatch: SEMUA peserta berangkat bersamaan (tanpa batas gelombang). */
+function groupNewRun(label) {
+  groupRunSeq += 1;
+  return { id: 'run-' + Date.now() + '-' + groupRunSeq, label: label || 'group', stopped: false, superseded: false, finalized: false };
+}
+function groupCancelRun(ctx) {
+  if (!ctx) return;
+  ctx.stopped = true;
+  if (window.istana && window.istana.groupCancel) window.istana.groupCancel(ctx.id).catch(() => {});
+}
+function groupStoppedError() { const e = new Error('Dihentikan user.'); e.stopped = true; return e; }
+/* Pool paralel: semua item mulai pada tick yang sama bila limit =
+ * jumlah item (dispatch seketika); peserta gagal/timeout tidak
+ * menahan peserta lain. */
+async function groupPool(items, limit, ctx, fn) {
+  const out = new Array(items.length);
+  let idx = 0;
+  async function worker() {
+    while (idx < items.length) {
+      if (ctx && ctx.stopped) return;
+      const i = idx; idx += 1;
+      out[i] = await fn(items[i], i);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return out;
+}
 let groupRunState = new Map(); /* participantId -> {status,error,result,task} */
 let groupLog = [];
 let groupCliFolder = '';
@@ -58,7 +94,12 @@ const GROUP_BRAND_COLORS = [
   ['antigravity', '#6ea8ff', '#1a56db'],
   ['iflow', '#8b8eff', '#4338ca'],
   ['siliconflow', '#9d6bff', '#6d28d9'],
-  ['flow', '#ff8ac6', '#d63384'],
+  /* v1.1.57: Flow dulu pink (#ff8ac6) — beda sendiri di antara
+   * peserta Semua AI yang biru/putih/coral (keluhan user). Logo
+   * Flow multicolor; warna namanya sekarang biru Google dari
+   * palet logo itu sendiri (#4285F4 diterangkan), sekeluarga
+   * dengan Gemini, aturan sama untuk semua peserta. */
+  ['flow', '#5aa9ff', '#1a56db'],
   ['dola', '#a78bfa', '#7c3aed'],
   ['suno', '#f5f5f5', '#17181c'],
   ['elevenlabs', '#f5f5f5', '#17181c'],
@@ -177,7 +218,31 @@ function groupRole(p) {
   return 'kontributor — beri sudut pandang terbaikmu';
 }
 function groupStatusLabel(st) {
-  return { idle: 'Siap', sending: 'Mengirim…', waiting: 'Menunggu balasan…', done: 'Selesai', failed: 'Gagal', manual: 'Manual', support: 'Pendukung siap' }[st] || st;
+  return { idle: 'Siap', queued: 'Antre', sending: 'Mengirim…', waiting: 'Menunggu balasan…', done: 'Selesai', failed: 'Gagal', stopped: 'Dihentikan', manual: 'Manual', support: 'Pendukung siap' }[st] || st;
+}
+function groupCardHTML(p) {
+  const st = groupRunState.get(p.id) || { status: 'idle' };
+  return '<article class="group-card" data-participant="' + esc(p.id) + '">'
+    + '<div class="group-card-head"><span class="logo-tile">' + groupLogoHTML(p) + '</span><div><b class="group-name" style="' + groupBrandStyle(p) + '">' + esc(p.name) + '</b>'
+    + '<span class="group-role">' + esc(p.kind === 'ai' ? (p.serviceName + ' • ' + groupRole(p)) : (p.sub || groupRole(p))) + '</span></div>'
+    + '<span class="group-status st-' + esc(st.status) + '">' + esc(groupStatusLabel(st.status)) + '</span></div>'
+    + (st.task ? '<p class="group-task">' + esc(st.task) + '</p>' : '')
+    + (st.error ? '<p class="group-error">' + esc(st.error) + '</p>' : '')
+    + (st.result ? '<div class="group-result"><div class="group-result-head"><span class="logo-tile xs">' + groupLogoHTML(p) + '</span>' + groupNameHTML(p) + '</div>' + esc(st.result) + '</div>' : '')
+    + '<div class="group-card-btns">'
+    + '<button type="button" class="prov-btn primary" data-group-act="send-one" data-id="' + esc(p.id) + '">Kirim Otomatis</button>'
+    + (p.account ? '<button type="button" class="prov-btn" data-group-act="open" data-id="' + esc(p.id) + '">Buka Akun</button>' : '')
+    + '<button type="button" class="prov-btn" data-group-act="save-manual" data-id="' + esc(p.id) + '">Simpan Hasil</button>'
+    + '</div><div class="group-manual" id="manual-' + esc(p.id.replace(/[^a-z0-9]/gi, '-')) + '" style="display:none">'
+    + '<textarea rows="3" placeholder="Tempel balasan asli dari akun ini di sini…"></textarea>'
+    + '<button type="button" class="prov-btn primary" data-group-act="save-manual-confirm" data-id="' + esc(p.id) + '">Simpan balasan ini</button></div></article>';
+}
+function groupProgressText() {
+  const counts = {};
+  for (const st of groupRunState.values()) counts[st.status] = (counts[st.status] || 0) + 1;
+  const parts = [['queued', 'Antre'], ['sending', 'Mengirim'], ['waiting', 'Menunggu'], ['done', 'Selesai'], ['failed', 'Gagal'], ['stopped', 'Dihentikan']]
+    .filter(([k]) => counts[k]).map(([k, label]) => label + ' ' + counts[k]);
+  return parts.length ? 'Progres: ' + parts.join(' • ') : '';
 }
 function renderGroupPage() {
   const el = $('#page-group');
@@ -197,23 +262,7 @@ function renderGroupPage() {
   }
   const targetOpts = '<option value="all">@Semua Peserta (' + selected.length + ')</option>'
     + [...ai, ...agents].map((p) => '<option value="' + esc(p.id) + '"' + (groupTarget === p.id ? ' selected' : '') + '>@' + esc(p.name) + '</option>').join('');
-  const cards = selected.map((p) => {
-    const st = groupRunState.get(p.id) || { status: 'idle' };
-    return '<article class="group-card" data-participant="' + esc(p.id) + '">'
-      + '<div class="group-card-head"><span class="logo-tile">' + groupLogoHTML(p) + '</span><div><b class="group-name" style="' + groupBrandStyle(p) + '">' + esc(p.name) + '</b>'
-      + '<span class="group-role">' + esc(p.kind === 'ai' ? (p.serviceName + ' • ' + groupRole(p)) : (p.sub || groupRole(p))) + '</span></div>'
-      + '<span class="group-status st-' + esc(st.status) + '">' + esc(groupStatusLabel(st.status)) + '</span></div>'
-      + (st.task ? '<p class="group-task">' + esc(st.task) + '</p>' : '')
-      + (st.error ? '<p class="group-error">' + esc(st.error) + '</p>' : '')
-      + (st.result ? '<div class="group-result"><div class="group-result-head"><span class="logo-tile xs">' + groupLogoHTML(p) + '</span>' + groupNameHTML(p) + '</div>' + esc(st.result) + '</div>' : '')
-      + '<div class="group-card-btns">'
-      + '<button type="button" class="prov-btn primary" data-group-act="send-one" data-id="' + esc(p.id) + '">Kirim Otomatis</button>'
-      + (p.account ? '<button type="button" class="prov-btn" data-group-act="open" data-id="' + esc(p.id) + '">Buka Akun</button>' : '')
-      + '<button type="button" class="prov-btn" data-group-act="save-manual" data-id="' + esc(p.id) + '">Simpan Hasil</button>'
-      + '</div><div class="group-manual" id="manual-' + esc(p.id.replace(/[^a-z0-9]/gi, '-')) + '" style="display:none">'
-      + '<textarea rows="3" placeholder="Tempel balasan asli dari akun ini di sini…"></textarea>'
-      + '<button type="button" class="prov-btn primary" data-group-act="save-manual-confirm" data-id="' + esc(p.id) + '">Simpan balasan ini</button></div></article>';
-  }).join('');
+  const cards = selected.map((p) => groupCardHTML(p)).join('');
   const history = [...groupSessions].reverse().slice(0, 5).map((g) => '<div class="group-history"><b>' + esc(g.text.slice(0, 140)) + '</b><span>' + esc(fmtLast(g.time)) + ' • ' + esc(g.mode || '') + ' • ' + (g.results || []).length + ' hasil</span></div>').join('');
   el.innerHTML = provHead('page.group.title', 'page.group.sub')
     + '<p class="prov-note">Komunikasi <b>beneran</b>, bukan virtual: pesan diisi ke kolom chat akun asli + tombol kirim diklik di latar (partisi login terpisah tetap, tanpa tab baru — tetap satu tab Group Room; Buka Akun baru memunculkan tab akunnya), balasan dipanen dari halaman asli lalu diteruskan ke peserta lain. Kalau kolom/tombol tidak ditemukan (UI berubah / belum login) peserta ditandai <b>gagal jujur</b> — pakai <b>Buka Akun + Simpan Hasil</b> manual. Tidak ada balasan karangan.</p>'
@@ -224,7 +273,8 @@ function renderGroupPage() {
     + '<label>Ronde <select id="groupRounds">' + [1, 2, 3].map((n) => '<option value="' + n + '"' + (groupRounds === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>'
     + '<button type="button" class="prov-btn primary" data-group-act="run" ' + (groupRunning ? 'disabled' : '') + '>Kirim ke ' + selected.length + ' peserta</button>'
     + '<button type="button" class="prov-btn danger" data-group-act="stop" ' + (groupRunning ? '' : 'disabled') + '>Stop</button>'
-    + '<button type="button" class="prov-btn" data-group-act="clear">Clear</button></div>'
+    + '<button type="button" class="prov-btn" data-group-act="clear">Clear</button>'
+    + '<span class="group-hint" id="groupProgress">' + esc(groupProgressText()) + '</span></div>'
     + '<div class="group-compose-row"><span>Folder proyek agent CLI:</span><span class="prov-code">' + esc(groupCliFolder || '(belum dipilih)') + '</span>'
     + '<button type="button" class="prov-btn" data-group-act="pick-folder">Pilih folder</button>'
     + '<span class="group-hint">Claude Code / Codex / Gemini CLI jalan mode prompt di folder ini; agent lain lewat akun web-nya atau manual jujur.</span></div></div>'
@@ -243,7 +293,25 @@ function renderGroupPage() {
   }
 }
 function groupSay(msg) { groupLog.push(new Date().toLocaleTimeString('id-ID') + ' — ' + msg); logEvent('Group Room: ' + msg); }
-function groupSet(p, patch) { groupRunState.set(p.id, { ...(groupRunState.get(p.id) || { status: 'idle' }), ...patch }); if (homePage === 'group') renderGroupPage(); }
+function groupSet(p, patch, ctx) {
+  /* Hasil terlambat run yang sudah dihentikan/diganti tidak boleh
+   * menimpa kartu run baru (akar macet sesudah Stop). */
+  if (ctx && ctx.superseded) return;
+  groupRunState.set(p.id, { ...(groupRunState.get(p.id) || { status: 'idle' }), ...patch });
+  if (homePage !== 'group') return;
+  /* v1.1.57: update kartu itu saja + baris progres, bukan render
+   * ulang 35 kartu tiap perubahan status (ikut bikin lambat dan
+   * menghilangkan fokus kotak tugas). */
+  const card = document.querySelector('.group-card[data-participant="' + CSS.escape(p.id) + '"]');
+  if (card) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = groupCardHTML(p);
+    card.replaceWith(tmp.firstElementChild);
+    bindCustomLogoFallbacks();
+  }
+  const prog = document.getElementById('groupProgress');
+  if (prog) prog.textContent = groupProgressText();
+}
 function groupSleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 /* v1.1.46: hanya balasan BARU sesudah baseline yang boleh jadi
  * hasil — teks lama di halaman (mis. jawaban generik sebelumnya)
@@ -264,19 +332,32 @@ function groupNewReply(baselineTexts, texts, prompt) {
   }
   return found;
 }
-async function groupSendWeb(p, text) {
+async function groupSendWeb(p, text, ctx) {
   const acc = p.account;
   const svc = svcById(acc.serviceId);
-  const sent = await window.istana.groupSendToAccount({ serviceId: svc.id, accountId: acc.id, name: acc.name, serviceName: svc.name, url: accountUrl(acc), proxy: effectiveProxyOf(acc), text });
-  if (!sent || !sent.ok) throw new Error((sent && sent.error) || 'Gagal mengirim ke akun.');
-  groupSet(p, { status: 'waiting', error: '' });
+  if (ctx && ctx.stopped) throw groupStoppedError();
+  const sent = await window.istana.groupSendToAccount({ serviceId: svc.id, accountId: acc.id, name: acc.name, serviceName: svc.name, url: accountUrl(acc), proxy: effectiveProxyOf(acc), text, runId: ctx ? ctx.id : '' });
+  if (ctx && ctx.stopped) throw groupStoppedError();
+  if (!sent || !sent.ok) {
+    if (sent && sent.cancelled) throw groupStoppedError();
+    throw new Error((sent && sent.error) || 'Gagal mengirim ke akun.');
+  }
+  groupSet(p, { status: 'waiting', error: '' }, ctx);
   const baselineTexts = sent.baselineTexts || (sent.baselineText ? [sent.baselineText] : []);
-  const deadline = Date.now() + 120000;
+  const startedAt = Date.now();
+  const deadline = startedAt + 120000;
   let last = '';
   let stablePolls = 0;
   while (Date.now() < deadline) {
-    if (groupStop) throw new Error('Dihentikan user.');
-    await groupSleep(2500);
+    if (ctx && ctx.stopped) throw groupStoppedError();
+    /* v1.1.57: polling panen rapat di awal (target user: balasan
+     * tampil secepat munculnya, tanpa tunggu buatan aplikasi):
+     * 250ms pada 5 detik pertama, 700ms sampai 20 detik, lalu
+     * 1,5 detik. Dulu tetap 2,5 detik = minimal 5 detik per peserta
+     * walau balasannya instan. */
+    const elapsed = Date.now() - startedAt;
+    await groupSleep(elapsed < 5000 ? 250 : elapsed < 20000 ? 700 : 1500);
+    if (ctx && ctx.stopped) throw groupStoppedError();
     const h = await window.istana.groupHarvestAccount({ serviceId: svc.id, accountId: acc.id, serviceName: svc.name }).catch(() => null);
     if (!h || !h.ok) continue;
     const fresh = groupNewReply(baselineTexts, h.texts || (h.text ? [h.text] : []), text);
@@ -292,23 +373,39 @@ async function groupSendWeb(p, text) {
   if (last) return last;
   throw new Error('Tidak ada balasan baru yang bisa dipanen dalam 120 detik. Buka akun untuk memeriksa, tekan Kirim Otomatis untuk coba lagi, atau Simpan Hasil manual.');
 }
-async function groupSendParticipant(p, text) {
-  groupSet(p, { status: 'sending', error: '', task: text.slice(0, 220) });
+/* Agent CLI adalah proses lokal berat: dispatch tetap seketika,
+ * tapi eksekusi CLI dibatasi 3 bersamaan supaya PC tidak sesak. */
+let groupCliActive = 0;
+const groupCliQueue = [];
+async function groupCliLimited(fn) {
+  if (groupCliActive >= 3) await new Promise((r) => groupCliQueue.push(r));
+  groupCliActive += 1;
+  try { return await fn(); } finally {
+    groupCliActive -= 1;
+    const next = groupCliQueue.shift();
+    if (next) next();
+  }
+}
+async function groupSendParticipant(p, text, ctx) {
+  const run = ctx || groupNewRun('single');
+  groupSet(p, { status: 'sending', error: '', task: text.slice(0, 220) }, run);
   if (p.kind === 'support') {
     let note = p.sub;
     if (p.id === 'support:router' && window.istana.routerStatus) {
       const r = await window.istana.routerStatus().catch(() => null);
       note = r && r.status && r.status.running ? 'Router lokal jalan di 127.0.0.1:8317 — fallback API siap.' : 'Router lokal tidak jalan — nyalakan di Endpoint/Settings bila ingin fallback API.';
     }
-    groupSet(p, { status: 'support', result: note });
+    groupSet(p, { status: 'support', result: note }, run);
     return { ok: true, text: note, support: true };
   }
   try {
+    if (run.stopped) throw groupStoppedError();
     let reply = '';
-    if (p.kind === 'ai') reply = await groupSendWeb(p, text);
+    if (p.kind === 'ai') reply = await groupSendWeb(p, text, run);
     else if (GROUP_CLI_PROMPT[p.agentId]) {
       if (!groupCliFolder) throw new Error('Folder proyek agent CLI belum dipilih di Group Room.');
-      const r = await window.istana.cliRunPrompt({ name: GROUP_CLI_PROMPT[p.agentId], prompt: text, folder: groupCliFolder, useRouter: p.agentId !== 'gemini-cli' });
+      const r = await groupCliLimited(() => window.istana.cliRunPrompt({ name: GROUP_CLI_PROMPT[p.agentId], prompt: text, folder: groupCliFolder, useRouter: p.agentId !== 'gemini-cli' }));
+      if (run.stopped) throw groupStoppedError();
       if (!r || !r.ok) throw new Error((r && r.error) || 'CLI gagal.');
       reply = r.text;
     } else if (GROUP_AGENT_WEB[p.agentId]) {
@@ -316,63 +413,112 @@ async function groupSendParticipant(p, text) {
       const svc = SERVICES.find((s) => s.name.toLowerCase() === svcName.toLowerCase());
       const acc = svc ? accounts.find((a) => a.serviceId === svc.id) : null;
       if (!acc) throw new Error('Belum ada akun ' + svcName + ' di AkunHub — tambahkan akunnya dulu, atau Simpan Hasil manual.');
-      reply = await groupSendWeb({ ...p, account: acc }, text);
+      reply = await groupSendWeb({ ...p, account: acc }, text, run);
     } else {
       throw new Error('Agent ini tidak punya jalur kirim otomatis yang aman — jalankan di hub/CLI-nya lalu Simpan Hasil manual di sini.');
     }
-    groupSet(p, { status: 'done', result: reply, error: '' });
+    groupSet(p, { status: 'done', result: reply, error: '' }, run);
     return { ok: true, text: reply };
   } catch (e) {
-    groupSet(p, { status: 'failed', error: e.message });
+    if (e.stopped || run.stopped) {
+      groupSet(p, { status: 'stopped', error: '' }, run);
+      return { ok: false, stopped: true, error: 'Dihentikan user.' };
+    }
+    groupSet(p, { status: 'failed', error: e.message }, run);
     return { ok: false, error: e.message };
   }
 }
-async function groupRun(task, sessionId) {
-  const participants = groupSelected();
-  if (!task || !participants.length) { toast('Tulis tugas dan pilih peserta dulu.'); return; }
-  groupRunning = true; groupStop = false; groupLog = [];
-  const session = { id: sessionId || ('group-' + Date.now()), text: task, mode: groupMode, source: sessionId ? 'bridge-antigravity' : 'user', time: new Date().toISOString(), status: 'jalan', results: [] };
-  groupSay('Orchestrator membagi tugas ke ' + participants.length + ' peserta (' + GROUP_MODES.find((m) => m[0] === groupMode)[1] + ').');
-  renderGroupPage();
-  let replies = new Map();
-  const rounds = groupAutoRelay ? groupRounds : 1;
-  for (let round = 1; round <= rounds; round += 1) {
-    if (groupStop) break;
-    groupSay('Ronde ' + round + ' dari ' + rounds + ' dimulai.');
-    const digest = [...replies.entries()].map(([name, text]) => '[' + name + '] ' + String(text).slice(0, 1500)).join('\n\n');
-    for (const p of participants) {
-      if (groupStop) break;
-      const prompt = round === 1
-        ? 'Kamu peserta Group Room AkunHub. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nKerjakan bagianmu sebaik mungkin. Jawab langsung hasilnya.'
-        : 'Kamu peserta Group Room AkunHub, ronde ' + round + '. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nHasil peserta lain ronde sebelumnya:\n' + digest + '\n\nTanggapi, perbaiki kelemahan, dan sempurnakan hasil akhir. Jangan ulangi mentah-mentah.';
-      const r = await groupSendParticipant(p, prompt);
-      if (r.ok && !r.support) replies.set(p.name, r.text);
-      if (!r.ok && !groupStop) {
-        /* Failover: alihkan bagian kerja ke peserta cadangan yang
-         * belum berhasil — kegagalan tetap terlihat di kartu + log. */
-        const reserve = participants.find((x) => x.id !== p.id && x.kind !== 'support' && !replies.has(x.name) && (groupRunState.get(x.id) || {}).status !== 'done');
-        if (reserve) {
-          groupSay(p.name + ' gagal (' + r.error + ') — failover: bagian kerjanya dialihkan ke ' + reserve.name + '.');
-          const fr = await groupSendParticipant(reserve, 'Failover Group Room: peserta ' + p.name + ' gagal/tidak merespons. Ambil alih bagian kerjanya.\n\nTugas user:\n' + task + '\n\nPeran yang diambil alih: ' + groupRole(p));
-          if (fr.ok && !fr.support) replies.set(reserve.name, fr.text);
-        } else groupSay(p.name + ' gagal (' + r.error + ') — tidak ada peserta cadangan.');
-      }
-    }
-  }
-  session.status = groupStop ? 'dihentikan' : 'selesai';
+/* Finalisasi sesi sekali saja per run: Stop memanggil ini seketika
+ * (hasil parsial tersimpan, tombol bebas), penyelesaian alami run
+ * lama sesudahnya tidak menimpa apa pun. */
+async function groupFinalizeRun(ctx) {
+  if (!ctx || ctx.finalized) return;
+  ctx.finalized = true;
+  const { session, participants, task } = ctx;
+  session.status = ctx.stopped ? 'dihentikan' : 'selesai';
   session.results = participants.map((p) => { const st = groupRunState.get(p.id) || {}; return { participantId: p.id, name: p.name, status: st.status || 'idle', result: st.result || '', error: st.error || '', time: new Date().toISOString() }; });
   groupSessions = [...groupSessions.filter((g) => g.id !== session.id), session].slice(-20);
   await persist();
   if (typeof notifyEvent === 'function') {
     const doneN = session.results.filter((r) => r.status === 'done' || r.status === 'manual' || r.status === 'support').length;
     const failN = session.results.filter((r) => r.status === 'failed').length;
-    if (groupStop) notifyEvent('group', 'Sesi Group Room dihentikan', doneN + ' peserta selesai, ' + failN + ' gagal. Tugas: ' + task.slice(0, 120), 'group');
+    if (ctx.stopped) notifyEvent('group', 'Sesi Group Room dihentikan', doneN + ' peserta selesai, ' + failN + ' gagal. Tugas: ' + task.slice(0, 120), 'group');
     else if (doneN > 0) notifyEvent('group', 'Sesi Group Room selesai', doneN + ' peserta membalas' + (failN ? ', ' + failN + ' gagal (failover terlihat di kartu)' : '') + '. Tugas: ' + task.slice(0, 120), 'group');
     else notifyEvent('group', 'Sesi Group Room gagal', 'Tidak ada peserta yang berhasil membalas (' + failN + ' gagal). Tugas: ' + task.slice(0, 120), 'group');
   }
-  groupSay(groupStop ? 'Dihentikan user. Hasil parsial tersimpan.' : 'Selesai. Sintesis orchestrator = gabungan balasan asli peserta di kartu masing-masing (tidak dikarang).');
-  groupRunning = false;
+  groupSay(ctx.stopped ? 'Dihentikan user. Hasil parsial tersimpan — kirim ulang bisa langsung, tanpa restart.' : 'Selesai. Sintesis orchestrator = gabungan balasan asli peserta di kartu masing-masing (tidak dikarang).');
+  if (groupActiveRun === ctx) { groupActiveRun = null; groupRunning = false; }
+  /* Selesai run: tab peserta latar dikembalikan ke batas tab hidup
+   * (tidur, sesi tetap login) supaya dispatch massal tidak
+   * meninggalkan 35 view hidup yang bikin lemot. */
+  if (window.istana && window.istana.groupReleaseTabs) {
+    window.istana.groupReleaseTabs(participants.filter((p) => p.account).map((p) => ({ serviceId: p.account.serviceId, accountId: p.account.id }))).catch(() => {});
+  }
+  if (homePage === 'group') renderGroupPage();
+}
+async function groupRun(task, sessionId) {
+  const participants = groupSelected();
+  if (!task || !participants.length) { toast('Tulis tugas dan pilih peserta dulu.'); return; }
+  /* Run baru menggantikan run lama yang masih winding-down:
+   * batalkan + tandai superseded supaya hasilnya tidak menimpa. */
+  if (groupActiveRun) {
+    const old = groupActiveRun;
+    groupCancelRun(old);
+    for (const p of old.participants || []) {
+      const st = groupRunState.get(p.id);
+      if (st && ['queued', 'sending', 'waiting'].includes(st.status)) groupRunState.set(p.id, { ...st, status: 'stopped', error: '' });
+    }
+    old.superseded = true;
+    await groupFinalizeRun(old);
+  }
+  const ctx = groupNewRun('group');
+  groupActiveRun = ctx;
+  groupRunning = true; groupLog = [];
+  const session = { id: sessionId || ('group-' + Date.now()), text: task, mode: groupMode, source: sessionId ? 'bridge-antigravity' : 'user', time: new Date().toISOString(), status: 'jalan', results: [] };
+  ctx.session = session; ctx.participants = participants; ctx.task = task;
+  for (const p of participants) groupRunState.set(p.id, { status: 'queued', error: '', result: '', task: '' });
+  groupSay('Orchestrator mengirim ke ' + participants.length + ' peserta (' + GROUP_MODES.find((m) => m[0] === groupMode)[1] + ') — semua berangkat bersamaan seketika, tanpa antre gelombang.');
   renderGroupPage();
+  const replies = new Map();
+  const rounds = groupAutoRelay ? groupRounds : 1;
+  for (let round = 1; round <= rounds; round += 1) {
+    if (ctx.stopped) break;
+    groupSay('Ronde ' + round + ' dari ' + rounds + ' dimulai.');
+    const digest = [...replies.entries()].map(([name, text]) => '[' + name + '] ' + String(text).slice(0, 1500)).join('\n\n');
+    /* v1.1.57 DISPATCH SEKETIKA (target user: "respon all chat
+     * buat 1 detik"): SEMUA peserta mulai kirim pada tick yang
+     * sama — tidak ada antrean gelombang buatan aplikasi. Dulu
+     * sekuensial satu per satu (35 peserta x kirim+panen+timeout).
+     * Peserta gagal/timeout tidak menahan yang lain; ronde
+     * berikutnya memakai balasan yang sudah masuk. Kecepatan
+     * balasan AI asli sendiri di luar kendali aplikasi. */
+    const results = await groupPool(participants, participants.length, ctx, async (p) => {
+      const prompt = round === 1
+        ? 'Kamu peserta Group Room AkunHub. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nKerjakan bagianmu sebaik mungkin. Jawab langsung hasilnya.'
+        : 'Kamu peserta Group Room AkunHub, ronde ' + round + '. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nHasil peserta lain ronde sebelumnya:\n' + digest + '\n\nTanggapi, perbaiki kelemahan, dan sempurnakan hasil akhir. Jangan ulangi mentah-mentah.';
+      const r = await groupSendParticipant(p, prompt, ctx);
+      if (r.ok && !r.support) replies.set(p.name, r.text);
+      return { p, r };
+    });
+    if (ctx.stopped) break;
+    /* Failover satu gelombang seketika juga: tiap peserta yang
+     * berhasil mengambil alih paling banyak satu bagian gagal. */
+    const failures = results.filter((x) => x && !x.r.ok && !x.r.stopped && x.p.kind !== 'support');
+    const reserves = participants.filter((p) => p.kind !== 'support' && replies.has(p.name));
+    if (failures.length && reserves.length) {
+      const assignments = failures.slice(0, reserves.length).map((f, i) => ({ failed: f.p, error: f.r.error, reserve: reserves[i] }));
+      for (const a of assignments) groupSay(a.failed.name + ' gagal (' + a.error + ') — failover: bagian kerjanya dialihkan ke ' + a.reserve.name + '.');
+      if (failures.length > assignments.length) groupSay((failures.length - assignments.length) + ' peserta gagal lain tidak ada cadangan tersisa.');
+      await groupPool(assignments, assignments.length, ctx, async (a) => {
+        const fr = await groupSendParticipant(a.reserve, 'Failover Group Room: peserta ' + a.failed.name + ' gagal/tidak merespons. Ambil alih bagian kerjanya.\n\nTugas user:\n' + task + '\n\nPeran yang diambil alih: ' + groupRole(a.failed), ctx);
+        if (fr.ok && !fr.support) replies.set(a.reserve.name, fr.text);
+        return fr;
+      });
+    } else if (failures.length) {
+      groupSay(failures.length + ' peserta gagal — tidak ada peserta cadangan yang berhasil.');
+    }
+  }
+  await groupFinalizeRun(ctx);
 }
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-group-act]');
@@ -387,8 +533,24 @@ document.addEventListener('click', async (e) => {
     groupRounds = $('#groupRounds') ? Number($('#groupRounds').value) : 2;
     const task = $('#groupInput') ? $('#groupInput').value.trim() : '';
     await groupRun(task);
-  } else if (act === 'stop') { groupStop = true; groupSay('Stop diminta user.'); renderGroupPage(); }
-  else if (act === 'clear') { groupRunState = new Map(); groupLog = []; renderGroupPage(); }
+  } else if (act === 'stop') {
+    const ctx = groupActiveRun;
+    if (ctx) {
+      groupCancelRun(ctx);
+      for (const p of ctx.participants || []) {
+        const st = groupRunState.get(p.id);
+        if (st && ['queued', 'sending', 'waiting'].includes(st.status)) groupRunState.set(p.id, { ...st, status: 'stopped', error: '' });
+      }
+      groupSay('Stop diminta user.');
+      ctx.superseded = true; /* hasil terlambat tidak menimpa kartu */
+      await groupFinalizeRun(ctx);
+      renderGroupPage();
+    }
+  }
+  else if (act === 'clear') {
+    if (groupActiveRun) { groupCancelRun(groupActiveRun); groupActiveRun.superseded = true; groupActiveRun.finalized = true; groupActiveRun = null; groupRunning = false; }
+    groupRunState = new Map(); groupLog = []; renderGroupPage();
+  }
   else if (act === 'pick-folder') {
     const r = await window.istana.cliPickFolder();
     if (r && r.ok) { groupCliFolder = r.folder; renderGroupPage(); }
@@ -396,8 +558,7 @@ document.addEventListener('click', async (e) => {
     const p = findP();
     const task = $('#groupInput') ? $('#groupInput').value.trim() : '';
     if (!p || !task) { toast('Tulis tugasnya dulu di kotak instruksi.'); return; }
-    groupStop = false;
-    await groupSendParticipant(p, task);
+    await groupSendParticipant(p, task, groupNewRun('single'));
   } else if (act === 'open') {
     const p = findP();
     if (p && p.account) openAccount(p.account);

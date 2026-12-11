@@ -446,30 +446,29 @@ function workResultsHTML(results) {
       : '')
     + '</div>').join('');
 }
-/* Jalankan peserta satu per satu dengan failover terlihat.
- * promptFor(p, index) mengembalikan prompt peserta itu. */
-async function workRunParticipants(participants, promptFor, say, isStopped) {
-  const results = [];
-  const done = new Set();
-  for (let i = 0; i < participants.length; i += 1) {
-    if (isStopped && isStopped()) break;
-    const p = participants[i];
-    const r = await groupSendParticipant(p, promptFor(p, i));
-    results.push({ name: p.name, ok: !!r.ok, text: r.ok ? r.text : '', error: r.ok ? '' : r.error, participant: p, angle: (promptFor.angleFor ? promptFor.angleFor(p, i) : '') });
-    if (r.ok && !r.support) done.add(p.id);
-    if (!r.ok && !(isStopped && isStopped())) {
-      const reserve = participants.find((x) => x.id !== p.id && x.kind !== 'support' && !done.has(x.id) && !results.some((h) => h.participant.id === x.id && h.ok));
-      if (reserve) {
-        say(p.name + ' gagal (' + r.error + ') — failover: tugasnya dialihkan ke ' + reserve.name + '.');
-        const fr = await groupSendParticipant(reserve, promptFor(p, i) + '\n\n(Failover: peserta ' + p.name + ' gagal/tidak merespons, ambil alih tugasnya.)');
-        results.push({ name: reserve.name, ok: !!fr.ok, text: fr.ok ? fr.text : '', error: fr.ok ? '' : fr.error, participant: reserve, angle: (promptFor.angleFor ? promptFor.angleFor(p, i) : '') });
-        if (fr.ok && !fr.support) done.add(reserve.id);
-      } else {
-        say(p.name + ' gagal (' + r.error + ') — tidak ada peserta cadangan.');
-      }
-    }
+/* v1.1.57: semua peserta berangkat bersamaan seketika (dulu satu
+ * per satu), failover satu gelombang sesudahnya. ctx = konteks run
+ * per menu (Stop menu ini tidak bocor ke menu lain). */
+async function workRunParticipants(participants, promptFor, say, ctx) {
+  const run = ctx || groupNewRun('work');
+  const results = await groupPool(participants, participants.length, run, async (p, i) => {
+    const r = await groupSendParticipant(p, promptFor(p, i), run);
+    return { name: p.name, ok: !!r.ok, text: r.ok ? r.text : '', error: r.ok ? '' : r.error, participant: p, angle: (promptFor.angleFor ? promptFor.angleFor(p, i) : ''), index: i };
+  });
+  const done = results.filter((r) => r && r.ok && r.participant.kind !== 'support');
+  const failures = results.filter((r) => r && !r.ok && r.participant.kind !== 'support');
+  if (!run.stopped && failures.length && done.length) {
+    const assignments = failures.slice(0, done.length).map((f, i) => ({ failed: f, reserve: done[i].participant }));
+    for (const a of assignments) say(a.failed.name + ' gagal (' + a.failed.error + ') — failover: tugasnya dialihkan ke ' + a.reserve.name + '.');
+    const extra = await groupPool(assignments, assignments.length, run, async (a) => {
+      const fr = await groupSendParticipant(a.reserve, promptFor(a.failed.participant, a.failed.index) + '\n\n(Failover: peserta ' + a.failed.name + ' gagal/tidak merespons, ambil alih tugasnya.)', run);
+      return { name: a.reserve.name, ok: !!fr.ok, text: fr.ok ? fr.text : '', error: fr.ok ? '' : fr.error, participant: a.reserve, angle: a.failed.angle, index: a.failed.index };
+    });
+    results.push(...extra.filter(Boolean));
+  } else if (!run.stopped && failures.length) {
+    say(failures.length + ' peserta gagal — tidak ada peserta cadangan yang berhasil.');
   }
-  return results;
+  return results.filter(Boolean);
 }
 async function workRecordActivity(kind, title, taskText, results, stopped) {
   const okCount = results.filter((r) => r.ok && r.participant.kind !== 'support').length;
@@ -512,6 +511,7 @@ let transTo = 'Inggris';
 let transText = '';
 let transRunning = false;
 let transStop = false;
+let transCtx = null;
 let transResults = [];
 let transLog = [];
 function transKeepForm() {
@@ -552,12 +552,15 @@ async function transRun() {
   const participants = workPickerSelected(transPicker);
   if (!participants.length) { toast('Pilih penerjemah dulu (mode Personal: centang AI/agent-nya).'); return; }
   transRunning = true; transStop = false; transResults = []; transLog = [];
+  const ctx = groupNewRun('terjemahan'); transCtx = ctx;
   const say = (m) => { transLog.push(new Date().toLocaleTimeString('id-ID') + ' — ' + m); logEvent('Terjemahan: ' + m); if (homePage === 'terjemahan') renderTerjemahanPage(); };
   say('Orchestrator mengirim teks ke ' + participants.length + ' penerjemah (' + GROUP_MODES.find((m) => m[0] === transPicker.mode)[1] + '), ' + transFrom + ' → ' + transTo + '.');
   renderTerjemahanPage();
   const prompt = 'Terjemahkan teks berikut dari bahasa ' + transFrom + ' ke bahasa ' + transTo + '. '
     + 'Pertahankan makna, nada, dan format (paragraf/baris) aslinya. Tulis HANYA hasil terjemahannya, tanpa penjelasan, tanpa tanda kutip pembungkus.\n\nTeks:\n' + text;
-  transResults = await workRunParticipants(participants, () => prompt, say, () => transStop);
+  const results = await workRunParticipants(participants, () => prompt, say, ctx);
+  if (ctx !== transCtx) return; /* run lama yang dihentikan/diganti */
+  transResults = results;
   transRunning = false;
   await workRecordActivity('terjemahan', 'Terjemahan ' + transFrom + ' → ' + transTo + ': ' + text.slice(0, 80), text, transResults, transStop);
   const ok = transResults.some((r) => r.ok && r.text && r.participant.kind !== 'support');
@@ -580,6 +583,7 @@ let risetTopic = '';
 let risetDetail = '';
 let risetRunning = false;
 let risetStop = false;
+let risetCtx = null;
 let risetResults = [];
 let risetLog = [];
 let risetOpenId = '';
@@ -629,6 +633,7 @@ async function risetRun() {
   const participants = workPickerSelected(risetPicker);
   if (!participants.length) { toast('Pilih peneliti dulu (mode Personal: centang AI/agent-nya).'); return; }
   risetRunning = true; risetStop = false; risetResults = []; risetLog = [];
+  const ctx = groupNewRun('riset'); risetCtx = ctx;
   const say = (m) => { risetLog.push(new Date().toLocaleTimeString('id-ID') + ' — ' + m); logEvent('Riset Web: ' + m); if (homePage === 'riset') renderRisetPage(); };
   say('Orchestrator membagi sudut riset ke ' + participants.length + ' peneliti (' + GROUP_MODES.find((m) => m[0] === risetPicker.mode)[1] + ').');
   renderRisetPage();
@@ -642,7 +647,9 @@ async function risetRun() {
       + 'Kalau tidak yakin, katakan tidak yakin. Jawab dalam Bahasa Indonesia, terstruktur dengan poin-poin.';
   };
   promptFor.angleFor = (p, i) => RISET_ANGLES[i % RISET_ANGLES.length];
-  risetResults = await workRunParticipants(participants, promptFor, say, () => risetStop);
+  const risetRunResults = await workRunParticipants(participants, promptFor, say, ctx);
+  if (ctx !== risetCtx) return;
+  risetResults = risetRunResults;
   const okResults = risetResults.filter((r) => r.ok && r.text && r.participant.kind !== 'support');
   let synthesis = '';
   let synthesisBy = '';
@@ -652,7 +659,7 @@ async function risetRun() {
       + okResults.map((r) => '[' + r.name + ' — ' + r.angle + ']\n' + r.text.slice(0, 4000)).join('\n\n')
       + '\n\nSusun sintesis akhir HANYA dari balasan di atas: kesimpulan utama, titik sepakat, titik berbeda, dan langkah tindakan yang disarankan. '
       + 'Jangan menambah fakta/sumber baru di luar balasan itu. Bahasa Indonesia, terstruktur.';
-    const sr = await groupSendParticipant(okResults[0].participant, synthPrompt);
+    const sr = await groupSendParticipant(okResults[0].participant, synthPrompt, ctx);
     if (sr.ok && sr.text) { synthesis = sr.text; synthesisBy = okResults[0].name; }
   }
   if (!synthesis && okResults.length) {
@@ -903,7 +910,7 @@ document.addEventListener('click', async (e) => {
     renderTerjemahanPage(); return;
   }
   if (act === 'trans-run') { await transRun(); return; }
-  if (act === 'trans-stop') { transStop = true; return; }
+  if (act === 'trans-stop') { transStop = true; groupCancelRun(transCtx); if (transCtx) transCtx.superseded = true; transCtx = null; transRunning = false; renderTerjemahanPage(); return; }
   if (act === 'trans-copy-source') { transKeepForm(); await workCopyText(transText, 'Teks sumber'); return; }
   if (act === 'trans-copy') { const r = $('#transResult'); if (r) await workCopyText(r.value, 'Hasil terjemahan'); return; }
   if (act === 'trans-save-catatan' || act === 'trans-save-prompt') {
@@ -915,7 +922,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'riset-run') { await risetRun(); return; }
-  if (act === 'riset-stop') { risetStop = true; return; }
+  if (act === 'riset-stop') { risetStop = true; groupCancelRun(risetCtx); if (risetCtx) risetCtx.superseded = true; risetCtx = null; risetRunning = false; renderRisetPage(); return; }
   if (act === 'riset-open') { risetKeepForm(); risetOpenId = risetOpenId === id ? '' : id; renderRisetPage(); return; }
   const report = researchReports.find((r) => r.id === id);
   if (act === 'riset-copy' && report) { await workCopyText(risetReportText(report), 'Laporan riset'); return; }

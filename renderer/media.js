@@ -44,6 +44,7 @@ let helperMode = 'personal';
 let helperPersonal = new Set();
 let helperRunning = false;
 let helperStop = false;
+let helperCtx = null;
 let helperResults = []; /* {name, ok, text, error, participant} */
 let helperLog = [];
 
@@ -129,26 +130,33 @@ async function helperRun(task, baseText, context, apply) {
   if (!baseText.trim()) { toast('Tulis dulu prompt/idenya, baru pembantu bisa bekerja.'); return; }
   if (!participants.length) { toast('Pilih pembantu dulu (mode Personal: centang AI/agent-nya).'); return; }
   helperRunning = true; helperStop = false; helperResults = []; helperLog = [];
+  const ctx = groupNewRun('pembantu-render'); helperCtx = ctx;
   const say = (m) => { helperLog.push(new Date().toLocaleTimeString('id-ID') + ' — ' + m); logEvent('Pembantu Render: ' + m); mediaRerender(); };
-  say('Orchestrator membagi tugas ke ' + participants.length + ' pembantu (' + GROUP_MODES.find((m) => m[0] === helperMode)[1] + ').');
+  say('Orchestrator mengirim ke ' + participants.length + ' pembantu (' + GROUP_MODES.find((m) => m[0] === helperMode)[1] + ') — semua berangkat bersamaan.');
   mediaRerender();
-  const done = new Set();
-  for (const p of participants) {
-    if (helperStop) break;
+  /* v1.1.57: dispatch seketika semua pembantu + failover gelombang. */
+  const firstWave = await groupPool(participants, participants.length, ctx, async (p) => {
     const prompt = helperTaskPrompt(task, baseText, context) + '\n\nPeranmu: ' + groupRole(p) + '.';
-    const r = await groupSendParticipant(p, prompt);
-    helperResults.push({ name: p.name, ok: !!r.ok, text: r.ok ? r.text : '', error: r.ok ? '' : r.error, participant: p });
-    if (r.ok && !r.support) done.add(p.id);
-    if (!r.ok && !helperStop) {
-      const reserve = participants.find((x) => x.id !== p.id && x.kind !== 'support' && !done.has(x.id) && !helperResults.some((h) => h.participant.id === x.id && h.ok));
-      if (reserve) {
-        say(p.name + ' gagal (' + r.error + ') — failover: tugasnya dialihkan ke ' + reserve.name + '.');
-        const fr = await groupSendParticipant(reserve, helperTaskPrompt(task, baseText, context) + '\n\nFailover: pembantu ' + p.name + ' gagal/tidak merespons, ambil alih tugasnya. Peran yang diambil alih: ' + groupRole(p) + '.');
-        helperResults.push({ name: reserve.name, ok: !!fr.ok, text: fr.ok ? fr.text : '', error: fr.ok ? '' : fr.error, participant: reserve });
-        if (fr.ok && !fr.support) done.add(reserve.id);
-      } else say(p.name + ' gagal (' + r.error + ') — tidak ada pembantu cadangan.');
-    }
+    const r = await groupSendParticipant(p, prompt, ctx);
     mediaRerender();
+    return { name: p.name, ok: !!r.ok, text: r.ok ? r.text : '', error: r.ok ? '' : r.error, participant: p };
+  });
+  if (ctx !== helperCtx) return;
+  helperResults = firstWave.filter(Boolean);
+  const doneOk = helperResults.filter((r) => r.ok && r.participant.kind !== 'support');
+  const failures = helperResults.filter((r) => !r.ok && r.participant.kind !== 'support');
+  if (!ctx.stopped && failures.length && doneOk.length) {
+    const assignments = failures.slice(0, doneOk.length).map((f, i) => ({ failed: f, reserve: doneOk[i].participant }));
+    for (const a of assignments) say(a.failed.name + ' gagal (' + a.failed.error + ') — failover: tugasnya dialihkan ke ' + a.reserve.name + '.');
+    const extra = await groupPool(assignments, assignments.length, ctx, async (a) => {
+      const fr = await groupSendParticipant(a.reserve, helperTaskPrompt(task, baseText, context) + '\n\nFailover: pembantu ' + a.failed.name + ' gagal/tidak merespons, ambil alih tugasnya. Peran yang diambil alih: ' + groupRole(a.failed.participant) + '.', ctx);
+      mediaRerender();
+      return { name: a.reserve.name, ok: !!fr.ok, text: fr.ok ? fr.text : '', error: fr.ok ? '' : fr.error, participant: a.reserve };
+    });
+    if (ctx !== helperCtx) return;
+    helperResults.push(...extra.filter(Boolean));
+  } else if (!ctx.stopped && failures.length) {
+    say(failures.length + ' pembantu gagal — tidak ada pembantu cadangan yang berhasil.');
   }
   helperRunning = false;
   /* v1.1.44: bantuan render tercatat di Riwayat Percakapan. */
@@ -456,7 +464,7 @@ document.addEventListener('click', async (e) => {
     }
     if (job) showHomePage('tracker');
   } else if (act === 'helper-mode') { helperMode = el.dataset.mode; mediaRerender(); }
-  else if (act === 'helper-stop') { helperStop = true; }
+  else if (act === 'helper-stop') { helperStop = true; groupCancelRun(helperCtx); if (helperCtx) helperCtx.superseded = true; helperCtx = null; helperRunning = false; mediaRerender(); }
   else if (act === 'helper-run') {
     const context = el.dataset.context;
     const task = ($('#helperTask-' + context) || {}).value || 'prompt';
