@@ -89,7 +89,7 @@ check('main memakai WebContentsView', main.includes('WebContentsView'));
 check('main memakai session partition persist:', main.includes('partitionFor') && main.includes('persist:'));
 check('partition stabil dari serviceId+accountId (bukan email)', /partitionFor\(serviceId, accountId\)/.test(stripComments(main)) && !/partition.*email/i.test(stripComments(main)));
 check('logout per akun = clearStorageData pada partition itu', main.includes('clearStorageData'));
-check('popup login dibuka di view yang sama (setWindowOpenHandler)', main.includes('setWindowOpenHandler'));
+check('popup v1.1.34: popup dibuka sebagai jendela baru dengan partition tab yang sama (bukan dimuat di view lalu deny)', main.includes("action: 'allow'") && main.includes('overrideBrowserWindowOptions') && main.includes('partition: tab.partition') && !main.includes('view.webContents.loadURL(popupUrl)'));
 check('tidak ada jalur ke Chrome luar (openExternal hanya untuk situs VPN gratis resmi, bukan akun)', /VPN_PROVIDER_URLS/.test(main) && read('renderer/renderer.js').includes("'https://protonvpn.com/free-vpn'") && read('renderer/renderer.js').includes("'https://windscribe.com/'"));
 check('tombol/menu "Buka di Tab Baru" membuka tab browser internal', main.includes("'viewer:open-browser-tab'") && main.includes('persist:browser') && read('renderer/renderer.js').includes('openBrowserTab'));
 check('penyimpanan membuang field kredensial', main.includes('FORBIDDEN_KEYS') && main.includes("'password'"));
@@ -152,7 +152,7 @@ check('v1.1.12: address bar bersih — tidak ada tombol ← → ⟳, —, ⏻, �
 /* v1.1.28: "Terhubung" BOLEH muncul hanya sebagai status endpoint
  * kompatibel HASIL TES NYATA (kamus I18N + pesan tes) — bukan status
  * login akun / provider. Semua kemunculan sah dicatat di sini. */
-const legitTerhubung = ["'common.connected': 'Terhubung'", '<b>Terhubung</b> hanya setelah tes nyata berhasil', "'compat.testOk': 'Terhubung"];
+const legitTerhubung = ["'common.connected': 'Terhubung'", '<b>Terhubung</b> hanya setelah tes nyata berhasil', "'compat.testOk': 'Terhubung — server menjawab 200 dengan respons valid.'", 'menjadi Terhubung setelah tes nyata berhasil'];
 let scrubbedRenderer = stripComments(renderer);
 for (const s of legitTerhubung) scrubbedRenderer = scrubbedRenderer.split(s).join('');
 check('renderer tidak menampilkan "Terhubung" palsu (hanya status kompatibel hasil tes nyata)', !/Terhubung/.test(scrubbedRenderer) && !/Terhubung/.test(html));
@@ -239,10 +239,10 @@ check('menu v1.1.25: posisi dihitung dari tinggi & lebar ASLI menu, bukan angka 
 vm.runInContext(read('renderer/presets.js'), sandbox);
 const PRESETS = sandbox.window.PRESET_PROVIDERS;
 const PRESET_SECTIONS = sandbox.window.PRESET_SECTIONS;
-check('preset v1.1.26: jumlah preset = 40', PRESETS.length === 40, `dapat ${PRESETS.length}`);
+check('preset v1.1.26: jumlah preset = 50', PRESETS.length === 50, `dapat ${PRESETS.length}`);
 check('preset v1.1.26: 4 grup (OAuth/Gratis/API Key/Kompatibel API Key)', JSON.stringify(PRESET_SECTIONS) === JSON.stringify(['OAuth', 'Gratis', 'API Key', 'Kompatibel API Key']), (PRESET_SECTIONS || []).join(', '));
 const presetBySection = (sec) => PRESETS.filter((p) => p.section === sec).length;
-check('preset v1.1.26: OAuth 7, Gratis 4, API Key 28, Kompatibel API Key 1', presetBySection('OAuth') === 7 && presetBySection('Gratis') === 4 && presetBySection('API Key') === 28 && presetBySection('Kompatibel API Key') === 1, `OAuth ${presetBySection('OAuth')}, Gratis ${presetBySection('Gratis')}, API Key ${presetBySection('API Key')}, Kompatibel ${presetBySection('Kompatibel API Key')}`);
+check('preset v1.1.26: OAuth 10, Gratis 6, API Key 33, Kompatibel API Key 1', presetBySection('OAuth') === 10 && presetBySection('Gratis') === 6 && presetBySection('API Key') === 33 && presetBySection('Kompatibel API Key') === 1, `OAuth ${presetBySection('OAuth')}, Gratis ${presetBySection('Gratis')}, API Key ${presetBySection('API Key')}, Kompatibel ${presetBySection('Kompatibel API Key')}`);
 check('preset v1.1.26: semua URL https', PRESETS.every((p) => p.url.startsWith('https://')));
 check('preset v1.1.26: nama preset unik', new Set(PRESETS.map((p) => p.name.toLowerCase())).size === PRESETS.length);
 check('preset v1.1.26: tidak ada preset bernama Gemini/ChatGPT/Claude (sudah ada di bawaan)', !PRESETS.some((p) => ['gemini', 'chatgpt', 'claude'].includes(p.name.toLowerCase())));
@@ -252,26 +252,26 @@ check('preset v1.1.26: Anthropic pakai console.anthropic.com (beda dari Claude)'
 check('preset v1.1.26: Claude Code ada dan beda dari Claude', (function(){ const p = PRESETS.find((x) => x.name === 'Claude Code'); return !!p && p.url !== 'https://claude.ai'; })());
 const withLogo = PRESETS.filter((p) => typeof p.slug === 'string' && p.slug);
 const noLogo = PRESETS.filter((p) => p.slug === null);
-check('preset v1.1.26: 21 preset berlogo, 19 tanpa logo (slug null)', withLogo.length === 21 && noLogo.length === 19, `berlogo ${withLogo.length}, tanpa logo ${noLogo.length}`);
+check('preset v1.1.26: 24 preset berlogo, 26 tanpa logo (slug null)', withLogo.length === 24 && noLogo.length === 26, `berlogo ${withLogo.length}, tanpa logo ${noLogo.length}`);
 /* v1.1.28: logo ASLI lokal untuk ke-40 preset (aset di
  * renderer/assets/providers/) — 16 dari Simple Icons, 17 dari
  * situs resmi provider, OpenAI dari glyph resmi di logos.js.
  * CDN hanya cadangan untuk layanan yang diketik manual. */
-check('logo v1.1.28: ke-40 preset punya field logo', PRESETS.every((p) => typeof p.logo === 'string' && !!p.logo), PRESETS.filter((p) => !p.logo).map((p) => p.name).join(', ') || 'semua ada');
-check('logo v1.1.28: file aset logo ada di disk untuk ke-40 preset', PRESETS.every((p) => fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', p.logo))), PRESETS.filter((p) => !fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', p.logo))).map((p) => p.name).join(', ') || 'semua ada');
-check('logo v1.1.28: LOCAL_PROVIDER_LOGOS mencakup ke-40 nama preset', PRESETS.every((p) => sandbox.window.localProviderLogo(p.name) === p.logo), PRESETS.filter((p) => sandbox.window.localProviderLogo(p.name) !== p.logo).map((p) => p.name).join(', ') || 'semua cocok');
+check('logo v1.1.28: ke-50 preset punya field logo', PRESETS.every((p) => typeof p.logo === 'string' && !!p.logo), PRESETS.filter((p) => !p.logo).map((p) => p.name).join(', ') || 'semua ada');
+check('logo v1.1.28: file aset logo ada di disk untuk ke-50 preset', PRESETS.every((p) => fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', p.logo))), PRESETS.filter((p) => !fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', p.logo))).map((p) => p.name).join(', ') || 'semua ada');
+check('logo v1.1.28: LOCAL_PROVIDER_LOGOS mencakup ke-50 nama preset', PRESETS.every((p) => sandbox.window.localProviderLogo(p.name) === p.logo), PRESETS.filter((p) => sandbox.window.localProviderLogo(p.name) !== p.logo).map((p) => p.name).join(', ') || 'semua cocok');
 check('logo v1.1.28: customLogoUrl preset = aset lokal (bukan CDN)', PRESETS.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug, logo: p.logo, custom: true }) === 'assets/providers/' + p.logo));
 check('logo v1.1.28: preset tanpa logo Simple Icons pun dapat aset lokal (bukan huruf awal)', noLogo.every((p) => sandbox.window.customLogoUrl({ name: p.name, slug: p.slug, logo: p.logo, custom: true }) === 'assets/providers/' + p.logo));
 check('logo v1.1.28: logoForService preset = <img> aset lokal', PRESETS.every((p) => { const h = sandbox.window.logoForService({ name: p.name, slug: p.slug, logo: p.logo, custom: true }); return h.includes('<img') && h.includes('assets/providers/' + p.logo); }));
 check('logo v1.1.28: nama file logo jahat ditolak (path traversal)', sandbox.window.customLogoUrl({ name: 'X', slug: 'x', logo: '../muse.png', custom: true }) === 'https://cdn.simpleicons.org/x');
-check('logo v1.1.33: 35 file aset logo di renderer/assets/providers (34 v1.1.32 − claudecode.svg + claudecode.png + opencode.svg)', fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length === 35, String(fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length));
+check('logo v1.1.34: 68 file aset logo di renderer/assets/providers (56 v1.1.34 Top-20 + 12 Marketplace)', fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length === 68, String(fs.readdirSync(path.join(root, 'renderer', 'assets', 'providers')).length));
 check('preset v1.1.26: id preset unik & tidak bentrok dengan id bawaan', (function(){ const ids = PRESETS.map((p) => sandbox.window.presetServiceId(p.name)); const builtin = new Set(SERVICES.map((s) => s.id)); return new Set(ids).size === ids.length && ids.every((id) => !builtin.has(id) && id.startsWith('custom-')); })());
 check('preset v1.1.26: id Google AI Studio & NanoBanana beda (slug logo sama)', sandbox.window.presetServiceId('Google AI Studio') !== sandbox.window.presetServiceId('NanoBanana'));
 /* KNOWN_URLS: mengetik nama preset manual harus terisi URL resminya. */
 const knownUrlsSrc = renderer.match(/const KNOWN_URLS = (\{[\s\S]*?\r?\n\});/);
 const knownUrls = knownUrlsSrc ? vm.runInNewContext('(' + knownUrlsSrc[1] + ')') : {};
-check('preset v1.1.26: KNOWN_URLS berisi ke-40 nama preset + URL resminya', PRESETS.every((p) => knownUrls[p.name.toLowerCase()] === p.url), PRESETS.filter((p) => knownUrls[p.name.toLowerCase()] !== p.url).map((p) => p.name).join(', ') || 'semua cocok');
-check('preset v1.1.26: KNOWN_SLUGS berisi ke-21 slug logo preset', withLogo.every((p) => sandbox.window.simpleIconSlug(p.name) === p.slug), withLogo.filter((p) => sandbox.window.simpleIconSlug(p.name) !== p.slug).map((p) => p.name).join(', ') || 'semua cocok');
+check('preset v1.1.26: KNOWN_URLS berisi ke-50 nama preset + URL resminya', PRESETS.every((p) => knownUrls[p.name.toLowerCase()] === p.url), PRESETS.filter((p) => knownUrls[p.name.toLowerCase()] !== p.url).map((p) => p.name).join(', ') || 'semua cocok');
+check('preset v1.1.26: KNOWN_SLUGS berisi ke-24 slug logo preset', withLogo.every((p) => sandbox.window.simpleIconSlug(p.name) === p.slug), withLogo.filter((p) => sandbox.window.simpleIconSlug(p.name) !== p.slug).map((p) => p.name).join(', ') || 'semua cocok');
 /* v1.1.28: 2 preset yang ketinggalan dari screenshot Providers MAAM (dulu 38, kini 40). */
 check('preset v1.1.28: Minimax (China) ada — konsol China platform.minimax.cn, logo minimax', (function(){ const p = PRESETS.find((x) => x.name === 'Minimax (China)'); return !!p && p.section === 'API Key' && p.url === 'https://platform.minimax.cn/' && p.slug === 'minimax'; })());
 check('preset v1.1.28: Alibaba (API Key) ada — konsol Bailian, logo alibabacloud', (function(){ const p = PRESETS.find((x) => x.name === 'Alibaba'); return !!p && p.section === 'API Key' && p.url === 'https://bailian.console.aliyun.com/' && p.slug === 'alibabacloud'; })());
@@ -296,9 +296,9 @@ check('preset v1.1.26: CSS preset ada (kotak, grup, item, tombol Tambah Semua)',
 /* Satu sidebar kiri = menu utama; halaman-halamannya berfungsi
  * nyata; TIDAK ADA status/angka/endpooint palsu. */
 const styles = read('renderer/styles.css');
-const sideItems = ['dashboard', 'endpoint', 'providers', 'proxy-pools', 'combos', 'usage', 'quota', 'mitm', 'cli', 'log', 'settings', 'shutdown'];
-check('providers v1.1.28: html punya #homeView + sidebar + 10 halaman', html.includes('id="homeView"') && html.includes('id="mainSidebar"') && html.includes('id="homeContent"') && ['endpoint', 'providers', 'proxy-pools', 'combos', 'usage', 'quota', 'mitm', 'cli', 'log', 'settings'].every((p) => html.includes('id="page-' + p + '"')));
-check('providers v1.1.28: sidebar punya 12 item menu (dashboard..shutdown)', sideItems.every((p) => html.includes('data-page="' + p + '"')));
+const sideItems = ['dashboard', 'endpoint', 'providers', 'marketplace', 'agents', 'proxy-pools', 'combos', 'usage', 'quota', 'gratis', 'berbayar', 'mitm', 'cli', 'log', 'settings', 'shutdown'];
+check('providers v1.1.28: html punya #homeView + sidebar + 14 halaman', html.includes('id="homeView"') && html.includes('id="mainSidebar"') && html.includes('id="homeContent"') && ['endpoint', 'providers', 'marketplace', 'agents', 'proxy-pools', 'combos', 'usage', 'quota', 'gratis', 'berbayar', 'mitm', 'cli', 'log', 'settings'].every((p) => html.includes('id="page-' + p + '"')));
+check('providers v1.1.28: sidebar punya 16 item menu (dashboard..shutdown, + AI Agent + Gratis/Berbayar/Marketplace v1.1.34)', sideItems.every((p) => html.includes('data-page="' + p + '"')));
 check('providers v1.1.28: modal endpoint kompatibel ada (nama/base URL/key/tes/simpan)', html.includes('id="compatModalScrim"') && html.includes('id="fCompatName"') && html.includes('id="fCompatBaseUrl"') && html.includes('id="fCompatKey"') && html.includes('id="compatTestBtn"') && html.includes('id="compatSave"'));
 check('providers v1.1.28: renderer punya navigasi + semua render halaman', ['function showHomePage(', 'function renderProvidersPage(', 'function renderEndpointPage(', 'function renderProxyPoolsPage(', 'function renderCombosPage(', 'function renderUsagePage(', 'function renderQuotaPage(', 'function renderMitmPage(', 'function renderCliPage(', 'function renderLogPage(', 'function renderSettingsPage('].every((f) => renderer.includes(f)));
 check('providers v1.1.28: kartu provider = komponen preset + status akun jujur (N akun, bukan status koneksi palsu)', renderer.includes('function providerCardHTML(') && renderer.includes('function fmtAccounts(') && !/1 Connected/.test(stripComments(renderer)));
@@ -353,7 +353,7 @@ check('logo v1.1.32: OpenAI Codex memakai gambar awan ">_" biru-ungu user (codex
 check('logo v1.1.32: Dola pakai id gradient unik per render (bukan satu id tetap)', (function(){ const a = sandbox.window.logoSVG('dola'); const b = sandbox.window.logoSVG('dola'); const ia = (a.match(/id="(dolaGrad-[0-9]+)"/) || [])[1]; const ib = (b.match(/id="(dolaGrad-[0-9]+)"/) || [])[1]; return !!ia && !!ib && ia !== ib && a.includes('url(#' + ia + ')') && b.includes('url(#' + ib + ')'); })());
 check('logo v1.1.32: logoSVG tidak lagi memakai url(#...) kecuali Dola ber-id unik', (function(){ const src = stripComments(read('renderer/logos.js')); return !/url\(#(gemGrad|igGrad|outlookGrad|dolaGrad)\)/.test(src) && src.includes("gradId('dolaGrad')") && src.includes("url(#' + gid + ')"); })());
 /* Halaman AI Agent (v1.1.32): n8n + Claude Code + Codex + Gemini CLI + Antigravity. */
-check('agen v1.1.32: agents.js ada + 5 agen terdefinisi', fs.existsSync(path.join(root, 'renderer', 'agents.js')) && read('renderer/agents.js').includes('id: \'n8n\'') && read('renderer/agents.js').includes('id: \'claude-code\'') && read('renderer/agents.js').includes('id: \'codex\'') && read('renderer/agents.js').includes('id: \'gemini-cli\'') && read('renderer/agents.js').includes('id: \'antigravity\''));
+check('agen v1.1.34: agents.js ada + 21 agen terdefinisi (5 lama + 16 baru)', fs.existsSync(path.join(root, 'renderer', 'agents.js')) && ['n8n', 'claude-code', 'codex', 'gemini-cli', 'antigravity', 'manus', 'openclaw', 'hermes-agent', 'devin', 'cursor-agent', 'windsurf', 'replit-agent', 'crewai', 'autogen', 'langgraph', 'browser-use', 'openhands', 'aider', 'cline', 'autogpt', 'open-interpreter'].every((id) => read('renderer/agents.js').includes("id: '" + id + "'")));
 check('agen v1.1.32: sidebar "AI Agent" + halaman index/hub + script agents.js ter-load', read('renderer/index.html').includes('data-page="agents"') && read('renderer/index.html').includes('id="page-agents"') && read('renderer/index.html').includes('id="page-agent"') && read('renderer/index.html').includes('src="agents.js"'));
 check('agen v1.1.33: fungsi render + wires + robot foto ada di renderer.js', renderer.includes('function renderAgentsPage(') && renderer.includes('function renderAgentHubPage(') && renderer.includes('function drawAgentWires(') && renderer.includes('function agentRobotHTML(') && renderer.includes('assets/robot-agent.png') && renderer.includes('agentBlink'));
 check('agen v1.1.32: halaman agen jujur — blok agen tidak pernah menulis "Terhubung" manual', (function(){ const b = stripComments(renderer.slice(renderer.indexOf('Halaman AI Agent'), renderer.indexOf('Halaman Settings'))); const a = stripComments(read('renderer/agents.js')); return !b.includes('Terhubung') && !a.includes('Terhubung') && b.includes('agentAccountCount'); })());
@@ -444,8 +444,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.33', JSON.parse(read('package.json')).version === '1.1.33');
-check('APP_VERSION di main.js = 1.1.33', /APP_VERSION = '1.1.33'/.test(main));
+check('versi package.json = 1.1.34', JSON.parse(read('package.json')).version === '1.1.34');
+check('APP_VERSION di main.js = 1.1.34', /APP_VERSION = '1.1.34'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -571,10 +571,158 @@ check('v1.1.33 vivid: kontras kartu lebih kuat (permukaan lebih terang dari lata
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.33 vivid: gradasi brand biru→ungu tetap untuk tombol utama', css133.includes('.open-btn{flex:1;background:var(--accent-grad)') && css133.includes('.btn-ok{background:var(--accent-grad)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.33: versi package.json + package-lock = 1.1.33', pkg.version === '1.1.33' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.33'; } catch (e) { return false; } })());
-check('v1.1.33: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.33';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.33'"));
-check('v1.1.33 vivid: status sidebar memakai versi 1.1.33 (bukan hardcode v1.1.32)', renderer.includes("'side.running': 'AkunHub v1.1.33 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.33 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.32"));
+check('v1.1.34: versi package.json + package-lock = 1.1.34', pkg.version === '1.1.34' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.34'; } catch (e) { return false; } })());
+check('v1.1.34: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.34';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.34'"));
+check('v1.1.34 vivid: status sidebar memakai versi 1.1.34 (bukan hardcode v1.1.33)', renderer.includes("'side.running': 'AkunHub v1.1.34 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.34 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.33"));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
+
+/* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar + Marketplace (v1.1.34) --- */
+/* (a) Preset baru (10): nama + seksi + URL + file logo ada. */
+const NEW_PRESETS = [
+  ['Devin', 'OAuth', 'https://devin.ai/', 'devin.png'],
+  ['Windsurf', 'OAuth', 'https://windsurf.com/', 'windsurf.svg'],
+  ['Replit Agent', 'OAuth', 'https://replit.com/', 'replit.svg'],
+  ['Microsoft Copilot', 'Gratis', 'https://copilot.microsoft.com/', 'microsoft-copilot.svg'],
+  ['Inflection Pi', 'Gratis', 'https://pi.ai/', 'pi.png'],
+  ['Llama', 'API Key', 'https://www.llama.com/', 'llama.png'],
+  ['Yi', 'API Key', 'https://platform.01.ai/', 'yi.svg'],
+  ['ERNIE', 'API Key', 'https://qianfan.cloud.baidu.com/', 'baidu.svg'],
+  ['Amazon Nova', 'API Key', 'https://aws.amazon.com/nova/', 'amazon.svg'],
+  ['AI21 Jamba', 'API Key', 'https://studio.ai21.com/', 'ai21.svg'],
+];
+for (const [name, section, url, logo] of NEW_PRESETS) {
+  const p = PRESETS.find((x) => x.name === name);
+  check(`preset baru v1.1.34: ${name} (${section})`, !!p && p.section === section && p.url === url && p.logo === logo, p ? `${p.section} ${p.url} ${p.logo}` : 'tidak ada');
+  check(`logo preset baru v1.1.34 ada: ${logo}`, fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', logo)));
+}
+/* (b) Endpoint baru (10): nama ada di PROVIDER_ENDPOINTS dengan nilai staged. */
+const endpointsSrc = renderer.match(/const PROVIDER_ENDPOINTS = (\{[\s\S]*?\r?\n\});/);
+const ENDPOINTS = endpointsSrc ? vm.runInNewContext('(' + endpointsSrc[1] + ')') : {};
+const NEW_ENDPOINTS = { Devin: '', Windsurf: '', 'Replit Agent': '', 'Microsoft Copilot': '', 'Inflection Pi': '', Llama: 'https://api.llama.com/v1', Yi: 'https://api.01.ai/v1', ERNIE: 'https://qianfan.baidubce.com/v2', 'Amazon Nova': 'https://bedrock-runtime.us-east-1.amazonaws.com', 'AI21 Jamba': 'https://api.ai21.com/studio/v1' };
+for (const [name, url] of Object.entries(NEW_ENDPOINTS)) {
+  check(`endpoint baru v1.1.34: ${name}`, name in ENDPOINTS && ENDPOINTS[name] === url, JSON.stringify(ENDPOINTS[name]));
+}
+check('endpoint v1.1.34: 50 entri (40 + 10)', Object.keys(ENDPOINTS).length === 50, String(Object.keys(ENDPOINTS).length));
+check('endpoint v1.1.34: Amazon Nova jujur butuh SigV4 (bukan API key biasa)', renderer.includes('endpoint.sigv4Note') && renderer.includes('Butuh AWS SigV4'));
+check('endpoint v1.1.34: OpenRouter menautkan daftar model gratis $0 (bukan hardcode)', renderer.includes('https://openrouter.ai/models') && renderer.includes('endpoint.freeModelsNote'));
+/* (c) CLI Tools baru (10): perintah + docs resmi, logo terstaging, Open Interpreter tanpa logo karangan. */
+const cliSrc = renderer.match(/const CLI_TOOLS = (\[[\s\S]*?\r?\n\]);/);
+const CLI_TOOLS = cliSrc ? vm.runInNewContext('(' + cliSrc[1] + ')') : [];
+const NEW_CLI = [
+  ['Aider', 'powershell -ExecutionPolicy ByPass -c "irm https://aider.chat/install.ps1 | iex"', 'https://aider.chat/docs/install.html', 'aider.svg'],
+  ['OpenClaw', 'curl -fsSL https://openclaw.ai/install.sh | bash', 'https://openclaw.ai/', 'openclaw.jpg'],
+  ['Hermes Agent', 'curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash', 'https://hermesagents.net/', 'hermes-appicon.png'],
+  ['Open Interpreter', 'curl -fsSL https://www.openinterpreter.com/install | sh', 'https://docs.openinterpreter.com/', null],
+  ['Browser Use', 'pip install browser-use', 'https://docs.browser-use.com/', 'browseruse.png'],
+  ['OpenHands', 'pip install openhands-ai', 'https://docs.all-hands.dev/', 'openhands.svg'],
+  ['CrewAI', 'pip install crewai', 'https://docs.crewai.com/', 'crewai.svg'],
+  ['AutoGen', 'pip install -U "autogen-agentchat" "autogen-ext[openai]"', 'https://microsoft.github.io/autogen/', 'autogen.svg'],
+  ['LangGraph', 'pip install -U langgraph', 'https://langchain-ai.github.io/langgraph/', 'langgraph.svg'],
+  ['AutoGPT', 'docker pull significantgravitas/autogpt:latest', 'https://agpt.co/docs/platform/self-hosting/single-container.md', 'autogpt.svg'],
+];
+for (const [name, cmd, docs, logo] of NEW_CLI) {
+  const c = CLI_TOOLS.find((x) => x.name === name);
+  check(`CLI baru v1.1.34: ${name} (perintah + docs resmi)`, !!c && c.cmd === cmd && c.docs === docs, c ? c.cmd : 'tidak ada');
+  if (logo) {
+    check(`logo CLI baru v1.1.34 ada + ter-resolve: ${logo}`, fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', logo)) && sandbox.window.localProviderLogo(name) === logo);
+  }
+}
+check('CLI v1.1.34: 17 tool (7 + 10)', CLI_TOOLS.length === 17, String(CLI_TOOLS.length));
+check('CLI v1.1.34: Open Interpreter TIDAK punya logo (bukan ubin huruf, bukan karangan)', sandbox.window.localProviderLogo('Open Interpreter') === '' && renderer.includes("c.name === 'Open Interpreter' ? agentIconSVG('terminal'"));
+check('CLI v1.1.34: tombol Salin untuk semua perintah nyata (bukan cuma npm)', renderer.includes("c.cmd.startsWith('—') ? '' :") && renderer.includes('data-prov-act="cli-copy"'));
+/* (d) Halaman hub agen baru (16): data lengkap + semua referensi resolve. */
+vm.runInContext(read('renderer/agents.js'), sandbox);
+const AGENT_IDS = sandbox.window.AGENT_IDS;
+const AGENTS = sandbox.window.AGENTS;
+const AGENT_PRESET_IDS = sandbox.window.AGENT_PRESET_IDS;
+const NEW_AGENT_IDS = ['manus', 'openclaw', 'hermes-agent', 'devin', 'cursor-agent', 'windsurf', 'replit-agent', 'crewai', 'autogen', 'langgraph', 'browser-use', 'openhands', 'aider', 'cline', 'autogpt', 'open-interpreter'];
+check('agen v1.1.34: 21 id (5 + 16), unik, sesuai AGENTS', AGENT_IDS.length === 21 && AGENTS.length === 21 && new Set(AGENT_IDS).size === 21 && AGENT_IDS.every((id, i) => AGENTS[i].id === id), AGENT_IDS.join(', '));
+check('agen v1.1.34: 16 id baru ada', NEW_AGENT_IDS.every((id) => AGENT_IDS.includes(id)), NEW_AGENT_IDS.filter((id) => !AGENT_IDS.includes(id)).join(', ') || 'semua ada');
+const svcNames = new Set(SERVICES.map((s) => s.name.toLowerCase()));
+const presetNames = new Set(PRESETS.map((p) => p.name.toLowerCase()));
+const knownName = (n) => svcNames.has(String(n).toLowerCase()) || presetNames.has(String(n).toLowerCase());
+const iconFn = renderer.match(/function agentIconSVG\(icon, color\) \{([\s\S]*?)\n\}/);
+const iconKeys = iconFn ? [...iconFn[1].matchAll(/^\s{4}([a-z]+): '/gm)].map((m) => m[1]) : [];
+for (const a of AGENTS) {
+  const centerOk = a.center.type === 'logo'
+    ? fs.existsSync(path.join(root, 'renderer', a.center.src))
+    : a.center.type === 'generic' ? (a.id === 'open-interpreter' && iconKeys.includes(a.center.icon || 'terminal'))
+    : a.center.type === 'robot' ? (a.id === 'n8n' && fs.existsSync(path.join(root, 'renderer', 'assets', 'robot-agent.png')))
+    : false;
+  check(`agen v1.1.34: ${a.id} — center ${a.center.type} valid`, !!centerOk, a.center.type + ' ' + (a.center.src || a.center.icon || ''));
+  const primOk = (a.primary.service && svcNames.has(a.primary.service.toLowerCase()))
+    || (a.primary.preset && presetNames.has(a.primary.preset.toLowerCase()))
+    || (a.primary.url && String(a.primary.url).startsWith('https://'));
+  check(`agen v1.1.34: ${a.id} — primary resolve (service/preset/url)`, !!primOk, JSON.stringify(a.primary));
+  const provOk = (a.providers || []).every((p) => (!p.preset || presetNames.has(p.preset.toLowerCase())) && (!p.names || p.names.every(knownName)) && (!p.logo || p.logo.kind !== 'file' || fs.existsSync(path.join(root, 'renderer', p.logo.src))) && (!p.logo || p.logo.kind !== 'generic' || iconKeys.includes(p.logo.icon || 'doc')));
+  check(`agen v1.1.34: ${a.id} — providers resolve`, !!provOk);
+  const modOk = (a.modules || []).every((m) => iconKeys.includes(m.icon));
+  check(`agen v1.1.34: ${a.id} — ikon modul ada di agentIconSVG`, !!modOk, (a.modules || []).map((m) => m.icon).join(', '));
+  const actOk = (a.actions || []).every((m) => iconKeys.includes(m.icon));
+  check(`agen v1.1.34: ${a.id} — ikon aksi ada di agentIconSVG`, !!actOk);
+  const intOk = (a.integrations || []).every((it) => (!('via' in it) || (a.id === 'n8n' && it.via === 'n8n')) && ((!it.url || String(it.url).startsWith('https://')) && (!it.svcNames || it.svcNames.every(knownName)) && (!it.logo || it.logo.kind !== 'file' || fs.existsSync(path.join(root, 'renderer', it.logo.src))) && (!it.logo || it.logo.kind !== 'generic' || iconKeys.includes(it.logo.icon || 'doc'))));
+  check(`agen v1.1.34: ${a.id} — integrasi jujur (tanpa via:, url/svcNames resolve)`, !!intOk);
+  check(`agen v1.1.34: ${a.id} — execTarget cli/preset/n8n`, ['cli', 'preset', 'n8n'].includes(a.execTarget), String(a.execTarget));
+}
+check('agen v1.1.34: center generic HANYA Open Interpreter', AGENTS.filter((a) => a.center.type === 'generic').map((a) => a.id).join(',') === 'open-interpreter');
+check('agen v1.1.34: onWhite hanya Windsurf + AutoGPT (disc putih di center gelap)', AGENTS.filter((a) => a.center.onWhite).map((a) => a.id).sort().join(',') === 'autogpt,windsurf');
+/* (e) Peta agen: PRESET_IDS (5 baru), CLI_TOOL (10 baru), DOCS_URL (16 baru), MCP_PATH (OpenClaw). */
+const NEW_PRESET_IDS = { 'Cursor IDE': 'cursor-agent', Cline: 'cline', Devin: 'devin', Windsurf: 'windsurf', 'Replit Agent': 'replit-agent' };
+for (const [preset, agent] of Object.entries(NEW_PRESET_IDS)) {
+  check(`agen v1.1.34: AGENT_PRESET_IDS ${preset} -> ${agent}`, AGENT_PRESET_IDS[preset] === agent && presetNames.has(preset.toLowerCase()) && AGENT_IDS.includes(agent));
+}
+check('agen v1.1.34: AGENT_PRESET_IDS 9 entri (4 + 5)', Object.keys(AGENT_PRESET_IDS).length === 9, String(Object.keys(AGENT_PRESET_IDS).length));
+const cliToolSrc = renderer.match(/const AGENT_CLI_TOOL = (\{[^}]*\});/);
+const AGENT_CLI_TOOL = cliToolSrc ? vm.runInNewContext('(' + cliToolSrc[1] + ')') : {};
+const NEW_CLI_TOOL = { aider: 'Aider', openclaw: 'OpenClaw', 'hermes-agent': 'Hermes Agent', 'open-interpreter': 'Open Interpreter', 'browser-use': 'Browser Use', openhands: 'OpenHands', crewai: 'CrewAI', autogen: 'AutoGen', langgraph: 'LangGraph', autogpt: 'AutoGPT' };
+for (const [agent, tool] of Object.entries(NEW_CLI_TOOL)) {
+  check(`agen v1.1.34: AGENT_CLI_TOOL ${agent} -> ${tool}`, AGENT_CLI_TOOL[agent] === tool && CLI_TOOLS.some((c) => c.name === tool));
+}
+check('agen v1.1.34: AGENT_CLI_TOOL 13 entri (3 + 10)', Object.keys(AGENT_CLI_TOOL).length === 13, String(Object.keys(AGENT_CLI_TOOL).length));
+const docsSrc = renderer.match(/const AGENT_DOCS_URL = (\{[\s\S]*?\r?\n\});/);
+const AGENT_DOCS_URL = docsSrc ? vm.runInNewContext('(' + docsSrc[1] + ')') : {};
+const NEW_DOCS = { manus: 'https://manus.im/', openclaw: 'https://openclaw.ai/', 'hermes-agent': 'https://hermesagents.net/', devin: 'https://devin.ai/', 'cursor-agent': 'https://cursor.com/docs', windsurf: 'https://docs.windsurf.com/', 'replit-agent': 'https://docs.replit.com/', crewai: 'https://docs.crewai.com/', autogen: 'https://microsoft.github.io/autogen/', langgraph: 'https://langchain-ai.github.io/langgraph/', 'browser-use': 'https://docs.browser-use.com/', openhands: 'https://docs.all-hands.dev/', aider: 'https://aider.chat/docs/', cline: 'https://docs.cline.bot/', autogpt: 'https://agpt.co/docs/', 'open-interpreter': 'https://docs.openinterpreter.com/' };
+for (const [agent, url] of Object.entries(NEW_DOCS)) {
+  check(`agen v1.1.34: AGENT_DOCS_URL ${agent}`, AGENT_DOCS_URL[agent] === url, String(AGENT_DOCS_URL[agent]));
+}
+check('agen v1.1.34: AGENT_DOCS_URL 21 entri (5 + 16)', Object.keys(AGENT_DOCS_URL).length === 21, String(Object.keys(AGENT_DOCS_URL).length));
+const mcpSrc = renderer.match(/const AGENT_MCP_PATH = (\{[\s\S]*?\r?\n\});/);
+const AGENT_MCP_PATH = mcpSrc ? vm.runInNewContext('(' + mcpSrc[1] + ')') : {};
+check('agen v1.1.34: AGENT_MCP_PATH OpenClaw = file .openclaw', typeof AGENT_MCP_PATH.openclaw === 'string' && AGENT_MCP_PATH.openclaw.includes('.openclaw') && AGENT_MCP_PATH.openclaw.includes('openclaw.json'), String(AGENT_MCP_PATH.openclaw));
+check('agen v1.1.34: cabang primary.url di openAgentPrimary', renderer.includes('agent.primary.url') && renderer.includes("openBrowserTabInternal({ url: agent.primary.url"));
+check('agen v1.1.34: center generic + onWhite di-render (2 tempat: kartu + hub)', (renderer.match(/center\.type === 'generic'/g) || []).length >= 2 && (renderer.match(/center\.onWhite/g) || []).length >= 2);
+/* (f) Popup (TUGAS 2): jendela nyata, partition akun, HTTPS-only, hardened. */
+const popupIdx = main.indexOf('view.webContents.setWindowOpenHandler');
+const popupSlice = popupIdx >= 0 ? main.slice(popupIdx, popupIdx + 1600) : '';
+check('popup v1.1.34: viewer setWindowOpenHandler ada + non-HTTPS ditolak', popupSlice.includes("if (!String(popupUrl).startsWith('https:')) return { action: 'deny' }"));
+check('popup v1.1.34: popup HTTPS diizinkan sebagai jendela nyata (allow + overrideBrowserWindowOptions)', popupSlice.includes("action: 'allow'") && popupSlice.includes('overrideBrowserWindowOptions'));
+check('popup v1.1.34: popup memakai partition tab akun yang sama', popupSlice.includes('partition: tab.partition'));
+check('popup v1.1.34: popup tetap hardened (webSecurity/contextIsolation/sandbox, tanpa Node, tanpa webview)', popupSlice.includes('webSecurity: true') && popupSlice.includes('contextIsolation: true') && popupSlice.includes('sandbox: true') && popupSlice.includes('nodeIntegration: false') && popupSlice.includes('webviewTag: false'));
+check('popup v1.1.34: tidak ada lagi loadURL popup di view yang sama', !main.includes('loadURL(popupUrl)'));
+check('popup v1.1.34: handler main window tetap deny', main.includes("contents.setWindowOpenHandler(() => ({ action: 'deny' }))"));
+check('popup v1.1.34: tanpa --ignore-certificate-errors di aplikasi yang dikirim', !main.includes('ignore-certificate-errors') && !read('package.json').includes('ignore-certificate-errors'));
+/* (g) Gratis / Berbayar: dua menu, saling bertautan, isi jujur. */
+check('gratis/berbayar v1.1.34: fungsi render + dispatch ada', renderer.includes('function renderGratisPage(') && renderer.includes('function renderBerbayarPage(') && renderer.includes("page === 'gratis'") && renderer.includes("page === 'berbayar'"));
+check('gratis/berbayar v1.1.34: I18N EN + ID (nav + judul + catatan)', renderer.includes("'nav.gratis': 'Free'") && renderer.includes("'nav.gratis': 'Gratis'") && renderer.includes("'nav.berbayar': 'Paid'") && renderer.includes("'nav.berbayar': 'Berbayar'") && renderer.includes("'page.gratis.title': 'Free'") && renderer.includes("'page.gratis.title': 'Gratis'") && renderer.includes("'gratis.note': 'Everything here is free") && renderer.includes("'gratis.note': 'Semua yang ada di sini gratis"));
+check('gratis v1.1.34: 4 provider Gratis sebagai kartu + OpenRouter $0 live + 7 alat OAuth/CLI', renderer.includes("cards(['iFlow AI', 'Qwen Code', 'Gemini CLI', 'Kiro AI'])") && renderer.includes('https://openrouter.ai/models') && renderer.includes("cards(['Claude Code', 'Antigravity', 'OpenAI Codex', 'GitHub Copilot', 'Cursor IDE', 'Kilo Code', 'Cline'])"));
+check('berbayar v1.1.34: tabel 33 preset API Key + Hubungkan + status nyata dari store', renderer.includes("p.section === 'API Key'") && renderer.includes('data-prov-act="compat-add-preset"') && renderer.includes("compatConfigs.find((c) => c.name.toLowerCase() === p.name.toLowerCase())"));
+check('gratis/berbayar v1.1.34: tautan silang dua arah (goto-page gratis <-> berbayar)', renderer.includes('data-page="berbayar"') && renderer.includes('data-page="gratis"') && renderer.includes("act === 'goto-page'") && renderer.includes("act === 'compat-add-preset'"));
+check('gratis/berbayar v1.1.34: tanpa status/kuota palsu di halaman baru', !/1 Terhubung/.test(renderer.slice(renderer.indexOf('Halaman Gratis'), renderer.indexOf('Halaman MITM'))));
+/* (h) Marketplace (14): menu + tiap marketplace (logo asli + URL + bisa dibuka). */
+vm.runInContext(read('renderer/marketplaces.js'), sandbox);
+const MARKETPLACES = sandbox.window.MARKETPLACES;
+check('marketplace v1.1.34: 14 marketplace, nama unik, semua URL https', MARKETPLACES.length === 14 && new Set(MARKETPLACES.map((m) => m.name)).size === 14 && MARKETPLACES.every((m) => m.url.startsWith('https://')), MARKETPLACES.map((m) => m.name).join(', '));
+check('marketplace v1.1.34: Shopee menautkan layanan bawaan (bukan duplikat service)', (function(){ const s = MARKETPLACES.find((m) => m.name === 'Shopee'); return !!s && s.service === 'Shopee' && !s.logo; })());
+const MP_OTHERS = MARKETPLACES.filter((m) => m.name !== 'Shopee');
+check('marketplace v1.1.34: 13 marketplace baru punya file logo asli', MP_OTHERS.every((m) => typeof m.logo === 'string' && fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', m.logo))), MP_OTHERS.filter((m) => !fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', m.logo || ''))).map((m) => m.name).join(', ') || 'semua ada');
+check('marketplace v1.1.34: LOCAL_PROVIDER_LOGOS mencakup 13 nama (bukan ubin huruf)', MP_OTHERS.every((m) => sandbox.window.localProviderLogo(m.name) === m.logo), MP_OTHERS.filter((m) => sandbox.window.localProviderLogo(m.name) !== m.logo).map((m) => m.name).join(', ') || 'semua cocok');
+check('marketplace v1.1.34: KNOWN_URLS berisi 13 URL marketplace', MP_OTHERS.every((m) => String(knownUrls[m.name.toLowerCase()] || '').replace(/\/$/, '') === m.url.replace(/\/$/, '')), MP_OTHERS.filter((m) => String(knownUrls[m.name.toLowerCase()] || '').replace(/\/$/, '') !== m.url.replace(/\/$/, '')).map((m) => m.name).join(', ') || 'semua cocok');
+check('marketplace v1.1.34: menu + halaman + script ter-load', html.includes('data-page="marketplace"') && html.includes('id="page-marketplace"') && html.includes('src="marketplaces.js"') && renderer.includes('function renderMarketplacePage(') && renderer.includes('async function openMarketplace(') && renderer.includes("act === 'open-marketplace'"));
+check('marketplace v1.1.34: I18N EN + ID (nav + judul + catatan)', renderer.includes("'nav.marketplace': 'Marketplace'") && renderer.includes("'page.marketplace.title': 'Marketplace'") && renderer.includes("'marketplace.note': 'Click a marketplace") && renderer.includes("'marketplace.note': 'Klik sebuah marketplace"));
+check('marketplace v1.1.34: klik pertama tambah layanan tab Akun lalu buka (bukan dekoratif)', (function(){ const fn = renderer.match(/async function openMarketplace\(name\) \{([\s\S]*?)\n\}/); return !!fn && fn[1].includes("tab: 'akun'") && fn[1].includes('customServices.push') && fn[1].includes('openBrowserTabInternal'); })());
+/* (i) Tanpa regresi: 40 preset lama + 7 CLI lama + 5 hub lama tetap ada. */
+check('v1.1.34: tanpa regresi — 40 preset lama + 7 CLI lama + 5 hub lama tetap ada', ['Claude Code', 'Antigravity', 'OpenAI Codex', 'GitHub Copilot', 'Cursor IDE', 'Kilo Code', 'Cline', 'iFlow AI', 'Qwen Code', 'Gemini CLI', 'Kiro AI', 'OpenRouter', 'DeepSeek', 'Anthropic', 'OpenAI'].every((n) => PRESETS.some((p) => p.name === n)) && ['Claude Code', 'OpenAI Codex', 'Gemini CLI', 'Qwen Code', 'Kilo Code', 'Cline', 'OpenCode'].every((n) => CLI_TOOLS.some((c) => c.name === n)) && ['n8n', 'claude-code', 'codex', 'gemini-cli', 'antigravity'].every((id) => AGENT_IDS.includes(id)));
+check('v1.1.34: README punya entri changelog v1.1.34 (English) + Marketplace', read('README.md').includes('**v1.1.34') && read('README.md').includes('Marketplace menu:'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
