@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.50', JSON.parse(read('package.json')).version === '1.1.50');
-check('APP_VERSION di main.js = 1.1.50', /APP_VERSION = '1.1.50'/.test(main));
+check('versi package.json = 1.1.51', JSON.parse(read('package.json')).version === '1.1.51');
+check('APP_VERSION di main.js = 1.1.51', /APP_VERSION = '1.1.51'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.50: versi package.json + package-lock = 1.1.50', pkg.version === '1.1.50' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.50'; } catch (e) { return false; } })());
-check('v1.1.50: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.50';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.50'"));
-check('v1.1.50: status sidebar memakai versi 1.1.50 (bukan hardcode v1.1.49)', renderer.includes("'side.running': 'AkunHub v1.1.50 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.50 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.49") && read('renderer/index.html').includes('id="sideVer">v1.1.50<'));
+check('v1.1.51: versi package.json + package-lock = 1.1.51', pkg.version === '1.1.51' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.51'; } catch (e) { return false; } })());
+check('v1.1.51: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.51';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.51'"));
+check('v1.1.51: status sidebar memakai versi 1.1.51 (bukan hardcode v1.1.50)', renderer.includes("'side.running': 'AkunHub v1.1.51 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.51 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.50") && read('renderer/index.html').includes('id="sideVer">v1.1.51<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -729,7 +729,7 @@ const mcpSrc = renderer.match(/const AGENT_MCP_PATH = (\{[\s\S]*?\r?\n\});/);
 const AGENT_MCP_PATH = mcpSrc ? vm.runInNewContext('(' + mcpSrc[1] + ')') : {};
 check('agen v1.1.34: AGENT_MCP_PATH OpenClaw = file .openclaw', typeof AGENT_MCP_PATH.openclaw === 'string' && AGENT_MCP_PATH.openclaw.includes('.openclaw') && AGENT_MCP_PATH.openclaw.includes('openclaw.json'), String(AGENT_MCP_PATH.openclaw));
 check('agen v1.1.34: cabang primary.url di openAgentPrimary', renderer.includes('agent.primary.url') && renderer.includes("openBrowserTabInternal({ url: agent.primary.url"));
-check('agen v1.1.38: robot+dahi di-render di hub, logo di kartu (onWhite kartu)', renderer.includes('agentRobotHTML(a)') && renderer.includes('agent-forehead') && renderer.includes('a.center.onWhite'));
+check('agen v1.1.51: robot di-render di hub + logo bawah robot, logo di kartu (onWhite kartu)', renderer.includes('agentRobotHTML(a)') && renderer.includes('agentCenterLogoHTML(a)') && renderer.includes('a.center.onWhite'));
 /* (f) Popup (TUGAS 2): jendela nyata, partition akun, HTTPS-only, hardened. */
 const popupIdx = main.indexOf('function attachPopupHandlers');
 const popupSlice = popupIdx >= 0 ? main.slice(main.indexOf('function isAllowedPopupUrl'), popupIdx + 1600) : '';
@@ -827,7 +827,7 @@ const robotInfo = pngInfo(readBin('renderer/assets/robot-agent.png'));
 check('robot v1.1.36: robot-agent.png persegi 300x300 RGBA (bukan 337x162)', !!robotInfo && robotInfo.w === 300 && robotInfo.h === 300 && robotInfo.colorType === 6, robotInfo ? robotInfo.w + 'x' + robotInfo.h : 'tidak terbaca');
 check('robot v1.1.36: latar hitam foto dihapus (sudut transparan, wajah utuh, mata cyan)', (function(){ const px = pngPixels(readBin('renderer/assets/robot-agent.png')); if (!px) return false; const corner = (x, y) => px.at(x, y)[3] === 0; const face = px.at(150, 120); const eye = px.at(122, 184); return corner(0, 0) && corner(299, 0) && corner(0, 299) && corner(299, 299) && face[3] === 255 && face[0] > 200 && eye[3] === 255 && eye[1] > 140 && eye[2] > 140; })());
 check('robot v1.1.38: kelopak kedip lebih besar di posisi mata file crop (34.4%/53.6% x 55.0%)', renderer.includes('left:34.4%;top:55.0%') && renderer.includes('left:53.6%;top:55.0%'));
-check('robot v1.1.38: kelopak 13% + kedip tegas 3.8s (tertutup 89-93%) + robot hub 205px', styles.includes('.agent-blink{position:absolute;width:13%;height:13%') && styles.includes('@keyframes agentBlink{0%,86%,100%{transform:scaleY(0)}89%,93%{transform:scaleY(1)}96%{transform:scaleY(0)}}') && styles.includes('.agent-robot{width:205px'));
+check('robot v1.1.51: kelopak 13% + kedip tegas 3.8s (tertutup 89-93%) + robot hub 172px naik', styles.includes('.agent-blink{position:absolute;width:13%;height:13%') && styles.includes('@keyframes agentBlink{0%,86%,100%{transform:scaleY(0)}89%,93%{transform:scaleY(1)}96%{transform:scaleY(0)}}') && styles.includes('.agent-robot{width:172px'));
 /* (b) Hub responsif: breakpoint sempit menumpuk layout, ring mengecil,
  * aksi wrap, wires disembunyikan — berlaku semua halaman hub. */
 check('hub v1.1.36: breakpoint sempit <=1100px ada (stack 1 kolom + ring 180px + node grid 2 kolom)', styles.includes('@media (max-width:1100px)') && styles.includes('.agent-mid{display:grid;grid-template-columns:1fr 1fr') && styles.includes('.agent-mid .agent-center{grid-column:1/-1') && styles.includes('.agent-ring{width:180px;height:180px}') && styles.includes('.agent-col{display:grid;grid-template-columns:1fr 1fr'));
@@ -900,7 +900,7 @@ check('zoom v1.1.36: cabang seed (profil baru) juga menerapkan zoom saat startup
  * di tengah hub; daftar agen menampilkan logo asli n8n.png. */
 check('n8n v1.1.36: definisi agen n8n punya logo kartu (assets/n8n.png)', read('renderer/agents.js').includes("logo: 'assets/n8n.png'") && fs.existsSync(path.join(root, 'renderer', 'assets', 'n8n.png')));
 check('agen v1.1.38: kartu daftar agen pakai logo asli (bukan robot)', (function(){ const m = renderer.match(/function renderAgentsPage\(\) \{([\s\S]*?)\n\}/); return !!m && m[1].includes('a.center.logo') && m[1].includes('agent-card-logo') && !m[1].includes('agentRobotHTML') && !m[1].includes('agent-card-robot'); })());
-check('hub v1.1.38: SEMUA hub memakai robot+dahi di tengah (agentRobotHTML(a))', (function(){ const m = renderer.match(/function renderAgentHubPage\(id\) \{([\s\S]*?)\n\}/); return !!m && m[1].includes("'<div class=\"agent-robot\">' + agentRobotHTML(a) + '</div>'") && !m[1].includes('agent-center-logo'); })());
+check('hub v1.1.51: tanpa logo dahi + tanpa mulut (CSS+renderer bersih)', !styles.includes('.agent-forehead') && !styles.includes('.agent-mouth') && !renderer.includes('agent-forehead') && !renderer.includes('agent-mouth'));
 /* (h) Robot mini berkedip di tombol agen (v1.1.36): gambar baru dari
  * user (bukan emoji); kelopak di posisi mata terukur; hub tidak berubah. */
 check('robot-mini v1.1.40: asset 217x202 latar TRANSPARAN (kotak gelap dihilangkan, robot utuh) + beda dari robot hub', (function(){ try { const a = fs.readFileSync(path.join(root, 'renderer', 'assets', 'robot-agent-mini.png')); const hub = fs.readFileSync(path.join(root, 'renderer', 'assets', 'robot-agent.png')); const info = pngInfo(a); const md5 = require('node:crypto').createHash('md5').update(a).digest('hex'); const px = pngPixels(a); return md5 === '0b807516bab7468e5e161cc607e61a28' && !a.equals(hub) && !!info && info.w === 217 && info.h === 202 && !!px && px.at(0, 0)[3] === 0 && px.at(216, 0)[3] === 0 && px.at(0, 201)[3] === 0 && px.at(216, 201)[3] === 0 && px.at(108, 122)[3] === 255; } catch (e) { return false; } })());
@@ -911,7 +911,7 @@ check('robot-mini v1.1.38: kelopak 16%x14% kedip tegas 3.8s + robot turun 2px di
 check('robot-mini v1.1.36: tombol tetap membuka hub (title + data-act tidak berubah)', renderer.includes('title="Buka hub AI Agent"') && renderer.includes('title="Buka hub AI Agent n8n"') && renderer.includes('data-prov-act="open-agent"') && renderer.includes('data-agent-hub="n8n"'));
 
 /* --- 17. Robot semua hub + logo HD nol blur (v1.1.38) --- */
-check('hub v1.1.38: logo dahi + mulut cyan + nama dinaikkan rapat', styles.includes('.agent-forehead{position:absolute;left:50%;top:39%;width:27%;height:27%') && styles.includes('.agent-forehead.on-dark{background:#12102e') && styles.includes('.agent-mouth{position:absolute;left:50%;top:80.5%') && renderer.includes('class="agent-mouth"') && styles.includes('.agent-center-name{font-size:34px;font-weight:800;color:#fff;line-height:1.05;margin-top:-26px') && styles.includes('.agent-center-name.long{font-size:24px}'));
+check('hub v1.1.51: tanpa logo dahi + tanpa mulut (CSS+renderer bersih)', !styles.includes('.agent-forehead') && !styles.includes('.agent-mouth') && !renderer.includes('agent-forehead') && !renderer.includes('agent-mouth'));
 check('logo v1.1.38: Devin vektor resmi (devin.svg viewBox 600, devin.png buram dihapus)', fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', 'devin.svg')) && read('renderer/assets/providers/devin.svg').includes('viewBox="0 0 600 600"') && !fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', 'devin.png')) && sandbox.window.localProviderLogo('Devin') === 'devin.svg');
 check('logo v1.1.38: aset buram diganti tajam (AssemblyAI >=256 crop padding v1.1.50, GLM 304, SiliconFlow 360, xAI SVG, Hermes 256)', (function(){ const a = pngInfo(readBin('renderer/assets/providers/assemblyai.png')); const g = pngInfo(readBin('renderer/assets/providers/glm.png')); const sf = pngInfo(readBin('renderer/assets/providers/siliconflow.png')); const h = pngInfo(readBin('renderer/assets/providers/hermes-agent.png')); return a && a.w >= 256 && g && g.w >= 300 && sf && sf.w >= 360 && h && h.w >= 256 && fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', 'xai.svg')) && !fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', 'xai.png')) && !fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', 'hermes-appicon.png')) && sandbox.window.localProviderLogo('xAI (Grok)') === 'xai.svg' && sandbox.window.localProviderLogo('Hermes Agent') === 'hermes-agent.png'; })());
 check('logo v1.1.38: tidak ada PNG logo provider di bawah 128px (nol blur di tile/kartu)', (function(){ const dir = path.join(root, 'renderer', 'assets', 'providers'); return fs.readdirSync(dir).filter((f) => f.endsWith('.png')).every((f) => { const i = pngInfo(fs.readFileSync(path.join(dir, f))); return i && Math.max(i.w, i.h) >= 128; }); })());
@@ -1077,6 +1077,13 @@ check('group v1.1.50: peserta latar tersembunyi, tanpa event tab-opened dari ens
 check('group v1.1.50: Buka Akun memunculkan tab tersembunyi (openViewer unhide)', main.includes('existing.hidden = false;'));
 check('group v1.1.50: tab tersembunyi tidak melahirkan tab turunan + tidak jadi tab aktif', main.includes('!tab.hidden') && main.includes('filter(([, t]) => !t.hidden)'));
 check('v1.1.50: README punya entri changelog v1.1.50 (English)', read('README.md').includes('**v1.1.50: logo audit + Group Room stays one tab.**'));
+
+/* --- 29. Hub AI Agent desain final (v1.1.51) --- */
+check('hub v1.1.51: logo agak besar 62px di bawah robot, robot naik (margin negatif), nama dalam lingkar', styles.includes('.agent-center-logo{width:62px;height:62px') && styles.includes('.agent-robot{width:172px;margin-top:-22px;margin-bottom:-24px}') && styles.includes('.agent-center-name{font-size:30px') && renderer.indexOf('agentRobotHTML(a)') < renderer.indexOf('agentCenterLogoHTML(a)') && renderer.indexOf('agentCenterLogoHTML(a)') < renderer.indexOf('agent-center-name'));
+check('hub v1.1.51: ubin logo bersih (full-bleed transparan, terang gelap, sisanya putih)', renderer.includes("'manus.svg': 1, 'browseruse.png': 1, 'openclaw.jpg': 1, 'autogen.svg': 1") && styles.includes('.agent-center-logo.full{background:transparent}') && styles.includes('.agent-center-logo.on-dark{background:#12102e') && styles.includes('.agent-center-logo.on-white{background:#fff'));
+check('hub v1.1.51: 21 hub, center logo file ada semua (kecuali Open Interpreter generik), mata berkedip tetap', AGENTS.length === 21 && AGENTS.every((a) => !a.center.logo || fs.existsSync(path.join(root, 'renderer', a.center.logo))) && styles.includes('animation:agentBlink 3.8s infinite'));
+check('hub v1.1.51: n8n modul sekeliling tetap diklik + Claude Code/Windsurf logo asli', renderer.includes('data-prov-act="agent-module"') && AGENTS.find((a) => a.id === 'claude-code').center.logo === 'assets/providers/claudecode.png' && AGENTS.find((a) => a.id === 'windsurf').center.logo === 'assets/providers/windsurf.svg');
+check('v1.1.51: README punya entri changelog v1.1.51 (English)', read('README.md').includes('**v1.1.51: AI Agent hub final design.**'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
