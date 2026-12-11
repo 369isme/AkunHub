@@ -163,6 +163,9 @@ var KNOWN_SLUGS = {
   'google ai studio': 'googlegemini', 'mistral': 'mistralai',
   'perplexity': 'perplexity', 'nvidia nim': 'nvidia', 'deepgram': 'deepgram',
   'nanobanana': 'googlegemini', 'alibaba chat': 'alibabacloud',
+  /* v1.1.34: ERNIE pakai logo Baidu (paw) — ERNIE tidak punya ikon
+   * mandiri; Replit Agent pakai slug 'replit' (bukan 'replitagent'). */
+  'ernie': 'baidu', 'replit agent': 'replit',
 };
 function simpleIconSlug(name) {
   var key = String(name || '').toLowerCase().trim();
@@ -195,6 +198,28 @@ var LOCAL_PROVIDER_LOGOS = {
   'deepgram': 'deepgram.svg', 'assemblyai': 'assemblyai.png',
   'nanobanana': 'googlegemini.png', 'chutes ai': 'chutes.png',
   'alibaba chat': 'alibabacloud.svg', 'opencode': 'opencode.svg',
+  /* v1.1.34: Top 20 AI + Top 20 AI Agent — 10 preset baru + 9 CLI tool
+   * baru. Open Interpreter sengaja TIDAK ada di sini: logonya memang
+   * tidak ada di mana pun, jadi tabel CLI menampilkannya dengan ikon
+   * terminal generik (bukan huruf awal, bukan logo karangan). */
+  'devin': 'devin.png', 'windsurf': 'windsurf.svg',
+  'replit agent': 'replit.svg', 'microsoft copilot': 'microsoft-copilot.svg',
+  'inflection pi': 'pi.png', 'llama': 'llama.png', 'yi': 'yi.svg',
+  'ernie': 'baidu.svg', 'amazon nova': 'amazon.svg', 'ai21 jamba': 'ai21.svg',
+  'aider': 'aider.svg', 'openclaw': 'openclaw.jpg',
+  'hermes agent': 'hermes-appicon.png', 'browser use': 'browseruse.png',
+  'openhands': 'openhands.svg', 'crewai': 'crewai.svg',
+  'autogen': 'autogen.svg', 'langgraph': 'langgraph.svg',
+  'autogpt': 'autogpt.svg',
+  /* v1.1.34: Marketplace — 13 marketplace baru (Shopee layanan
+   * bawaan, logonya glyph inline; Amazon reuse amazon.svg). */
+  'tokopedia': 'tokopedia.svg', 'lazada': 'lazada.svg',
+  'bukalapak': 'bukalapak.svg', 'blibli': 'blibli.svg',
+  'tiktok shop': 'tiktokshop.svg', 'amazon': 'amazon.svg',
+  'ebay': 'ebay.svg', 'aliexpress': 'aliexpress.svg',
+  'temu': 'temu.svg', 'zalora': 'zalora.svg',
+  'carousell': 'carousell.png', 'olx': 'olx.svg',
+  'facebook marketplace': 'facebookmarketplace.svg',
 };
 function localProviderLogo(name) {
   return LOCAL_PROVIDER_LOGOS[String(name || '').toLowerCase().trim()] || '';

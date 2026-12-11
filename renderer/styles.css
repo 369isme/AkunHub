@@ -487,6 +487,12 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .agent-card-robot .agent-robot-img{width:100%}
 .agent-card-logo{width:76px;height:76px;display:grid;place-items:center}
 .agent-card-logo img{max-width:76px;max-height:76px;object-fit:contain}
+/* v1.1.34: center 'generic' (Open Interpreter — tidak ada logo asli)
+ * memakai ikon garis; center onWhite (Windsurf, AutoGPT) memakai
+ * disc putih supaya mark gelap terbaca di latar gelap. */
+.agent-card-logo svg{width:56px;height:56px}
+.agent-card-logo.on-white{background:#fff;border-radius:50%}
+.agent-card-logo.on-white img{max-width:56px;max-height:56px}
 .agent-card-name{font-size:18px;font-weight:800}
 .agent-card-sub{font-size:13px;color:#9aa3c0}
 .agent-card-meta{font-size:12px;color:#2dd4bf;font-weight:700}
@@ -553,6 +559,10 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .agent-module-row-text span{font-size:12.5px;color:#9aa3c0}
 .agent-center-logo{width:118px;height:118px;display:grid;place-items:center}
 .agent-center-logo img{max-width:118px;max-height:118px;object-fit:contain}
+/* v1.1.34: center 'generic' + disc putih (lihat .agent-card-logo). */
+.agent-center-logo svg{width:88px;height:88px}
+.agent-center-logo.on-white{background:#fff;border-radius:50%}
+.agent-center-logo.on-white img{max-width:88px;max-height:88px}
 .agent-center-name{font-size:34px;font-weight:800;color:#fff;line-height:1.05}
 .agent-center-sub{font-size:13px;font-weight:700;letter-spacing:.35em;color:#b9a8ff}
 .agent-actions{margin-top:18px;border:1px solid #2b2b5e;border-radius:16px;padding:14px;background:#0b0b22}

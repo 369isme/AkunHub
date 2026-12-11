@@ -1,4 +1,4 @@
-/* Preset Tambah Layanan (v1.1.26, +2 di v1.1.28) — 40 provider dari screenshot Providers MAAM.
+/* Preset Tambah Layanan (v1.1.26, +2 di v1.1.28, +10 di v1.1.34) — 50 provider dari screenshot Providers MAAM + Top 20 AI / Top 20 AI Agent.
  * SATU sumber data: nama, grup, URL resmi, slug Simple Icons, dan
  * logo lokal (renderer/assets/providers/ — v1.1.28, SEMUA preset
  * berlogo asli: 16 dari Simple Icons, 17 dari situs resmi provider,
@@ -20,10 +20,15 @@ window.PRESET_PROVIDERS = [
   { name: "Cursor IDE", section: "OAuth", url: "https://cursor.com/", slug: "cursor", logo: "cursor.svg" },
   { name: "Kilo Code", section: "OAuth", url: "https://kilocode.ai/", slug: null, logo: "kilocode.png" },
   { name: "Cline", section: "OAuth", url: "https://cline.bot/", slug: "cline", logo: "cline.svg" },
+  { name: "Devin", section: "OAuth", url: "https://devin.ai/", slug: null, logo: "devin.png" },
+  { name: "Windsurf", section: "OAuth", url: "https://windsurf.com/", slug: "windsurf", logo: "windsurf.svg" },
+  { name: "Replit Agent", section: "OAuth", url: "https://replit.com/", slug: "replit", logo: "replit.svg" },
   { name: "iFlow AI", section: "Gratis", url: "https://www.iflow.cn/", slug: null, logo: "iflow.png" },
   { name: "Qwen Code", section: "Gratis", url: "https://qwen.ai/", slug: "qwen", logo: "qwen.svg" },
   { name: "Gemini CLI", section: "Gratis", url: "https://github.com/google-gemini/gemini-cli", slug: "googlegemini", logo: "googlegemini.png" },
   { name: "Kiro AI", section: "Gratis", url: "https://kiro.dev/", slug: null, logo: "kiro.png" },
+  { name: "Microsoft Copilot", section: "Gratis", url: "https://copilot.microsoft.com/", slug: null, logo: "microsoft-copilot.svg" },
+  { name: "Inflection Pi", section: "Gratis", url: "https://pi.ai/", slug: null, logo: "pi.png" },
   { name: "OpenRouter", section: "API Key", url: "https://openrouter.ai/", slug: "openrouter", logo: "openrouter.svg" },
   { name: "GLM Coding", section: "API Key", url: "https://www.bigmodel.cn/", slug: null, logo: "glm.png" },
   { name: "GLM (China)", section: "API Key", url: "https://open.bigmodel.cn/", slug: null, logo: "glm.png" },
@@ -52,6 +57,11 @@ window.PRESET_PROVIDERS = [
   { name: "AssemblyAI", section: "API Key", url: "https://www.assemblyai.com/", slug: null, logo: "assemblyai.png" },
   { name: "NanoBanana", section: "API Key", url: "https://aistudio.google.com/", slug: "googlegemini", logo: "googlegemini.png" },
   { name: "Chutes AI", section: "API Key", url: "https://chutes.ai/", slug: null, logo: "chutes.png" },
+  { name: "Llama", section: "API Key", url: "https://www.llama.com/", slug: null, logo: "llama.png" },
+  { name: "Yi", section: "API Key", url: "https://platform.01.ai/", slug: null, logo: "yi.svg" },
+  { name: "ERNIE", section: "API Key", url: "https://qianfan.cloud.baidu.com/", slug: "baidu", logo: "baidu.svg" },
+  { name: "Amazon Nova", section: "API Key", url: "https://aws.amazon.com/nova/", slug: null, logo: "amazon.svg" },
+  { name: "AI21 Jamba", section: "API Key", url: "https://studio.ai21.com/", slug: null, logo: "ai21.svg" },
   { name: "Alibaba Chat", section: "Kompatibel API Key", url: "https://www.alibabacloud.com/", slug: "alibabacloud", logo: "alibabacloud.svg" },
 ];
 

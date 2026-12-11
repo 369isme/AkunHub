@@ -1051,6 +1051,29 @@ const KNOWN_URLS = {
   'nanobanana': 'https://aistudio.google.com/',
   'chutes ai': 'https://chutes.ai/',
   'alibaba chat': 'https://www.alibabacloud.com/',
+  /* v1.1.34: Top 20 AI + Top 20 AI Agent. */
+  'devin': 'https://devin.ai/', 'windsurf': 'https://windsurf.com/',
+  'replit agent': 'https://replit.com/',
+  'microsoft copilot': 'https://copilot.microsoft.com/',
+  'inflection pi': 'https://pi.ai/', 'llama': 'https://www.llama.com/',
+  'yi': 'https://platform.01.ai/',
+  'ernie': 'https://qianfan.cloud.baidu.com/',
+  'amazon nova': 'https://aws.amazon.com/nova/',
+  'ai21 jamba': 'https://studio.ai21.com/',
+  /* v1.1.34: Marketplace — 13 marketplace baru (Shopee layanan bawaan). */
+  'tokopedia': 'https://www.tokopedia.com/',
+  'lazada': 'https://www.lazada.co.id/',
+  'bukalapak': 'https://www.bukalapak.com/',
+  'blibli': 'https://www.blibli.com/',
+  'tiktok shop': 'https://shop.tiktok.com/',
+  'amazon': 'https://www.amazon.com/',
+  'ebay': 'https://www.ebay.com/',
+  'aliexpress': 'https://www.aliexpress.com/',
+  'temu': 'https://www.temu.com/',
+  'zalora': 'https://www.zalora.co.id/',
+  'carousell': 'https://www.carousell.com/',
+  'olx': 'https://www.olx.co.id/',
+  'facebook marketplace': 'https://www.facebook.com/marketplace/',
 };
 function svcPreviewUrl() {
   const logoUrl = $('#fSvcLogoUrl').value.trim();
@@ -1688,12 +1711,27 @@ const I18N = {
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
     'nav.quota': 'Quota Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
+    'nav.gratis': 'Free', 'nav.berbayar': 'Paid', 'nav.marketplace': 'Marketplace',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.33 — running',
+    'side.running': 'AkunHub v1.1.34 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
+    'page.gratis.title': 'Free', 'page.gratis.sub': 'Everything free in AkunHub — free providers, free $0 OpenRouter models, and tools you use with your own account. No fake quotas or credits.',
+    'page.berbayar.title': 'Paid', 'page.berbayar.sub': 'Paid API providers — connect with your own API key. Usage is billed per token by the provider, not a subscription quota.',
+    'page.marketplace.title': 'Marketplace', 'page.marketplace.sub': 'All the big marketplaces — open each in its own tab with its own session, and log in with your own account.',
+    'marketplace.note': 'Click a marketplace to open it in its own tab. If it is not a service yet, AkunHub adds it first (like a Providers preset), then opens it. Log in with your own account on the marketplace site — AkunHub sells nothing and never handles payments; checkout happens on the marketplace itself.',
+    'gratis.note': 'Everything here is free to use — AkunHub charges nothing. Limits follow the provider: if AkunHub cannot read a remaining free quota or credit, it says so honestly — check it on the provider site.',
+    'gratis.secProviders': 'Free Providers',
+    'gratis.secOpenRouter': 'OpenRouter — free $0 models',
+    'gratis.secTools': 'OAuth / CLI tools — with your own account',
+    'gratis.toolsNote': 'These tools run with your own account — whether they are free or paid follows your plan at the provider (e.g. Gemini CLI has a free tier; Claude Code needs a Pro/Max plan or API billing). AkunHub itself charges nothing.',
+    'gratis.toPaid': 'Want the paid version? See Paid →',
+    'berbayar.note': 'Paid APIs are billed per token by the provider — this is not a subscription quota. Your API key is stored encrypted on this PC, and the status only becomes Connected after a real test succeeds. The Connect test uses the Anthropic / OpenAI Compatible format — if a provider uses a different API format, the test will honestly say it failed.',
+    'berbayar.toFree': 'Want to start free first? See Free →',
+    'berbayar.colProvider': 'Provider', 'berbayar.colBase': 'Base URL', 'berbayar.colStatus': 'Status',
+    'berbayar.connect': 'Connect', 'berbayar.notConnected': 'Not connected',
     'page.agents.title': 'AI Agent', 'page.agents.sub': 'Agent hubs — n8n, Claude Code, Codex, Gemini CLI, Antigravity. Each hub shows the accounts you really have and opens the real service.',
     'agent.back': '← AI Agent',
     'agent.addProvider': '+ Add provider',
@@ -1725,6 +1763,10 @@ const I18N = {
     'endpoint.note': '<b>AkunHub is NOT a local AI router.</b> This page does not provide a localhost endpoint for Claude Code or Codex — there is no local server here. It lists the official API base URL of each provider and tests whether that server responds (a reachability test, not an API login). Providers marked “—” are OAuth/CLI tools with no public API endpoint.',
     'endpoint.colProvider': 'Provider', 'endpoint.colBase': 'Base URL', 'endpoint.colStatus': 'Status',
     'endpoint.noApi': '— (OAuth/CLI, no public API endpoint)',
+    /* v1.1.34: catatan jujur di baris Endpoint — Nova butuh SigV4,
+     * OpenRouter punya model gratis $0 (daftar live, bukan hardcode). */
+    'endpoint.sigv4Note': 'Needs AWS SigV4 signing + region — a plain API key is not enough.',
+    'endpoint.freeModelsNote': 'Free $0 models still need a free OpenRouter API key ($0 usage) — live list:',
     'providers.compatNote': 'A compatible endpoint is an OpenAI- or Anthropic-compatible API you add yourself (own server or another provider). Status becomes <b>Connected</b> only after a real test succeeds.',
     'providers.compatEmpty': 'No compatible endpoints yet. Add one with the buttons below.',
     'proxyPools.empty': 'No proxy is installed on any account yet. Set a proxy in Edit Account (own proxy) or turn on Free Proxy from the ••• menu — it will appear here.',
@@ -1780,12 +1822,27 @@ const I18N = {
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
     'nav.quota': 'Pelacak Kuota', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
+    'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar', 'nav.marketplace': 'Marketplace',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.33 — berjalan',
+    'side.running': 'AkunHub v1.1.34 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
+    'page.gratis.title': 'Gratis', 'page.gratis.sub': 'Semua yang gratis di AkunHub — provider gratis, model gratis $0 OpenRouter, dan alat yang dipakai dengan akunmu sendiri. Tanpa kuota/kredit palsu.',
+    'page.berbayar.title': 'Berbayar', 'page.berbayar.sub': 'Provider API berbayar — hubungkan dengan API key kamu sendiri. Pemakaian ditagih per token oleh provider, bukan kuota langganan.',
+    'page.marketplace.title': 'Marketplace', 'page.marketplace.sub': 'Semua marketplace besar — buka masing-masing di tab sendiri dengan sesi sendiri, login dengan akunmu sendiri.',
+    'marketplace.note': 'Klik sebuah marketplace untuk membukanya di tab sendiri. Kalau belum ada sebagai layanan, AkunHub menambahkannya dulu (seperti preset Providers), lalu membuka. Login memakai akunmu sendiri di situs marketplace — AkunHub tidak menjual barang dan tidak memproses pembayaran; checkout/bayar terjadi di situs marketplace itu sendiri.',
+    'gratis.note': 'Semua yang ada di sini gratis dipakai — AkunHub tidak mengenakan biaya apa pun. Batasnya mengikuti provider: kalau AkunHub tidak bisa membaca sisa kuota/kredit gratis, dikatakan apa adanya — cek di situs provider.',
+    'gratis.secProviders': 'Provider Gratis',
+    'gratis.secOpenRouter': 'OpenRouter — model gratis $0',
+    'gratis.secTools': 'Alat OAuth / CLI — dengan akun sendiri',
+    'gratis.toolsNote': 'Alat-alat ini dipakai dengan akunmu sendiri — gratis atau berbayarnya mengikuti paket akunmu di provider (mis. Gemini CLI punya kuota gratis; Claude Code butuh paket Pro/Max atau tagihan API). AkunHub sendiri tidak mengenakan biaya.',
+    'gratis.toPaid': 'Mau versi berbayar? Lihat Berbayar →',
+    'berbayar.note': 'API berbayar ditagih per token oleh provider — bukan kuota langganan. API key kamu tersimpan terenkripsi di PC ini, dan status hanya menjadi Terhubung setelah tes nyata berhasil. Tes Hubungkan memakai format Anthropic / OpenAI Compatible — kalau provider memakai format API yang berbeda, tes akan bilang gagal apa adanya.',
+    'berbayar.toFree': 'Mau jalan gratis dulu? Lihat Gratis →',
+    'berbayar.colProvider': 'Provider', 'berbayar.colBase': 'Base URL', 'berbayar.colStatus': 'Status',
+    'berbayar.connect': 'Hubungkan', 'berbayar.notConnected': 'Belum terhubung',
     'page.agents.title': 'AI Agent', 'page.agents.sub': 'Hub agen — n8n, Claude Code, Codex, Gemini CLI, Antigravity. Tiap hub menampilkan akun kamu yang benar-benar ada dan membuka layanan aslinya.',
     'agent.back': '← AI Agent',
     'agent.addProvider': '+ Tambah provider',
@@ -1817,6 +1874,10 @@ const I18N = {
     'endpoint.note': '<b>AkunHub BUKAN router AI lokal.</b> Halaman ini tidak menyediakan endpoint localhost untuk Claude Code atau Codex — tidak ada server lokal di sini. Halaman ini menampilkan base URL API resmi tiap provider dan mengetes apakah server itu merespons (tes keterjangkauan, bukan login API). Provider bertanda “—” adalah perkakas OAuth/CLI tanpa endpoint API publik.',
     'endpoint.colProvider': 'Provider', 'endpoint.colBase': 'Base URL', 'endpoint.colStatus': 'Status',
     'endpoint.noApi': '— (OAuth/CLI, tanpa endpoint API publik)',
+    /* v1.1.34: catatan jujur di baris Endpoint — Nova butuh SigV4,
+     * OpenRouter punya model gratis $0 (daftar live, bukan hardcode). */
+    'endpoint.sigv4Note': 'Butuh AWS SigV4 + region — API key biasa tidak cukup.',
+    'endpoint.freeModelsNote': 'Model gratis $0 tetap butuh API key OpenRouter (gratis, pemakaian $0) — daftar live:',
     'providers.compatNote': 'Endpoint kompatibel adalah API yang kompatibel dengan Anthropic / OpenAI yang kamu tambah sendiri (server sendiri atau provider lain). Status menjadi <b>Terhubung</b> hanya setelah tes nyata berhasil.',
     'providers.compatEmpty': 'Belum ada endpoint kompatibel. Tambah lewat tombol di bawah.',
     'proxyPools.empty': 'Belum ada proxy terpasang di akun mana pun. Atur proxy di Edit Akun (proxy sendiri) atau nyalakan Proxy Gratis dari menu ••• — nanti muncul di sini.',
@@ -1920,6 +1981,18 @@ const PROVIDER_ENDPOINTS = {
   'NanoBanana': 'https://generativelanguage.googleapis.com/v1beta',
   'Chutes AI': 'https://llm.chutes.ai/v1',
   'Alibaba Chat': 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+  /* v1.1.34: Top 20 AI + Top 20 AI Agent. '' = OAuth/CLI/layanan web
+   * tanpa endpoint API publik (konvensi yang sama seperti entri lama).
+   * Amazon Nova: Bedrock Runtime butuh AWS SigV4 + region — API key
+   * biasa TIDAK cukup; URL-nya dicantumkan supaya halaman Endpoint
+   * menampilkan base URL resminya, dengan catatan jujur di UI. */
+  'Devin': '', 'Windsurf': '', 'Replit Agent': '',
+  'Microsoft Copilot': '', 'Inflection Pi': '',
+  'Llama': 'https://api.llama.com/v1',
+  'Yi': 'https://api.01.ai/v1',
+  'ERNIE': 'https://qianfan.baidubce.com/v2',
+  'Amazon Nova': 'https://bedrock-runtime.us-east-1.amazonaws.com',
+  'AI21 Jamba': 'https://api.ai21.com/studio/v1',
 };
 
 /* --- Perkakas CLI resmi (hanya info + tautan, tanpa auto-install) --- */
@@ -1931,6 +2004,21 @@ const CLI_TOOLS = [
   { name: 'Kilo Code', cmd: '— (ekstensi VS Code)', docs: 'https://kilocode.ai/docs' },
   { name: 'Cline', cmd: '— (ekstensi VS Code)', docs: 'https://docs.cline.bot/' },
   { name: 'OpenCode', cmd: 'npm install -g opencode-ai', docs: 'https://opencode.ai/docs/' },
+  /* v1.1.34: Top 20 AI Agent. Perintah instal resmi dari dokumen
+   * masing-masing (lihat COVERAGE Top 20) — hanya disalin, AkunHub
+   * tidak pernah menginstal apa pun sendiri. AutoGPT bukan CLI pip:
+   * 'docker pull' adalah langkah pertama yang didokumentasikan,
+   * setup lengkapnya ada di tautan docs-nya. */
+  { name: 'Aider', cmd: 'powershell -ExecutionPolicy ByPass -c "irm https://aider.chat/install.ps1 | iex"', docs: 'https://aider.chat/docs/install.html' },
+  { name: 'OpenClaw', cmd: 'curl -fsSL https://openclaw.ai/install.sh | bash', docs: 'https://openclaw.ai/' },
+  { name: 'Hermes Agent', cmd: 'curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash', docs: 'https://hermesagents.net/' },
+  { name: 'Open Interpreter', cmd: 'curl -fsSL https://www.openinterpreter.com/install | sh', docs: 'https://docs.openinterpreter.com/' },
+  { name: 'Browser Use', cmd: 'pip install browser-use', docs: 'https://docs.browser-use.com/' },
+  { name: 'OpenHands', cmd: 'pip install openhands-ai', docs: 'https://docs.all-hands.dev/' },
+  { name: 'CrewAI', cmd: 'pip install crewai', docs: 'https://docs.crewai.com/' },
+  { name: 'AutoGen', cmd: 'pip install -U "autogen-agentchat" "autogen-ext[openai]"', docs: 'https://microsoft.github.io/autogen/' },
+  { name: 'LangGraph', cmd: 'pip install -U langgraph', docs: 'https://langchain-ai.github.io/langgraph/' },
+  { name: 'AutoGPT', cmd: 'docker pull significantgravitas/autogpt:latest', docs: 'https://agpt.co/docs/platform/self-hosting/single-container.md' },
 ];
 
 /* ---------------- Navigasi menu utama ---------------- */
@@ -1952,7 +2040,8 @@ function applySidebarLabels() {
     dashboard: 'nav.dashboard', endpoint: 'nav.endpoint', providers: 'nav.providers',
     agents: 'nav.agents',
     'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
-    quota: 'nav.quota', mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
+    quota: 'nav.quota', gratis: 'nav.gratis', berbayar: 'nav.berbayar', marketplace: 'nav.marketplace',
+    mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
     settings: 'nav.settings', shutdown: 'nav.shutdown',
   };
   document.querySelectorAll('#sideNav .side-item').forEach((b) => {
@@ -1989,6 +2078,9 @@ function showHomePage(page) {
   else if (page === 'combos') renderCombosPage();
   else if (page === 'usage') renderUsagePage();
   else if (page === 'quota') renderQuotaPage();
+  else if (page === 'gratis') renderGratisPage();
+  else if (page === 'berbayar') renderBerbayarPage();
+  else if (page === 'marketplace') renderMarketplacePage();
   else if (page === 'mitm') renderMitmPage();
   else if (page === 'cli') renderCliPage();
   else if (page === 'log') renderLogPage();
@@ -2162,7 +2254,16 @@ function renderEndpointPage() {
     /* v1.1.29: logo asli tiap provider di kolom Provider — sama
      * seperti kartu Providers (logoForService, aset lokal). */
     const logo = window.logoForService({ name: p.name, slug: p.slug, logo: p.logo || '', custom: true });
-    out += '<tr><td class="ep-cell"><span class="logo-tile sm">' + logo + '</span><b>' + esc(p.name) + '</b></td><td class="mono">' + (base ? esc(base) : esc(t('endpoint.noApi'))) + '</td><td>' + status + '</td>'
+    /* v1.1.34: catatan jujur di bawah base URL — Amazon Nova bukan
+     * endpoint API-key biasa (butuh AWS SigV4); OpenRouter punya
+     * model gratis $0 (daftarnya live di situsnya, tidak di-hardcode
+     * di sini karena berubah-ubah). */
+    const epNote = p.name === 'Amazon Nova'
+      ? '<br><span style="color:var(--muted);font-size:12px">' + esc(t('endpoint.sigv4Note')) + '</span>'
+      : p.name === 'OpenRouter'
+        ? '<br><span style="color:var(--muted);font-size:12px">' + esc(t('endpoint.freeModelsNote')) + ' <button type="button" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font-size:12px" data-prov-act="open-provider-site" data-name="OpenRouter" data-url="https://openrouter.ai/models">openrouter.ai/models</button></span>'
+        : '';
+    out += '<tr><td class="ep-cell"><span class="logo-tile sm">' + logo + '</span><b>' + esc(p.name) + '</b></td><td class="mono">' + (base ? esc(base) : esc(t('endpoint.noApi'))) + epNote + '</td><td>' + status + '</td>'
       + '<td><button type="button" class="prov-btn" data-prov-act="test-endpoint" data-name="' + esc(p.name) + '">' + esc(t('common.test')) + '</button></td></tr>';
   }
   out += '</tbody></table>';
@@ -2365,6 +2466,123 @@ function renderQuotaPage() {
   bindCustomLogoFallbacks();
 }
 
+/* ---------------- Halaman Gratis + Berbayar (v1.1.34) ----------------
+ * Dua menu pilihan versi gratis dan berbayar — saling bertautan
+ * (tombol "Lihat Berbayar" / "Lihat Gratis" adalah cara user
+ * berpindah versi; tidak ada saklar status palsu). Semua item
+ * berfungsi nyata: kartu provider membuka layanan aslinya,
+ * Hubungkan memakai alur endpoint kompatibel yang sudah ada
+ * (nama + base URL + API key, tes nyata, kunci terenkripsi),
+ * daftar model gratis OpenRouter tidak di-hardcode — tautan live
+ * ke situsnya. Tanpa status/kuota/kredit palsu: sisa kuota atau
+ * kredit yang tidak bisa dibaca AkunHub dikatakan apa adanya. */
+function renderGratisPage() {
+  const el = $('#page-gratis');
+  if (!el) return;
+  const cards = (names) => window.PRESET_PROVIDERS.filter((p) => names.includes(p.name)).map((p) => providerCardHTML(p)).join('');
+  let out = provHead('page.gratis.title', 'page.gratis.sub');
+  out += '<p class="prov-note">' + esc(t('gratis.note')) + '</p>';
+  /* Provider Gratis — kartu yang sama seperti Providers (klik = buka). */
+  out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(t('gratis.secProviders')) + ' <span>(4)</span></h3></div>'
+    + '<div class="preset-items prov-2col">' + cards(['iFlow AI', 'Qwen Code', 'Gemini CLI', 'Kiro AI']) + '</div></div>';
+  /* OpenRouter model gratis $0 — daftarnya live di situsnya. */
+  out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(t('gratis.secOpenRouter')) + '</h3></div>'
+    + '<p class="prov-note">' + esc(t('endpoint.freeModelsNote')) + '</p>'
+    + '<div class="prov-add-row">'
+    + '<button type="button" class="prov-add-btn" data-prov-act="open-provider-site" data-name="OpenRouter" data-url="https://openrouter.ai/models">' + esc(providersLang === 'id' ? 'Lihat daftar model $0' : 'See the $0 model list') + '</button>'
+    + '<button type="button" class="prov-btn" data-prov-act="compat-add-preset" data-name="OpenRouter">' + esc(t('berbayar.connect')) + ' OpenRouter</button>'
+    + '</div></div>';
+  /* Alat OAuth/CLI — dipakai dengan akun sendiri. */
+  out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(t('gratis.secTools')) + '</h3></div>'
+    + '<p class="prov-note">' + esc(t('gratis.toolsNote')) + '</p>'
+    + '<div class="preset-items prov-2col">' + cards(['Claude Code', 'Antigravity', 'OpenAI Codex', 'GitHub Copilot', 'Cursor IDE', 'Kilo Code', 'Cline']) + '</div></div>';
+  /* Tautan ke Berbayar — inilah cara berpindah versi. */
+  out += '<div class="prov-add-row"><button type="button" class="prov-add-btn" data-prov-act="goto-page" data-page="berbayar">' + esc(t('gratis.toPaid')) + '</button></div>';
+  el.innerHTML = out;
+  bindCustomLogoFallbacks();
+}
+function renderBerbayarPage() {
+  const el = $('#page-berbayar');
+  if (!el) return;
+  let out = provHead('page.berbayar.title', 'page.berbayar.sub');
+  out += '<p class="prov-note">' + esc(t('berbayar.note')) + '</p>';
+  const items = window.PRESET_PROVIDERS.filter((p) => p.section === 'API Key');
+  out += '<table class="prov-table"><thead><tr><th>' + esc(t('berbayar.colProvider')) + '</th><th>' + esc(t('berbayar.colBase')) + '</th><th>' + esc(t('berbayar.colStatus')) + '</th><th></th></tr></thead><tbody>';
+  for (const p of items) {
+    const base = PROVIDER_ENDPOINTS[p.name] || '';
+    const logo = window.logoForService({ name: p.name, slug: p.slug, logo: p.logo || '', custom: true });
+    /* Status nyata dari store: hanya Terhubung kalau endpoint
+     * kompatibel dengan nama ini pernah lolos tes nyata. */
+    const conn = compatConfigs.find((c) => c.name.toLowerCase() === p.name.toLowerCase());
+    const chip = !conn ? '<span class="prov-chip idle">' + esc(t('berbayar.notConnected')) + '</span>'
+      : conn.status === 'connected' ? '<span class="prov-chip ok">✓ ' + esc(t('common.connected')) + '</span>'
+      : conn.status === 'failed' ? '<span class="prov-chip bad">✗ ' + esc(t('common.testFailed')) + '</span>'
+      : '<span class="prov-chip idle">' + esc(t('common.untested')) + '</span>';
+    out += '<tr><td><span class="ep-cell"><span class="logo-tile sm">' + logo + '</span><b>' + esc(p.name) + '</b></span></td><td class="mono">' + (base ? esc(base) : esc(t('endpoint.noApi'))) + '</td><td>' + chip + '</td>'
+      + '<td><button type="button" class="prov-btn" data-prov-act="compat-add-preset" data-name="' + esc(p.name) + '">' + esc(t('berbayar.connect')) + '</button></td></tr>';
+  }
+  out += '</tbody></table>';
+  /* Tautan ke Gratis — inilah cara berpindah versi. */
+  out += '<div class="prov-add-row"><button type="button" class="prov-add-btn" data-prov-act="goto-page" data-page="gratis">' + esc(t('berbayar.toFree')) + '</button></div>';
+  el.innerHTML = out;
+  bindCustomLogoFallbacks();
+}
+
+/* ---------------- Halaman Marketplace (v1.1.34) ----------------
+ * Semua marketplace besar dalam satu menu. Klik = tambah sebagai
+ * layanan tab Akun (kalau belum ada) lalu buka di tab sendiri
+ * dengan sesi sendiri — pola yang sama seperti kartu Providers.
+ * Shopee tidak diduplikat: kartunya membuka layanan Shopee yang
+ * sudah ada. Tanpa status/kuota palsu: jumlah akun nyata dari
+ * store, URL + logo diverifikasi (lihat marketplaces.js). */
+function marketplaceCardHTML(m) {
+  const svc = SERVICES.find((s) => s.name.toLowerCase() === m.name.toLowerCase())
+    || SERVICES.find((s) => s.id === window.presetServiceId(m.name));
+  const n = svc ? accounts.filter((a) => a.serviceId === svc.id).length : 0;
+  const logo = m.service
+    ? window.logoForService(SERVICES.find((s) => s.name === m.service))
+    : window.logoForService({ name: m.name, logo: m.logo || '', custom: true });
+  return '<article class="preset-item prov-card" data-prov-act="open-marketplace" data-name="' + esc(m.name) + '" title="' + esc(m.name + ' — ' + m.url) + '">'
+    + '<span class="logo-tile preset-logo">' + logo + '</span>'
+    + '<span class="preset-text"><span class="preset-name">' + esc(m.name) + '</span>'
+    + '<span class="preset-status">' + esc(fmtAccounts(n)) + '</span>'
+    + '<span class="preset-status" style="color:var(--muted)">' + esc(m.url.replace(/^https:\/\//, '')) + '</span>'
+    + '</span>'
+    + '</article>';
+}
+function renderMarketplacePage() {
+  const el = $('#page-marketplace');
+  if (!el) return;
+  let out = provHead('page.marketplace.title', 'page.marketplace.sub');
+  out += '<p class="prov-note">' + esc(t('marketplace.note')) + '</p>';
+  out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(t('page.marketplace.title')) + ' <span>(14)</span></h3></div>'
+    + '<div class="preset-items prov-2col">' + window.MARKETPLACES.map((m) => marketplaceCardHTML(m)).join('') + '</div></div>';
+  el.innerHTML = out;
+  bindCustomLogoFallbacks();
+}
+async function openMarketplace(name) {
+  const m = window.MARKETPLACES.find((x) => x.name === name);
+  if (!m) return;
+  /* Shopee = layanan bawaan: buka langsung, jangan duplikat. */
+  let svc = SERVICES.find((s) => s.name.toLowerCase() === name.toLowerCase())
+    || SERVICES.find((s) => s.id === window.presetServiceId(name));
+  if (!svc) {
+    /* Marketplace belum jadi layanan: tambahkan sebagai layanan
+     * tab Akun (seperti preset Providers), lalu buka. */
+    const id = window.presetServiceId(name);
+    customServices.push({ id, name: m.name, url: m.url, tab: 'akun', slug: m.name.toLowerCase().replace(/[^a-z0-9]+/g, ''), logo: m.logo || '', logoUrl: '', custom: true });
+    mergeServices();
+    await persist();
+    render();
+    svc = svcById(id);
+    logEvent('Marketplace ditambahkan sebagai layanan: ' + m.name);
+    toast('"' + m.name + '" ditambahkan sebagai layanan.');
+  }
+  const list = accounts.filter((a) => a.serviceId === svc.id);
+  if (list.length > 0) { await openAccount(list[0]); return; }
+  await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: svc.id, accountId: 'browser' });
+}
+
 /* ---------------- Halaman MITM ---------------- */
 function renderMitmPage() {
   const el = $('#page-mitm');
@@ -2381,8 +2599,12 @@ function renderCliPage() {
   let out = provHead('page.cli.title', 'page.cli.sub');
   out += '<p class="prov-note">' + t('cli.note') + '</p>';
   out += '<table class="prov-table"><thead><tr><th>' + esc(t('cli.colTool')) + '</th><th>' + esc(t('cli.colCmd')) + '</th><th></th></tr></thead><tbody>'
-    + CLI_TOOLS.map((c) => '<tr><td><span class="ep-cell"><span class="logo-tile sm">' + window.logoForService({ name: c.name, custom: true }) + '</span><b>' + esc(c.name) + '</b></span></td><td>' + (c.cmd.startsWith('npm') ? '<span class="prov-code">' + esc(c.cmd) + '</span>' : esc(c.cmd)) + '</td>'
-      + '<td style="white-space:nowrap">' + (c.cmd.startsWith('npm') ? '<button type="button" class="prov-btn" data-prov-act="cli-copy" data-cmd="' + esc(c.cmd) + '">' + esc(t('common.copy')) + '</button> ' : '')
+    + CLI_TOOLS.map((c) => '<tr><td><span class="ep-cell"><span class="logo-tile sm">' + (c.name === 'Open Interpreter' ? agentIconSVG('terminal', '#8b9bb4') : window.logoForService({ name: c.name, custom: true })) + '</span><b>' + esc(c.name) + '</b></span></td><td>' + (c.cmd.startsWith('—') ? esc(c.cmd) : '<span class="prov-code">' + esc(c.cmd) + '</span>') + '</td>'
+      /* v1.1.34: tombol Salin untuk SEMUA perintah asli (npm/curl/pip/
+       * docker/PowerShell) — sebelumnya hanya npm yang bisa disalin,
+       * padahal 10 tool baru tidak ada yang memakai npm. Baris
+       * '— (ekstensi VS Code)' tetap tanpa Salin (tidak ada perintah). */
+      + '<td style="white-space:nowrap">' + (c.cmd.startsWith('—') ? '' : '<button type="button" class="prov-btn" data-prov-act="cli-copy" data-cmd="' + esc(c.cmd) + '">' + esc(t('common.copy')) + '</button> ')
       + '<button type="button" class="prov-btn" data-prov-act="cli-docs" data-url="' + esc(c.docs) + '">' + esc(t('common.docs')) + '</button></td></tr>').join('')
     + '</tbody></table>';
   el.innerHTML = out;
@@ -2507,9 +2729,15 @@ function renderAgentsPage() {
   let out = provHead('page.agents.title', 'page.agents.sub');
   out += '<div class="agent-cards">' + window.AGENTS.map((a) => {
     const provCount = a.providers.reduce((n, p) => n + agentAccountCount(p.names), 0);
+    /* v1.1.34: center 'generic' (Open Interpreter — tidak ada logo
+     * asli di mana pun) memakai ikon terminal garis, bukan ubin huruf
+     * dan bukan logo karangan; center onWhite (Windsurf, AutoGPT)
+     * memakai disc putih supaya mark gelap terbaca di kartu gelap. */
     const centerLogo = a.center.type === 'robot'
       ? '<span class="agent-card-robot">' + agentRobotHTML() + '</span>'
-      : '<span class="agent-card-logo"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></span>';
+      : a.center.type === 'generic'
+        ? '<span class="agent-card-logo agent-generic">' + agentIconSVG(a.center.icon || 'terminal', '#8b9bb4') + '</span>'
+        : '<span class="agent-card-logo' + (a.center.onWhite ? ' on-white' : '') + '"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></span>';
     return '<article class="agent-card" data-prov-act="open-agent" data-agent="' + esc(a.id) + '" title="' + esc(a.title) + '">'
       + centerLogo
       + '<span class="agent-card-name">' + esc(a.name) + '</span>'
@@ -2572,7 +2800,9 @@ function renderAgentHubPage(id) {
   out += '<div class="agent-center"><div class="agent-ring" id="agentRing">'
     + (a.center.type === 'robot'
       ? '<div class="agent-robot">' + agentRobotHTML() + '</div>'
-      : '<div class="agent-center-logo"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></div>')
+      : a.center.type === 'generic'
+        ? '<div class="agent-center-logo agent-generic">' + agentIconSVG(a.center.icon || 'terminal', '#8b9bb4') + '</div>'
+        : '<div class="agent-center-logo' + (a.center.onWhite ? ' on-white' : '') + '"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></div>')
     + '<div class="agent-center-name">' + esc(a.center.title) + '</div>'
     + '<div class="agent-center-sub">' + esc(a.center.sub) + '</div>'
     + '</div></div>';
@@ -2601,13 +2831,30 @@ function renderAgentHubPage(id) {
  * CLI resmi) — kalau AkunHub tidak punya fiturnya (mis. tidak ada vector
  * store sendiri), dikatakan apa adanya dan diarahkan ke layanan terkait.
  * Tidak ada data palsu di sini. */
-const AGENT_CLI_TOOL = { 'claude-code': 'Claude Code', codex: 'OpenAI Codex', 'gemini-cli': 'Gemini CLI' };
+const AGENT_CLI_TOOL = { 'claude-code': 'Claude Code', codex: 'OpenAI Codex', 'gemini-cli': 'Gemini CLI', aider: 'Aider', openclaw: 'OpenClaw', 'hermes-agent': 'Hermes Agent', 'open-interpreter': 'Open Interpreter', 'browser-use': 'Browser Use', openhands: 'OpenHands', crewai: 'CrewAI', autogen: 'AutoGen', langgraph: 'LangGraph', autogpt: 'AutoGPT' };
 const AGENT_DOCS_URL = {
   'claude-code': 'https://code.claude.com/docs/en/overview',
   codex: 'https://developers.openai.com/codex/',
   'gemini-cli': 'https://geminicli.com/docs/',
   antigravity: 'https://antigravity.google/',
   n8n: 'https://docs.n8n.io/',
+  /* v1.1.34: Top 20 AI Agent. */
+  manus: 'https://manus.im/',
+  openclaw: 'https://openclaw.ai/',
+  'hermes-agent': 'https://hermesagents.net/',
+  devin: 'https://devin.ai/',
+  'cursor-agent': 'https://cursor.com/docs',
+  windsurf: 'https://docs.windsurf.com/',
+  'replit-agent': 'https://docs.replit.com/',
+  crewai: 'https://docs.crewai.com/',
+  autogen: 'https://microsoft.github.io/autogen/',
+  langgraph: 'https://langchain-ai.github.io/langgraph/',
+  'browser-use': 'https://docs.browser-use.com/',
+  openhands: 'https://docs.all-hands.dev/',
+  aider: 'https://aider.chat/docs/',
+  cline: 'https://docs.cline.bot/',
+  autogpt: 'https://agpt.co/docs/',
+  'open-interpreter': 'https://docs.openinterpreter.com/',
 };
 const AGENT_MCP_PATH = {
   'claude-code': 'C:\\Users\\%USERNAME%\\.claude.json (bagian "mcpServers") atau .mcp.json di folder proyek',
@@ -2615,6 +2862,9 @@ const AGENT_MCP_PATH = {
   'gemini-cli': 'C:\\Users\\%USERNAME%\\.gemini\\settings.json (bagian "mcpServers")',
   antigravity: 'Diatur di dalam IDE Antigravity (menu MCP) — bukan file di AkunHub',
   n8n: 'n8n memakai node MCP / HTTP Request di dalam workflow — bukan file di AkunHub',
+  /* v1.1.34: hanya OpenClaw yang punya jalur file MCP terdokumentasi
+   * di antara agen baru. */
+  openclaw: 'C:\\Users\\%USERNAME%\\.openclaw\\openclaw.json (server MCP diatur di file konfigurasi OpenClaw)',
 };
 function agentModuleNote(text) {
   return '<p class="agent-module-note">' + text + '</p>';
@@ -2638,7 +2888,7 @@ function agentModuleDetailHTML(a, m) {
       const n = agentAccountCount(p.names);
       return { logo: agentLogoHTML(p.logo), name: p.label, sub: n > 0 ? fmtAccounts(n) + ' — memori & konteks tersimpan di layanan ini' : 'Belum ada akun — tambahkan akun untuk memakai memorinya', btn: openBtn('agent-provider', 'data-agent="' + esc(a.id) + '" data-idx="' + i + '"', n > 0 ? 'Buka' : 'Tambah akun') };
     });
-    return agentModuleNote('AkunHub tidak menyimpan memori agen sendiri — memori & konteks workflow tersimpan di layanan yang terhubung (n8n / model AI). Di bawah ini akun nyata yang memegang datanya:')
+    return agentModuleNote('AkunHub tidak menyimpan memori agen sendiri — memori & konteks workflow tersimpan di layanan yang terhubung / model AI. Di bawah ini akun nyata yang memegang datanya:')
       + agentModuleRows(rows) + '<p style="margin-top:12px">' + primaryBtn + '</p>';
   }
   if (label === 'TOOLS') {
@@ -2786,6 +3036,12 @@ async function openAgentPrimary(agent) {
       await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: svc.id, accountId: 'browser' });
       return;
     }
+  }
+  if (agent.primary.url) {
+    /* v1.1.34: agen framework/CLI tanpa akun untuk dibuka — primary-nya
+     * membuka situs resmi di tab browser internal. */
+    await openBrowserTabInternal({ url: agent.primary.url, partition: 'persist:browser', name: agent.name, serviceId: 'browser', accountId: 'browser' });
+    return;
   }
   if (agent.primary.preset) {
     const p = window.PRESET_PROVIDERS.find((x) => x.name === agent.primary.preset);
@@ -2964,6 +3220,18 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'open-provider') {
     const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);
     if (p) await openProvider(p);
+    return;
+  }
+  /* v1.1.34: Marketplace — buka marketplace sebagai tab akun. */
+  if (act === 'open-marketplace') { await openMarketplace(el.dataset.name); return; }
+  /* v1.1.34: pindah halaman (tautan silang Gratis ↔ Berbayar). */
+  if (act === 'goto-page') { showHomePage(el.dataset.page); return; }
+  /* v1.1.34: Hubungkan dari menu Berbayar/Gratis — buka modal
+   * endpoint kompatibel yang sudah ada, terisi nama + base URL
+   * preset (kunci diisi user, lalu dites nyata sebelum disimpan). */
+  if (act === 'compat-add-preset') {
+    const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);
+    if (p) openCompatModal(p.name === 'Anthropic' ? 'anthropic' : 'openai', { id: null, name: p.name, baseUrl: PROVIDER_ENDPOINTS[p.name] || '', apiKey: '' });
     return;
   }
   /* v1.1.32: halaman AI Agent. */
