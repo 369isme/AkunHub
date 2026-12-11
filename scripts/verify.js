@@ -137,7 +137,7 @@ check('tidak ada klaim "Terhubung" di main.js (di luar komentar)', !/Terhubung/.
 /* --- Keamanan v1.1.12 --- */
 check('keamanan: izin perangkat ditolak (setPermissionRequestHandler -> false)', main.includes('setPermissionRequestHandler') && main.includes('callback(false)'));
 check('keamanan: navigasi tab hanya https (will-navigate)', main.includes("wc.on('will-navigate'") && main.includes("startsWith('https:')"));
-check('keamanan: popup hanya https', main.includes("if (!String(popupUrl).startsWith('https:')) return { action: 'deny' }"));
+check('keamanan: popup hanya https + about:blank awal (v1.1.42, skema lain deny)', main.includes('if (!isAllowedPopupUrl(popupUrl)) return { action: \'deny\' };') && main.includes("u.startsWith('https:')"));
 check('keamanan: webview tidak bisa menempel (will-attach-webview)', main.includes("will-attach-webview") && main.includes('preventDefault()'));
 check('keamanan: download berbahaya diblokir (.exe/.msi/.bat/.ps1)', main.includes('DANGEROUS_DOWNLOAD') && main.includes('item.cancel()'));
 check('keamanan: accounts.json dienkripsi safeStorage kalau tersedia', main.includes('safeStorage.encryptString') && main.includes('safeStorage.decryptString'));
@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.41', JSON.parse(read('package.json')).version === '1.1.41');
-check('APP_VERSION di main.js = 1.1.41', /APP_VERSION = '1.1.41'/.test(main));
+check('versi package.json = 1.1.42', JSON.parse(read('package.json')).version === '1.1.42');
+check('APP_VERSION di main.js = 1.1.42', /APP_VERSION = '1.1.42'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.41: versi package.json + package-lock = 1.1.41', pkg.version === '1.1.41' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.41'; } catch (e) { return false; } })());
-check('v1.1.41: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.41';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.41'"));
-check('v1.1.41: status sidebar memakai versi 1.1.41 (bukan hardcode v1.1.40)', renderer.includes("'side.running': 'AkunHub v1.1.41 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.41 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.40") && read('renderer/index.html').includes('id="sideVer">v1.1.41<'));
+check('v1.1.42: versi package.json + package-lock = 1.1.42', pkg.version === '1.1.42' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.42'; } catch (e) { return false; } })());
+check('v1.1.42: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.42';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.42'"));
+check('v1.1.42: status sidebar memakai versi 1.1.42 (bukan hardcode v1.1.41)', renderer.includes("'side.running': 'AkunHub v1.1.42 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.42 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.41") && read('renderer/index.html').includes('id="sideVer">v1.1.42<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -731,12 +731,12 @@ check('agen v1.1.34: AGENT_MCP_PATH OpenClaw = file .openclaw', typeof AGENT_MCP
 check('agen v1.1.34: cabang primary.url di openAgentPrimary', renderer.includes('agent.primary.url') && renderer.includes("openBrowserTabInternal({ url: agent.primary.url"));
 check('agen v1.1.38: robot+dahi di-render di hub, logo di kartu (onWhite kartu)', renderer.includes('agentRobotHTML(a)') && renderer.includes('agent-forehead') && renderer.includes('a.center.onWhite'));
 /* (f) Popup (TUGAS 2): jendela nyata, partition akun, HTTPS-only, hardened. */
-const popupIdx = main.indexOf('view.webContents.setWindowOpenHandler');
-const popupSlice = popupIdx >= 0 ? main.slice(popupIdx, popupIdx + 1600) : '';
-check('popup v1.1.34: viewer setWindowOpenHandler ada + non-HTTPS ditolak', popupSlice.includes("if (!String(popupUrl).startsWith('https:')) return { action: 'deny' }"));
-check('popup v1.1.34: popup HTTPS diizinkan sebagai jendela nyata (allow + overrideBrowserWindowOptions)', popupSlice.includes("action: 'allow'") && popupSlice.includes('overrideBrowserWindowOptions'));
-check('popup v1.1.34: popup memakai partition tab akun yang sama', popupSlice.includes('partition: tab.partition'));
-check('popup v1.1.34: popup tetap hardened (webSecurity/contextIsolation/sandbox, tanpa Node, tanpa webview)', popupSlice.includes('webSecurity: true') && popupSlice.includes('contextIsolation: true') && popupSlice.includes('sandbox: true') && popupSlice.includes('nodeIntegration: false') && popupSlice.includes('webviewTag: false'));
+const popupIdx = main.indexOf('function attachPopupHandlers');
+const popupSlice = popupIdx >= 0 ? main.slice(main.indexOf('function isAllowedPopupUrl'), popupIdx + 1600) : '';
+check('popup v1.1.42: attachPopupHandlers ada + URL tak diizinkan ditolak (deny)', popupSlice.includes('function attachPopupHandlers(contents, partition, isPopup)') && popupSlice.includes('if (!isAllowedPopupUrl(popupUrl)) return { action: \'deny\' };'));
+check('popup v1.1.42: popup diizinkan sebagai jendela nyata (allow + overrideBrowserWindowOptions)', popupSlice.includes("action: 'allow'") && popupSlice.includes('overrideBrowserWindowOptions: popupBrowserWindowOptions(partition, features)'));
+check('popup v1.1.42: popup memakai partition akun yang sama (tab + rekursif)', main.includes('attachPopupHandlers(view.webContents, tab.partition, false)') && popupSlice.includes('attachPopupHandlers(popupWindow.webContents, partition, true)'));
+check('popup v1.1.42: popup tetap hardened (webSecurity/contextIsolation/sandbox, tanpa Node, tanpa webview)', popupSlice.includes('webSecurity: true') && popupSlice.includes('contextIsolation: true') && popupSlice.includes('sandbox: true') && popupSlice.includes('nodeIntegration: false') && popupSlice.includes('webviewTag: false'));
 check('popup v1.1.34: tidak ada lagi loadURL popup di view yang sama', !main.includes('loadURL(popupUrl)'));
 check('popup v1.1.34: handler main window tetap deny', main.includes("contents.setWindowOpenHandler(() => ({ action: 'deny' }))"));
 check('popup v1.1.34: tanpa --ignore-certificate-errors di aplikasi yang dikirim', !main.includes('ignore-certificate-errors') && !read('package.json').includes('ignore-certificate-errors'));
@@ -966,6 +966,29 @@ check('media v1.1.41: Media Vault catat unduhan otomatis + manual + cari/filter 
 check('media v1.1.41: pembantu semua AI/agent + orchestrator via Group Room, jujur bukan me-render sendiri', (function(){ const rm = read('renderer/media.js'); return rm.includes('helperPanelHTML') && rm.includes('GROUP_MODES') && rm.includes('groupParticipants()') && rm.includes('groupSendParticipant') && rm.includes('failover') && rm.includes('bukan me-render sendiri') && rm.includes('groupNameHTML') && rm.includes('groupLogoHTML') && rm.includes('data-helper-personal') && ['prompt','scenes','script','feedback'].every((t) => rm.includes("value=\"" + t + "\"")); })());
 check('v1.1.41: README punya entri changelog v1.1.41 (English)', read('README.md').includes('**v1.1.41'));
 
+
+
+/* --- 20. Popup Connect OAuth: about:blank dulu + rantai popup (v1.1.42) --- */
+check('popup v1.1.42: about:blank/kosong + https diizinkan, skema lain tidak (isAllowedPopupUrl)', (function(){
+  const m = main.match(/function isAllowedPopupUrl\(url\) \{[\s\S]*?\r?\n\}/);
+  if (!m) return false;
+  const fn = eval('(' + m[0].replace('function isAllowedPopupUrl', 'function') + ')');
+  return fn('about:blank') === true && fn('') === true && fn('about:blank#x') === true
+    && fn('https://github.com/login/oauth/authorize') === true
+    && fn('http://example.com') === false && fn('file:///etc/passwd') === false
+    && fn('data:text/html,hi') === false && fn('javascript:alert(1)') === false
+    && fn('about:srcdoc') === false && fn('chrome://settings') === false;
+})());
+check('popup v1.1.42: navigasi di dalam popup HTTPS-only (will-navigate + will-redirect + webview diblokir)', (function(){
+  const i = main.indexOf('function attachPopupHandlers');
+  const slice = i >= 0 ? main.slice(i, i + 1600) : '';
+  return slice.includes("contents.on('will-navigate'") && slice.includes('if (!isAllowedPopupUrl(url)) e.preventDefault();')
+    && slice.includes("contents.on('will-redirect'") && slice.includes("if (!String(url).startsWith('https:')) e.preventDefault();")
+    && slice.includes("contents.on('will-attach-webview'");
+})());
+check('popup v1.1.42: rantai popup rekursif via did-create-window, opener/postMessage tidak diputus (tanpa noopener paksa)', main.includes("contents.on('did-create-window'") && !/noopener/.test(main.slice(main.indexOf('function popupBrowserWindowOptions'), main.indexOf('function createViewForTab'))));
+check('popup v1.1.42: ukuran features situs dipakai (width/height dibatasi wajar)', main.includes('match(/width=(\\d+)/)') && main.includes('match(/height=(\\d+)/)'));
+check('v1.1.42: README punya entri changelog v1.1.42 (English)', read('README.md').includes('**v1.1.42 (fix): connector/OAuth popups'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
