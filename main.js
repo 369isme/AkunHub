@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.41';
+const APP_VERSION = '1.1.42';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -197,7 +197,7 @@ function tabIdFor(serviceId, accountId) {
 /*  - Izin perangkat (kamera/mik/lokasi/notifikasi/dll) DITOLAK semua  */
 /*    di tiap partition — situs tidak bisa minta akses perangkat.      */
 /*  - Navigasi di tab hanya https — http/file/data: diblokir.          */
-/*  - Popup hanya https — dibuka sebagai jendela popup dengan      */
+/*  - Popup https (+ about:blank awal pola OAuth, v1.1.42) —      */
 /*    partition akun yang sama (bukan webview); <webview> tetap     */
 /*    dilarang menempel.                                             */
 /*  - Download file berbahaya (.exe/.msi/.bat/.ps1/dll/dll) diblokir.   */
@@ -433,7 +433,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.41' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.42' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1106,6 +1106,88 @@ ipcMain.handle('update:install', () => {
  * dibangunkan (wakeTab). Partition SELALU tab.partition, jadi sesi
  * login tidak pernah tercampur atau hilang. Proxy diterapkan SEBELUM
  * view dibuat, oleh pemanggil (applyProxy). */
+
+/* ------------------------------------------------------------------ */
+/*  Popup OAuth/konektor (v1.1.34, diperbaiki v1.1.42)                 */
+/* ------------------------------------------------------------------ */
+/* v1.1.42: pola connect OAuth yang sangat umum adalah
+ * window.open('about:blank') DULU (supaya tidak kena popup blocker
+ * selagi menunggu URL dari server), baru popup.location diarahkan
+ * ke URL authorize HTTPS. Handler v1.1.34 menolak semua non-HTTPS
+ * termasuk about:blank, sehingga window.open() mengembalikan null
+ * dan halaman connect gagal dengan "Couldn't open the connection
+ * page. Please allow pop-ups and try again." — persis yang dialami
+ * user saat klik GitHub Connect di Muse. Sekarang popup kosong /
+ * about:blank diizinkan sebagai jendela asli dengan partition akun
+ * yang sama, dan navigasi DI DALAM popup tetap HTTPS-only
+ * (will-navigate/will-redirect: http:, file:, data:, javascript:
+ * diblokir; hanya about:blank awal + https: yang boleh).
+ * Handler yang sama dipasang rekursif ke jendela popup
+ * (did-create-window), jadi popup yang membuka popup lagi (rantai
+ * OAuth) juga bekerja — sebelumnya popup kena handler deny global
+ * dari web-contents-created. window.opener/postMessage TIDAK
+ * diputus (tidak ada noopener paksa) supaya halaman connect bisa
+ * memberi tahu halaman asal setelah authorize. */
+function isAllowedPopupUrl(url) {
+  const u = String(url || '');
+  return u === '' || /^about:blank([#?].*)?$/.test(u) || u.startsWith('https:');
+}
+function popupBrowserWindowOptions(partition, features) {
+  /* Ukuran yang diminta situs (mis. width=500,height=600) dipakai
+   * kalau masuk akal; kalau tidak, ukuran popup OAuth yang wajar. */
+  let w = 560, h = 680;
+  const mw = String(features || '').match(/width=(\d+)/);
+  const mh = String(features || '').match(/height=(\d+)/);
+  if (mw) w = Math.min(1200, Math.max(320, parseInt(mw[1], 10) || w));
+  if (mh) h = Math.min(1000, Math.max(320, parseInt(mh[1], 10) || h));
+  return {
+    width: w,
+    height: h,
+    center: true,
+    ...(mainWindow ? { parent: mainWindow } : {}),
+    title: 'AkunHub',
+    autoHideMenuBar: true,
+    webPreferences: {
+      partition,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+      backgroundThrottling: true,
+    },
+  };
+}
+/* Pasang handler popup ke satu webContents (tab akun atau jendela
+ * popup). Berlaku juga untuk window.open dari iframe di dalamnya.
+ * isPopup=true menambahkan penjaga navigasi HTTPS-only di dalam
+ * jendela popup itu sendiri. */
+function attachPopupHandlers(contents, partition, isPopup) {
+  contents.setWindowOpenHandler(({ url: popupUrl, features }) => {
+    if (!isAllowedPopupUrl(popupUrl)) return { action: 'deny' };
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: popupBrowserWindowOptions(partition, features),
+    };
+  });
+  /* Popup yang membuka popup lagi: handler yang sama berlaku
+   * rekursif, partition tetap partition akun ini. */
+  contents.on('did-create-window', (popupWindow) => {
+    attachPopupHandlers(popupWindow.webContents, partition, true);
+  });
+  if (isPopup) {
+    contents.on('will-navigate', (e, url) => {
+      if (!isAllowedPopupUrl(url)) e.preventDefault();
+    });
+    contents.on('will-redirect', (e, url) => {
+      if (!String(url).startsWith('https:')) e.preventDefault();
+    });
+    contents.on('will-attach-webview', (e) => e.preventDefault());
+  }
+}
+
 function createViewForTab(tab) {
   hardenSession(tab.partition);
   const view = new WebContentsView({
@@ -1131,50 +1213,13 @@ function createViewForTab(tab) {
   tab.view = view;
   attachTabEvents(tab.tabId, tab);
 
-  /* v1.1.34: popup (mis. jendela login Google / tombol Connect
-   * GitHub di Muse) dibuka sebagai JENDELA POPUP BENAR dengan
-   * PARTITION YANG SAMA dengan tab akun ini — supaya sesi/login
-   * tetap milik akun itu dan window.open() mengembalikan window
-   * (bukan null). Sebelumnya popup dimuat di view yang sama lalu
-   * handler mengembalikan { action: 'deny' }, sehingga window.open()
-   * mengembalikan null dan alur OAuth/konektor gagal dengan
-   * "Couldn't open the connection page. Please allow pop-ups and
-   * try again." Tetap HTTPS-only; pengerasan sama seperti view
-   * (webSecurity, contextIsolation, sandbox, tanpa Node). Popup
-   * bisa ditutup pengguna dan menutup saat situs memanggil
-   * window.close(). */
-  view.webContents.setWindowOpenHandler(({ url: popupUrl, features }) => {
-    if (!String(popupUrl).startsWith('https:')) return { action: 'deny' };
-    /* Ukuran yang diminta situs (mis. width=500,height=600) dipakai
-     * kalau masuk akal; kalau tidak, ukuran popup OAuth yang wajar. */
-    let w = 560, h = 680;
-    const mw = String(features || '').match(/width=(\d+)/);
-    const mh = String(features || '').match(/height=(\d+)/);
-    if (mw) w = Math.min(1200, Math.max(320, parseInt(mw[1], 10) || w));
-    if (mh) h = Math.min(1000, Math.max(320, parseInt(mh[1], 10) || h));
-    return {
-      action: 'allow',
-      overrideBrowserWindowOptions: {
-        width: w,
-        height: h,
-        center: true,
-        ...(mainWindow ? { parent: mainWindow } : {}),
-        title: 'AkunHub',
-        autoHideMenuBar: true,
-        webPreferences: {
-          partition: tab.partition,
-          contextIsolation: true,
-          nodeIntegration: false,
-          sandbox: true,
-          spellcheck: false,
-          webSecurity: true,
-          allowRunningInsecureContent: false,
-          webviewTag: false,
-          backgroundThrottling: true,
-        },
-      },
-    };
-  });
+  /* Popup (mis. jendela login Google / tombol Connect GitHub di
+   * Muse) dibuka sebagai JENDELA POPUP BENAR dengan PARTITION YANG
+   * SAMA dengan tab akun ini — sesi/login tetap milik akun itu dan
+   * window.open() mengembalikan window (bukan null), termasuk pola
+   * about:blank-dulu-baru-navigasi-HTTPS (v1.1.42). Lihat
+   * attachPopupHandlers di atas. */
+  attachPopupHandlers(view.webContents, tab.partition, false);
   return view;
 }
 
