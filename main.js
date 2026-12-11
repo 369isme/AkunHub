@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.43';
+const APP_VERSION = '1.1.44';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -433,7 +433,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.43' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.44' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -706,9 +706,42 @@ function saveStore(data) {
     priority: ['tinggi', 'sedang', 'rendah'].includes(t && t.priority) ? t.priority : 'sedang',
     due: /^\d{4}-\d{2}-\d{2}$/.test(String((t && t.due) || '')) ? String(t.due) : '',
     done: !!(t && t.done),
+    doneAt: str(t && t.doneAt, 40),
     createdAt: str(t && t.createdAt, 40),
     updatedAt: str(t && t.updatedAt, 40),
   })).filter((t) => t.id && t.title);
+  /* v1.1.44: laporan Riset Web + riwayat aktivitas (bantuan
+   * render/terjemahan/riset) untuk menu Riwayat Percakapan. */
+  let researchReports = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.researchReports)) researchReports = prev.researchReports; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.researchReports)) researchReports = data.researchReports;
+  clean.researchReports = researchReports.slice(-200).map((r) => ({
+    id: str(r && r.id, 80),
+    topic: str(r && r.topic, 1000),
+    detail: str(r && r.detail, 5000),
+    createdAt: str(r && r.createdAt, 40),
+    synthesis: str(r && r.synthesis, 100000),
+    synthesisBy: str(r && r.synthesisBy, 200),
+    entries: (Array.isArray(r && r.entries) ? r.entries : []).slice(0, 80).map((e) => ({
+      name: str(e && e.name, 200), angle: str(e && e.angle, 300),
+      ok: !!(e && e.ok), text: str(e && e.text, 100000), error: str(e && e.error, 1000),
+    })),
+  })).filter((r) => r.id && r.topic);
+  let activityHistory = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.activityHistory)) activityHistory = prev.activityHistory; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.activityHistory)) activityHistory = data.activityHistory;
+  clean.activityHistory = activityHistory.slice(-300).map((a) => ({
+    id: str(a && a.id, 80),
+    kind: ['bantuan-render', 'terjemahan', 'riset'].includes(a && a.kind) ? a.kind : 'bantuan-render',
+    title: str(a && a.title, 1000),
+    taskText: str(a && a.taskText, 20000),
+    status: str(a && a.status, 40),
+    time: str(a && a.time, 40),
+    results: (Array.isArray(a && a.results) ? a.results : []).slice(0, 80).map((e) => ({
+      name: str(e && e.name, 200), ok: !!(e && e.ok),
+      text: str(e && e.text, 50000), error: str(e && e.error, 1000),
+    })),
+  })).filter((a) => a.id && a.title);
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.
