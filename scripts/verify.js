@@ -23,6 +23,46 @@ function pngInfo(buf) {
   if (buf.length < 26 || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) return null;
   return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20), colorType: buf[25] };
 }
+/* Dekode piksel PNG RGBA 8-bit (colorType 6) — untuk cek transparansi
+ * sudut/isi gambar (mis. latar robot harus transparan, bukan hitam).
+ * Hanya yang dibutuhkan: IHDR + IDAT (zlib) + unfilter scanline. */
+function pngPixels(buf) {
+  const info = pngInfo(buf);
+  if (!info || info.colorType !== 6) return null;
+  let off = 8; const idat = [];
+  let bitDepth = 8;
+  while (off + 8 <= buf.length) {
+    const len = buf.readUInt32BE(off); const type = buf.toString('ascii', off + 4, off + 8);
+    if (type === 'IHDR') bitDepth = buf[off + 8 + 8];
+    if (type === 'IDAT') idat.push(buf.subarray(off + 8, off + 8 + len));
+    if (type === 'IEND') break;
+    off += 8 + len + 4;
+  }
+  if (bitDepth !== 8 || !idat.length) return null;
+  let raw;
+  try { raw = require('zlib').inflateSync(Buffer.concat(idat)); } catch (e) { return null; }
+  const { w, h } = info; const bpp = 4; const stride = w * bpp;
+  const px = Buffer.alloc(w * h * bpp);
+  let p = 0;
+  for (let y = 0; y < h; y++) {
+    const f = raw[p++];
+    const row = raw.subarray(p, p + stride); p += stride;
+    const prev = y > 0 ? px.subarray((y - 1) * stride, y * stride) : Buffer.alloc(stride);
+    const out = px.subarray(y * stride, (y + 1) * stride);
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? out[x - bpp] : 0;
+      const b = prev[x]; const c = x >= bpp ? prev[x - bpp] : 0;
+      const v = row[x];
+      if (f === 0) out[x] = v;
+      else if (f === 1) out[x] = (v + a) & 255;
+      else if (f === 2) out[x] = (v + b) & 255;
+      else if (f === 3) out[x] = (v + ((a + b) >> 1)) & 255;
+      else if (f === 4) { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); out[x] = (v + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255; }
+      else return null;
+    }
+  }
+  return { w, h, at: (x, y) => { const i = (y * w + x) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]]; } };
+}
 
 /* --- 1. File inti ada --- */
 for (const f of ['package.json', 'main.js', 'preload.js', 'renderer/index.html', 'renderer/styles.css', 'renderer/renderer.js', 'renderer/services.js', 'renderer/logos.js', 'renderer/countries.js', 'renderer/presets.js', 'renderer/viewer-preload.js', 'README.md']) {
@@ -296,9 +336,9 @@ check('preset v1.1.26: CSS preset ada (kotak, grup, item, tombol Tambah Semua)',
 /* Satu sidebar kiri = menu utama; halaman-halamannya berfungsi
  * nyata; TIDAK ADA status/angka/endpooint palsu. */
 const styles = read('renderer/styles.css');
-const sideItems = ['dashboard', 'endpoint', 'providers', 'marketplace', 'agents', 'proxy-pools', 'combos', 'usage', 'quota', 'gratis', 'berbayar', 'mitm', 'cli', 'log', 'settings', 'shutdown'];
-check('providers v1.1.28: html punya #homeView + sidebar + 14 halaman', html.includes('id="homeView"') && html.includes('id="mainSidebar"') && html.includes('id="homeContent"') && ['endpoint', 'providers', 'marketplace', 'agents', 'proxy-pools', 'combos', 'usage', 'quota', 'gratis', 'berbayar', 'mitm', 'cli', 'log', 'settings'].every((p) => html.includes('id="page-' + p + '"')));
-check('providers v1.1.28: sidebar punya 16 item menu (dashboard..shutdown, + AI Agent + Gratis/Berbayar/Marketplace v1.1.34)', sideItems.every((p) => html.includes('data-page="' + p + '"')));
+const sideItems = ['dashboard', 'endpoint', 'providers', 'agents', 'proxy-pools', 'combos', 'usage', 'quota', 'gratis', 'berbayar', 'mitm', 'cli', 'log', 'settings', 'shutdown'];
+check('providers v1.1.28: html punya #homeView + sidebar + 13 halaman', html.includes('id="homeView"') && html.includes('id="mainSidebar"') && html.includes('id="homeContent"') && ['endpoint', 'providers', 'agents', 'proxy-pools', 'combos', 'usage', 'quota', 'gratis', 'berbayar', 'mitm', 'cli', 'log', 'settings'].every((p) => html.includes('id="page-' + p + '"')));
+check('providers v1.1.28: sidebar punya 15 item menu (dashboard..shutdown, + AI Agent + Gratis/Berbayar v1.1.34, tanpa Marketplace v1.1.36)', sideItems.every((p) => html.includes('data-page="' + p + '"')));
 check('providers v1.1.28: modal endpoint kompatibel ada (nama/base URL/key/tes/simpan)', html.includes('id="compatModalScrim"') && html.includes('id="fCompatName"') && html.includes('id="fCompatBaseUrl"') && html.includes('id="fCompatKey"') && html.includes('id="compatTestBtn"') && html.includes('id="compatSave"'));
 check('providers v1.1.28: renderer punya navigasi + semua render halaman', ['function showHomePage(', 'function renderProvidersPage(', 'function renderEndpointPage(', 'function renderProxyPoolsPage(', 'function renderCombosPage(', 'function renderUsagePage(', 'function renderQuotaPage(', 'function renderMitmPage(', 'function renderCliPage(', 'function renderLogPage(', 'function renderSettingsPage('].every((f) => renderer.includes(f)));
 check('providers v1.1.28: kartu provider = komponen preset + status akun jujur (N akun, bukan status koneksi palsu)', renderer.includes('function providerCardHTML(') && renderer.includes('function fmtAccounts(') && !/1 Connected/.test(stripComments(renderer)));
@@ -369,7 +409,7 @@ check('tab v1.1.32: closeViewer me-render ulang tab strip (tidak ada tab hantu)'
  * #e8eaed/#9aa0aa, light #f5f6f8/#ffffff/#e2e5ea/#17181c/#6b7280,
  * aksen biru #3b82f6 + gradasi biru→ungu, toggle teal #2dd4bf,
  * sukses #22c55e, peringatan #f59e0b, gagal #ef4444, tile logo putih. */
-check('palet v1.1.32: skema warna baru (dark/light, aksen biru, toggle teal)', styles.includes('--bg:#0f1115') && styles.includes('--panel:#16181d') && styles.includes('--card:#1e2128') && styles.includes('--line:#2a2e38') && styles.includes('--text:#e8eaed') && styles.includes('--muted:#9aa0aa') && styles.includes('--bg:#f5f6f8') && styles.includes('--line:#e2e5ea') && styles.includes('--text:#17181c') && styles.includes('--muted:#6b7280') && styles.includes('--accent:#3b82f6') && styles.includes('linear-gradient(135deg,#3b82f6,#8b5cf6)') && styles.includes('--toggle:#2dd4bf') && styles.includes('--success:#22c55e') && styles.includes('--warning:#f59e0b') && styles.includes('--danger:#ef4444') && styles.includes('.logo-tile') && styles.includes('background:#fff'));
+check('palet v1.1.36: skema warna netral MuseHub Pro (dark/light, aksen biru, toggle teal)', styles.includes('--bg:#161618') && styles.includes('--panel:#1a1a1c') && styles.includes('--card:#252527') && styles.includes('--line:#2e2e30') && styles.includes('--text:#e8eaed') && styles.includes('--muted:#9aa0aa') && styles.includes('--bg:#f5f6f8') && styles.includes('--line:#e2e5ea') && styles.includes('--text:#17181c') && styles.includes('--muted:#6b7280') && styles.includes('--accent:#3b82f6') && styles.includes('linear-gradient(135deg,#3b82f6,#8b5cf6)') && styles.includes('--toggle:#2dd4bf') && styles.includes('--success:#22c55e') && styles.includes('--warning:#f59e0b') && styles.includes('--danger:#ef4444') && styles.includes('.logo-tile') && styles.includes('background:#fff'));
 check('palet v1.1.32: tombol utama pakai gradasi aksen biru→ungu (bukan teal)', styles.includes('.open-btn{flex:1;background:var(--accent-grad)') && styles.includes('.btn-ok{background:var(--accent-grad)') && !styles.includes('#1fd3a5') && !styles.includes('#1fd8c3'));
 /* Shutdown (v1.1.32): BUKAN halaman — item sidebar langsung memanggil shutdownApp() (dialog konfirmasi native). */
 check('shutdown v1.1.32: sidebar Shutdown langsung ke shutdownApp(), bukan halaman', renderer.includes("if (page === 'shutdown') { shutdownApp(); return; }") && !renderer.includes("id=\"page-shutdown\""));
@@ -439,13 +479,13 @@ check('tema v1.1.28: tema tersimpan di store settings dan dimuat lagi', renderer
 check('tema v1.1.28: tombol tema dihubungkan ke setTheme (klik = ganti tema)', renderer.includes("$('#themeToggleBtn')") && renderer.includes("setTheme(theme === 'dark' ? 'light' : 'dark')"));
 check('tema v1.1.28: CSS punya override tema terang (html[data-theme="light"])', css.includes('html[data-theme="light"]'));
 check('tema v1.1.28: tema terang mendefinisikan ulang warna utama (latar, teks, kartu)', /html\[data-theme="light"\][\s\S]*?--bg:#f5f6f8/.test(css) && /html\[data-theme="light"\][\s\S]*?--text:#17181c/.test(css) && /html\[data-theme="light"\][\s\S]*?--card:#ffffff/.test(css));
-check('tema v1.1.28: tema gelap = palet v1.1.32 + vivid v1.1.33 (nilai :root sesuai skema baru)', css.includes('--bg:#0f1115') && css.includes('--text:#e8eaed') && css.includes('--card:#1e2128') && css.includes('--surface:#232833'));
+check('tema v1.1.28: tema gelap = palet netral v1.1.36 + vivid oranye kecil (nilai :root sesuai skema baru)', css.includes('--bg:#161618') && css.includes('--text:#e8eaed') && css.includes('--card:#252527') && css.includes('--surface:#252527'));
 check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar blok tema)', !/#141b23|#122029|#0d141c|#0b1219|#111922|#0d161d/.test(css.replace(/:root\{[\s\S]*?\r?\n\}/, '').replace(/html\[data-theme="light"\]\{[\s\S]*?\r?\n\}/, '')));
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.35', JSON.parse(read('package.json')).version === '1.1.35');
-check('APP_VERSION di main.js = 1.1.35', /APP_VERSION = '1.1.35'/.test(main));
+check('versi package.json = 1.1.36', JSON.parse(read('package.json')).version === '1.1.36');
+check('APP_VERSION di main.js = 1.1.36', /APP_VERSION = '1.1.36'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -565,18 +605,18 @@ check('v1.1.33: nama kartu tidak terpotong (preset-name tanpa ellipsis + ruang t
 check('v1.1.33: sel Provider Endpoint boleh membungkus (tanpa ellipsis)', !/\.prov-table\.ep-table td:nth-child\(1\)\{[^}]*text-overflow:ellipsis/.test(css133));
 check('v1.1.33: toggle tabel statis di selnya (bukan absolute)', css133.includes('.prov-table .prov-toggle{position:static'));
 check('v1.1.33 vivid: aksen oranye hidup ada di dark + light', css133.includes('--vivid:#f97316') && css133.includes('--vivid-grad:linear-gradient(135deg,#f97316,#ea580c)') && css133.includes('--vivid-bg:#2b1a0d') && css133.includes('--vivid-text:#fdba74') && css133.includes('--vivid:#ea580c') && css133.includes('--vivid-bg:#ffedd5') && css133.includes('--vivid-text:#c2410c'));
-check('v1.1.33 vivid: sidebar aktif + toggle provider + tombol Providers oranye', css133.includes('.side-item.active{background:var(--vivid-bg);color:var(--vivid-text)') && css133.includes('.prov-toggle.on{background:var(--vivid)}') && css133.includes('background:var(--vivid-grad)') && css133.includes('.prov-test-all{') && css133.includes('color:var(--vivid-text)'));
+check('v1.1.36: sidebar aktif netral (bukan coklat hangat) + toggle/tombol Providers tetap oranye', css133.includes('.side-item.active{background:var(--side-active);color:var(--side-active-text)') && !css133.includes('.side-item.active{background:var(--vivid-bg)') && css133.includes('.prov-toggle.on{background:var(--vivid)}') && css133.includes('background:var(--vivid-grad)') && css133.includes('.prov-test-all{') && css133.includes('color:var(--vivid-text)'));
 check('v1.1.33 vivid: kartu Providers 2 kolom lebar (prov-2col)', css133.includes('.preset-items.prov-2col{grid-template-columns:repeat(2,minmax(0,1fr))') && renderer.includes('preset-items prov-2col'));
-check('v1.1.33 vivid: kontras kartu lebih kuat (permukaan lebih terang dari latar)', css133.includes('--modal-bg:#242932') && css133.includes('--surface:#232833') && css133.includes('--line2:#3d4453'));
+check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.includes('--modal-bg:#252527') && css133.includes('--surface:#252527') && css133.includes('--line2:#3f3f42'));
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.33 vivid: gradasi brand biru→ungu tetap untuk tombol utama', css133.includes('.open-btn{flex:1;background:var(--accent-grad)') && css133.includes('.btn-ok{background:var(--accent-grad)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.35: versi package.json + package-lock = 1.1.35', pkg.version === '1.1.35' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.35'; } catch (e) { return false; } })());
-check('v1.1.35: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.35';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.35'"));
-check('v1.1.35 vivid: status sidebar memakai versi 1.1.35 (bukan hardcode v1.1.34)', renderer.includes("'side.running': 'AkunHub v1.1.35 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.35 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.34"));
+check('v1.1.36: versi package.json + package-lock = 1.1.36', pkg.version === '1.1.36' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.36'; } catch (e) { return false; } })());
+check('v1.1.36: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.36';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.36'"));
+check('v1.1.36: status sidebar memakai versi 1.1.36 (bukan hardcode v1.1.35)', renderer.includes("'side.running': 'AkunHub v1.1.36 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.36 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.35"));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
-/* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar + Marketplace (v1.1.34) --- */
+/* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
 /* (a) Preset baru (10): nama + seksi + URL + file logo ada. */
 const NEW_PRESETS = [
   ['Devin', 'OAuth', 'https://devin.ai/', 'devin.png'],
@@ -665,7 +705,7 @@ for (const a of AGENTS) {
   check(`agen v1.1.34: ${a.id} — execTarget cli/preset/n8n`, ['cli', 'preset', 'n8n'].includes(a.execTarget), String(a.execTarget));
 }
 check('agen v1.1.34: center generic HANYA Open Interpreter', AGENTS.filter((a) => a.center.type === 'generic').map((a) => a.id).join(',') === 'open-interpreter');
-check('agen v1.1.34: onWhite hanya Windsurf + AutoGPT (disc putih di center gelap)', AGENTS.filter((a) => a.center.onWhite).map((a) => a.id).sort().join(',') === 'autogpt,windsurf');
+check('agen v1.1.36: onWhite = Windsurf + AutoGPT + Cursor + AutoGen + Cline (disc putih di center gelap)', AGENTS.filter((a) => a.center.onWhite).map((a) => a.id).sort().join(',') === 'autogen,autogpt,cline,cursor-agent,windsurf');
 /* (e) Peta agen: PRESET_IDS (5 baru), CLI_TOOL (10 baru), DOCS_URL (16 baru), MCP_PATH (OpenClaw). */
 const NEW_PRESET_IDS = { 'Cursor IDE': 'cursor-agent', Cline: 'cline', Devin: 'devin', Windsurf: 'windsurf', 'Replit Agent': 'replit-agent' };
 for (const [preset, agent] of Object.entries(NEW_PRESET_IDS)) {
@@ -708,18 +748,15 @@ check('gratis v1.1.34: 4 provider Gratis sebagai kartu + OpenRouter $0 live + 7 
 check('berbayar v1.1.34: tabel 33 preset API Key + Hubungkan + status nyata dari store', renderer.includes("p.section === 'API Key'") && renderer.includes('data-prov-act="compat-add-preset"') && renderer.includes("compatConfigs.find((c) => c.name.toLowerCase() === p.name.toLowerCase())"));
 check('gratis/berbayar v1.1.34: tautan silang dua arah (goto-page gratis <-> berbayar)', renderer.includes('data-page="berbayar"') && renderer.includes('data-page="gratis"') && renderer.includes("act === 'goto-page'") && renderer.includes("act === 'compat-add-preset'"));
 check('gratis/berbayar v1.1.34: tanpa status/kuota palsu di halaman baru', !/1 Terhubung/.test(renderer.slice(renderer.indexOf('Halaman Gratis'), renderer.indexOf('Halaman MITM'))));
-/* (h) Marketplace (14): menu + tiap marketplace (logo asli + URL + bisa dibuka). */
-vm.runInContext(read('renderer/marketplaces.js'), sandbox);
-const MARKETPLACES = sandbox.window.MARKETPLACES;
-check('marketplace v1.1.34: 14 marketplace, nama unik, semua URL https', MARKETPLACES.length === 14 && new Set(MARKETPLACES.map((m) => m.name)).size === 14 && MARKETPLACES.every((m) => m.url.startsWith('https://')), MARKETPLACES.map((m) => m.name).join(', '));
-check('marketplace v1.1.34: Shopee menautkan layanan bawaan (bukan duplikat service)', (function(){ const s = MARKETPLACES.find((m) => m.name === 'Shopee'); return !!s && s.service === 'Shopee' && !s.logo; })());
-const MP_OTHERS = MARKETPLACES.filter((m) => m.name !== 'Shopee');
-check('marketplace v1.1.34: 13 marketplace baru punya file logo asli', MP_OTHERS.every((m) => typeof m.logo === 'string' && fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', m.logo))), MP_OTHERS.filter((m) => !fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', m.logo || ''))).map((m) => m.name).join(', ') || 'semua ada');
-check('marketplace v1.1.34: LOCAL_PROVIDER_LOGOS mencakup 13 nama (bukan ubin huruf)', MP_OTHERS.every((m) => sandbox.window.localProviderLogo(m.name) === m.logo), MP_OTHERS.filter((m) => sandbox.window.localProviderLogo(m.name) !== m.logo).map((m) => m.name).join(', ') || 'semua cocok');
-check('marketplace v1.1.34: KNOWN_URLS berisi 13 URL marketplace', MP_OTHERS.every((m) => String(knownUrls[m.name.toLowerCase()] || '').replace(/\/$/, '') === m.url.replace(/\/$/, '')), MP_OTHERS.filter((m) => String(knownUrls[m.name.toLowerCase()] || '').replace(/\/$/, '') !== m.url.replace(/\/$/, '')).map((m) => m.name).join(', ') || 'semua cocok');
-check('marketplace v1.1.34: menu + halaman + script ter-load', html.includes('data-page="marketplace"') && html.includes('id="page-marketplace"') && html.includes('src="marketplaces.js"') && renderer.includes('function renderMarketplacePage(') && renderer.includes('async function openMarketplace(') && renderer.includes("act === 'open-marketplace'"));
-check('marketplace v1.1.34: I18N EN + ID (nav + judul + catatan)', renderer.includes("'nav.marketplace': 'Marketplace'") && renderer.includes("'page.marketplace.title': 'Marketplace'") && renderer.includes("'marketplace.note': 'Click a marketplace") && renderer.includes("'marketplace.note': 'Klik sebuah marketplace"));
-check('marketplace v1.1.34: klik pertama tambah layanan tab Akun lalu buka (bukan dekoratif)', (function(){ const fn = renderer.match(/async function openMarketplace\(name\) \{([\s\S]*?)\n\}/); return !!fn && fn[1].includes("tab: 'akun'") && fn[1].includes('customServices.push') && fn[1].includes('openBrowserTabInternal'); })());
+/* (h) Marketplace DIHAPUS (v1.1.36): menu + halaman + wiring hilang
+ * bersih, tapi layanan marketplace-nya tetap (Shopee bawaan +
+ * 13 layanan lain tetap bisa ditambah manual via KNOWN_URLS/logo). */
+const MP_NAMES = ['Tokopedia', 'Lazada', 'Bukalapak', 'Blibli', 'TikTok Shop', 'Amazon', 'eBay', 'AliExpress', 'Temu', 'Zalora', 'Carousell', 'OLX', 'Facebook Marketplace'];
+check('marketplace v1.1.36: file marketplaces.js sudah dihapus', !fs.existsSync(path.join(root, 'renderer', 'marketplaces.js')));
+check('marketplace v1.1.36: menu + halaman + script tidak ada lagi di HTML', !html.includes('data-page="marketplace"') && !html.includes('id="page-marketplace"') && !html.includes('src="marketplaces.js"'));
+check('marketplace v1.1.36: tidak ada lagi fungsi/wiring Marketplace di renderer', !renderer.includes('renderMarketplacePage') && !renderer.includes('openMarketplace') && !renderer.includes('marketplaceCardHTML') && !renderer.includes("act === 'open-marketplace'") && !renderer.includes("'nav.marketplace'") && !renderer.includes("'page.marketplace") && !renderer.includes("'marketplace.note'") && !renderer.includes("page === 'marketplace'") && !renderer.includes('MARKETPLACES'));
+check('marketplace v1.1.36: Shopee tetap layanan bawaan tab Akun', SERVICES.some((s) => s.name === 'Shopee' && s.tab === 'akun'), SERVICES.filter((s) => s.name === 'Shopee').map((s) => s.tab).join(',') || 'tidak ada');
+check('marketplace v1.1.36: 13 layanan marketplace tetap di KNOWN_URLS + logo (bisa ditambah manual)', MP_NAMES.every((n) => String(knownUrls[n.toLowerCase()] || '').startsWith('https://') && sandbox.window.localProviderLogo(n) !== ''), MP_NAMES.filter((n) => !String(knownUrls[n.toLowerCase()] || '').startsWith('https://') || sandbox.window.localProviderLogo(n) === '').join(', ') || 'semua cocok');
 /* (i) Tanpa regresi: 40 preset lama + 7 CLI lama + 5 hub lama tetap ada. */
 check('v1.1.34: tanpa regresi — 40 preset lama + 7 CLI lama + 5 hub lama tetap ada', ['Claude Code', 'Antigravity', 'OpenAI Codex', 'GitHub Copilot', 'Cursor IDE', 'Kilo Code', 'Cline', 'iFlow AI', 'Qwen Code', 'Gemini CLI', 'Kiro AI', 'OpenRouter', 'DeepSeek', 'Anthropic', 'OpenAI'].every((n) => PRESETS.some((p) => p.name === n)) && ['Claude Code', 'OpenAI Codex', 'Gemini CLI', 'Qwen Code', 'Kilo Code', 'Cline', 'OpenCode'].every((n) => CLI_TOOLS.some((c) => c.name === n)) && ['n8n', 'claude-code', 'codex', 'gemini-cli', 'antigravity'].every((id) => AGENT_IDS.includes(id)));
 check('v1.1.34: README punya entri changelog v1.1.34 (English) + Marketplace', read('README.md').includes('**v1.1.34') && read('README.md').includes('Marketplace menu:'));
@@ -782,6 +819,80 @@ check('router v1.1.35: log router diteruskan ke Console Log (onRouterStatus)', r
 check('workflow v1.1.35: checkout@v5 + setup-node@v5 + Node 24 (bukan v4/20/22)', read('.github/workflows/build-release.yml').includes('actions/checkout@v5') && read('.github/workflows/build-release.yml').includes('actions/setup-node@v5') && read('.github/workflows/build-release.yml').includes('node-version: "24"') && !read('.github/workflows/build-release.yml').includes('@v4') && !read('.github/workflows/build-release.yml').includes('node-version: "22"'));
 check('v1.1.35: README punya entri changelog v1.1.35 (English) + PANDUAN-SETUP.md', read('README.md').includes('**v1.1.35') && read('README.md').includes('PANDUAN-SETUP.md') && read('README.md').includes('127.0.0.1:8317'));
 check('v1.1.35: PANDUAN-SETUP.md ada + cara Claude Code/Codex lewat router', fs.existsSync(path.join(root, 'PANDUAN-SETUP.md')) && read('PANDUAN-SETUP.md').includes('ANTHROPIC_BASE_URL') && read('PANDUAN-SETUP.md').includes('OPENAI_BASE_URL') && read('PANDUAN-SETUP.md').includes('127.0.0.1:8317'));
+
+/* --- 16. Robot crop + hub responsif + palet netral + label warna + audit logo (v1.1.36) --- */
+/* (a) Robot n8n: foto di-crop persegi 300x300 (bukan 337x162 lebar),
+ * kepala besar memenuhi lingkaran; kelopak kedip diukur ulang dari
+ * file crop (mata kiri 40.9%, kanan 60.1%, y 61.5%; kelopak 11%). */
+const robotInfo = pngInfo(readBin('renderer/assets/robot-agent.png'));
+check('robot v1.1.36: robot-agent.png persegi 300x300 RGBA (bukan 337x162)', !!robotInfo && robotInfo.w === 300 && robotInfo.h === 300 && robotInfo.colorType === 6, robotInfo ? robotInfo.w + 'x' + robotInfo.h : 'tidak terbaca');
+check('robot v1.1.36: latar hitam foto dihapus (sudut transparan, wajah utuh, mata cyan)', (function(){ const px = pngPixels(readBin('renderer/assets/robot-agent.png')); if (!px) return false; const corner = (x, y) => px.at(x, y)[3] === 0; const face = px.at(150, 120); const eye = px.at(122, 184); return corner(0, 0) && corner(299, 0) && corner(0, 299) && corner(299, 299) && face[3] === 255 && face[0] > 200 && eye[3] === 255 && eye[1] > 140 && eye[2] > 140; })());
+check('robot v1.1.36: kelopak kedip di posisi mata file crop (35.4%/54.6% x 56.0%)', renderer.includes('left:35.4%;top:56.0%') && renderer.includes('left:54.6%;top:56.0%') && !renderer.includes('left:47.8%;top:55.8%'));
+check('robot v1.1.36: ukuran kelopak 11% (mata 9.3% + margin) + robot hub 220px', styles.includes('.agent-blink{position:absolute;width:11%;height:11%') && styles.includes('.agent-robot{width:220px}'));
+/* (b) Hub responsif: breakpoint sempit menumpuk layout, ring mengecil,
+ * aksi wrap, wires disembunyikan — berlaku semua halaman hub. */
+check('hub v1.1.36: breakpoint sempit <=1100px ada (stack 1 kolom + ring 180px + node grid 2 kolom)', styles.includes('@media (max-width:1100px)') && styles.includes('.agent-mid{display:grid;grid-template-columns:1fr 1fr') && styles.includes('.agent-mid .agent-center{grid-column:1/-1') && styles.includes('.agent-ring{width:180px;height:180px}') && styles.includes('.agent-col{display:grid;grid-template-columns:1fr 1fr'));
+check('hub v1.1.36: aksi wrap (auto-fit) + wires disembunyikan di mode sempit', styles.includes('.agent-actions-row{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}') && styles.includes('.agent-wires{display:none}') && styles.includes('.agent-top{flex-wrap:wrap}'));
+/* (c) Palet netral MuseHub Pro: hitam netral, tanpa glow hangat,
+ * sidebar aktif netral, oranye hanya di elemen kecil; terang tetap. */
+check('palet v1.1.36: nilai MuseHub Pro di :root gelap', styles.includes('--bg:#161618') && styles.includes('--panel:#1a1a1c') && styles.includes('--card:#252527') && styles.includes('--line:#2e2e30') && styles.includes('--side-active:#262628') && styles.includes('--tabstrip-bg:#1a1a1c'));
+check('palet v1.1.36: tidak ada lagi warm body glow (tanpa semburat merah/oranye)', !styles.includes('rgba(249,115,22,.10)') && !/body\{[^}]*radial-gradient/.test(styles));
+check('palet v1.1.36: tema terang tidak berubah', (function(){ const m = styles.match(/html\[data-theme="light"\]\{([\s\S]*?)\n\}/); return !!m && m[1].includes('--bg:#f5f6f8') && m[1].includes('--card:#ffffff'); })());
+check('palet v1.1.36: aksen oranye tetap ada (toggle/tombol kecil)', styles.includes('--vivid:#f97316') && styles.includes('.prov-toggle.on{background:var(--vivid)}'));
+/* (d) Label berwarna: field workLabel, modal, kartu dua tempat,
+ * warna selalu beda, pencarian cocokkan label kerja. */
+check('label v1.1.36: fungsi warna label ada (palet 6 + deterministik + geser bila sama)', renderer.includes('const LABEL_COLORS') && renderer.includes('function labelColorIndex(') && renderer.includes('function labelColorsFor(') && renderer.includes('nameIdx = (nameIdx + 1) % LABEL_COLORS.length'));
+check('label v1.1.36: warna kerja deterministik + nama selalu beda dari kerja', (function(){
+  const start = renderer.indexOf('const LABEL_COLORS');
+  const fnStart = renderer.indexOf('function labelColorsFor(', start);
+  if (start < 0 || fnStart < 0) return false;
+  const fnEnd = renderer.indexOf('\n}', fnStart);
+  if (fnEnd < 0) return false;
+  try {
+    const sb = { window: {}, console };
+    vm.createContext(sb);
+    vm.runInContext(renderer.slice(start, fnEnd + 2) + '\nwindow.__lc = labelColorsFor;', sb);
+    const t = sb.window.__lc;
+    const a = t('junkow', 'riset');
+    const b = t('junkow', 'riset');
+    const c = t('riset', 'riset');
+    const d = t('akun lama', '');
+    return a.work === '#2563eb' && a.name !== a.work && JSON.stringify(a) === JSON.stringify(b) && c.name !== c.work && d.work === '';
+  } catch (e) { return false; }
+})());
+check('label v1.1.36: modal Edit Akun punya input Label akun bebas + Label kerja + chip cepat', html.includes('id="fWorkLabel"') && html.includes('id="workChips"') && html.includes('data-work="Riset"') && html.includes('Label akun (teks bebas') && html.includes('Label kerja (opsional'));
+check('label v1.1.36: modal isi + simpan workLabel (tambah + edit)', renderer.includes("$('#fWorkLabel').value = ctx.account.workLabel || ''") && renderer.includes("modalCtx.account.workLabel = $('#fWorkLabel').value.trim();") && renderer.includes("workLabel: $('#fWorkLabel').value.trim(),"));
+check('label v1.1.36: kartu tampilkan chip nama di atas + chip kerja di baris sendiri di atas BUKA', renderer.includes('class="card-name label-chip"') && renderer.includes('class="card-work-row"') && renderer.includes('lastRow + workRow'));
+check('label v1.1.36: baris Label email lebih terang (nilai pakai warna teks)', renderer.includes('class="card-email-val"') && styles.includes('.card-email-val{color:var(--text);font-weight:600}'));
+check('label v1.1.36: pencarian cocokkan label kerja', renderer.includes("(a.workLabel || '')"));
+/* (e) Audit logo: tile putih di mana-mana; logo gelap di permukaan
+ * gelap hub dapat disc putih; ChatGPT bersih, Codex tetap awan. */
+check('logo v1.1.36: tile logo putih + tab logo putih (standar kontras)', styles.includes('.logo-tile{width:38px;height:38px;flex:0 0 auto;border-radius:9px;overflow:hidden;display:grid;place-items:center;background:#fff}') && styles.includes('.chrome-tab .tab-logo{width:18px;height:18px;flex:0 0 auto;border-radius:4px;overflow:hidden;display:grid;place-items:center;background:#fff'));
+check('logo v1.1.36: center gelap (Cursor/AutoGen/Cline) pakai disc putih', read('renderer/agents.js').includes("src: 'assets/providers/cursor.svg', onWhite: true") && read('renderer/agents.js').includes("src: 'assets/providers/autogen.svg', onWhite: true") && read('renderer/agents.js').includes("src: 'assets/providers/cline.svg', onWhite: true"));
+check('logo v1.1.36: node gelap (Cursor/Windsurf/Cline) pakai disc putih + render dukung', read('renderer/agents.js').includes("src: 'assets/providers/windsurf.svg', onWhite: true") && renderer.includes("p.logo && p.logo.onWhite ? ' on-white' : ''") && renderer.includes("g.logo && g.logo.onWhite ? ' on-white' : ''") && styles.includes('.agent-node-logo.on-white{background:#fff'));
+check('logo v1.1.36: ChatGPT bersih — rect bleed + swirl 0.86, bentuk tidak diubah', logosJs.includes('<rect x="-1" y="-1" width="26" height="26" fill="#000"/>') && logosJs.includes('glyph(P.openai,"#fff",0.86)') && !logosJs.includes('glyph(P.openai,"#fff",0.82)'));
+check('logo v1.1.36: Codex TETAP awan gradient (bukan swirl)', read('renderer/agents.js').includes("src: 'assets/providers/codex.png'") && fs.existsSync(path.join(root, 'renderer', 'assets', 'providers', 'codex.png')));
+check('v1.1.36: README punya entri changelog v1.1.36 (English)', read('README.md').includes('**v1.1.36'));
+/* (f) Zoom Ctrl+gulir global (v1.1.36): satu zoomLevel untuk semua
+ * halaman menu via #homeView; tab akun tetap jalur sendiri. */
+check('zoom v1.1.36: applyZoom men-zoom #homeView (sidebar + semua halaman), bukan #groups', (function(){ const m = renderer.match(/function applyZoom\(\) \{([\s\S]*?)\n\}/); return !!m && m[1].includes("getElementById('homeView')") && m[1].includes('hv.style.zoom = String(zoomLevel / 100)') && !m[1].includes('g.style.zoom'); })());
+check('zoom v1.1.36: --zoom-cols + dataset.zoom tetap dijaga di applyZoom', renderer.includes("g.style.setProperty('--zoom-cols', String(zoomColumns(zoomLevel)))") && renderer.includes('hv.dataset.zoom = String(zoomLevel)'));
+check('zoom v1.1.36: Ctrl+wheel di dokumen (semua halaman menu) memanggil setZoom', renderer.includes("document.addEventListener('wheel'") && renderer.includes('setZoom(zoomLevel + (e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP))') && renderer.includes('if (!e.ctrlKey && !e.metaKey) return;'));
+check('zoom v1.1.36: zoom tab akun tetap jalur sendiri (applyWebZoom + viewer-preload tidak berubah)', renderer.includes('function applyWebZoom()') && renderer.includes('applyWebZoom();') && read('renderer/viewer-preload.js').includes('viewer:zoom-step'));
+check('zoom v1.1.36: kontrol zoom + label + catatan Settings menyebut menu utama', html.includes('aria-label="Zoom menu utama"') && html.includes('id="zoomLabel"') && renderer.includes("'settings.zoomNote': 'Menu zoom (Dashboard, Providers, all pages), 50–150%.'") && renderer.includes("'settings.zoomNote': 'Zoom menu (Dashboard, Providers, semua halaman), 50–150%.'"));
+check('zoom v1.1.36: cabang seed (profil baru) juga menerapkan zoom saat startup', renderer.includes('accounts = SEED.map((a) => ({ ...a }));') && (function(){ const i = renderer.indexOf('accounts = SEED.map'); const seg = renderer.slice(i, i + 400); return seg.includes('applyZoom();') && seg.includes('applyRows();'); })());
+/* (g) Kartu n8n pakai logo n8n, bukan robot (v1.1.36): robot hanya
+ * di tengah hub; daftar agen menampilkan logo asli n8n.png. */
+check('n8n v1.1.36: definisi agen n8n punya logo kartu (assets/n8n.png)', read('renderer/agents.js').includes("logo: 'assets/n8n.png'") && fs.existsSync(path.join(root, 'renderer', 'assets', 'n8n.png')));
+check('n8n v1.1.36: kartu daftar agen pakai logo (bukan robot)', (function(){ const m = renderer.match(/function renderAgentsPage\(\) \{([\s\S]*?)\n\}/); return !!m && m[1].includes("a.center.logo || 'assets/n8n.png'") && m[1].includes('class="agent-card-logo"') && !m[1].includes('agentRobotHTML()') && !m[1].includes('agent-card-robot'); })());
+check('n8n v1.1.36: hub n8n TETAP memakai robot di tengah (diagram referensi)', (function(){ const m = renderer.match(/function renderAgentHubPage\(id\) \{([\s\S]*?)\n\}/); return !!m && m[1].includes("'<div class=\"agent-robot\">' + agentRobotHTML()"); })());
+/* (h) Robot mini berkedip di tombol agen (v1.1.36): gambar baru dari
+ * user (bukan emoji); kelopak di posisi mata terukur; hub tidak berubah. */
+check('robot-mini v1.1.36: asset robot-agent-mini.png ada, 217x202, byte-identik dengan gambar user + beda dari robot hub', (function(){ try { const a = fs.readFileSync(path.join(root, 'renderer', 'assets', 'robot-agent-mini.png')); const b = fs.readFileSync(path.join(root, '..', 'user', 'media_library', 'image', 'image-47b6edeb.png')); const hub = fs.readFileSync(path.join(root, 'renderer', 'assets', 'robot-agent.png')); const info = pngInfo(a); return a.equals(b) && !a.equals(hub) && !!info && info.w === 217 && info.h === 202; } catch (e) { return false; } })());
+check('robot-mini v1.1.36: tombol agen memakai gambar robot (bukan emoji 🤖)', renderer.includes('miniRobotHTML()') && renderer.includes("assets/robot-agent-mini.png") && !renderer.includes('🤖'));
+check('robot-mini v1.1.36: kelopak mini di posisi mata terukur (37.8%/53.6% x 55.0%)', renderer.includes('left:37.8%;top:55.0%') && renderer.includes('left:53.6%;top:55.0%'));
+check('robot-mini v1.1.36: CSS mini-blink memakai keyframes agentBlink 4.5s + gambar mengisi tombol', styles.includes('.mini-blink{position:absolute;width:11%;height:11%') && styles.includes('animation:agentBlink 4.5s infinite') && styles.includes('.mini-robot img{width:100%;height:100%;object-fit:cover'));
+check('robot-mini v1.1.36: tombol tetap membuka hub (title + data-act tidak berubah)', renderer.includes('title="Buka hub AI Agent"') && renderer.includes('title="Buka hub AI Agent n8n"') && renderer.includes('data-prov-act="open-agent"') && renderer.includes('data-agent-hub="n8n"'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
