@@ -98,4 +98,15 @@ contextBridge.exposeInMainWorld('istana', {
   cliInstall: (payload) => ipcRenderer.invoke('cli:install', payload),
   cliRun: (payload) => ipcRenderer.invoke('cli:run', payload),
   cliRunPrompt: (payload) => ipcRenderer.invoke('cli:run-prompt', payload),
+  /* v1.1.41: Video & Media — kirim prompt render ke akun, amati
+   * status dari DOM, Media Vault (pilih/buka/cek file), dan event
+   * unduhan tab akun yang masuk folder Media Vault aplikasi. */
+  mediaSendRender: (payload) => ipcRenderer.invoke('media:send-render', payload),
+  mediaProbeAccount: (payload) => ipcRenderer.invoke('media:probe-account', payload),
+  mediaPickFiles: () => ipcRenderer.invoke('media:pick-files'),
+  mediaCheckFiles: (payload) => ipcRenderer.invoke('media:check-files', payload),
+  mediaOpenPath: (payload) => ipcRenderer.invoke('media:open-path', payload),
+  mediaShowInFolder: (payload) => ipcRenderer.invoke('media:show-in-folder', payload),
+  mediaVaultDir: () => ipcRenderer.invoke('media:vault-dir'),
+  onDownloadDone: (callback) => { ipcRenderer.on('media:download-done', (_event, data) => callback(data)); },
 });

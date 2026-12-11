@@ -74,8 +74,10 @@ const { seedProviders } = require('./router/seed.js');
 const crypto = require('node:crypto');
 const groupHelpers = require('./group.js');
 const cliTools = require('./cli-tools.js');
+/* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
+const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.40';
+const APP_VERSION = '1.1.41';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -205,18 +207,50 @@ function tabIdFor(serviceId, accountId) {
 
 const hardenedSessions = new Set();
 const DANGEROUS_DOWNLOAD = /\.(exe|msi|bat|cmd|ps1|psm1|vbs|js|scr|com|dll|sys|reg)$/i;
+/* v1.1.41: unduhan dari tab akun masuk folder Media Vault aplikasi
+ * (userData/MediaVault) supaya tercatat otomatis di menu Media
+ * Vault dengan layanan+akun asalnya. File berbahaya tetap diblokir. */
+function mediaVaultDir() { return path.join(app.getPath('userData'), 'MediaVault'); }
+function uniqueVaultPath(filename) {
+  const dir = mediaVaultDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const safe = mediaHelpers.safeFileName(filename);
+  const ext = path.extname(safe);
+  const stem = ext ? safe.slice(0, -ext.length) : safe;
+  let candidate = path.join(dir, safe);
+  let n = 1;
+  while (fs.existsSync(candidate)) { candidate = path.join(dir, stem + ' (' + n + ')' + ext); n += 1; }
+  return candidate;
+}
 function hardenSession(partition) {
   if (hardenedSessions.has(partition)) return;
   hardenedSessions.add(partition);
   const ses = session.fromPartition(partition);
   try { ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false)); } catch (err) { /* abaikan */ }
   try { if (typeof ses.setPermissionCheckHandler === 'function') ses.setPermissionCheckHandler(() => false); } catch (err) { /* abaikan */ }
-  ses.on('will-download', (_event, item) => {
+  ses.on('will-download', (_event, item, webContents) => {
     const name = String(item.getFilename() || '');
     if (DANGEROUS_DOWNLOAD.test(name)) {
       console.warn('[keamanan] Download berbahaya diblokir:', name);
       item.cancel();
+      return;
     }
+    let savePath = '';
+    try { savePath = uniqueVaultPath(name); item.setSavePath(savePath); } catch (err) { /* biarkan dialog bawaan */ }
+    item.once('done', (_e, state) => {
+      let size = 0;
+      try { if (savePath && fs.existsSync(savePath)) size = fs.statSync(savePath).size; } catch (err) { /* abaikan */ }
+      let serviceId = ''; let accountId = ''; let accountName = '';
+      for (const tab of views.values()) {
+        if (tab.view && tab.view.webContents === webContents) { serviceId = tab.serviceId || ''; accountId = tab.accountId || ''; accountName = tab.name || ''; break; }
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media:download-done', {
+          filename: path.basename(savePath || name), path: savePath, size, state,
+          serviceId, accountId, accountName, partition,
+        });
+      }
+    });
   });
 }
 
@@ -399,7 +433,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.40' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.41' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -584,6 +618,62 @@ function saveStore(data) {
       time: String((r && r.time) || '').slice(0, 40),
     })),
   })).filter((g) => g.id && g.text);
+  /* v1.1.41: Video & Media — proyek Studio, pekerjaan Render
+   * Tracker, catatan Media Vault. Hanya field aman, dibatasi
+   * jumlahnya supaya store tidak bengkak. Status render hanya dari
+   * daftar jujur RENDER_STATUSES. */
+  const str = (v, n) => String(v == null ? '' : v).slice(0, n);
+  let studioProjects = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.studioProjects)) studioProjects = prev.studioProjects; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.studioProjects)) studioProjects = data.studioProjects;
+  clean.studioProjects = studioProjects.slice(-200).map((p) => ({
+    id: str(p && p.id, 80),
+    title: str(p && p.title, 200),
+    prompt: str(p && p.prompt, 20000),
+    serviceName: str(p && p.serviceName, 80),
+    accountId: str(p && p.accountId, 80),
+    scenes: (p && Array.isArray(p.scenes) ? p.scenes : []).slice(0, 200).map((sc) => ({
+      id: str(sc && sc.id, 80), text: str(sc && sc.text, 5000), jobId: str(sc && sc.jobId, 80),
+    })).filter((sc) => sc.id && sc.text),
+    createdAt: str(p && p.createdAt, 40),
+    updatedAt: str(p && p.updatedAt, 40),
+  })).filter((p) => p.id && p.title);
+  let renderJobs = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.renderJobs)) renderJobs = prev.renderJobs; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.renderJobs)) renderJobs = data.renderJobs;
+  clean.renderJobs = renderJobs.slice(-500).map((j) => ({
+    id: str(j && j.id, 80),
+    serviceName: str(j && j.serviceName, 80),
+    serviceId: str(j && j.serviceId, 80),
+    accountId: str(j && j.accountId, 80),
+    accountName: str(j && j.accountName, 120),
+    prompt: str(j && j.prompt, 20000),
+    ratio: str(j && j.ratio, 20),
+    duration: str(j && j.duration, 20),
+    style: str(j && j.style, 200),
+    projectId: str(j && j.projectId, 80),
+    sceneId: str(j && j.sceneId, 80),
+    status: mediaHelpers.RENDER_STATUSES.includes(j && j.status) ? j.status : 'manual',
+    note: str(j && j.note, 1000),
+    baselineMedia: Number.isFinite(Number(j && j.baselineMedia)) ? Math.max(0, Math.round(Number(j.baselineMedia))) : 0,
+    vaultId: str(j && j.vaultId, 80),
+    createdAt: str(j && j.createdAt, 40),
+    updatedAt: str(j && j.updatedAt, 40),
+  })).filter((j) => j.id && j.serviceName);
+  let mediaVault = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.mediaVault)) mediaVault = prev.mediaVault; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.mediaVault)) mediaVault = data.mediaVault;
+  clean.mediaVault = mediaVault.slice(-2000).map((v) => ({
+    id: str(v && v.id, 80),
+    name: str(v && v.name, 300),
+    path: str(v && v.path, 1000),
+    size: Number.isFinite(Number(v && v.size)) ? Math.max(0, Math.round(Number(v.size))) : 0,
+    serviceName: str(v && v.serviceName, 80),
+    accountName: str(v && v.accountName, 120),
+    source: ['unduhan', 'manual', 'render'].includes(v && v.source) ? v.source : 'manual',
+    jobId: str(v && v.jobId, 80),
+    addedAt: str(v && v.addedAt, 40),
+  })).filter((v) => v.id && v.path);
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.
@@ -1973,6 +2063,83 @@ ipcMain.handle('cli:run-prompt', async (_event, payload) => {
   if (!tool) return { ok: false, error: 'Tool tidak dikenal.' };
   const env = payload && payload.useRouter ? routerEnvFor(tool) : {};
   return cliTools.runPrompt(tool, String(payload && payload.prompt || ''), String(payload && payload.folder || ''), env, 180000);
+});
+
+/* ------------------------------------------------------------------ */
+/*  Video & Media (v1.1.41): Render Video / Studio / Media Vault /    */
+/*  Render Tracker. Render berjalan lewat akun user yang login;      */
+/*  AkunHub mengisi prompt + klik generate (media.js), status hanya  */
+/*  dari pengamatan DOM nyata atau tanda user. Unduhan tab akun      */
+/*  masuk folder Media Vault aplikasi (lihat hardenSession).         */
+/* ------------------------------------------------------------------ */
+ipcMain.handle('media:send-render', async (_event, payload) => {
+  const prompt = String((payload && payload.prompt) || '').trim();
+  if (!prompt) return { ok: false, error: 'Prompt kosong.' };
+  const ensured = await ensureGroupTab(payload || {});
+  if (!ensured.ok) return ensured;
+  const adapter = mediaHelpers.adapterFor(payload.serviceName || payload.serviceId);
+  const fullPrompt = mediaHelpers.composePrompt({
+    prompt: prompt.slice(0, 20000),
+    ratio: String(payload.ratio || ''), duration: String(payload.duration || ''), style: String(payload.style || ''),
+  });
+  try {
+    const baseline = await ensured.tab.view.webContents.executeJavaScript(mediaHelpers.probeRenderScript(), true).catch(() => null);
+    const r = await ensured.tab.view.webContents.executeJavaScript(mediaHelpers.sendRenderScript(fullPrompt, adapter), true);
+    if (!r || !r.ok) return { ok: false, tabId: ensured.tabId, error: (r && r.error) || 'Gagal mengirim prompt render.', baselineMedia: baseline ? baseline.mediaCount || 0 : 0 };
+    return { ok: true, tabId: ensured.tabId, sent: !!r.sent, note: r.note || '', baselineMedia: baseline ? baseline.mediaCount || 0 : 0 };
+  } catch (err) { return { ok: false, tabId: ensured.tabId, error: err.message }; }
+});
+ipcMain.handle('media:probe-account', async (_event, payload) => {
+  const tabId = tabIdFor(String(payload && payload.serviceId || ''), String(payload && payload.accountId || ''));
+  const tab = views.get(tabId);
+  if (!tab || !tab.view) return { ok: false, error: 'Tab akun belum terbuka — buka akunnya dulu, lalu cek lagi.' };
+  try {
+    const r = await tab.view.webContents.executeJavaScript(mediaHelpers.probeRenderScript(), true);
+    return { ok: true, generating: !!(r && r.generating), videos: r ? r.videos || 0 : 0, audios: r ? r.audios || 0 : 0, images: r ? r.images || 0 : 0, mediaCount: r ? r.mediaCount || 0 : 0, downloadBtn: !!(r && r.downloadBtn), url: r ? r.url || '' : '', title: r ? r.title || '' : '' };
+  } catch (err) { return { ok: false, error: err.message }; }
+});
+ipcMain.handle('media:pick-files', async () => {
+  const r = await dialog.showOpenDialog(mainWindow, {
+    title: 'Pilih file media untuk Media Vault',
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: 'Media', extensions: ['mp4', 'mov', 'webm', 'mkv', 'mp3', 'wav', 'm4a', 'ogg', 'png', 'jpg', 'jpeg', 'webp', 'gif'] },
+      { name: 'Semua file', extensions: ['*'] },
+    ],
+  });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  const files = r.filePaths.map((p) => {
+    let size = 0;
+    try { size = fs.statSync(p).size; } catch (err) { /* abaikan */ }
+    return { path: p, name: path.basename(p), size };
+  });
+  return { ok: true, files };
+});
+ipcMain.handle('media:check-files', (_event, payload) => {
+  const paths = Array.isArray(payload && payload.paths) ? payload.paths.slice(0, 2000) : [];
+  const results = {};
+  for (const p of paths) {
+    const key = String(p || '');
+    try { const st = fs.statSync(key); results[key] = { exists: st.isFile(), size: st.size }; }
+    catch (err) { results[key] = { exists: false, size: 0 }; }
+  }
+  return { ok: true, results, vaultDir: mediaVaultDir() };
+});
+ipcMain.handle('media:open-path', async (_event, payload) => {
+  const p = String((payload && payload.path) || '');
+  if (!p || !fs.existsSync(p)) return { ok: false, error: 'File tidak ditemukan di disk.' };
+  const err = await shell.openPath(p);
+  return err ? { ok: false, error: err } : { ok: true };
+});
+ipcMain.handle('media:show-in-folder', (_event, payload) => {
+  const p = String((payload && payload.path) || '');
+  if (!p || !fs.existsSync(p)) return { ok: false, error: 'File tidak ditemukan di disk.' };
+  shell.showItemInFolder(p);
+  return { ok: true };
+});
+ipcMain.handle('media:vault-dir', () => {
+  try { fs.mkdirSync(mediaVaultDir(), { recursive: true }); } catch (err) { /* abaikan */ }
+  return { ok: true, vaultDir: mediaVaultDir() };
 });
 
 
