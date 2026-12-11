@@ -145,7 +145,7 @@ let rowsPerColumn = 4;
 const ROWS_MIN = 2, ROWS_MAX = 12;
 /* v1.1.32: Tab Tidur — menit tidak aktif sebelum tab latar tidur
  * otomatis (0 = tidak pernah tidur otomatis). Default 15 menit. */
-let tabSleepMinutes = 15;
+let tabSleepMinutes = 5; /* v1.1.49: default profil baru lebih cepat tidur */
 const SLEEP_MINUTES_OPTIONS = [0, 5, 10, 15, 30, 60];
 function clampRows(n) {
   const v = Number(n);
@@ -284,7 +284,7 @@ async function loadAccounts() {
          * tidur otomatis (0 = mati). */
         if (data.settings.tabSleepMinutes != null) {
           const m = Math.round(Number(data.settings.tabSleepMinutes));
-          tabSleepMinutes = Number.isFinite(m) ? Math.min(120, Math.max(0, m)) : 15;
+          tabSleepMinutes = Number.isFinite(m) ? Math.min(120, Math.max(0, m)) : 5;
         }
         /* v1.1.28: menu utama Providers — provider yang dimatikan,
          * bahasa layar Providers, combo, dan endpoint kompatibel. */
@@ -382,6 +382,7 @@ function labelCapsule(a) {
 function fitCardNames() {
   document.querySelectorAll('.card-name').forEach((n) => {
     if (n.textContent.length <= 20) return;
+    if (!n.offsetParent) return; /* v1.1.49: kartu tersembunyi tidak diukur (layout thrash) */
     n.style.fontSize = '';
     let size = 15.5;
     while (n.scrollHeight > n.clientHeight + 1 && size > 9) {
@@ -813,10 +814,14 @@ async function openAccount(acc) {
   }
   activeTabId = tab.tabId;
   acc.lastOpened = new Date().toISOString();
-  await persist();
+  /* v1.1.49 PERFORMA: tampilkan halaman DULU. Dulu persist() (simpan
+   * + dekripsi store) dan render() dashboard penuh ditunggu sebelum
+   * viewer tampil, padahal dashboard sedang disembunyikan — buka
+   * akun terasa lemot. Simpan menyusul tanpa memblokir; dashboard
+   * di-render ulang saat kembali ke menu (showDashboardKeepTabs). */
   showViewer();
   renderTabStrip();
-  render();
+  persist();
   /* v1.1.27: tab akun baru ikut level zoom yang sedang aktif —
    * sebelumnya faktor zoom tidak diterapkan saat tab pertama dibuka. */
   applyWebZoom();
@@ -887,14 +892,13 @@ if (window.istana && window.istana.onTabUpdated) {
     if (!data || !data.tabId) return;
     const t = tabs.find((x) => x.tabId === data.tabId);
     if (!t) return;
-    if (data.url) t.currentUrl = data.url;
-    if (data.title) t.title = data.title;
-    if (data.favicon) t.favicon = data.favicon;
-    if (t.tabId === activeTabId) {
-      renderTabStrip();
-    } else {
-      renderTabStrip();
-    }
+    /* v1.1.49: halaman SPA mengirim update judul/URL berkali-kali;
+     * strip hanya di-render ulang kalau memang ada yang berubah. */
+    let changed = false;
+    if (data.url && data.url !== t.currentUrl) { t.currentUrl = data.url; changed = true; }
+    if (data.title && data.title !== t.title) { t.title = data.title; changed = true; }
+    if (data.favicon && data.favicon !== t.favicon) { t.favicon = data.favicon; changed = true; }
+    if (changed) renderTabStrip();
   });
 }
 
@@ -2029,7 +2033,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.48 — running',
+    'side.running': 'AkunHub v1.1.49 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2171,7 +2175,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.48 — berjalan',
+    'side.running': 'AkunHub v1.1.49 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -4115,7 +4119,7 @@ $('#homeContent').addEventListener('click', async (e) => {
   /* v1.1.32: Tab Tidur — ubah menit tidur otomatis + tidur manual. */
   if (act === 'set-sleep-minutes') {
     const m = Math.round(Number(el.dataset.min));
-    tabSleepMinutes = Number.isFinite(m) ? Math.min(120, Math.max(0, m)) : 15;
+    tabSleepMinutes = Number.isFinite(m) ? Math.min(120, Math.max(0, m)) : 5;
     await persist();
     renderSettingsPage();
     return;
