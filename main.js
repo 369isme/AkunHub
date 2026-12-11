@@ -54,7 +54,7 @@ const { app, BrowserWindow, WebContentsView, session, ipcMain, dialog, safeStora
 const path = require('node:path');
 const fs = require('node:fs');
 
-const APP_VERSION = '1.1.33';
+const APP_VERSION = '1.1.34';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -164,7 +164,9 @@ function tabIdFor(serviceId, accountId) {
 /*  - Izin perangkat (kamera/mik/lokasi/notifikasi/dll) DITOLAK semua  */
 /*    di tiap partition — situs tidak bisa minta akses perangkat.      */
 /*  - Navigasi di tab hanya https — http/file/data: diblokir.          */
-/*  - Popup hanya https, tidak pernah membuka jendela / webview baru.  */
+/*  - Popup hanya https — dibuka sebagai jendela popup dengan      */
+/*    partition akun yang sama (bukan webview); <webview> tetap     */
+/*    dilarang menempel.                                             */
 /*  - Download file berbahaya (.exe/.msi/.bat/.ps1/dll/dll) diblokir.   */
 /*  - accounts.json dienkripsi pakai safeStorage OS (DPAPI Windows)    */
 /*    kalau tersedia; kalau tidak, tetap tersimpan seperti biasa.       */
@@ -365,7 +367,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.33' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.34' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -834,16 +836,49 @@ function createViewForTab(tab) {
   tab.view = view;
   attachTabEvents(tab.tabId, tab);
 
-  // Popup (mis. jendela login Google) dibuka di view tab ini,
-  // supaya tetap memakai partition/sesi akun ini, bukan jendela baru.
-  view.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
+  /* v1.1.34: popup (mis. jendela login Google / tombol Connect
+   * GitHub di Muse) dibuka sebagai JENDELA POPUP BENAR dengan
+   * PARTITION YANG SAMA dengan tab akun ini — supaya sesi/login
+   * tetap milik akun itu dan window.open() mengembalikan window
+   * (bukan null). Sebelumnya popup dimuat di view yang sama lalu
+   * handler mengembalikan { action: 'deny' }, sehingga window.open()
+   * mengembalikan null dan alur OAuth/konektor gagal dengan
+   * "Couldn't open the connection page. Please allow pop-ups and
+   * try again." Tetap HTTPS-only; pengerasan sama seperti view
+   * (webSecurity, contextIsolation, sandbox, tanpa Node). Popup
+   * bisa ditutup pengguna dan menutup saat situs memanggil
+   * window.close(). */
+  view.webContents.setWindowOpenHandler(({ url: popupUrl, features }) => {
     if (!String(popupUrl).startsWith('https:')) return { action: 'deny' };
-    try {
-      view.webContents.loadURL(popupUrl);
-    } catch (err) {
-      console.error('[viewer] gagal membuka popup di view:', err.message);
-    }
-    return { action: 'deny' };
+    /* Ukuran yang diminta situs (mis. width=500,height=600) dipakai
+     * kalau masuk akal; kalau tidak, ukuran popup OAuth yang wajar. */
+    let w = 560, h = 680;
+    const mw = String(features || '').match(/width=(\d+)/);
+    const mh = String(features || '').match(/height=(\d+)/);
+    if (mw) w = Math.min(1200, Math.max(320, parseInt(mw[1], 10) || w));
+    if (mh) h = Math.min(1000, Math.max(320, parseInt(mh[1], 10) || h));
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        width: w,
+        height: h,
+        center: true,
+        ...(mainWindow ? { parent: mainWindow } : {}),
+        title: 'AkunHub',
+        autoHideMenuBar: true,
+        webPreferences: {
+          partition: tab.partition,
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          spellcheck: false,
+          webSecurity: true,
+          allowRunningInsecureContent: false,
+          webviewTag: false,
+          backgroundThrottling: true,
+        },
+      },
+    };
   });
   return view;
 }
