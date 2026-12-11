@@ -280,6 +280,7 @@ async function loadAccounts() {
       }
       if (Array.isArray(data.combos)) combos = data.combos.filter((c) => c && c.id && c.name && Array.isArray(c.serviceIds));
       if (Array.isArray(data.compatConfigs)) compatConfigs = data.compatConfigs.filter((c) => c && c.id && c.name && c.baseUrl);
+      if (Array.isArray(data.groupSessions)) groupSessions = data.groupSessions;
       /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
       if (Array.isArray(data.customServices)) {
         customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
@@ -303,7 +304,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes }, customServices, combos, compatConfigs }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes }, customServices, combos, compatConfigs, groupSessions }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -747,13 +748,15 @@ if (window.istana && window.istana.onTabOpened) {
   window.istana.onTabOpened((data) => {
     if (!data || !data.tabId) return;
     const existing = tabs.find((x) => x.tabId === data.tabId);
-    if (existing) { switchTab(data.tabId); return; }
+    if (existing) { if (!data.background) switchTab(data.tabId); return; }
     const tab = {
       tabId: data.tabId, accountId: data.accountId || 'browser', serviceId: data.serviceId || 'browser',
       name: data.name || data.title || data.url, url: data.url, currentUrl: data.url,
       title: data.title || data.name || data.url, isNewTab: false, isBrowser: true,
     };
     tabs.push(tab);
+    /* v1.1.39: tab latar Group Room tidak merebut tampilan. */
+    if (data.background) { tab.isBrowser = false; renderTabStrip(); updateTabsButton(); return; }
     activeTabId = tab.tabId;
     showViewer();
     renderTabStrip();
@@ -981,6 +984,12 @@ $('#zoomLabel').addEventListener('click', () => setZoom(100));
 /* Shortcut keyboard: Ctrl + zoom in, Ctrl - zoom out, Ctrl 0 reset.
  * v1.1.36: sama seperti Ctrl+gulir — men-zoom seluruh UI menu
  * (v1.1.37: setZoomFactor jendela utama), bukan hanya Dashboard. */
+document.addEventListener('change', async (e) => {
+  const modeSel = e.target.closest('[data-pool-mode]');
+  if (modeSel) { const acc = accounts.find((a) => a.id === modeSel.dataset.poolMode); if (acc) await poolApplyMode(acc, modeSel.value); return; }
+  const cSel = e.target.closest('[data-pool-country]');
+  if (cSel) { const acc = accounts.find((a) => a.id === cSel.dataset.poolCountry); if (acc) { acc.freeCountry = cSel.value; await persist(); toast('Negara proxy gratis ' + acc.name + ' disimpan.'); } }
+});
 document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey && !e.metaKey) return;
   if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(zoomLevel + ZOOM_STEP); }
@@ -1760,11 +1769,11 @@ const I18N = {
     'nav.dashboard': 'Dashboard', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
-    'nav.quota': 'Quota Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
+    'nav.quota': 'Quota Tracker', 'nav.group': 'Group Room', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.gratis': 'Free', 'nav.berbayar': 'Paid',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.38 — running',
+    'side.running': 'AkunHub v1.1.39 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1790,12 +1799,13 @@ const I18N = {
     'agent.execCli': 'Actions run by the agent in the terminal — open CLI Tools for the install command.',
     'agent.execPreset': 'Actions run by the agent in the editor — open {name} to start.',
     'agent.addNote': 'DeepSeek and other providers can be added via presets — they appear in the left column once added.',
-    'page.proxyPools.title': 'Proxy Pools', 'page.proxyPools.sub': 'Proxies installed on your accounts — toggle them here, just like in Edit Account.',
+    'page.proxyPools.title': 'Proxy Pools', 'page.proxyPools.sub': 'Every account with its connection mode, plus a tested healthy free-proxy source.',
     'page.combos.title': 'Combos', 'page.combos.sub': 'A combo is a named set of services. Open a combo to open the first account of each service in it.',
     'page.usage.title': 'Usage', 'page.usage.sub': 'Real AkunHub account statistics — no token or API numbers, AkunHub does not measure those.',
     'page.quota.title': 'Quota Tracker', 'page.quota.sub': 'AkunHub cannot read provider quotas without an API key — check your quota on the provider site.',
     'page.mitm.title': 'MITM', 'page.mitm.sub': 'Man-in-the-middle proxying is NOT available in AkunHub — on purpose.',
-    'page.cli.title': 'CLI Tools', 'page.cli.sub': 'Official command-line tools. Commands are for copying only — AkunHub never installs anything by itself.',
+    'page.group.title': 'Group Room', 'page.group.sub': 'All AIs and AI agents work one task together — real messages to real accounts, real replies relayed between them.',
+    'page.cli.title': 'CLI Tools', 'page.cli.sub': 'Detect, install and run official command-line tools. Nothing runs without your explicit approval — the exact command is shown first and installs happen in a visible terminal.',
     'page.log.title': 'Console Log', 'page.log.sub': 'Real app events from this session.',
     'page.settings.title': 'Settings', 'page.settings.sub': 'The same AkunHub settings as the dashboard toolbar.',
     'common.back': 'Back to Dashboard', 'common.testAll': 'Test All', 'common.test': 'Test',
@@ -1861,7 +1871,7 @@ const I18N = {
     'quota.colAccount': 'Account', 'quota.colService': 'Service', 'quota.colEmail': 'Email label',
     'mitm.note1': '<b>MITM (man-in-the-middle) is not available in AkunHub.</b> Intercepting and decrypting HTTPS traffic would break TLS security and the app hardening (HTTPS-only navigation, webSecurity on). AkunHub will not do that.',
     'mitm.note2': 'What AkunHub does instead: <b>per-account proxy</b> — each account can use its own proxy server (own proxy or free proxy), set in Edit Account or the ••• menu. The proxy sees traffic at the network level like any normal proxy, without breaking TLS.',
-    'cli.note': 'Install commands are shown for copying. <b>AkunHub never runs them by itself</b> — paste the command in your own terminal. “Open docs” opens the official documentation in your browser.',
+    'cli.note': 'Detection runs a real <b>--version</b> check. Install/run only after your approval, in a visible terminal you can stop. Claude Code/Codex can optionally use the AkunHub local router (127.0.0.1:8317).',
     'cli.colTool': 'Tool', 'cli.colCmd': 'Install command',
     'log.empty': 'No events yet in this session.',
     'log.note': 'Log of this session only — it is kept in memory and cleared when the app closes.',
@@ -1899,11 +1909,11 @@ const I18N = {
     'nav.dashboard': 'Beranda', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
-    'nav.quota': 'Pelacak Kuota', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
+    'nav.quota': 'Pelacak Kuota', 'nav.group': 'Group Room', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.38 — berjalan',
+    'side.running': 'AkunHub v1.1.39 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -1929,12 +1939,13 @@ const I18N = {
     'agent.execCli': 'Aksi dijalankan agen di terminal — buka CLI Tools untuk perintah instal.',
     'agent.execPreset': 'Aksi dijalankan agen di editor — buka {name} untuk memulai.',
     'agent.addNote': 'DeepSeek dan provider lain bisa ditambah lewat preset — muncul di kolom kiri begitu ditambahkan.',
-    'page.proxyPools.title': 'Proxy Pools', 'page.proxyPools.sub': 'Proxy yang terpasang di akun-akun kamu — nyalakan/matikan di sini, sama seperti di Edit Akun.',
+    'page.proxyPools.title': 'Proxy Pools', 'page.proxyPools.sub': 'Semua akun dengan mode koneksinya, plus sumber proxy gratis sehat yang diuji beneran.',
     'page.combos.title': 'Combos', 'page.combos.sub': 'Combo adalah sekumpulan layanan bernama. Buka combo untuk membuka akun pertama tiap layanan di dalamnya.',
     'page.usage.title': 'Penggunaan', 'page.usage.sub': 'Statistik akun AkunHub yang nyata — tanpa angka token/API, AkunHub tidak mengukur itu.',
     'page.quota.title': 'Pelacak Kuota', 'page.quota.sub': 'AkunHub tidak bisa membaca kuota provider tanpa API key — cek kuota di situs provider.',
     'page.mitm.title': 'MITM', 'page.mitm.sub': 'Proxy man-in-the-middle TIDAK tersedia di AkunHub — disengaja.',
-    'page.cli.title': 'Perkakas CLI', 'page.cli.sub': 'Perkakas baris perintah resmi. Perintah hanya untuk disalin — AkunHub tidak pernah memasang apa pun sendiri.',
+    'page.group.title': 'Group Room', 'page.group.sub': 'Semua AI dan AI agent mengerjakan satu tugas bersama — pesan beneran ke akun asli, balasan asli diteruskan antar peserta.',
+    'page.cli.title': 'Perkakas CLI', 'page.cli.sub': 'Deteksi, install, dan jalankan perkakas baris perintah resmi. Tidak ada yang jalan tanpa persetujuan eksplisit kamu — perintah persis ditampilkan dulu dan install berjalan di terminal yang terlihat.',
     'page.log.title': 'Log Konsol', 'page.log.sub': 'Event aplikasi nyata dari sesi ini.',
     'page.settings.title': 'Pengaturan', 'page.settings.sub': 'Pengaturan AkunHub yang sama seperti toolbar dashboard.',
     'common.back': 'Kembali ke Dashboard', 'common.testAll': 'Test All', 'common.test': 'Tes',
@@ -2000,7 +2011,7 @@ const I18N = {
     'quota.colAccount': 'Akun', 'quota.colService': 'Layanan', 'quota.colEmail': 'Label email',
     'mitm.note1': '<b>MITM (man-in-the-middle) tidak tersedia di AkunHub.</b> Menyadap dan mendekripsi lalu lintas HTTPS akan merusak keamanan TLS dan hardening aplikasi (navigasi HTTPS-only, webSecurity aktif). AkunHub tidak akan melakukan itu.',
     'mitm.note2': 'Yang AkunHub lakukan sebagai gantinya: <b>proxy per akun</b> — tiap akun bisa memakai server proxy sendiri (proxy sendiri atau proxy gratis), diatur di Edit Akun atau menu •••. Proxy melihat lalu lintas di level jaringan seperti proxy biasa, tanpa merusak TLS.',
-    'cli.note': 'Perintah instal hanya untuk disalin. <b>AkunHub tidak pernah menjalankannya sendiri</b> — tempel perintah itu di terminal kamu sendiri. “Buka dokumentasi” membuka dokumentasi resmi di browser.',
+    'cli.note': 'Deteksi menjalankan cek <b>--version</b> beneran. Install/jalankan hanya setelah persetujuan kamu, di terminal yang terlihat dan bisa kamu hentikan. Claude Code/Codex bisa opsional memakai router lokal AkunHub (127.0.0.1:8317).',
     'cli.colTool': 'Perkakas', 'cli.colCmd': 'Perintah instal',
     'log.empty': 'Belum ada event di sesi ini.',
     'log.note': 'Log sesi ini saja — disimpan di memori dan hilang saat aplikasi ditutup.',
@@ -2146,7 +2157,7 @@ function applySidebarLabels() {
     dashboard: 'nav.dashboard', endpoint: 'nav.endpoint', providers: 'nav.providers',
     agents: 'nav.agents',
     'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
-    quota: 'nav.quota', gratis: 'nav.gratis', berbayar: 'nav.berbayar',
+    quota: 'nav.quota', group: 'nav.group', gratis: 'nav.gratis', berbayar: 'nav.berbayar',
     mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
     settings: 'nav.settings', shutdown: 'nav.shutdown',
   };
@@ -2184,6 +2195,7 @@ function showHomePage(page) {
   else if (page === 'combos') renderCombosPage();
   else if (page === 'usage') renderUsagePage();
   else if (page === 'quota') renderQuotaPage();
+  else if (page === 'group') renderGroupPage();
   else if (page === 'gratis') renderGratisPage();
   else if (page === 'berbayar') renderBerbayarPage();
   else if (page === 'mitm') renderMitmPage();
@@ -2609,31 +2621,85 @@ function proxyPoolRows() {
     return connModeOf(a) === 'custom' && a.proxy && a.proxy.host;
   });
 }
+let poolFreeList = null;
+let poolFreeCountry = '';
+let poolFreeBusy = false;
+function poolCountryOptions(sel) {
+  return '<option value="">Semua negara</option>' + (window.COUNTRIES || []).map((c) => '<option value="' + esc(c.code) + '"' + (sel === c.code ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(c.code) + ')</option>').join('');
+}
 function renderProxyPoolsPage() {
   const el = $('#page-proxy-pools');
   if (!el) return;
   let out = provHead('page.proxyPools.title', 'page.proxyPools.sub');
-  const rows = proxyPoolRows();
-  if (!rows.length) {
-    out += '<div class="prov-empty">' + esc(t('proxyPools.empty')) + '</div>';
-  } else {
-    out += '<table class="prov-table"><thead><tr><th>' + esc(t('proxyPools.colAccount')) + '</th><th>' + esc(t('proxyPools.colService')) + '</th><th>' + esc(t('proxyPools.colMode')) + '</th><th>' + esc(t('proxyPools.colServer')) + '</th><th>' + esc(t('proxyPools.colPlace')) + '</th><th>Status</th><th></th></tr></thead><tbody>';
-    for (const a of rows) {
-      const svc = svcById(a.serviceId);
-      const px = effectiveProxyOf(a);
-      const mode = connModeOf(a);
-      const on = !!px || (mode === 'custom' && a.proxy && a.proxy.enabled);
-      const server = px ? (px.type || 'http') + '://' + px.host + ':' + (px.port || '') : (a.proxy ? (a.proxy.type || 'http') + '://' + a.proxy.host + ':' + (a.proxy.port || '') : '—');
-      const place = px ? [px.countryName || px.country, px.region].filter(Boolean).join(' — ') || '—' : '—';
-      const modeLabel = mode === 'free' ? 'Proxy Gratis' : mode === 'custom' ? 'Proxy Sendiri' : mode;
-      out += '<tr><td><b>' + esc(a.name) + '</b></td><td><span class="ep-cell">' + (svc ? '<span class="logo-tile sm">' + window.logoForService(svc) + '</span>' : '') + '<b>' + esc(svc ? svc.name : a.serviceId) + '</b></span></td><td>' + esc(modeLabel) + '</td><td class="mono">' + esc(server) + '</td><td>' + esc(place) + '</td>'
-        + '<td>' + (on ? '<span class="prov-chip ok">ON</span>' : '<span class="prov-chip idle">OFF</span>') + '</td>'
-        + '<td><button type="button" class="prov-toggle' + (on ? ' on' : '') + '" data-prov-act="proxy-toggle" data-acc="' + esc(a.id) + '" aria-label="Toggle proxy ' + esc(a.name) + '"></button></td></tr>';
-    }
-    out += '</tbody></table>';
+  if (!accounts.length) {
+    out += '<div class="prov-empty">Belum ada akun sama sekali. Tambahkan akun di Dashboard — nanti semua akun + status proxy-nya muncul di sini.</div>';
+    el.innerHTML = out; return;
+  }
+  const counts = { direct: 0, free: 0, custom: 0, vpn: 0 };
+  accounts.forEach((a) => { counts[connModeOf(a)] += 1; });
+  out += '<p class="prov-note"><b>' + accounts.length + ' akun</b> — Langsung: ' + counts.direct + ' • Proxy Gratis: ' + counts.free + ' • Proxy Sendiri: ' + counts.custom + ' • VPN Sistem: ' + counts.vpn + '. Ganti mode / negara / ON-OFF langsung di sini, tersinkron dengan Edit Akun. VPN Sistem = koneksi langsung lewat aplikasi VPN di Windows (AkunHub tidak punya server VPN sendiri).</p>';
+  out += '<table class="prov-table pool-table"><thead><tr><th>Akun</th><th>Mode koneksi</th><th>Negara proxy gratis</th><th>Server / tempat</th><th>Status</th><th></th></tr></thead><tbody>';
+  for (const a of accounts) {
+    const svc = svcById(a.serviceId);
+    const px = effectiveProxyOf(a);
+    const mode = connModeOf(a);
+    const on = !!px || (mode === 'custom' && a.proxy && a.proxy.enabled);
+    const server = px ? (px.type || 'http') + '://' + px.host + ':' + (px.port || '') + ' → ' + ([px.countryName || px.country, px.region].filter(Boolean).join(' — ') || 'negara belum dipilih')
+      : mode === 'vpn' ? 'VPN sistem (aplikasi VPN Windows)' : mode === 'custom' && a.proxy && a.proxy.host ? (a.proxy.type || 'http') + '://' + a.proxy.host + ':' + (a.proxy.port || '') + ' (OFF)' : 'Langsung tanpa proxy';
+    const status = on ? '<span class="prov-chip ok">ON</span>' : mode === 'vpn' ? '<span class="prov-chip ok">VPN</span>' : '<span class="prov-chip idle">OFF</span>';
+    const modeSel = '<select data-pool-mode="' + esc(a.id) + '">' + [['direct', 'Langsung'], ['free', 'Proxy Gratis'], ['custom', 'Proxy Sendiri'], ['vpn', 'VPN Sistem']].map(([v, l]) => '<option value="' + v + '"' + (mode === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
+    out += '<tr><td><span class="ep-cell">' + (svc ? '<span class="logo-tile sm">' + window.logoForService(svc) + '</span>' : '') + '<span><b>' + esc(a.name) + '</b><br><span style="color:var(--muted)">' + esc(svc ? svc.name : a.serviceId) + '</span></span></span></td>'
+      + '<td>' + modeSel + '</td>'
+      + '<td><select data-pool-country="' + esc(a.id) + '">' + poolCountryOptions(a.freeCountry || '') + '</select></td>'
+      + '<td class="mono">' + esc(server) + '</td><td>' + status + '</td>'
+      + '<td style="white-space:nowrap"><button type="button" class="prov-toggle' + (on ? ' on' : '') + '" data-prov-act="proxy-toggle" data-acc="' + esc(a.id) + '" aria-label="Toggle proxy ' + esc(a.name) + '"></button> '
+      + '<button type="button" class="prov-btn" data-prov-act="pool-edit" data-acc="' + esc(a.id) + '">Edit</button></td></tr>';
+  }
+  out += '</tbody></table>';
+  out += '<h3 class="group-h">Sumber proxy gratis yang sehat</h3>'
+    + '<p class="prov-note">Kandidat dari <b>Geonode</b> (data kesehatan: terakhir dicek, latency, uptime; fallback ProxyScrape/GitHub) lalu <b>diuji beneran</b> satu per satu — hanya yang merespons yang tampil sebagai hidup, lengkap negara terdeteksi dari IP keluar + latency terukur. Yang gagal dihitung sebagai gagal, tidak pernah ditampilkan terhubung. Proxy publik gratis bisa lambat/mati kapan saja dan pemiliknya bisa melihat lalu lintas — jangan untuk hal sensitif.</p>'
+    + '<div class="group-compose-row"><select id="poolFreeCountry">' + poolCountryOptions(poolFreeCountry) + '</select>'
+    + '<button type="button" class="prov-btn primary" data-prov-act="pool-find-free" ' + (poolFreeBusy ? 'disabled' : '') + '>' + (poolFreeBusy ? 'Menguji kandidat…' : 'Cari + uji proxy gratis') + '</button>'
+    + (poolFreeList ? '<span>Diuji ' + poolFreeList.tested + ' kandidat — hidup ' + poolFreeList.proxies.length + ', gagal ' + poolFreeList.failed + '.</span>' : '<span>Belum dicari pada sesi ini.</span>') + '</div>';
+  if (poolFreeList && poolFreeList.proxies.length) {
+    out += '<table class="prov-table pool-table"><thead><tr><th>Proxy hidup (lolos tes)</th><th>Negara</th><th>Latency terukur</th><th>Sumber</th><th>Pasang ke akun</th><th></th></tr></thead><tbody>'
+      + poolFreeList.proxies.map((px, i) => '<tr><td class="mono">' + esc(px.host) + ':' + esc(px.port) + '<br><span style="color:var(--muted)">IP keluar ' + esc(px.exitIp || '-') + '</span></td>'
+        + '<td>' + esc([px.countryName || px.country, px.region].filter(Boolean).join(' — ') || 'tidak diketahui') + '</td>'
+        + '<td>' + esc(px.ms != null ? px.ms + ' ms' : '-') + (px.uptime != null ? '<br><span style="color:var(--muted)">uptime ' + esc(px.uptime) + '%</span>' : '') + '</td>'
+        + '<td>' + esc(px.source || '-') + '</td>'
+        + '<td><select id="poolInstallAcc-' + i + '">' + accounts.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>').join('') + '</select></td>'
+        + '<td><button type="button" class="prov-btn primary" data-prov-act="pool-install-free" data-idx="' + i + '">Pasang</button></td></tr>').join('')
+      + '</tbody></table>';
+  } else if (poolFreeList) {
+    out += '<div class="prov-empty">Tidak ada kandidat yang lolos tes untuk pilihan negara ini. Coba negara lain atau Semua negara.</div>';
   }
   el.innerHTML = out;
   bindCustomLogoFallbacks();
+}
+async function poolApplyMode(acc, mode) {
+  if (mode === 'free') {
+    toast(t('toast.searchingFree'));
+    try {
+      const found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country: acc.freeCountry || '' });
+      acc.connMode = 'free'; acc.freeProxy = found;
+      toast(t('toast.freeOk') + (found.countryName || '') + '.');
+    } catch (err) { toast(t('toast.freeFail') + (err && err.message ? err.message : '')); renderProxyPoolsPage(); return; }
+  } else if (mode === 'custom') {
+    acc.connMode = 'custom';
+    if (!acc.proxy || !acc.proxy.host) {
+      await persist();
+      toast(t('toast.needProxy'));
+      openModal({ mode: 'edit', service: svcById(acc.serviceId), account: acc });
+      return;
+    }
+    acc.proxy.enabled = true;
+  } else if (mode === 'vpn') { acc.connMode = 'vpn'; acc.freeProxy = null; }
+  else { acc.connMode = 'direct'; acc.freeProxy = null; }
+  await persist(); render(); renderTabStrip();
+  const openTab = tabs.find((x) => !x.isNewTab && x.accountId === acc.id);
+  if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) });
+  logEvent('Mode koneksi ' + acc.name + ' → ' + acc.connMode);
+  if (homePage === 'proxy-pools') renderProxyPoolsPage();
 }
 async function togglePoolProxy(accId) {
   const acc = accounts.find((a) => a.id === accId);
@@ -2870,22 +2936,43 @@ function renderMitmPage() {
 }
 
 /* ---------------- Halaman CLI Tools ---------------- */
+let cliDetectCache = null;
+let cliFolder = '';
+let cliUseRouter = true;
 function renderCliPage() {
   const el = $('#page-cli');
   if (!el) return;
   let out = provHead('page.cli.title', 'page.cli.sub');
   out += '<p class="prov-note">' + t('cli.note') + '</p>';
-  out += '<table class="prov-table"><thead><tr><th>' + esc(t('cli.colTool')) + '</th><th>' + esc(t('cli.colCmd')) + '</th><th></th></tr></thead><tbody>'
-    + CLI_TOOLS.map((c) => '<tr><td><span class="ep-cell"><span class="logo-tile sm">' + (c.name === 'Open Interpreter' ? agentIconSVG('terminal', '#8b9bb4') : window.logoForService({ name: c.name, custom: true })) + '</span><b>' + esc(c.name) + '</b></span></td><td>' + (c.cmd.startsWith('—') ? esc(c.cmd) : '<span class="prov-code">' + esc(c.cmd) + '</span>') + '</td>'
-      /* v1.1.34: tombol Salin untuk SEMUA perintah asli (npm/curl/pip/
-       * docker/PowerShell) — sebelumnya hanya npm yang bisa disalin,
-       * padahal 10 tool baru tidak ada yang memakai npm. Baris
-       * '— (ekstensi VS Code)' tetap tanpa Salin (tidak ada perintah). */
-      + '<td style="white-space:nowrap">' + (c.cmd.startsWith('—') ? '' : '<button type="button" class="prov-btn" data-prov-act="cli-copy" data-cmd="' + esc(c.cmd) + '">' + esc(t('common.copy')) + '</button> ')
-      + '<button type="button" class="prov-btn" data-prov-act="cli-docs" data-url="' + esc(c.docs) + '">' + esc(t('common.docs')) + '</button></td></tr>').join('')
+  out += '<div class="group-compose-row"><button type="button" class="prov-btn primary" data-prov-act="cli-detect">Deteksi ulang tool terpasang</button>'
+    + '<span>Folder proyek:</span><span class="prov-code">' + esc(cliFolder || '(belum dipilih)') + '</span>'
+    + '<button type="button" class="prov-btn" data-prov-act="cli-pick-folder">Pilih folder</button>'
+    + '<label class="group-toggle"><input type="checkbox" id="cliRouter"' + (cliUseRouter ? ' checked' : '') + '> Claude Code/Codex lewat router lokal 127.0.0.1:8317</label></div>';
+  const statusOf = (name) => (cliDetectCache || []).find((d) => d.name === name);
+  out += '<table class="prov-table cli-table"><thead><tr><th>' + esc(t('cli.colTool')) + '</th><th>Status</th><th>' + esc(t('cli.colCmd')) + '</th><th></th></tr></thead><tbody>'
+    + CLI_TOOLS.map((c) => {
+      const d = statusOf(c.name);
+      const status = !cliDetectCache ? '<span class="preset-status">memeriksa…</span>'
+        : d && d.status === 'installed' ? '<span class="preset-status test-ok">✓ Terpasang — ' + esc(d.version) + '</span>'
+        : d && d.status === 'missing' ? '<span class="preset-status test-fail">Belum terpasang</span>'
+        : '<span class="preset-status" title="' + esc((d && d.error) || '') + '">Tidak bisa dicek' + (d && d.error ? ' — ' + esc(d.error) : '') + '</span>';
+      const hasCmd = !c.cmd.startsWith('—');
+      return '<tr><td><span class="ep-cell"><span class="logo-tile sm">' + (c.name === 'Open Interpreter' ? agentIconSVG('terminal', '#8b9bb4') : window.logoForService({ name: c.name, custom: true })) + '</span><b>' + esc(c.name) + '</b></span></td>'
+        + '<td>' + status + '</td>'
+        + '<td>' + (hasCmd ? '<span class="prov-code">' + esc(c.cmd) + '</span>' : esc(c.cmd)) + '</td>'
+        + '<td style="white-space:nowrap">'
+        + (hasCmd ? '<button type="button" class="prov-btn" data-prov-act="cli-install" data-name="' + esc(c.name) + '">Install</button> ' : '')
+        + '<button type="button" class="prov-btn" data-prov-act="cli-run" data-name="' + esc(c.name) + '">Jalankan</button> '
+        + (hasCmd ? '<button type="button" class="prov-btn" data-prov-act="cli-copy" data-cmd="' + esc(c.cmd) + '">' + esc(t('common.copy')) + '</button> ' : '')
+        + '<button type="button" class="prov-btn" data-prov-act="cli-docs" data-url="' + esc(c.docs) + '">' + esc(t('common.docs')) + '</button></td></tr>';
+    }).join('')
     + '</tbody></table>';
   el.innerHTML = out;
   bindCustomLogoFallbacks();
+  if (!cliDetectCache && window.istana.cliDetect) {
+    window.istana.cliDetect().then((r) => { cliDetectCache = (r && r.tools) || []; if (homePage === 'cli') renderCliPage(); })
+      .catch(() => { cliDetectCache = []; if (homePage === 'cli') renderCliPage(); });
+  }
 }
 async function copyText(text) {
   try {
@@ -2995,7 +3082,7 @@ function agentLogoHTML(logo) {
  * (60.1%, 61.5%), ukuran mata 9.3%; kelopak 11% → left/top =
  * pusat mata dikurangi 5.5%. */
 function agentRobotHTML(a) {
-  /* v1.1.38: SEMUA hub AI Agent memakai wajah robot yang sama
+  /* v1.1.39: SEMUA hub AI Agent memakai wajah robot yang sama
    * (foto asli user, assets/robot-agent.png) di dalam lingkar,
    * dengan logo ASLI agent itu kecil nempel di DAHI robot
    * (mockup final yang disetujui user) + mulut senyum cyan kecil
@@ -3023,7 +3110,7 @@ function miniRobotHTML() {
    * image-47b6edeb.png, 217x202, TIDAK digambar ulang): kepala
    * putih-ungu di latar gelap, dua mata cyan di visor gelap.
    * Mata TERUKUR di file: kiri 43.3%, kanan 59.1%, y 60.5%
-   * (mata 17px ≈ 7.8%). v1.1.38: kelopak diperbesar 16%x14%
+   * (mata 17px ≈ 7.8%). v1.1.39: kelopak diperbesar 16%x14%
    * + kedip lebih lama supaya JELAS terlihat di tombol 26-30px
    * (user: di layarnya tidak kelihatan berkedip), posisi =
    * pusat mata − setengah kelopak (35.3%/51.1% × 53.5%); warna
@@ -3628,6 +3715,33 @@ $('#homeContent').addEventListener('click', async (e) => {
     return;
   }
   if (act === 'proxy-toggle') { await togglePoolProxy(el.dataset.acc); return; }
+  if (act === 'pool-edit') {
+    const acc = accounts.find((a) => a.id === el.dataset.acc);
+    if (acc) openModal({ mode: 'edit', service: svcById(acc.serviceId), account: acc });
+    return;
+  }
+  if (act === 'pool-find-free') {
+    poolFreeCountry = $('#poolFreeCountry') ? $('#poolFreeCountry').value : '';
+    poolFreeBusy = true; renderProxyPoolsPage();
+    try { poolFreeList = await window.istana.listFreeProxies({ country: poolFreeCountry }); }
+    catch (err) { poolFreeList = { tested: 0, failed: 0, proxies: [] }; toast('Gagal mencari proxy gratis: ' + (err && err.message ? err.message : err)); }
+    poolFreeBusy = false; renderProxyPoolsPage();
+    return;
+  }
+  if (act === 'pool-install-free') {
+    const px = poolFreeList && poolFreeList.proxies[Number(el.dataset.idx)];
+    const sel = document.getElementById('poolInstallAcc-' + el.dataset.idx);
+    const acc = sel ? accounts.find((a) => a.id === sel.value) : null;
+    if (!px || !acc) return;
+    acc.connMode = 'free'; acc.freeProxy = px; acc.freeCountry = px.country || acc.freeCountry || '';
+    await persist(); render(); renderTabStrip();
+    const openTab = tabs.find((x) => !x.isNewTab && x.accountId === acc.id);
+    if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) });
+    logEvent('Proxy gratis dipasang ke ' + acc.name + ' → ' + (px.countryName || px.country || ''));
+    toast('Proxy gratis terpasang di ' + acc.name + ' → ' + (px.countryName || 'negara tidak diketahui') + '.');
+    renderProxyPoolsPage();
+    return;
+  }
   if (act === 'open-provider-site') {
     const url = el.dataset.url;
     if (url) await openBrowserTabInternal({ url, partition: 'persist:browser', name: el.dataset.name || 'Provider', serviceId: 'browser', accountId: 'browser' });
@@ -3658,6 +3772,35 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'cli-docs') {
     try { await window.istana.openExternal(el.dataset.url); }
     catch (err) { toast(String((err && err.message) || err)); }
+    return;
+  }
+  if (act === 'cli-detect') { cliDetectCache = null; renderCliPage(); return; }
+  if (act === 'cli-pick-folder') {
+    const r = await window.istana.cliPickFolder();
+    if (r && r.ok) { cliFolder = r.folder; renderCliPage(); }
+    return;
+  }
+  if (act === 'cli-install') {
+    const c = CLI_TOOLS.find((x) => x.name === el.dataset.name);
+    if (!c) return;
+    const ok = await window.istana.confirm('Install ' + c.name + '?\n\nPerintah persis yang akan dijalankan di terminal yang terlihat (kamu bisa menghentikannya):\n\n' + c.cmd);
+    if (!ok || !ok.confirmed) return;
+    const r = await window.istana.cliInstall({ name: c.name, confirmed: true, folder: cliFolder || undefined });
+    toast(r && r.ok ? 'Terminal install ' + c.name + ' dibuka — lihat outputnya di sana.' : String((r && r.error) || 'Gagal membuka terminal install.'));
+    logEvent('CLI install ' + c.name + (r && r.ok ? ' — terminal dibuka' : ' — gagal'));
+    cliDetectCache = null;
+    return;
+  }
+  if (act === 'cli-run') {
+    const c = CLI_TOOLS.find((x) => x.name === el.dataset.name);
+    if (!c) return;
+    if (!cliFolder) { toast('Pilih folder proyek dulu.'); return; }
+    cliUseRouter = $('#cliRouter') ? $('#cliRouter').checked : cliUseRouter;
+    const routerNote = cliUseRouter && (c.name === 'Claude Code' || c.name === 'OpenAI Codex') ? '\nDisambungkan ke router lokal AkunHub 127.0.0.1:8317.' : '';
+    const ok = await window.istana.confirm('Jalankan ' + c.name + ' di folder:\n' + cliFolder + routerNote);
+    if (!ok || !ok.confirmed) return;
+    const r = await window.istana.cliRun({ name: c.name, confirmed: true, folder: cliFolder, useRouter: cliUseRouter });
+    toast(r && r.ok ? c.name + ' dijalankan di terminal.' : String((r && r.error) || 'Gagal menjalankan tool.'));
     return;
   }
   if (act === 'log-clear') { APP_LOG = []; renderLogPage(); return; }

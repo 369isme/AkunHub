@@ -1,7 +1,7 @@
 /* AkunHub — Windows. Tema gelap (bawaan).
  * Palet v1.1.36 (hitam netral elegan ala MuseHub Pro, bukan
- * biru-kehitaman): DARK: latar #161618, sidebar #1a1a1c,
- * kartu #252527, garis #2e2e30, teks #e8eaed, redup #9aa0aa.
+ * biru-kehitaman): DARK v1.1.39 hitam pekat: latar #000000, sidebar #050505,
+ * kartu #141414, garis #262626, teks #e8eaed, redup #9aa0aa.
  * Aksen utama teal/tosca (v1.1.37, kembali seperti tampilan lama):
  * gradasi #14b8a6 → #2dd4bf + teks gelap #04241f untuk tombol
  * utama (BUKA, simpan) & tab aktif AI/Media Sosial/Akun; toggle
@@ -31,8 +31,8 @@
  * tanpa animasi JS berat, supaya aplikasi tetap enteng. Kalau cantik
  * vs enteng berkonflik, enteng yang menang. */
 :root{
-  --bg:#161618; --bg2:#1a1a1c; --panel:#1a1a1c; --panel2:#1e1e20;
-  --card:#252527; --line:#2e2e30; --line2:#3f3f42;
+  --bg:#000000; --bg2:#050505; --panel:#050505; --panel2:#0a0a0a;
+  --card:#141414; --line:#262626; --line2:#333333;
   --text:#e8eaed; --muted:#9aa0aa; --muted2:#7c838e;
   --teal:#2dd4bf; --teal2:#14c9b4; --teal-dark:#0b4a41;
   /* v1.1.37: aksen utama kembali teal/tosca seperti tampilan lama
@@ -47,21 +47,21 @@
   --vivid-bg:#2b1a0d; --vivid-text:#fdba74; --vivid-line:#7c3f16;
   /* v1.1.36: item sidebar aktif netral (bukan coklat hangat) — oranye
    * hanya di elemen kecil interaktif (toggle, tombol, "Tes Semua"). */
-  --side-active:#262628; --side-active-text:#e8eaed;
+  --side-active:#1a1a1a; --side-active-text:#e8eaed;
   /* Permukaan (gelap = nilai sekarang). */
-  --surface:#252527; --surface-line:#2e2e30;
-  --hover:#2e2e30; --hover2:#333336; --hover3:#2e2e30;
-  --bar:#1a1a1c; --input:#1e1e20;
-  --tab-bg:#1e1e20; --tab-line:#2e2e30; --tab-active:#2b2b2e; --tab-active-line:#3f3f42;
-  --tab-text:#9aa0aa; --soft:#c9ced6; --tab-close-bg:#2b2b2e; --star-off:#7c838e;
-  --placeholder:#7c838e; --search-line:#2e2e30; --divider:#262628; --menu-hover:#2b2b2e;
-  --modal-bg:#252527; --preset-bg:#1a1a1c;
+  --surface:#141414; --surface-line:#262626;
+  --hover:#1a1a1a; --hover2:#222222; --hover3:#1a1a1a;
+  --bar:#050505; --input:#0a0a0a;
+  --tab-bg:#0a0a0a; --tab-line:#262626; --tab-active:#1a1a1a; --tab-active-line:#333333;
+  --tab-text:#9aa0aa; --soft:#c9ced6; --tab-close-bg:#1a1a1a; --star-off:#7c838e;
+  --placeholder:#7c838e; --search-line:#262626; --divider:#1a1a1a; --menu-hover:#1a1a1a;
+  --modal-bg:#141414; --preset-bg:#0d0d0d;
   --note-bg:#0f2e2a; --note-text:#bfe9e2; --mint:#7fe3d6;
   --update-bg:#17273e; --update-hover:#1d3249;
-  --toast-bg:#252527; --toast-text:#e8eaed;
+  --toast-bg:#141414; --toast-text:#e8eaed;
   --danger-bg:#2a1518; --danger-line:#5c2b31; --danger-text:#f87171;
-  --dots-bg:#1e1e20; --nt-hover:#252527; --tabstrip-bg:#1a1a1c;
-  --proxy-tab-active:#12292b; --conn-line:#2e2e30; --conn-hover:#262628;
+  --dots-bg:#0a0a0a; --nt-hover:#141414; --tabstrip-bg:#050505;
+  --proxy-tab-active:#12292b; --conn-line:#262626; --conn-hover:#1a1a1a;
 }
 /* --- Tema terang (v1.1.28) — hanya override variabel, tanpa ubah
  * struktur/tata letak. Berlaku untuk SEMUA permukaan UI AkunHub
@@ -683,3 +683,56 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
   .agent-mid .agent-center{grid-column:1;grid-row:1}
   .agent-mid .agent-col-left,.agent-mid .agent-col-right{grid-column:1;grid-row:auto}
 }
+
+/* Group Room (v1.1.39) */
+.group-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
+.group-mode{text-align:left;border:1px solid var(--line2);background:var(--preset-bg);color:var(--text);border-radius:12px;padding:12px;cursor:pointer}
+.group-mode b{display:block;font-size:14px;margin-bottom:4px}
+.group-mode span{color:var(--muted);font-size:12px;line-height:1.45}
+.group-mode.on{border-color:#2dd4bf;box-shadow:0 0 0 1px #2dd4bf inset}
+.group-personal{border:1px solid var(--line2);border-radius:12px;padding:12px;margin:10px 0;background:var(--preset-bg)}
+.group-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;max-height:300px;overflow:auto}
+.group-check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text)}
+.group-compose{border:1px solid var(--line2);border-radius:14px;padding:14px;margin:12px 0;background:var(--preset-bg)}
+.group-compose textarea,.group-manual textarea{width:100%;box-sizing:border-box;background:var(--bg,#000000);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:10px;font:inherit}
+.group-compose-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--text)}
+.group-compose-row select{background:var(--preset-bg);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:7px}
+.group-toggle{display:flex;align-items:center;gap:6px}
+.group-hint{color:var(--muted);font-size:12px}
+.prov-btn.primary{background:linear-gradient(135deg,#14b8a6,#2dd4bf);color:#04241f;border-color:transparent;font-weight:700}
+.prov-btn.danger{border-color:#ef4444;color:#ef4444}
+.group-bridge{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:1px dashed var(--line2);border-radius:12px;padding:12px;margin:12px 0;font-size:13px;color:var(--text)}
+.group-log{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:12px 0;font-size:12.5px;color:var(--muted);max-height:180px;overflow:auto}
+.group-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin:12px 0}
+.group-card{border:1px solid var(--line2);border-radius:14px;padding:14px;background:var(--preset-bg);color:var(--text)}
+.group-card-head{display:flex;align-items:center;gap:10px}
+.group-card-head b{display:block;font-size:14.5px}
+.group-role{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+.group-status{margin-left:auto;font-size:11.5px;font-weight:700;border:1px solid var(--line2);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.group-status.st-done,.group-status.st-manual{color:#22c55e;border-color:#22c55e}
+.group-status.st-failed{color:#ef4444;border-color:#ef4444}
+.group-status.st-sending,.group-status.st-waiting{color:#f59e0b;border-color:#f59e0b}
+.group-task{color:var(--muted);font-size:12px}
+.group-error{color:#ef4444;font-size:12.5px;line-height:1.5}
+.group-result{white-space:pre-wrap;font-size:13px;line-height:1.55;border-top:1px solid var(--line);padding-top:10px;margin-top:10px;max-height:260px;overflow:auto}
+.group-card-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.group-manual{margin-top:10px;display:grid;gap:8px}
+.group-history{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;color:var(--text)}
+.group-history span{color:var(--muted);font-size:12px;white-space:nowrap}
+.group-h{color:var(--text)}
+
+/* CLI table v1.1.39: perintah + tombol tidak terpotong */
+.cli-table{table-layout:fixed;width:100%}
+.cli-table th:nth-child(1),.cli-table td:nth-child(1){width:17%}
+.cli-table th:nth-child(2),.cli-table td:nth-child(2){width:23%}
+.cli-table th:nth-child(3),.cli-table td:nth-child(3){width:30%}
+.cli-table th:nth-child(4),.cli-table td:nth-child(4){width:30%}
+.cli-table td:nth-child(3){min-width:240px}
+.cli-table .prov-code{white-space:normal;word-break:break-all}
+.cli-table td:last-child{white-space:normal!important}
+.cli-table td:last-child .prov-btn{margin:2px 0}
+
+.pool-table select{background:var(--preset-bg);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:6px;max-width:190px}
+
+.cli-table td{overflow-wrap:anywhere;vertical-align:top}
+.cli-table .preset-status{white-space:normal;line-height:1.45}
