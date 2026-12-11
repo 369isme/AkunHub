@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.44';
+const APP_VERSION = '1.1.45';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -433,7 +433,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.44' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.45' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1232,8 +1232,17 @@ function popupBrowserWindowOptions(partition, features) {
  * popup). Berlaku juga untuk window.open dari iframe di dalamnya.
  * isPopup=true menambahkan penjaga navigasi HTTPS-only di dalam
  * jendela popup itu sendiri. */
-function attachPopupHandlers(contents, partition, isPopup) {
-  contents.setWindowOpenHandler(({ url: popupUrl, features }) => {
+function attachPopupHandlers(contents, partition, isPopup, ownerTab) {
+  contents.setWindowOpenHandler(({ url: popupUrl, features, disposition }) => {
+    /* v1.1.45: klik tengah / Ctrl+klik tautan (disposition tab)
+     * membuka TAB TURUNAN di sesi akun yang sama seperti Chrome —
+     * bukan jendela popup. Popup OAuth (disposition new-window /
+     * default, termasuk about:blank-dulu) tetap jendela popup. */
+    if (ownerTab && (disposition === 'foreground-tab' || disposition === 'background-tab')
+      && String(popupUrl).startsWith('https:')) {
+      openExternalInNewTab(ownerTab, popupUrl, disposition === 'background-tab');
+      return { action: 'deny' };
+    }
     if (!isAllowedPopupUrl(popupUrl)) return { action: 'deny' };
     return {
       action: 'allow',
@@ -1243,7 +1252,7 @@ function attachPopupHandlers(contents, partition, isPopup) {
   /* Popup yang membuka popup lagi: handler yang sama berlaku
    * rekursif, partition tetap partition akun ini. */
   contents.on('did-create-window', (popupWindow) => {
-    attachPopupHandlers(popupWindow.webContents, partition, true);
+    attachPopupHandlers(popupWindow.webContents, partition, true, ownerTab);
   });
   if (isPopup) {
     contents.on('will-navigate', (e, url) => {
@@ -1287,7 +1296,7 @@ function createViewForTab(tab) {
    * window.open() mengembalikan window (bukan null), termasuk pola
    * about:blank-dulu-baru-navigasi-HTTPS (v1.1.42). Lihat
    * attachPopupHandlers di atas. */
-  attachPopupHandlers(view.webContents, tab.partition, false);
+  attachPopupHandlers(view.webContents, tab.partition, false, tab);
   return view;
 }
 
@@ -1357,6 +1366,7 @@ function sendTabUpdate(tabId) {
       title: tab.title || tab.name,
       canGoBack: wc.canGoBack(),
       canGoForward: wc.canGoForward(),
+      favicon: tab.favicon || '',
     });
   } catch (err) {
     console.error('[viewer] gagal mengirim tab-updated:', err.message);
@@ -1379,13 +1389,13 @@ function isSameSite(a, b) {
  * partition akun yang sama (sesi login tetap), lalu beri tahu
  * renderer supaya tab-nya muncul di tab strip. Dipakai saat tab akun
  * mau dinavigasi ke situs lain (will-navigate). */
-function openExternalInNewTab(tab, url) {
+function openExternalInNewTab(tab, url, background) {
   let host = url;
   try { host = new URL(url).hostname; } catch (err) { /* pakai URL mentah */ }
   openBrowserTab({
     url, partition: tab.partition, name: host,
     serviceId: tab.serviceId, accountId: tab.accountId, proxy: tab.proxy,
-    notify: true,
+    notify: true, background: !!background,
   }).catch((err) => console.error('[viewer] gagal membuka tautan luar di tab baru:', err.message));
 }
 
@@ -1421,6 +1431,25 @@ function attachTabEvents(tabId, tab) {
     sendTabUpdate(tabId);
   });
   wc.on('did-finish-load', () => update(wc.getURL()));
+  /* v1.1.45: favicon situs untuk tab turunan/riset. Diambil di main
+   * dan dikirim sebagai data URI kecil (CSP renderer tidak membuka
+   * img-src ke semua domain). Gagal/besar = tanpa favicon, renderer
+   * memakai logo layanan akun. */
+  wc.on('page-favicon-updated', async (_e, favicons) => {
+    const fav = Array.isArray(favicons) ? favicons.find((f) => /^https:/.test(String(f))) : null;
+    if (!fav || tab.faviconSource === fav) return;
+    tab.faviconSource = fav;
+    try {
+      const res = await net.fetch(fav, { signal: AbortSignal.timeout(5000) });
+      if (!res.ok) return;
+      const type = String(res.headers.get('content-type') || '');
+      if (!/^image\//.test(type)) return;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (!buf.length || buf.length > 65536) return;
+      tab.favicon = 'data:' + type.split(';')[0] + ';base64,' + buf.toString('base64');
+      sendTabUpdate(tabId);
+    } catch (err) { /* tanpa favicon */ }
+  });
 }
 
 function closeTab(tabId) {
@@ -1594,7 +1623,7 @@ let browserTabCounter = 0;
  * TIDAK PERNAH melempar ke browser luar. Partition akun Muse/Gmail
  * tidak pernah dicampur dengan partition browser umum.
  */
-async function openBrowserTab({ url, partition, name, serviceId, accountId, proxy, notify }) {
+async function openBrowserTab({ url, partition, name, serviceId, accountId, proxy, notify, background }) {
   if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
   if (!url) return { ok: false, error: 'URL tidak ada.' };
   let target;
@@ -1633,7 +1662,8 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
   };
   views.set(tabId, tab);
   createViewForTab(tab);
-  await activateTab(tabId);
+  /* v1.1.45: Ctrl+klik = tab latar, tidak merebut tampilan. */
+  if (!background) await activateTab(tabId);
   tab.view.webContents.loadURL(target.toString());
   /* v1.1.29: tab yang dibuat dari main (tautan luar dari tab akun)
    * harus muncul di tab strip renderer — kirim event tab-opened.
@@ -1644,6 +1674,7 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
       mainWindow.webContents.send('viewer:tab-opened', {
         tabId, name: tab.name, url: target.toString(), title: tab.title,
         serviceId: tab.serviceId, accountId: tab.accountId, isBrowser: true,
+        background: !!background,
       });
     } catch (err) {
       console.error('[viewer] gagal mengirim tab-opened:', err.message);
@@ -1968,6 +1999,17 @@ ipcMain.on('viewer:zoom-step', (event, dir) => {
 });
 ipcMain.on('viewer:zoom-reset', (event) => {
   resetViewZoom(event.sender);
+});
+/* v1.1.45: Ctrl+T/Ctrl+W dari dalam halaman akun — viewer-preload
+ * meneruskan, main memvalidasi pengirimnya tab yang dikenal, lalu
+ * renderer yang membuka/menutup tab (satu sumber kebenaran daftar
+ * tab ada di renderer). */
+ipcMain.on('viewer:tab-shortcut', (event, action) => {
+  if (action !== 'new-tab' && action !== 'close-tab') return;
+  if (!tabByWebContents(event.sender)) return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('viewer:tab-shortcut', { action });
+  }
 });
 
 ipcMain.handle('viewer:back', (_event, payload) => {

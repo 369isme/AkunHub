@@ -64,6 +64,10 @@ contextBridge.exposeInMainWorld('istana', {
   onTabSleepState: (callback) => {
     ipcRenderer.on('viewer:tab-sleep-state', (_event, data) => callback(data));
   },
+  /* v1.1.45: Ctrl+T/Ctrl+W dari dalam halaman akun. */
+  onTabShortcut: (callback) => {
+    ipcRenderer.on('viewer:tab-shortcut', (_event, data) => callback(data));
+  },
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
