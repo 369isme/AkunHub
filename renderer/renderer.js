@@ -307,6 +307,8 @@ async function loadAccounts() {
       /* v1.1.44: laporan Riset Web + riwayat aktivitas AI. */
       if (Array.isArray(data.researchReports)) researchReports = data.researchReports;
       if (Array.isArray(data.activityHistory)) activityHistory = data.activityHistory;
+      /* v1.1.47: notifikasi kejadian nyata. */
+      if (Array.isArray(data.notifications)) notifications = data.notifications;
       /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
       if (Array.isArray(data.customServices)) {
         customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
@@ -330,7 +332,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -1184,9 +1186,9 @@ function setUpdateUI(state, data) {
   }
   if (state !== 'checking') updateCheckByUser = false;
   /* v1.1.28: hasil cek update masuk Console Log (event nyata). */
-  if (state === 'available') logEvent('Cek update: tersedia v' + (data.version || ''));
+  if (state === 'available') { logEvent('Cek update: tersedia v' + (data.version || '')); if (typeof notifyEvent === 'function') notifyEvent('update', 'Pembaruan tersedia', 'AkunHub v' + (data.version || '') + ' tersedia — klik Cek Pembaruan di Dashboard untuk mengunduh.', 'dashboard', 'update:' + (data.version || '')); }
   else if (state === 'up-to-date') logEvent('Cek update: sudah versi terbaru');
-  else if (state === 'downloaded') logEvent('Update v' + (data.version || '') + ' sudah diunduh');
+  else if (state === 'downloaded') { logEvent('Update v' + (data.version || '') + ' sudah diunduh'); if (typeof notifyEvent === 'function') notifyEvent('update', 'Pembaruan sudah diunduh', 'AkunHub v' + (data.version || '') + ' siap di-install — klik Restart & Install di Dashboard.', 'dashboard', 'update-downloaded:' + (data.version || '')); }
   else if (state === 'error') logEvent('Cek update gagal: ' + (data.message || ''));
 }
 $('#checkUpdateBtn').addEventListener('click', async () => {
@@ -1575,6 +1577,7 @@ async function findFreeProxyForModal() {
     toast('Proxy gratis ketemu: ' + (found.countryName || 'negara tidak diketahui') + ' — tekan Simpan untuk memakai.');
   } catch (err) {
     toast('Proxy gratis gagal: ' + (err && err.message ? err.message : 'tidak ada yang merespons'));
+    if (typeof notifyEvent === 'function') notifyEvent('proxy', 'Proxy gratis gagal', 'Tidak ada proxy gratis yang merespons untuk ' + modalCtx.account.name + ': ' + (err && err.message ? err.message : 'tidak ada yang merespons'), 'proxy-pools');
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -1861,6 +1864,7 @@ menuEl.addEventListener('click', async (e) => {
         toast('Proxy gratis aktif → ' + (found.countryName || 'negara tidak diketahui') + (found.region ? ' — ' + found.region : '') + '.');
       } catch (err) {
         toast('Proxy gratis gagal: ' + (err && err.message ? err.message : 'tidak ada yang merespons'));
+        if (typeof notifyEvent === 'function') notifyEvent('proxy', 'Proxy gratis gagal', 'Tidak ada proxy gratis yang merespons untuk ' + acc.name + ': ' + (err && err.message ? err.message : 'tidak ada yang merespons'), 'proxy-pools');
       }
     }
   }
@@ -2005,6 +2009,7 @@ let tugasList = []; /* Tugas (v1.1.43) */
 let workGroupOpen = true; /* grup sidebar AI & KERJA terbuka */
 let researchReports = []; /* laporan Riset Web (v1.1.44) */
 let activityHistory = []; /* bantuan render/terjemahan/riset utk Riwayat (v1.1.44) */
+let notifications = []; /* notifikasi kejadian nyata (v1.1.47) */
 let provTestResults = {}; /* nama provider -> {ok, status, ms, error} */
 let provTestingSection = null;
 let APP_LOG = []; /* log sesi ini saja (in-memory) */
@@ -2015,7 +2020,8 @@ let compatEditingId = null;
 /* --- Kamus bahasa layar Providers (English = seperti foto) --- */
 const I18N = {
   en: {
-    'nav.dashboard': 'Dashboard', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
+    'nav.main': 'MAIN MENU', 'nav.servicesGroup': 'SERVICES',
+    'nav.dashboard': 'Dashboard', 'nav.search': 'Global Search', 'nav.favorites': 'Favorites', 'nav.notifications': 'Notifications', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
     'nav.quota': 'Quota Tracker', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
@@ -2023,7 +2029,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.46 — running',
+    'side.running': 'AkunHub v1.1.47 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2156,7 +2162,8 @@ const I18N = {
     'toast.lang': 'Language: English',
   },
   id: {
-    'nav.dashboard': 'Beranda', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
+    'nav.main': 'MENU UTAMA', 'nav.servicesGroup': 'LAYANAN',
+    'nav.dashboard': 'Beranda', 'nav.search': 'Pencarian Global', 'nav.favorites': 'Favorit', 'nav.notifications': 'Notifikasi', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
     'nav.quota': 'Pelacak Kuota', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
@@ -2164,7 +2171,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.46 — berjalan',
+    'side.running': 'AkunHub v1.1.47 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2405,7 +2412,7 @@ function showHome() {
 }
 function applySidebarLabels() {
   const map = {
-    dashboard: 'nav.dashboard', endpoint: 'nav.endpoint', providers: 'nav.providers',
+    dashboard: 'nav.dashboard', search: 'nav.search', favorites: 'nav.favorites', notifications: 'nav.notifications', endpoint: 'nav.endpoint', providers: 'nav.providers',
     agents: 'nav.agents',
     'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
     quota: 'nav.quota', group: 'nav.group', render: 'nav.render', studio: 'nav.studio', vault: 'nav.vault', tracker: 'nav.tracker', gratis: 'nav.gratis', berbayar: 'nav.berbayar',
@@ -2418,7 +2425,7 @@ function applySidebarLabels() {
     if (k) { const s = b.querySelector('span'); if (s) s.textContent = t(k); }
   });
   document.querySelectorAll('#sideNav .side-label').forEach((el) => {
-    el.textContent = t(el.dataset.i18n === 'nav.debug' ? 'nav.debug' : 'nav.system');
+    el.textContent = t(el.dataset.i18n || 'nav.system');
   });
   const sv = $('#sideVer');
   if (sv) sv.textContent = 'v' + (appVersion || '1.1.32');
@@ -2439,7 +2446,10 @@ function showHomePage(page) {
   const dash = $('#dashboard');
   if (dash) dash.style.display = page === 'dashboard' ? '' : 'none';
   document.querySelectorAll('.home-page').forEach((s) => { s.style.display = s.id === 'page-' + page ? '' : 'none'; });
-  if (page === 'providers') renderProvidersPage();
+  if (page === 'search') renderSearchPage();
+  else if (page === 'favorites') renderFavoritesPage();
+  else if (page === 'notifications') renderNotificationsPage();
+  else if (page === 'providers') renderProvidersPage();
   else if (page === 'endpoint') renderEndpointPage();
   else if (page === 'agents') renderAgentsPage();
   else if (page === 'agent') renderAgentHubPage(currentAgent);
@@ -2968,7 +2978,7 @@ async function poolApplyMode(acc, mode) {
       const found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country: acc.freeCountry || '' });
       acc.connMode = 'free'; acc.freeProxy = found;
       toast(t('toast.freeOk') + (found.countryName || '') + '.');
-    } catch (err) { toast(t('toast.freeFail') + (err && err.message ? err.message : '')); renderProxyPoolsPage(); return; }
+    } catch (err) { toast(t('toast.freeFail') + (err && err.message ? err.message : '')); if (typeof notifyEvent === 'function') notifyEvent('proxy', 'Proxy gratis gagal', 'Tidak ada proxy gratis yang merespons untuk ' + acc.name + ': ' + (err && err.message ? err.message : 'tidak ada yang merespons'), 'proxy-pools'); renderProxyPoolsPage(); return; }
   } else if (mode === 'custom') {
     acc.connMode = 'custom';
     if (!acc.proxy || !acc.proxy.host) {
@@ -3025,6 +3035,7 @@ async function togglePoolProxy(accId) {
       toast(t('toast.freeOk') + (found.countryName || '') + (found.region ? ' — ' + found.region : '') + '.');
     } catch (err) {
       logEvent('Proxy gratis gagal: ' + acc.name);
+      if (typeof notifyEvent === 'function') notifyEvent('proxy', 'Proxy gratis gagal', 'Tidak ada proxy gratis yang merespons untuk ' + acc.name + ': ' + (err && err.message ? err.message : 'tidak ada yang merespons'), 'proxy-pools');
       toast(t('toast.freeFail') + (err && err.message ? err.message : 'tidak ada yang merespons'));
     }
   }
@@ -4152,6 +4163,9 @@ document.addEventListener('keydown', (e) => {
   applySidebarLabels();
   applyMediaGroup();
   applyWorkGroup();
+  /* v1.1.47: lencana notifikasi + cek tugas jatuh tempo/lewat. */
+  if (typeof updateNotifBadge === 'function') updateNotifBadge();
+  if (typeof checkTugasNotifications === 'function') checkTugasNotifications();
   /* v1.1.35: log router (gagal start, fallback, dsb.) diteruskan ke
    * Console Log — tanpa token/key (modul router menjamin itu). */
   if (window.istana.onRouterStatus) {

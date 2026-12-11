@@ -61,6 +61,7 @@ function promptListHTML() {
   return list.map((p) =>
     '<article class="work-item" data-prompt-id="' + esc(p.id) + '">'
     + '<div class="work-item-head"><b>' + esc(p.title) + '</b>'
+    + '<button type="button" class="fav-star' + (p.fav ? ' on' : '') + '" data-work-act="prompt-fav" data-id="' + esc(p.id) + '" title="' + (p.fav ? 'Lepas dari Favorit' : 'Tandai favorit') + '" aria-label="Favorit prompt">' + starSVG(p.fav) + '</button>'
     + (p.tag ? '<span class="work-chip">' + esc(p.tag) + '</span>' : '')
     + '<span class="work-meta">diubah ' + esc(fmtLast(p.updatedAt)) + '</span></div>'
     + '<div class="work-body">' + esc(p.body) + '</div>'
@@ -115,7 +116,7 @@ async function promptSave() {
     promptEditingId = '';
     toast('Prompt diperbarui.');
   } else {
-    promptLibrary = [{ id: workUid('prompt'), title, tag, body, createdAt: now, updatedAt: now }, ...promptLibrary];
+    promptLibrary = [{ id: workUid('prompt'), title, tag, body, fav: false, createdAt: now, updatedAt: now }, ...promptLibrary];
     toast('Prompt tersimpan di Prompt Library.');
   }
   await persist();
@@ -173,6 +174,7 @@ function catatanListHTML() {
   return list.map((n) =>
     '<article class="work-item" data-catatan-id="' + esc(n.id) + '">'
     + '<div class="work-item-head"><b>' + esc(n.title) + '</b>'
+    + '<button type="button" class="fav-star' + (n.fav ? ' on' : '') + '" data-work-act="catatan-fav" data-id="' + esc(n.id) + '" title="' + (n.fav ? 'Lepas dari Favorit' : 'Tandai favorit') + '" aria-label="Favorit catatan">' + starSVG(n.fav) + '</button>'
     + '<span class="work-meta">diubah ' + esc(fmtLast(n.updatedAt)) + '</span></div>'
     + '<div class="work-body">' + esc(n.body) + '</div>'
     + '<div class="media-row-actions">'
@@ -205,7 +207,7 @@ async function catatanSave() {
     catatanEditingId = '';
     toast('Catatan diperbarui.');
   } else {
-    catatanList = [{ id: workUid('catatan'), title: title || '(tanpa judul)', body, createdAt: now, updatedAt: now }, ...catatanList];
+    catatanList = [{ id: workUid('catatan'), title: title || '(tanpa judul)', body, fav: false, createdAt: now, updatedAt: now }, ...catatanList];
     toast('Catatan tersimpan.');
   }
   await persist();
@@ -236,6 +238,7 @@ function tugasListHTML() {
       + '<span class="work-chip prio-' + esc(t.priority) + '">' + esc(TUGAS_PRIORITAS[t.priority] || 'Sedang') + '</span>'
       + (t.due ? '<span class="work-meta' + (overdue ? ' overdue' : '') + '">tenggat ' + esc(t.due) + (overdue ? ' — lewat' : '') + '</span>' : '')
       + '<span class="work-meta">' + (t.done ? 'selesai' : 'belum selesai') + '</span>'
+      + '<button type="button" class="fav-star' + (t.fav ? ' on' : '') + '" data-work-act="tugas-fav" data-id="' + esc(t.id) + '" title="' + (t.fav ? 'Lepas dari Favorit' : 'Tandai favorit') + '" aria-label="Favorit tugas">' + starSVG(t.fav) + '</button>'
       + '<span class="media-row-actions work-inline-actions">'
       + '<button type="button" class="prov-btn" data-work-act="tugas-edit" data-id="' + esc(t.id) + '">Edit</button>'
       + '<button type="button" class="prov-btn danger" data-work-act="tugas-delete" data-id="' + esc(t.id) + '">Hapus</button>'
@@ -276,10 +279,11 @@ async function tugasSave() {
     tugasEditingId = '';
     toast('Tugas diperbarui.');
   } else {
-    tugasList = [{ id: workUid('tugas'), title, priority, due, done: false, createdAt: now, updatedAt: now }, ...tugasList];
+    tugasList = [{ id: workUid('tugas'), title, priority, due, done: false, fav: false, createdAt: now, updatedAt: now }, ...tugasList];
     toast('Tugas ditambahkan.');
   }
   await persist();
+  if (typeof checkTugasNotifications === 'function') checkTugasNotifications();
   renderTugasPage();
 }
 
@@ -295,6 +299,19 @@ document.addEventListener('click', async (e) => {
   if (act === 'catatan-cancel') { catatanEditingId = ''; renderCatatanPage(); return; }
   if (act === 'tugas-save') { await tugasSave(); return; }
   if (act === 'tugas-cancel') { tugasEditingId = ''; renderTugasPage(); return; }
+  if (act === 'prompt-fav' || act === 'catatan-fav' || act === 'tugas-fav') {
+    const list = act === 'prompt-fav' ? promptLibrary : act === 'catatan-fav' ? catatanList : tugasList;
+    const x = list.find((i) => i.id === id);
+    if (x) {
+      x.fav = !x.fav;
+      await persist();
+      if (act === 'prompt-fav') { const box = $('#promptList'); if (box) box.innerHTML = promptListHTML(); }
+      else if (act === 'catatan-fav') { const box = $('#catatanList'); if (box) box.innerHTML = catatanListHTML(); }
+      else { const box = $('#tugasList'); if (box) box.innerHTML = tugasListHTML(); }
+      toast(x.fav ? 'Ditandai favorit — lihat di menu Favorit.' : 'Dilepas dari Favorit.');
+    }
+    return;
+  }
   const p = promptLibrary.find((x) => x.id === id);
   if (act === 'prompt-copy' && p) { await promptCopy(p); return; }
   if (act === 'prompt-group' && p) {

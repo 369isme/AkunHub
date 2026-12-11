@@ -833,3 +833,21 @@ html[data-theme="light"] .group-name{color:var(--group-brand-light,var(--text))}
 .work-check input{width:18px;height:18px;accent-color:var(--teal);flex:0 0 auto}
 .work-tugas.done .work-tugas-title{text-decoration:line-through;color:var(--muted)}
 .work-inline-actions{margin-top:0}
+
+/* Menu Utama pelengkap (v1.1.47): Pencarian Global, Favorit, Notifikasi */
+.side-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--danger,#ef4444);color:#fff;font-size:11px;font-weight:800;display:inline-grid;place-items:center}
+.main-result{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line2);border-radius:12px;background:var(--card);color:var(--text);padding:11px 14px;margin:8px 0;cursor:pointer;font:inherit}
+.main-result:hover{border-color:var(--teal)}
+.main-result-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.main-result-text b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.main-result-text span{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.main-result-go{flex:0 0 auto;color:var(--teal);font-size:12.5px;font-weight:800}
+.main-result-row{display:flex;align-items:center;gap:8px}
+.main-result-row .main-result{flex:1;min-width:0}
+.fav-star{flex:0 0 auto;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line2);background:none;color:var(--star-off,#6b7280);cursor:pointer;padding:0}
+.fav-star svg{width:19px;height:19px}
+.fav-star:hover{border-color:var(--star,#f59e0b);color:var(--star,#f59e0b)}
+.fav-star.on{color:var(--star,#f59e0b);border-color:var(--star,#f59e0b)}
+.main-notif.unread{border-color:var(--teal)}
+.main-notif.read{opacity:.75}
+.main-notif-dot{width:9px;height:9px;border-radius:50%;background:var(--teal);flex:0 0 auto}

@@ -362,6 +362,13 @@ async function groupRun(task, sessionId) {
   session.results = participants.map((p) => { const st = groupRunState.get(p.id) || {}; return { participantId: p.id, name: p.name, status: st.status || 'idle', result: st.result || '', error: st.error || '', time: new Date().toISOString() }; });
   groupSessions = [...groupSessions.filter((g) => g.id !== session.id), session].slice(-20);
   await persist();
+  if (typeof notifyEvent === 'function') {
+    const doneN = session.results.filter((r) => r.status === 'done' || r.status === 'manual' || r.status === 'support').length;
+    const failN = session.results.filter((r) => r.status === 'failed').length;
+    if (groupStop) notifyEvent('group', 'Sesi Group Room dihentikan', doneN + ' peserta selesai, ' + failN + ' gagal. Tugas: ' + task.slice(0, 120), 'group');
+    else if (doneN > 0) notifyEvent('group', 'Sesi Group Room selesai', doneN + ' peserta membalas' + (failN ? ', ' + failN + ' gagal (failover terlihat di kartu)' : '') + '. Tugas: ' + task.slice(0, 120), 'group');
+    else notifyEvent('group', 'Sesi Group Room gagal', 'Tidak ada peserta yang berhasil membalas (' + failN + ' gagal). Tugas: ' + task.slice(0, 120), 'group');
+  }
   groupSay(groupStop ? 'Dihentikan user. Hasil parsial tersimpan.' : 'Selesai. Sintesis orchestrator = gabungan balasan asli peserta di kartu masing-masing (tidak dikarang).');
   groupRunning = false;
   renderGroupPage();

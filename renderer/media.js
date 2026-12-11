@@ -242,6 +242,7 @@ async function sendRenderJob({ cat, account, prompt, ratio, duration, style, pro
   else if (r && r.ok) { job.status = 'manual'; job.note = r.note || 'Prompt terisi; tekan generate sendiri di tab akun.'; }
   else { job.status = 'gagal'; job.note = (r && r.error) || 'Gagal mengirim prompt render.'; }
   await persist();
+  if (job.status === 'gagal' && typeof notifyEvent === 'function') notifyEvent('render', 'Render gagal dikirim', cat.name + ' / ' + account.name + ': ' + job.note, 'tracker');
   toast(job.status === 'terkirim' ? 'Render terkirim ke ' + cat.name + ' — pantau di Render Tracker.'
     : job.status === 'manual' ? 'Prompt terisi di tab akun — tekan generate sendiri di sana.'
       : 'Render gagal dikirim: ' + job.note);
@@ -565,6 +566,7 @@ document.addEventListener('click', async (e) => {
     }
     job.updatedAt = new Date().toISOString();
     await persist();
+    if (typeof notifyEvent === 'function') notifyEvent('render', 'Render selesai', job.serviceName + ' / ' + job.accountName + ' ditandai selesai' + (job.vaultId ? ' dan file hasilnya tertaut di Media Vault.' : '.'), 'tracker');
     mediaRerender();
   } else if (act === 'job-fail') {
     const job = renderJobs.find((j) => j.id === el.dataset.id);
@@ -573,6 +575,7 @@ document.addEventListener('click', async (e) => {
     job.note = 'Ditandai gagal oleh user.';
     job.updatedAt = new Date().toISOString();
     await persist();
+    if (typeof notifyEvent === 'function') notifyEvent('render', 'Render gagal', job.serviceName + ' / ' + job.accountName + ' ditandai gagal.', 'tracker');
     mediaRerender();
   } else if (act === 'job-delete') {
     const job = renderJobs.find((j) => j.id === el.dataset.id);
@@ -607,6 +610,7 @@ if (window.istana && window.istana.onDownloadDone) {
       await persist();
     }
     logEvent('Unduhan masuk Media Vault: ' + d.filename);
+    if (typeof notifyEvent === 'function') notifyEvent('vault', 'Unduhan masuk Media Vault', d.filename + (d.accountName ? ' dari ' + d.accountName : '') + (svc ? ' (' + svc.name + ')' : '') + '.', 'vault');
     toast('"' + d.filename + '" masuk Media Vault.');
     if (homePage === 'vault') renderVaultPage();
   });
