@@ -1,12 +1,14 @@
 'use strict';
-/* Menu Perintah universal + daftar otomasi n8n (v1.1.58).
+/* Menu Perintah universal + daftar otomasi n8n (v1.1.59).
  *
- * BAR RAMPING satu baris di SEMUA layanan model hub + kartu
- * layanan (Dashboard, Providers, 21 hub AI Agent, Render):
- * chip contoh kecil di atas bar, kotak ketik perintah, pilihan
- * akun/agen ringkas, tombol Jalankan — sekecil mungkin, hub
- * tetap bersih (pilihan user 2026-12-12, bukan panel besar,
- * bukan chat CS melayang). Contoh perintah menyesuaikan
+ * SEMBUNYI di balik tombol robot kecil (pilihan user
+ * 2026-12-12 05:58: menu perintah jangan terlalu kelihatan):
+ * default hanya tombol robot mini mata cyan yang terlihat di
+ * SEMUA tempat (21 hub agent, Dashboard layanan, Providers,
+ * Render Video); dipencet, bar ramping + chip contoh muncul;
+ * diklik lagi, tenggelam/sembunyi. Bar-nya sendiri tetap
+ * ramping satu baris: chip contoh kecil di atas bar, kotak
+ * ketik perintah, pilihan akun/agen ringkas, tombol Jalankan. Contoh perintah menyesuaikan
  * kategori: AI/agent = tugas, Email = cek/ringkas/cari/draf,
  * Medsos = caption/cek komentar/jadwal, Shopee & marketplace
  * = cari/banding/pantau harga, Video = prompt render.
@@ -32,13 +34,14 @@ const commandPanelState = new Map(); /* key -> {text, accountId, agentId, execut
 let automationExpandedId = '';
 let automationRunningId = '';
 let commandTimer = null;
+let commandRenderExamplesOpen = false; /* chip contoh Render: sembunyi sampai robot dipencet */
 
 function commandUid(prefix) {
   return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 }
 function commandState(key) {
   if (!commandPanelState.has(key)) {
-    commandPanelState.set(key, { text: '', accountId: '', agentId: '', executor: 'target', running: false, resultId: '' });
+    commandPanelState.set(key, { text: '', accountId: '', agentId: '', executor: 'target', running: false, resultId: '', open: false });
   }
   return commandPanelState.get(key);
 }
@@ -116,12 +119,30 @@ function commandResultHTML(result) {
     + (result.status !== 'SUCCESS' ? '<button type="button" class="prov-btn primary" data-cmd-act="to-group" data-id="' + esc(result.id) + '">Coba via Group Room</button>' : '')
     + '</div></article>';
 }
-/* Bar perintah ramping satu baris: chip contoh kecil di atas,
- * lalu [⌘ | kotak ketik | pilihan ringkas | Jalankan]. Enter
- * ikut menjalankan. Kartu hasil hanya muncul bila ada hasil. */
+/* Tombol robot kecil pemicu Menu Perintah (v1.1.59): aset robot
+ * mini yang sudah ada (mata cyan, berkedip), sekecil mungkin,
+ * tidak mengganggu hub/kartu. Dipencet = bar muncul, diklik
+ * lagi = tenggelam/sembunyi. */
+function commandRobotButtonHTML(key, name, open) {
+  return '<button type="button" class="cmd-robot-btn' + (open ? ' on' : '') + '" data-cmd-toggle="' + esc(key) + '"'
+    + ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="Menu Perintah ' + esc(name) + '"'
+    + ' title="Menu Perintah ' + esc(name) + ' — pencet robot untuk ' + (open ? 'menyembunyikan' : 'memunculkan') + ' bar perintah">'
+    + (typeof miniRobotHTML === 'function' ? miniRobotHTML() : '<img src="assets/robot-agent-mini.png" alt="Robot Menu Perintah" />')
+    + '</button>';
+}
+/* Bar perintah ramping satu baris, SEMBUNYI default: yang
+ * dirender hanya tombol robot kecil; chip contoh + bar +
+ * pilihan + kartu hasil baru dirender saat robot dipencet
+ * (lazy — Dashboard/hub tetap seketika dan bersih). Enter
+ * ikut menjalankan. */
 function commandPanelHTML(key) {
   const info = commandContextInfo(key);
   const st = commandState(key);
+  const robot = commandRobotButtonHTML(key, info.name, st.open);
+  if (!st.open) {
+    return '<section class="cmd-bar cmd-hidden" id="cmd-panel-' + esc(key.replace(/[^a-z0-9]/gi, '-')) + '" data-cmd-key="' + esc(key) + '">'
+      + robot + '</section>';
+  }
   const examples = commandExamples(info.category, info.name);
   let picker = '';
   if (info.type === 'agent') {
@@ -144,6 +165,8 @@ function commandPanelHTML(key) {
   }
   const result = st.resultId ? commandResultById(st.resultId) : null;
   return '<section class="cmd-bar" id="cmd-panel-' + esc(key.replace(/[^a-z0-9]/gi, '-')) + '" data-cmd-key="' + esc(key) + '">'
+    + robot
+    + '<div class="cmd-collapse">'
     + '<div class="cmd-examples">' + examples.map((ex) =>
       '<button type="button" class="cmd-example" data-cmd-act="example" data-key="' + esc(key) + '" data-text="' + esc(ex) + '">' + esc(ex) + '</button>').join('') + '</div>'
     + '<div class="cmd-bar-row">'
@@ -153,7 +176,19 @@ function commandPanelHTML(key) {
     + '<button type="button" class="prov-add-btn cmd-run" data-cmd-act="run" data-key="' + esc(key) + '"' + (st.running ? ' disabled' : '') + '>'
     + (st.running ? 'Menjalankan…' : '▶ Jalankan') + '</button></div>'
     + (result ? commandResultHTML(result) : '')
-    + '</section>';
+    + '</div></section>';
+}
+/* Pencet robot = bar muncul; klik lagi = tenggelam/sembunyi.
+ * State per key tersimpan, jadi hasil/teks tidak hilang. */
+function commandTogglePanel(key) {
+  const st = commandState(key);
+  st.open = !st.open;
+  commandRerenderPanel(key);
+  if (st.open) {
+    const input = document.querySelector('#cmd-panel-' + key.replace(/[^a-z0-9]/gi, '-') + ' .cmd-input');
+    if (input) input.focus();
+  }
+  return st.open;
 }
 function commandRerenderPanel(key) {
   const el = document.getElementById('cmd-panel-' + key.replace(/[^a-z0-9]/gi, '-'));
@@ -656,12 +691,15 @@ function commandInit() {
 async function commandOpenServicePanel(serviceId) {
   const svc = svcById(serviceId);
   if (!svc) return;
-  if (commandOpenServiceId === serviceId && homePage === 'dashboard') {
+  if (commandOpenServiceId === serviceId && homePage === 'dashboard'
+    && commandState('svc:' + serviceId).open) {
+    commandState('svc:' + serviceId).open = false;
     commandOpenServiceId = '';
     render();
     return;
   }
   commandOpenServiceId = serviceId;
+  commandState('svc:' + serviceId).open = true;
   state.tab = svc.tab;
   document.querySelectorAll('#tabs .tab').forEach((el) => el.classList.toggle('active', el.dataset.tab === svc.tab));
   showHomePage('dashboard');
@@ -678,11 +716,13 @@ function commandOpenResult(id) {
   if (r.contextKey && r.contextKey.startsWith('agent:')) {
     const agentId = r.contextKey.slice(6);
     commandState(r.contextKey).resultId = id;
+    commandState(r.contextKey).open = true;
     showAgentHub(window.agentById(agentId) ? agentId : 'n8n');
     return;
   }
   if (r.serviceId && svcById(r.serviceId)) {
     commandState('svc:' + r.serviceId).resultId = id;
+    commandState('svc:' + r.serviceId).open = true;
     commandOpenServiceId = '';
     commandOpenServicePanel(r.serviceId);
     return;
@@ -690,6 +730,18 @@ function commandOpenResult(id) {
   showAgentHub('n8n');
 }
 document.addEventListener('click', async (e) => {
+  const robotBtn = e.target.closest('[data-cmd-toggle]');
+  if (robotBtn) { e.stopPropagation(); commandTogglePanel(robotBtn.dataset.cmdToggle); return; }
+  const renderToggle = e.target.closest('[data-cmd-render-toggle]');
+  if (renderToggle) {
+    e.stopPropagation();
+    commandRenderExamplesOpen = !commandRenderExamplesOpen;
+    renderToggle.classList.toggle('on', commandRenderExamplesOpen);
+    renderToggle.setAttribute('aria-expanded', commandRenderExamplesOpen ? 'true' : 'false');
+    const chips = document.querySelector('.render-examples');
+    if (chips) chips.hidden = !commandRenderExamplesOpen;
+    return;
+  }
   const openBtn = e.target.closest('[data-cmd-open]');
   if (openBtn) { e.stopPropagation(); await commandOpenServicePanel(openBtn.dataset.cmdOpen); return; }
   const provBtn = e.target.closest('[data-cmd-provider]');
@@ -742,6 +794,8 @@ document.addEventListener('click', async (e) => {
   }
   if (act === 'auto-run') { await automationRun(id, false); return; }
   if (act === 'auto-add') {
+    commandState('agent:n8n').open = true;
+    commandRerenderPanel('agent:n8n');
     const input = document.querySelector('#cmd-panel-agent-n8n .cmd-input');
     if (input) {
       input.value = 'Buat otomasi: ';

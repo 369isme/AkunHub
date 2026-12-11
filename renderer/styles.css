@@ -943,14 +943,27 @@ html[data-theme="light"] #mainSidebar{box-shadow:2px 0 12px rgba(15,23,42,.06)}
 html[data-theme="light"] .tabs{box-shadow:0 2px 10px rgba(15,23,42,.08)}
 html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}
 
-/* ===== Menu Perintah universal + otomasi n8n (v1.1.58) ===== */
-.cmd-open-btn{flex:0 0 auto;border:1px solid var(--accent);background:transparent;color:var(--accent2);
-  border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
-.cmd-open-btn:hover{background:var(--accent-grad);color:var(--accent-text)}
-.cmd-open-btn.sm{padding:4px 10px;font-size:12px}
-/* Bar perintah ramping satu baris (v1.1.58 revisi user):
- * chip contoh kecil di atas bar, hub tetap bersih. */
-.cmd-bar{margin:8px 0 10px;display:flex;flex-direction:column;gap:6px}
+/* ===== Menu Perintah universal + otomasi n8n (v1.1.59) ===== */
+/* SEMBUNYI di balik tombol robot kecil (user 2026-12-12 05:58):
+ * default hanya robot mini mata cyan yang terlihat; dipencet
+ * bar muncul, diklik lagi tenggelam. Animasi CSS ringan saja. */
+.cmd-robot-btn{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid #2b3560;
+  background:linear-gradient(160deg,#141a33,#0d1226);cursor:pointer;padding:2px;overflow:hidden;
+  display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.28);
+  transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.cmd-robot-btn:hover{border-color:#22d3ee;transform:translateY(-1px)}
+.cmd-robot-btn.on{border-color:#22d3ee;box-shadow:0 0 0 2px rgba(34,211,238,.35),0 2px 10px rgba(0,0,0,.3)}
+.cmd-robot-btn.sm{width:28px;height:28px;padding:1px;align-self:flex-end}
+.cmd-robot-btn .mini-robot{transform:scale(1.55) translateY(-3%)}
+.cmd-render-toggle-row{display:flex;margin:8px 0 2px}
+/* Bar perintah ramping satu baris: chip contoh kecil di atas
+ * bar, hub tetap bersih. */
+.cmd-bar{margin:8px 0 10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.cmd-bar.cmd-hidden{margin:6px 0}
+.cmd-collapse{display:flex;flex-direction:column;gap:6px;width:100%;transform-origin:top left;
+  animation:cmd-sink-in .18s ease}
+@keyframes cmd-sink-in{from{opacity:0;transform:translateY(-6px) scale(.99)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.cmd-collapse{animation:none}.cmd-robot-btn{transition:none}}
 .cmd-examples{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
 .cmd-examples.render-examples{margin:8px 0 2px}
 .cmd-example{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;
@@ -972,7 +985,7 @@ html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}
 .cmd-row select,.cmd-row input[type="text"]{border:1px solid var(--line);border-radius:10px;background:var(--surface);
   color:var(--text);padding:8px 10px;font:inherit;font-size:13.5px;min-height:38px}
 .cmd-run{flex:0 0 auto;min-height:32px;padding:6px 16px;font-size:13px;border-radius:999px}
-.cmd-result{border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--surface);
+.cmd-result{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--surface);
   display:flex;flex-direction:column;gap:8px}
 #page-agent .cmd-result{background:#0d1226;border-color:#2b3560;color:#eef1ff}
 .cmd-result-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

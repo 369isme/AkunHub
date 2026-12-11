@@ -212,8 +212,16 @@ function renderRenderPage() {
     + '<div class="media-svc-grid">' + cards + '</div>'
     + '<div class="prov-note">' + esc(cat.note) + '</div>'
     + accountBit
-    /* v1.1.58: chip contoh kecil di atas prompt render (bar ramping). */
-    + '<div class="cmd-examples render-examples">'
+    /* v1.1.59: chip contoh render SEMBUNYI di balik tombol
+     * robot kecil — dipencet muncul, diklik lagi tenggelam. */
+    + '<div class="cmd-render-toggle-row"><button type="button" class="cmd-robot-btn'
+    + (typeof commandRenderExamplesOpen !== 'undefined' && commandRenderExamplesOpen ? ' on' : '')
+    + '" data-cmd-render-toggle aria-expanded="'
+    + (typeof commandRenderExamplesOpen !== 'undefined' && commandRenderExamplesOpen ? 'true' : 'false')
+    + '" aria-label="Contoh perintah render" title="Contoh perintah render — pencet robot untuk memunculkan, klik lagi untuk menyembunyikan">'
+    + miniRobotHTML() + '</button></div>'
+    + '<div class="cmd-examples render-examples"'
+    + (typeof commandRenderExamplesOpen !== 'undefined' && commandRenderExamplesOpen ? '' : ' hidden') + '>'
     + (typeof commandExamples === 'function' ? commandExamples('video', cat.name) : []).map((ex) =>
         '<button type="button" class="cmd-example" data-cmd-render-example="' + esc(ex) + '">' + esc(ex) + '</button>').join('')
     + '</div>'
