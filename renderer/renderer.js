@@ -299,6 +299,9 @@ async function loadAccounts() {
       if (Array.isArray(data.catatanList)) catatanList = data.catatanList;
       if (Array.isArray(data.tugasList)) tugasList = data.tugasList;
       if (data.settings && data.settings.workGroupOpen === false) workGroupOpen = false;
+      /* v1.1.44: laporan Riset Web + riwayat aktivitas AI. */
+      if (Array.isArray(data.researchReports)) researchReports = data.researchReports;
+      if (Array.isArray(data.activityHistory)) activityHistory = data.activityHistory;
       /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
       if (Array.isArray(data.customServices)) {
         customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
@@ -322,7 +325,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -1830,6 +1833,8 @@ let promptLibrary = []; /* Prompt Library (v1.1.43) */
 let catatanList = []; /* Catatan (v1.1.43) */
 let tugasList = []; /* Tugas (v1.1.43) */
 let workGroupOpen = true; /* grup sidebar AI & KERJA terbuka */
+let researchReports = []; /* laporan Riset Web (v1.1.44) */
+let activityHistory = []; /* bantuan render/terjemahan/riset utk Riwayat (v1.1.44) */
 let provTestResults = {}; /* nama provider -> {ok, status, ms, error} */
 let provTestingSection = null;
 let APP_LOG = []; /* log sesi ini saja (in-memory) */
@@ -1845,10 +1850,10 @@ const I18N = {
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
     'nav.quota': 'Quota Tracker', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.gratis': 'Free', 'nav.berbayar': 'Paid',
-    'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks',
+    'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.43 — running',
+    'side.running': 'AkunHub v1.1.44 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1986,10 +1991,10 @@ const I18N = {
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
     'nav.quota': 'Pelacak Kuota', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar',
-    'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas',
+    'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.43 — berjalan',
+    'side.running': 'AkunHub v1.1.44 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2234,7 +2239,7 @@ function applySidebarLabels() {
     agents: 'nav.agents',
     'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
     quota: 'nav.quota', group: 'nav.group', render: 'nav.render', studio: 'nav.studio', vault: 'nav.vault', tracker: 'nav.tracker', gratis: 'nav.gratis', berbayar: 'nav.berbayar',
-    prompts: 'nav.prompts', catatan: 'nav.catatan', tugas: 'nav.tugas',
+    prompts: 'nav.prompts', catatan: 'nav.catatan', tugas: 'nav.tugas', riwayat: 'nav.riwayat', ringkasan: 'nav.ringkasan', terjemahan: 'nav.terjemahan', riset: 'nav.riset',
     mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
     settings: 'nav.settings', shutdown: 'nav.shutdown',
   };
@@ -2280,6 +2285,10 @@ function showHomePage(page) {
   else if (page === 'prompts') renderPromptsPage();
   else if (page === 'catatan') renderCatatanPage();
   else if (page === 'tugas') renderTugasPage();
+  else if (page === 'riwayat') renderRiwayatPage();
+  else if (page === 'ringkasan') renderRingkasanPage();
+  else if (page === 'terjemahan') renderTerjemahanPage();
+  else if (page === 'riset') renderRisetPage();
   else if (page === 'gratis') renderGratisPage();
   else if (page === 'berbayar') renderBerbayarPage();
   else if (page === 'mitm') renderMitmPage();

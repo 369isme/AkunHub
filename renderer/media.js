@@ -151,6 +151,11 @@ async function helperRun(task, baseText, context, apply) {
     mediaRerender();
   }
   helperRunning = false;
+  /* v1.1.44: bantuan render tercatat di Riwayat Percakapan. */
+  if (typeof workRecordActivity === 'function') {
+    await workRecordActivity('bantuan-render',
+      'Bantuan render (' + task + '): ' + baseText.trim().slice(0, 80), baseText.trim(), helperResults, helperStop);
+  }
   const first = helperResults.find((r) => r.ok && r.text && r.participant.kind !== 'support');
   if (first && apply) apply(first.text);
   say(helperStop ? 'Dihentikan user.' : 'Selesai. Hasil bantuan asli tampil di atas; yang dipakai adalah balasan pertama yang berhasil dan tetap bisa kamu edit.');

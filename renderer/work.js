@@ -369,9 +369,603 @@ document.addEventListener('change', async (e) => {
     const t = tugasList.find((x) => x.id === e.target.dataset.workCheck);
     if (!t) return;
     t.done = !!e.target.checked;
+    t.doneAt = t.done ? new Date().toISOString() : '';
     t.updatedAt = new Date().toISOString();
     await persist();
     renderTugasPage();
     toast(t.done ? 'Tugas "' + t.title + '" selesai.' : 'Tugas "' + t.title + '" dibuka lagi.');
+  }
+});
+
+/* ================================================================
+ * AI & Kerja lanjutan (v1.1.44): Terjemahan, Riset Web, Riwayat
+ * Percakapan, Ringkasan Harian.
+ *
+ * Terjemahan + Riset Web bekerja lewat mekanisme Group Room yang
+ * sudah ada (groupSendParticipant: isi kolom chat akun asli +
+ * klik kirim, balasan dipanen dari halaman asli, partisi login
+ * terpisah). Orchestrator lokal membagi sudut kerja per kemampuan
+ * dan failover ke peserta lain bila satu gagal/habis kuota.
+ * TIDAK ada hasil karangan: yang tampil hanya balasan asli;
+ * gagal ditandai jujur + fallback manual (Buka Akun).
+ * researchReports/activityHistory dideklarasikan di renderer.js.
+ * ================================================================ */
+
+/* ---------- Pemilih peserta bersama (mode Group Room) ---------- */
+function workPickerState() { return { mode: 'personal', personal: new Set() }; }
+const transPicker = workPickerState();
+const risetPicker = workPickerState();
+function workPickerSelected(st) {
+  const { ai, agents, support } = groupParticipants();
+  if (st.mode === 'semua-ai') return ai;
+  if (st.mode === 'semua-agent') return agents;
+  if (st.mode === 'ai-agent') return [...ai, ...agents];
+  if (st.mode === 'keseluruhan') return [...ai, ...agents, ...support];
+  return [...ai, ...agents, ...support].filter((p) => st.personal.has(p.id));
+}
+function workPickerHTML(st, actPrefix) {
+  const { ai, agents, support } = groupParticipants();
+  const all = [...ai, ...agents, ...support];
+  const modes = GROUP_MODES.map(([id, label, desc]) =>
+    '<button type="button" class="media-mode' + (st.mode === id ? ' active' : '') + '" data-work-act="' + actPrefix + '-mode" data-mode="' + id + '" title="' + esc(desc) + '">' + esc(label) + '</button>').join('');
+  let personal = '';
+  if (st.mode === 'personal') {
+    personal = '<div class="media-personal">' + all.map((p) =>
+      '<label class="media-personal-item"><input type="checkbox" data-' + actPrefix + '-personal="' + esc(p.id) + '"' + (st.personal.has(p.id) ? ' checked' : '') + ' />'
+      + '<span class="logo-tile sm">' + groupLogoHTML(p) + '</span>' + groupNameHTML(p) + '</label>').join('') + '</div>'
+      + (all.length ? '' : '<div class="prov-empty">Belum ada akun AI di AkunHub — tambahkan akun dulu di Dashboard.</div>');
+  }
+  return '<div class="media-modes">' + modes + '</div>' + personal;
+}
+function workResultsHTML(results) {
+  return results.map((r) =>
+    '<div class="media-helper-result"><div class="media-helper-head"><span class="logo-tile sm">' + groupLogoHTML(r.participant) + '</span>'
+    + groupNameHTML(r.participant)
+    + (r.angle ? '<span class="work-chip">' + esc(r.angle) + '</span>' : '')
+    + '<span class="media-status ' + (r.ok ? 'st-selesai' : 'st-gagal') + '">' + (r.ok ? 'Selesai' : 'Gagal') + '</span></div>'
+    + '<div class="media-helper-text">' + esc(r.ok ? r.text : (r.error || 'Gagal.')) + '</div>'
+    + (!r.ok && r.participant.account
+      ? '<div class="media-row-actions"><button type="button" class="prov-btn" data-work-act="open-account" data-id="' + esc(r.participant.account.id) + '">Buka Akun (manual)</button></div>'
+      : '')
+    + '</div>').join('');
+}
+/* Jalankan peserta satu per satu dengan failover terlihat.
+ * promptFor(p, index) mengembalikan prompt peserta itu. */
+async function workRunParticipants(participants, promptFor, say, isStopped) {
+  const results = [];
+  const done = new Set();
+  for (let i = 0; i < participants.length; i += 1) {
+    if (isStopped && isStopped()) break;
+    const p = participants[i];
+    const r = await groupSendParticipant(p, promptFor(p, i));
+    results.push({ name: p.name, ok: !!r.ok, text: r.ok ? r.text : '', error: r.ok ? '' : r.error, participant: p, angle: (promptFor.angleFor ? promptFor.angleFor(p, i) : '') });
+    if (r.ok && !r.support) done.add(p.id);
+    if (!r.ok && !(isStopped && isStopped())) {
+      const reserve = participants.find((x) => x.id !== p.id && x.kind !== 'support' && !done.has(x.id) && !results.some((h) => h.participant.id === x.id && h.ok));
+      if (reserve) {
+        say(p.name + ' gagal (' + r.error + ') — failover: tugasnya dialihkan ke ' + reserve.name + '.');
+        const fr = await groupSendParticipant(reserve, promptFor(p, i) + '\n\n(Failover: peserta ' + p.name + ' gagal/tidak merespons, ambil alih tugasnya.)');
+        results.push({ name: reserve.name, ok: !!fr.ok, text: fr.ok ? fr.text : '', error: fr.ok ? '' : fr.error, participant: reserve, angle: (promptFor.angleFor ? promptFor.angleFor(p, i) : '') });
+        if (fr.ok && !fr.support) done.add(reserve.id);
+      } else {
+        say(p.name + ' gagal (' + r.error + ') — tidak ada peserta cadangan.');
+      }
+    }
+  }
+  return results;
+}
+async function workRecordActivity(kind, title, taskText, results, stopped) {
+  const okCount = results.filter((r) => r.ok && r.participant.kind !== 'support').length;
+  activityHistory = [{
+    id: workUid('aktivitas'), kind, title: title.slice(0, 300), taskText: taskText.slice(0, 5000),
+    status: stopped ? 'dihentikan' : (okCount ? 'selesai' : 'gagal'),
+    time: new Date().toISOString(),
+    results: results.map((r) => ({ name: r.name, ok: !!r.ok, text: r.ok ? r.text : '', error: r.ok ? '' : (r.error || '') })),
+  }, ...activityHistory].slice(0, 300);
+  await persist();
+}
+async function workCopyText(text, label) {
+  try { await navigator.clipboard.writeText(text); toast(label + ' tersalin.'); return true; } catch (e) { /* cara lama */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  toast(ok ? label + ' tersalin.' : 'Gagal menyalin — salin manual dari teks di atas.');
+  return ok;
+}
+async function workSaveToCatatan(title, body) {
+  const now = new Date().toISOString();
+  catatanList = [{ id: workUid('catatan'), title, body, createdAt: now, updatedAt: now }, ...catatanList];
+  await persist();
+  toast('Tersimpan ke Catatan: "' + title + '".');
+}
+async function workSaveToPrompts(title, body, tag) {
+  const now = new Date().toISOString();
+  promptLibrary = [{ id: workUid('prompt'), title, tag: tag || '', body, createdAt: now, updatedAt: now }, ...promptLibrary];
+  await persist();
+  toast('Tersimpan ke Prompt Library: "' + title + '".');
+}
+
+/* ---------------- Terjemahan ---------------- */
+const TRANS_LANGS = ['Indonesia', 'Inggris', 'Arab', 'Jepang', 'Korea', 'Mandarin (Simplified)', 'Spanyol', 'Prancis', 'Jerman', 'Portugis', 'Italia', 'Belanda', 'Rusia', 'Hindi', 'Turki', 'Vietnam', 'Thailand', 'Melayu', 'Jawa', 'Sunda'];
+let transFrom = 'Otomatis (deteksi)';
+let transTo = 'Inggris';
+let transText = '';
+let transRunning = false;
+let transStop = false;
+let transResults = [];
+let transLog = [];
+function transKeepForm() {
+  const t = $('#transText'); if (t) transText = t.value;
+  const f = $('#transFrom'); if (f) transFrom = f.value;
+  const to = $('#transTo'); if (to) transTo = to.value;
+}
+function renderTerjemahanPage() {
+  const el = $('#page-terjemahan');
+  if (!el) return;
+  const langOpts = (sel, withAuto) => (withAuto ? '<option' + (sel === 'Otomatis (deteksi)' ? ' selected' : '') + '>Otomatis (deteksi)</option>' : '')
+    + TRANS_LANGS.map((l) => '<option' + (l === sel ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
+  const first = transResults.find((r) => r.ok && r.text && r.participant.kind !== 'support');
+  el.innerHTML = workHead('Terjemahan', 'Terjemahkan teks lewat akun AI / AI agent pilihanmu sendiri — hasil asli dari akun itu, bukan karangan aplikasi.')
+    + '<p class="prov-note">Pilih penerjemah: satu akun AI (Personal, centang satu), <b>Semua AI</b>, agent, atau keseluruhan — orchestrator membagi dan <b>failover</b> ke penerjemah lain kalau satu gagal/habis kuota. Teks dikirim ke kolom chat akun asli dan balasannya dipanen; kalau gagal, ditandai jujur dan ada tombol <b>Buka Akun</b> untuk cara manual.</p>'
+    + '<div class="media-form"><label>Teks sumber<textarea id="transText" rows="5" placeholder="Tulis atau tempel teks yang mau diterjemahkan…">' + esc(transText) + '</textarea></label>'
+    + '<div class="media-form-row"><label>Bahasa asal<select id="transFrom">' + langOpts(transFrom, true) + '</select></label>'
+    + '<button type="button" class="prov-btn" data-work-act="trans-swap" title="Tukar bahasa asal dan tujuan">⇄ Tukar</button>'
+    + '<label>Bahasa tujuan<select id="transTo">' + langOpts(transTo, false) + '</select></label></div></div>'
+    + '<h3 class="prov-section-title">Penerjemah</h3>' + workPickerHTML(transPicker, 'trans')
+    + '<div class="media-row-actions"><button type="button" class="prov-add-btn" data-work-act="trans-run"' + (transRunning ? ' disabled' : '') + '>' + (transRunning ? 'Menerjemahkan…' : 'Terjemahkan') + '</button>'
+    + (transRunning ? '<button type="button" class="prov-btn" data-work-act="trans-stop">Stop</button>' : '')
+    + '<button type="button" class="prov-btn" data-work-act="trans-copy-source">Salin Teks Sumber</button></div>'
+    + (transLog.length ? '<div class="media-helper-log">' + transLog.map((l) => '<div>' + esc(l) + '</div>').join('') + '</div>' : '')
+    + (first
+      ? '<div class="media-form"><label>Hasil terjemahan (' + esc(first.name) + ' — bisa diedit)<textarea id="transResult" rows="5">' + esc(first.text) + '</textarea></label>'
+        + '<div class="media-row-actions"><button type="button" class="prov-btn primary" data-work-act="trans-copy">Salin Hasil</button>'
+        + '<button type="button" class="prov-btn" data-work-act="trans-save-catatan">Simpan ke Catatan</button>'
+        + '<button type="button" class="prov-btn" data-work-act="trans-save-prompt">Simpan ke Prompt Library</button></div></div>'
+      : '')
+    + workResultsHTML(transResults);
+  bindCustomLogoFallbacks();
+}
+async function transRun() {
+  transKeepForm();
+  const text = transText.trim();
+  if (!text) { toast('Tulis teks sumbernya dulu.'); return; }
+  const participants = workPickerSelected(transPicker);
+  if (!participants.length) { toast('Pilih penerjemah dulu (mode Personal: centang AI/agent-nya).'); return; }
+  transRunning = true; transStop = false; transResults = []; transLog = [];
+  const say = (m) => { transLog.push(new Date().toLocaleTimeString('id-ID') + ' — ' + m); logEvent('Terjemahan: ' + m); if (homePage === 'terjemahan') renderTerjemahanPage(); };
+  say('Orchestrator mengirim teks ke ' + participants.length + ' penerjemah (' + GROUP_MODES.find((m) => m[0] === transPicker.mode)[1] + '), ' + transFrom + ' → ' + transTo + '.');
+  renderTerjemahanPage();
+  const prompt = 'Terjemahkan teks berikut dari bahasa ' + transFrom + ' ke bahasa ' + transTo + '. '
+    + 'Pertahankan makna, nada, dan format (paragraf/baris) aslinya. Tulis HANYA hasil terjemahannya, tanpa penjelasan, tanpa tanda kutip pembungkus.\n\nTeks:\n' + text;
+  transResults = await workRunParticipants(participants, () => prompt, say, () => transStop);
+  transRunning = false;
+  await workRecordActivity('terjemahan', 'Terjemahan ' + transFrom + ' → ' + transTo + ': ' + text.slice(0, 80), text, transResults, transStop);
+  const ok = transResults.some((r) => r.ok && r.text && r.participant.kind !== 'support');
+  say(transStop ? 'Dihentikan user.' : (ok ? 'Selesai — hasil asli penerjemah tampil di atas.' : 'Semua penerjemah gagal — lihat alasan jujur di kartu masing-masing, atau Buka Akun untuk cara manual.'));
+  if (homePage === 'terjemahan') renderTerjemahanPage();
+}
+
+/* ---------------- Riset Web ---------------- */
+const RISET_ANGLES = [
+  'Fakta & data utama',
+  'Sudut pandang berlawanan / kritik',
+  'Contoh nyata & praktik terbaik',
+  'Langkah tindakan konkret',
+  'Risiko & jebakan',
+  'Perkembangan / tren terbaru',
+  'Perbandingan pilihan',
+  'Pertanyaan lanjutan yang penting',
+];
+let risetTopic = '';
+let risetDetail = '';
+let risetRunning = false;
+let risetStop = false;
+let risetResults = [];
+let risetLog = [];
+let risetOpenId = '';
+function risetKeepForm() {
+  const t = $('#risetTopic'); if (t) risetTopic = t.value;
+  const d = $('#risetDetail'); if (d) risetDetail = d.value;
+}
+function risetReportText(r) {
+  return 'Laporan Riset: ' + r.topic + '\nTanggal: ' + fmtLast(r.createdAt)
+    + (r.detail ? '\nFokus: ' + r.detail : '')
+    + '\n\n== Sintesis (' + (r.synthesisBy || 'orchestrator') + ') ==\n' + (r.synthesis || '(tidak ada sintesis)')
+    + r.entries.map((e) => '\n\n== ' + e.name + (e.angle ? ' — ' + e.angle : '') + ' ==\n' + (e.ok ? e.text : 'GAGAL: ' + (e.error || ''))).join('');
+}
+function renderRisetPage() {
+  const el = $('#page-riset');
+  if (!el) return;
+  const reports = [...researchReports].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const reportList = reports.length ? reports.map((r) => {
+    const open = risetOpenId === r.id;
+    return '<article class="work-item" data-riset-id="' + esc(r.id) + '">'
+      + '<div class="work-item-head"><b>' + esc(r.topic) + '</b>'
+      + '<span class="work-meta">' + esc(fmtLast(r.createdAt)) + ' • ' + r.entries.filter((e) => e.ok).length + '/' + r.entries.length + ' peneliti berhasil</span></div>'
+      + (open ? '<div class="work-body">' + esc(risetReportText(r)) + '</div>' : '')
+      + '<div class="media-row-actions">'
+      + '<button type="button" class="prov-btn" data-work-act="riset-open" data-id="' + esc(r.id) + '">' + (open ? 'Tutup' : 'Buka Laporan') + '</button>'
+      + '<button type="button" class="prov-btn" data-work-act="riset-copy" data-id="' + esc(r.id) + '">Salin Laporan</button>'
+      + '<button type="button" class="prov-btn" data-work-act="riset-save-catatan" data-id="' + esc(r.id) + '">Simpan ke Catatan</button>'
+      + '<button type="button" class="prov-btn danger" data-work-act="riset-delete" data-id="' + esc(r.id) + '">Hapus</button>'
+      + '</div></article>';
+  }).join('') : '<div class="prov-empty">Belum ada laporan riset tersimpan. Tulis topik di atas, pilih peneliti, lalu tekan <b>Mulai Riset</b>.</div>';
+  el.innerHTML = workHead('Riset Web', 'Riset topik bersama akun AI / AI agent pilihanmu — tiap peneliti dapat sudut risetnya, balasannya dikumpulkan jadi laporan tersimpan lokal.')
+    + '<p class="prov-note"><b>Jujur:</b> penelitinya adalah akun AI/agent kamu sendiri (dikirim beneran lewat mekanisme Group Room, balasan dipanen dari halaman asli). AkunHub <b>tidak mengarang sumber</b> — peneliti diminta menyebut sumber hanya bila benar-benar tahu, dan sintesis hanya disusun dari balasan asli mereka.</p>'
+    + '<div class="media-form"><label>Topik / pertanyaan riset<input type="text" id="risetTopic" placeholder="cth. Cara monetisasi channel video AI di Indonesia 2026" value="' + esc(risetTopic) + '" /></label>'
+    + '<label>Fokus tambahan (opsional)<textarea id="risetDetail" rows="3" placeholder="cth. fokus pemula, modal kecil, tanpa wajah">' + esc(risetDetail) + '</textarea></label></div>'
+    + '<h3 class="prov-section-title">Peneliti</h3>' + workPickerHTML(risetPicker, 'riset')
+    + '<div class="media-row-actions"><button type="button" class="prov-add-btn" data-work-act="riset-run"' + (risetRunning ? ' disabled' : '') + '>' + (risetRunning ? 'Meriset…' : 'Mulai Riset') + '</button>'
+    + (risetRunning ? '<button type="button" class="prov-btn" data-work-act="riset-stop">Stop</button>' : '') + '</div>'
+    + (risetLog.length ? '<div class="media-helper-log">' + risetLog.map((l) => '<div>' + esc(l) + '</div>').join('') + '</div>' : '')
+    + workResultsHTML(risetResults)
+    + '<h3 class="prov-section-title">Laporan tersimpan</h3>' + reportList;
+  bindCustomLogoFallbacks();
+}
+async function risetRun() {
+  risetKeepForm();
+  const topic = risetTopic.trim();
+  if (!topic) { toast('Tulis topik risetnya dulu.'); return; }
+  const participants = workPickerSelected(risetPicker);
+  if (!participants.length) { toast('Pilih peneliti dulu (mode Personal: centang AI/agent-nya).'); return; }
+  risetRunning = true; risetStop = false; risetResults = []; risetLog = [];
+  const say = (m) => { risetLog.push(new Date().toLocaleTimeString('id-ID') + ' — ' + m); logEvent('Riset Web: ' + m); if (homePage === 'riset') renderRisetPage(); };
+  say('Orchestrator membagi sudut riset ke ' + participants.length + ' peneliti (' + GROUP_MODES.find((m) => m[0] === risetPicker.mode)[1] + ').');
+  renderRisetPage();
+  const promptFor = (p, i) => {
+    const angle = RISET_ANGLES[i % RISET_ANGLES.length];
+    return 'Kamu peneliti di Riset Web AkunHub. Peranmu: ' + groupRole(p) + '.\n'
+      + 'Sudut risetmu: ' + angle + '.\n\nTopik: ' + topic
+      + (risetDetail.trim() ? '\nFokus tambahan: ' + risetDetail.trim() : '')
+      + '\n\nRiset topik ini dari sudutmu. Tulis temuan yang konkret dan bisa ditindaklanjuti. '
+      + 'Sebut sumber HANYA bila kamu benar-benar tahu sumbernya — jangan mengarang nama situs, angka, atau URL. '
+      + 'Kalau tidak yakin, katakan tidak yakin. Jawab dalam Bahasa Indonesia, terstruktur dengan poin-poin.';
+  };
+  promptFor.angleFor = (p, i) => RISET_ANGLES[i % RISET_ANGLES.length];
+  risetResults = await workRunParticipants(participants, promptFor, say, () => risetStop);
+  const okResults = risetResults.filter((r) => r.ok && r.text && r.participant.kind !== 'support');
+  let synthesis = '';
+  let synthesisBy = '';
+  if (okResults.length >= 2 && !risetStop) {
+    say('Menyusun sintesis dari ' + okResults.length + ' balasan asli peneliti…');
+    const synthPrompt = 'Kamu penyusun sintesis Riset Web AkunHub. Berikut balasan ASLI para peneliti tentang topik: ' + topic + '\n\n'
+      + okResults.map((r) => '[' + r.name + ' — ' + r.angle + ']\n' + r.text.slice(0, 4000)).join('\n\n')
+      + '\n\nSusun sintesis akhir HANYA dari balasan di atas: kesimpulan utama, titik sepakat, titik berbeda, dan langkah tindakan yang disarankan. '
+      + 'Jangan menambah fakta/sumber baru di luar balasan itu. Bahasa Indonesia, terstruktur.';
+    const sr = await groupSendParticipant(okResults[0].participant, synthPrompt);
+    if (sr.ok && sr.text) { synthesis = sr.text; synthesisBy = okResults[0].name; }
+  }
+  if (!synthesis && okResults.length) {
+    synthesisBy = 'orchestrator (gabungan kutipan balasan asli)';
+    synthesis = okResults.map((r) => '• ' + r.name + ' (' + r.angle + '): ' + r.text.replace(/\s+/g, ' ').slice(0, 300) + (r.text.length > 300 ? '…' : '')).join('\n');
+  }
+  const report = {
+    id: workUid('riset'), topic, detail: risetDetail.trim(), createdAt: new Date().toISOString(),
+    synthesis, synthesisBy,
+    entries: risetResults.map((r) => ({ name: r.name, angle: r.angle || '', ok: !!r.ok, text: r.ok ? r.text : '', error: r.ok ? '' : (r.error || '') })),
+  };
+  researchReports = [report, ...researchReports].slice(0, 200);
+  risetOpenId = report.id;
+  risetRunning = false;
+  await workRecordActivity('riset', 'Riset: ' + topic.slice(0, 100), topic, risetResults, risetStop);
+  say(risetStop ? 'Dihentikan user — laporan parsial tetap tersimpan.' : (okResults.length ? 'Selesai — laporan tersimpan di bawah.' : 'Semua peneliti gagal — laporan kegagalan jujur tetap tersimpan.'));
+  if (homePage === 'riset') renderRisetPage();
+}
+
+/* ---------------- Riwayat Percakapan ---------------- */
+let riwayatQuery = '';
+let riwayatFilter = 'semua';
+let riwayatOpenKey = '';
+const RIWAYAT_KIND = {
+  group: 'Sesi Group Room', render: 'Pekerjaan Render', 'bantuan-render': 'Bantuan Render',
+  terjemahan: 'Terjemahan', riset: 'Riset Web',
+};
+function riwayatEntries() {
+  const out = [];
+  for (const g of groupSessions) {
+    out.push({
+      key: 'group:' + g.id, kind: 'group', time: g.time || '', title: g.text || '(tanpa tugas)',
+      status: g.status || '', taskText: g.text || '',
+      participants: (g.results || []).map((r) => r.name),
+      detail: (g.results || []).map((r) => ({ name: r.name, ok: r.status === 'done' || r.status === 'manual' || r.status === 'support', text: r.result || '', error: r.error || '' })),
+    });
+  }
+  for (const j of renderJobs) {
+    out.push({
+      key: 'render:' + j.id, kind: 'render', time: j.createdAt || '',
+      title: 'Render ' + j.serviceName + ' — ' + (j.prompt || '').slice(0, 100),
+      status: MEDIA_STATUS_LABEL[j.status] || j.status || '', taskText: j.prompt || '',
+      participants: [j.accountName || j.serviceName],
+      detail: [{ name: j.serviceName + ' / ' + (j.accountName || ''), ok: j.status !== 'gagal', text: (j.prompt || '') + (j.note ? '\n\nCatatan: ' + j.note : ''), error: j.status === 'gagal' ? (j.note || 'Gagal.') : '' }],
+    });
+  }
+  for (const a of activityHistory) {
+    out.push({
+      key: 'aktivitas:' + a.id, kind: a.kind, time: a.time || '', title: a.title,
+      status: a.status || '', taskText: a.taskText || a.title,
+      participants: (a.results || []).map((r) => r.name),
+      detail: (a.results || []).map((r) => ({ name: r.name, ok: !!r.ok, text: r.text || '', error: r.error || '' })),
+    });
+  }
+  return out.sort((x, y) => String(y.time).localeCompare(String(x.time)));
+}
+function riwayatListHTML() {
+  const q = riwayatQuery.trim().toLowerCase();
+  const all = riwayatEntries();
+  const list = all
+    .filter((e) => riwayatFilter === 'semua' || e.kind === riwayatFilter)
+    .filter((e) => !q || (e.title + ' ' + e.participants.join(' ') + ' ' + e.detail.map((d) => d.text).join(' ')).toLowerCase().includes(q));
+  if (!all.length) {
+    return '<div class="prov-empty">Belum ada riwayat. Sesi Group Room, pekerjaan Render, bantuan render, terjemahan, dan riset yang pernah jalan akan tercatat di sini dari data nyata aplikasi.</div>';
+  }
+  if (!list.length) return '<div class="prov-empty">Tidak ada riwayat yang cocok dengan pencarian/filter ini.</div>';
+  return list.map((e) => {
+    const open = riwayatOpenKey === e.key;
+    return '<article class="work-item" data-riwayat-key="' + esc(e.key) + '">'
+      + '<div class="work-item-head"><span class="work-chip">' + esc(RIWAYAT_KIND[e.kind] || e.kind) + '</span><b>' + esc(e.title.slice(0, 160)) + '</b>'
+      + '<span class="work-meta">' + esc(fmtLast(e.time)) + (e.status ? ' • ' + esc(e.status) : '') + '</span></div>'
+      + '<div class="work-meta">Peserta: ' + esc(e.participants.filter(Boolean).join(', ') || '—') + '</div>'
+      + (open ? e.detail.map((d) =>
+          '<div class="media-helper-result"><div class="media-helper-head"><b>' + esc(d.name) + '</b>'
+          + '<span class="media-status ' + (d.ok ? 'st-selesai' : 'st-gagal') + '">' + (d.ok ? 'Selesai' : 'Gagal') + '</span></div>'
+          + '<div class="media-helper-text">' + esc(d.ok ? d.text : (d.error || 'Gagal.')) + '</div></div>').join('')
+        : '')
+      + '<div class="media-row-actions">'
+      + '<button type="button" class="prov-btn" data-work-act="riwayat-open" data-id="' + esc(e.key) + '">' + (open ? 'Tutup' : 'Buka Detail') + '</button>'
+      + '<button type="button" class="prov-btn primary" data-work-act="riwayat-reuse" data-id="' + esc(e.key) + '">Pakai Ulang di Group Room</button>'
+      + '<button type="button" class="prov-btn danger" data-work-act="riwayat-delete" data-id="' + esc(e.key) + '">Hapus Riwayat</button>'
+      + '</div></article>';
+  }).join('');
+}
+function renderRiwayatPage() {
+  const el = $('#page-riwayat');
+  if (!el) return;
+  el.innerHTML = workHead('Riwayat Percakapan', 'Sesi Group Room, pekerjaan Render, bantuan render, terjemahan, dan riset yang pernah jalan — dari catatan nyata aplikasi.')
+    + '<div class="media-form-row"><label>Cari riwayat<input type="text" id="riwayatSearch" placeholder="Cari tugas, peserta, atau isi balasan…" value="' + esc(riwayatQuery) + '" /></label>'
+    + '<label>Filter jenis<select id="riwayatFilter">'
+    + [['semua', 'Semua jenis'], ['group', 'Sesi Group Room'], ['render', 'Pekerjaan Render'], ['bantuan-render', 'Bantuan Render'], ['terjemahan', 'Terjemahan'], ['riset', 'Riset Web']]
+      .map(([v, l]) => '<option value="' + v + '"' + (riwayatFilter === v ? ' selected' : '') + '>' + l + '</option>').join('')
+    + '</select></label></div>'
+    + '<div id="riwayatList">' + riwayatListHTML() + '</div>';
+}
+
+/* ---------------- Ringkasan Harian ---------------- */
+let ringkasAccountId = '';
+let ringkasRunning = false;
+let ringkasAiText = '';
+let ringkasAiBy = '';
+let ringkasRouter = null; /* null=belum dicek, {ok,usage|error} */
+function ringkasTodayStr(d) {
+  const x = d || new Date();
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+}
+function ringkasIsToday(iso) {
+  if (!iso) return false;
+  const d = new Date(iso);
+  return !Number.isNaN(d.getTime()) && ringkasTodayStr(d) === ringkasTodayStr();
+}
+function ringkasData() {
+  const today = ringkasTodayStr();
+  const tugasTempo = tugasList.filter((t) => !t.done && t.due && t.due <= today);
+  const tugasSelesai = tugasList.filter((t) => t.done && ringkasIsToday(t.doneAt || t.updatedAt));
+  const tugasBelum = tugasList.filter((t) => !t.done);
+  const renderHariIni = renderJobs.filter((j) => ringkasIsToday(j.createdAt));
+  const groupHariIni = groupSessions.filter((g) => ringkasIsToday(g.time));
+  const aktivitasHariIni = activityHistory.filter((a) => ringkasIsToday(a.time));
+  const catatanHariIni = catatanList.filter((n) => ringkasIsToday(n.updatedAt));
+  return { today, tugasTempo, tugasSelesai, tugasBelum, renderHariIni, groupHariIni, aktivitasHariIni, catatanHariIni };
+}
+function ringkasPlainText(d) {
+  const lines = ['Ringkasan Harian — ' + d.today];
+  lines.push('Tugas jatuh tempo (hari ini/lewat, belum selesai): ' + d.tugasTempo.length
+    + (d.tugasTempo.length ? ' — ' + d.tugasTempo.map((t) => t.title + ' (tenggat ' + t.due + ')').join('; ') : ''));
+  lines.push('Tugas selesai hari ini: ' + d.tugasSelesai.length
+    + (d.tugasSelesai.length ? ' — ' + d.tugasSelesai.map((t) => t.title).join('; ') : ''));
+  lines.push('Tugas belum selesai (semua): ' + d.tugasBelum.length);
+  lines.push('Render hari ini: ' + d.renderHariIni.length
+    + (d.renderHariIni.length ? ' — ' + d.renderHariIni.map((j) => j.serviceName + ' (' + (MEDIA_STATUS_LABEL[j.status] || j.status) + ')').join('; ') : ''));
+  lines.push('Sesi Group Room hari ini: ' + d.groupHariIni.length);
+  lines.push('Aktivitas AI lain hari ini (bantuan render/terjemahan/riset): ' + d.aktivitasHariIni.length);
+  lines.push('Catatan diubah hari ini: ' + d.catatanHariIni.length
+    + (d.catatanHariIni.length ? ' — ' + d.catatanHariIni.map((n) => n.title).join('; ') : ''));
+  if (ringkasRouter && ringkasRouter.ok && ringkasRouter.usage) {
+    const u = ringkasRouter.usage;
+    lines.push('Pemakaian router hari ini: ' + (u.todayRequests || 0) + ' permintaan, '
+      + (u.todayInputTokens || 0) + ' token masuk, ' + (u.todayOutputTokens || 0) + ' token keluar'
+      + (u.todayErrors ? ', ' + u.todayErrors + ' error' : '') + ' (total keseluruhan: ' + (u.totalRequests || 0) + ' permintaan)');
+  } else {
+    lines.push('Pemakaian router: tidak ada data / router belum jalan.');
+  }
+  return lines.join('\n');
+}
+function renderRingkasanPage() {
+  const el = $('#page-ringkasan');
+  if (!el) return;
+  const d = ringkasData();
+  if (!accounts.some((a) => a.id === ringkasAccountId)) ringkasAccountId = accounts.length ? accounts[0].id : '';
+  const selAcc = accounts.find((a) => a.id === ringkasAccountId) || null;
+  const selSvc = selAcc ? svcById(selAcc.serviceId) : null;
+  const accountOpts = accounts.map((a) => {
+    const svc = svcById(a.serviceId);
+    return '<option value="' + esc(a.id) + '"' + (a.id === ringkasAccountId ? ' selected' : '') + '>'
+      + esc(a.name) + (svc ? ' (' + esc(svc.name) + ')' : '') + '</option>';
+  }).join('');
+  const routerLine = !ringkasRouter
+    ? 'Memeriksa pemakaian router…'
+    : (ringkasRouter.ok && ringkasRouter.usage
+      ? (ringkasRouter.usage.todayRequests || 0) + ' permintaan hari ini • '
+        + (ringkasRouter.usage.todayInputTokens || 0) + ' token masuk • '
+        + (ringkasRouter.usage.todayOutputTokens || 0) + ' token keluar'
+        + (ringkasRouter.usage.todayErrors ? ' • ' + ringkasRouter.usage.todayErrors + ' error' : '')
+        + ' (total keseluruhan ' + (ringkasRouter.usage.totalRequests || 0) + ' permintaan)'
+      : 'Tidak ada data pemakaian router (' + esc(ringkasRouter.error || 'router belum jalan') + ').');
+  const card = (title, count, items, emptyText) =>
+    '<article class="work-item"><div class="work-item-head"><b>' + esc(title) + '</b><span class="work-chip">' + count + '</span></div>'
+    + (items.length
+      ? '<div class="work-body">' + items.map((i) => '• ' + esc(i)).join('\n') + '</div>'
+      : '<div class="work-body">' + esc(emptyText) + '</div>')
+    + '</article>';
+  el.innerHTML = workHead('Ringkasan Harian', 'Ringkasan hari ini (' + d.today + ') dari data nyata aplikasi — angka hanya dari catatan AkunHub, yang kosong dikatakan kosong.')
+    + card('Tugas jatuh tempo (hari ini / lewat, belum selesai)', d.tugasTempo.length,
+      d.tugasTempo.map((t) => t.title + ' — tenggat ' + t.due + ', prioritas ' + (TUGAS_PRIORITAS[t.priority] || 'Sedang')),
+      'Tidak ada tugas jatuh tempo. Kosong.')
+    + card('Tugas selesai hari ini', d.tugasSelesai.length,
+      d.tugasSelesai.map((t) => t.title), 'Belum ada tugas yang ditandai selesai hari ini. Kosong.')
+    + card('Render hari ini', d.renderHariIni.length,
+      d.renderHariIni.map((j) => j.serviceName + ' / ' + (j.accountName || '') + ' — ' + (MEDIA_STATUS_LABEL[j.status] || j.status) + ' — ' + (j.prompt || '').slice(0, 80)),
+      'Tidak ada render hari ini. Kosong.')
+    + card('Sesi Group Room hari ini', d.groupHariIni.length,
+      d.groupHariIni.map((g) => (g.text || '').slice(0, 100) + ' — ' + (g.status || '') + ', ' + (g.results || []).length + ' hasil'),
+      'Tidak ada sesi Group Room hari ini. Kosong.')
+    + card('Aktivitas AI lain hari ini', d.aktivitasHariIni.length,
+      d.aktivitasHariIni.map((a) => (RIWAYAT_KIND[a.kind] || a.kind) + ': ' + a.title.slice(0, 100) + ' — ' + a.status),
+      'Tidak ada bantuan render/terjemahan/riset hari ini. Kosong.')
+    + card('Catatan diubah hari ini', d.catatanHariIni.length,
+      d.catatanHariIni.map((n) => n.title), 'Tidak ada catatan diubah hari ini. Kosong.')
+    + '<article class="work-item"><div class="work-item-head"><b>Pemakaian router</b></div>'
+    + '<div class="work-body">' + esc(routerLine) + '</div></article>'
+    + '<div class="media-form-row"><label>Akun untuk ringkasan AI<span class="work-account-row">'
+    + (selSvc ? '<span class="logo-tile sm">' + window.logoForService(selSvc) + '</span>' : '')
+    + '<select id="ringkasAccount">' + (accountOpts || '<option value="">Belum ada akun</option>') + '</select></span></label>'
+    + '<button type="button" class="prov-add-btn" data-work-act="ringkas-ai"' + (ringkasRunning || !accounts.length ? ' disabled' : '') + '>'
+    + (ringkasRunning ? 'AI menyusun…' : 'Buat Ringkasan dengan AI') + '</button>'
+    + '<button type="button" class="prov-btn" data-work-act="ringkas-copy">Salin Ringkasan</button>'
+    + '<button type="button" class="prov-btn" data-work-act="ringkas-save-catatan">Simpan ke Catatan</button></div>'
+    + (ringkasAiText
+      ? '<div class="media-helper-result"><div class="media-helper-head"><b>Ringkasan AI' + (ringkasAiBy ? ' — ' + esc(ringkasAiBy) : '') + '</b></div>'
+        + '<div class="media-helper-text">' + esc(ringkasAiText) + '</div></div>'
+      : '');
+  bindCustomLogoFallbacks();
+  if (!ringkasRouter && window.istana.routerUsage) {
+    window.istana.routerUsage()
+      .then((r) => { ringkasRouter = r && r.ok ? r : { ok: false, error: (r && r.error) || 'router belum jalan' }; })
+      .catch((e) => { ringkasRouter = { ok: false, error: e.message }; })
+      .then(() => { if (homePage === 'ringkasan') renderRingkasanPage(); });
+  }
+}
+async function ringkasRunAi() {
+  const acc = accounts.find((a) => a.id === ringkasAccountId);
+  if (!acc) { toast('Belum ada akun — tambahkan akun dulu di Dashboard.'); return; }
+  const svc = svcById(acc.serviceId);
+  if (!svc || ringkasRunning) return;
+  ringkasRunning = true; ringkasAiText = ''; ringkasAiBy = '';
+  renderRingkasanPage();
+  const plain = ringkasPlainText(ringkasData());
+  const prompt = 'Buat ringkasan harian yang hangat dan singkat (maksimal 8 kalimat) dalam Bahasa Indonesia '
+    + 'HANYA dari data nyata berikut. Jangan menambah angka/fakta di luar data ini; yang kosong sebut kosong dengan ringan. '
+    + 'Tutup dengan saran fokus besok yang masuk akal dari data ini.\n\n' + plain;
+  const p = { id: 'acc:' + acc.id, kind: 'ai', name: acc.name, serviceName: svc.name, serviceId: svc.id, accountId: acc.id, account: acc, logoName: svc.name };
+  const r = await groupSendParticipant(p, prompt);
+  ringkasRunning = false;
+  if (r.ok && r.text) { ringkasAiText = r.text; ringkasAiBy = acc.name; }
+  else toast('Gagal membuat ringkasan AI: ' + (r.error || 'tidak ada balasan') + ' — ringkasan data di atas tetap bisa disalin.');
+  logEvent('Ringkasan Harian: AI ' + acc.name + ' — ' + (r.ok ? 'selesai' : 'gagal'));
+  if (homePage === 'ringkasan') renderRingkasanPage();
+}
+
+/* ---------- Kejadian menu v1.1.44 ---------- */
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-work-act]');
+  if (!b) return;
+  const act = b.dataset.workAct;
+  const id = b.dataset.id || '';
+  if (act === 'open-account') {
+    const acc = accounts.find((a) => a.id === id);
+    if (acc) openAccount(acc); else toast('Akun tidak ditemukan.');
+    return;
+  }
+  if (act === 'trans-mode') { transKeepForm(); transPicker.mode = b.dataset.mode; renderTerjemahanPage(); return; }
+  if (act === 'riset-mode') { risetKeepForm(); risetPicker.mode = b.dataset.mode; renderRisetPage(); return; }
+  if (act === 'trans-swap') {
+    transKeepForm();
+    const from = transFrom === 'Otomatis (deteksi)' ? transTo : transFrom;
+    transFrom = transTo; transTo = from;
+    renderTerjemahanPage(); return;
+  }
+  if (act === 'trans-run') { await transRun(); return; }
+  if (act === 'trans-stop') { transStop = true; return; }
+  if (act === 'trans-copy-source') { transKeepForm(); await workCopyText(transText, 'Teks sumber'); return; }
+  if (act === 'trans-copy') { const r = $('#transResult'); if (r) await workCopyText(r.value, 'Hasil terjemahan'); return; }
+  if (act === 'trans-save-catatan' || act === 'trans-save-prompt') {
+    const r = $('#transResult');
+    if (!r || !r.value.trim()) { toast('Belum ada hasil terjemahan.'); return; }
+    const title = 'Terjemahan ' + transFrom + ' → ' + transTo + ' — ' + transText.trim().slice(0, 60);
+    if (act === 'trans-save-catatan') await workSaveToCatatan(title, 'Sumber:\n' + transText.trim() + '\n\nTerjemahan (' + transTo + '):\n' + r.value.trim());
+    else await workSaveToPrompts(title, r.value.trim(), 'terjemahan');
+    return;
+  }
+  if (act === 'riset-run') { await risetRun(); return; }
+  if (act === 'riset-stop') { risetStop = true; return; }
+  if (act === 'riset-open') { risetKeepForm(); risetOpenId = risetOpenId === id ? '' : id; renderRisetPage(); return; }
+  const report = researchReports.find((r) => r.id === id);
+  if (act === 'riset-copy' && report) { await workCopyText(risetReportText(report), 'Laporan riset'); return; }
+  if (act === 'riset-save-catatan' && report) { await workSaveToCatatan('Riset: ' + report.topic.slice(0, 80), risetReportText(report)); return; }
+  if (act === 'riset-delete' && report) {
+    if (!(await workConfirm('Hapus laporan riset "' + report.topic + '"?'))) return;
+    researchReports = researchReports.filter((r) => r.id !== id);
+    await persist(); risetKeepForm(); renderRisetPage(); toast('Laporan riset dihapus.');
+    return;
+  }
+  if (act === 'riwayat-open') {
+    riwayatOpenKey = riwayatOpenKey === id ? '' : id;
+    const box = $('#riwayatList'); if (box) box.innerHTML = riwayatListHTML();
+    return;
+  }
+  if (act === 'riwayat-reuse') {
+    const entry = riwayatEntries().find((x) => x.key === id);
+    if (!entry) return;
+    showHomePage('group');
+    const input = $('#groupInput');
+    if (input) { input.value = entry.taskText; input.focus(); }
+    toast('Tugas riwayat dimuat ke Group Room — periksa peserta lalu kirim.');
+    return;
+  }
+  if (act === 'riwayat-delete') {
+    const entry = riwayatEntries().find((x) => x.key === id);
+    if (!entry) return;
+    if (!(await workConfirm('Hapus riwayat "' + entry.title.slice(0, 80) + '"? Catatan di aplikasi saja yang dihapus.'))) return;
+    if (id.startsWith('group:')) groupSessions = groupSessions.filter((g) => 'group:' + g.id !== id);
+    else if (id.startsWith('render:')) renderJobs = renderJobs.filter((j) => 'render:' + j.id !== id);
+    else activityHistory = activityHistory.filter((a) => 'aktivitas:' + a.id !== id);
+    await persist();
+    const box = $('#riwayatList'); if (box) box.innerHTML = riwayatListHTML();
+    toast('Riwayat dihapus.');
+    return;
+  }
+  if (act === 'ringkas-ai') { await ringkasRunAi(); return; }
+  if (act === 'ringkas-copy') {
+    await workCopyText(ringkasPlainText(ringkasData()) + (ringkasAiText ? '\n\nRingkasan AI (' + ringkasAiBy + '):\n' + ringkasAiText : ''), 'Ringkasan harian');
+    return;
+  }
+  if (act === 'ringkas-save-catatan') {
+    await workSaveToCatatan('Ringkasan Harian — ' + ringkasTodayStr(),
+      ringkasPlainText(ringkasData()) + (ringkasAiText ? '\n\nRingkasan AI (' + ringkasAiBy + '):\n' + ringkasAiText : ''));
+  }
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'transText') transText = e.target.value;
+  else if (e.target.id === 'risetTopic') risetTopic = e.target.value;
+  else if (e.target.id === 'risetDetail') risetDetail = e.target.value;
+  else if (e.target.id === 'riwayatSearch') {
+    riwayatQuery = e.target.value;
+    const box = $('#riwayatList'); if (box) box.innerHTML = riwayatListHTML();
+  }
+});
+document.addEventListener('change', (e) => {
+  const tc = e.target.closest('[data-trans-personal]');
+  if (tc) { if (tc.checked) transPicker.personal.add(tc.dataset.transPersonal); else transPicker.personal.delete(tc.dataset.transPersonal); return; }
+  const rc = e.target.closest('[data-riset-personal]');
+  if (rc) { if (rc.checked) risetPicker.personal.add(rc.dataset.risetPersonal); else risetPicker.personal.delete(rc.dataset.risetPersonal); return; }
+  if (e.target.id === 'riwayatFilter') {
+    riwayatFilter = e.target.value;
+    const box = $('#riwayatList'); if (box) box.innerHTML = riwayatListHTML();
+  } else if (e.target.id === 'ringkasAccount') {
+    ringkasAccountId = e.target.value;
+    renderRingkasanPage();
+  } else if (e.target.id === 'transFrom' || e.target.id === 'transTo') {
+    transKeepForm();
   }
 });
