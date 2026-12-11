@@ -244,25 +244,52 @@ function renderGroupPage() {
 function groupSay(msg) { groupLog.push(new Date().toLocaleTimeString('id-ID') + ' — ' + msg); logEvent('Group Room: ' + msg); }
 function groupSet(p, patch) { groupRunState.set(p.id, { ...(groupRunState.get(p.id) || { status: 'idle' }), ...patch }); if (homePage === 'group') renderGroupPage(); }
 function groupSleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+/* v1.1.46: hanya balasan BARU sesudah baseline yang boleh jadi
+ * hasil — teks lama di halaman (mis. jawaban generik sebelumnya)
+ * tidak pernah dipanen sebagai balasan tugas ini. Balasan diterima
+ * setelah indikator generating hilang DAN teksnya stabil dua
+ * polling berturut-turut. Batas tunggu jelas: lewat 120 detik =
+ * gagal jujur + tombol Kirim Otomatis untuk coba lagi, tidak mentok. */
+function groupNewReply(baselineTexts, texts, prompt) {
+  const base = new Map();
+  for (const t of baselineTexts || []) base.set(t, (base.get(t) || 0) + 1);
+  const needle = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  let found = '';
+  for (const t of texts || []) {
+    const n = base.get(t) || 0;
+    if (n > 0) { base.set(t, n - 1); continue; }
+    if (needle && t.includes(needle)) continue;
+    found = t;
+  }
+  return found;
+}
 async function groupSendWeb(p, text) {
   const acc = p.account;
   const svc = svcById(acc.serviceId);
   const sent = await window.istana.groupSendToAccount({ serviceId: svc.id, accountId: acc.id, name: acc.name, serviceName: svc.name, url: accountUrl(acc), proxy: effectiveProxyOf(acc), text });
   if (!sent || !sent.ok) throw new Error((sent && sent.error) || 'Gagal mengirim ke akun.');
-  groupSet(p, { status: 'waiting', error: sent.sent ? '' : (sent.note || '') });
-  const deadline = Date.now() + 90000;
+  groupSet(p, { status: 'waiting', error: '' });
+  const baselineTexts = sent.baselineTexts || (sent.baselineText ? [sent.baselineText] : []);
+  const deadline = Date.now() + 120000;
   let last = '';
+  let stablePolls = 0;
   while (Date.now() < deadline) {
     if (groupStop) throw new Error('Dihentikan user.');
-    await groupSleep(3000);
+    await groupSleep(2500);
     const h = await window.istana.groupHarvestAccount({ serviceId: svc.id, accountId: acc.id, serviceName: svc.name }).catch(() => null);
-    if (h && h.ok && h.text && h.text !== sent.baselineText && h.count > (sent.baselineCount || 0)) {
-      last = h.text;
-      if (!h.generating) return last;
-    } else if (h && h.ok && h.text && last && h.text === last && !h.generating) return last;
+    if (!h || !h.ok) continue;
+    const fresh = groupNewReply(baselineTexts, h.texts || (h.text ? [h.text] : []), text);
+    if (!fresh) { stablePolls = 0; continue; }
+    if (fresh === last && !h.generating) {
+      stablePolls += 1;
+      if (stablePolls >= 1) return fresh;
+    } else {
+      last = fresh;
+      stablePolls = 0;
+    }
   }
   if (last) return last;
-  throw new Error('Tidak ada balasan baru yang bisa dipanen dalam 90 detik. Buka akun untuk memeriksa, lalu Simpan Hasil manual.');
+  throw new Error('Tidak ada balasan baru yang bisa dipanen dalam 120 detik. Buka akun untuk memeriksa, tekan Kirim Otomatis untuk coba lagi, atau Simpan Hasil manual.');
 }
 async function groupSendParticipant(p, text) {
   groupSet(p, { status: 'sending', error: '', task: text.slice(0, 220) });
