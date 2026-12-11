@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('istana', {
   toggleMaximize: () => ipcRenderer.invoke('window:maximize-toggle'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
   findFreeProxy: (payload) => ipcRenderer.invoke('free-proxy:find', payload),
+  listFreeProxies: (payload) => ipcRenderer.invoke('free-proxy:list', payload),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', { url }),
   /* v1.1.28: layar Providers — tes keterjangkauan, tes endpoint
    * kompatibel, dan Shutdown. */
@@ -84,4 +85,17 @@ contextBridge.exposeInMainWorld('istana', {
   onRouterStatus: (callback) => {
     ipcRenderer.on('router:status', (_event, data) => callback(data));
   },
+  /* v1.1.39: Group Room + bridge + CLI Tools. Token bridge hanya
+   * lewat bridgeToken() saat user meminta tampil. */
+  groupSendToAccount: (payload) => ipcRenderer.invoke('group:send-to-account', payload),
+  groupHarvestAccount: (payload) => ipcRenderer.invoke('group:harvest-account', payload),
+  bridgeStatus: () => ipcRenderer.invoke('bridge:status'),
+  bridgeToken: () => ipcRenderer.invoke('bridge:token'),
+  bridgeRegenerateToken: () => ipcRenderer.invoke('bridge:regenerate-token'),
+  onBridgeInstruction: (callback) => { ipcRenderer.on('group:bridge-instruction', (_event, data) => callback(data)); },
+  cliDetect: () => ipcRenderer.invoke('cli:detect'),
+  cliPickFolder: () => ipcRenderer.invoke('cli:pick-folder'),
+  cliInstall: (payload) => ipcRenderer.invoke('cli:install', payload),
+  cliRun: (payload) => ipcRenderer.invoke('cli:run', payload),
+  cliRunPrompt: (payload) => ipcRenderer.invoke('cli:run-prompt', payload),
 });

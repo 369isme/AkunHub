@@ -70,8 +70,12 @@ const fs = require('node:fs');
 const { createRouter } = require('./router/server.js');
 const { createRouterStore } = require('./router/store.js');
 const { seedProviders } = require('./router/seed.js');
+/* v1.1.39: Group Room (adapter kirim/panen + bridge lokal) + CLI Tools fungsional. */
+const crypto = require('node:crypto');
+const groupHelpers = require('./group.js');
+const cliTools = require('./cli-tools.js');
 
-const APP_VERSION = '1.1.38';
+const APP_VERSION = '1.1.39';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -274,6 +278,7 @@ async function fetchTextTimeout(url, ms) {
  * beberapa kandidat diuji paralel di sesi yang sama, mereka saling
  * menimpa proxy-nya. Partisi sementara membuat tiap uji terisolasi. */
 async function testFreeProxyCandidate(cand) {
+  const started = Date.now();
   const [host, port] = String(cand).split(':');
   if (!host || !port) return null;
   const tmp = session.fromPartition('tmp-proxy-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
@@ -291,7 +296,7 @@ async function testFreeProxyCandidate(cand) {
         if (g && g.status === 'success') { country = g.countryCode || ''; countryName = g.country || ''; region = g.regionName || ''; }
       }
     } catch (err) { /* geo gagal = proxy tetap dipakai, negara tidak diketahui */ }
-    return { host, port: Number(port), type: 'http', exitIp: String(ipData.ip), country, countryName, region, free: true };
+    return { host, port: Number(port), type: 'http', exitIp: String(ipData.ip), country, countryName, region, free: true, ms: Date.now() - started };
   } catch (err) { return null; }
 }
 async function findFreeProxy(serviceId, accountId, countryCode) {
@@ -394,7 +399,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.38' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.39' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -557,6 +562,28 @@ function saveStore(data) {
       status: ['connected', 'failed', 'untested'].includes(c.status) ? c.status : 'untested',
       lastTested: typeof c.lastTested === 'string' ? c.lastTested.slice(0, 40) : null,
     }));
+  /* v1.1.39: sesi Group Room (instruksi + hasil asli per peserta).
+   * Dibatasi 20 sesi terakhir; teks dipotong supaya store tidak bengkak.
+   * Token bridge TIDAK pernah masuk store ini. */
+  let groupSessions = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.groupSessions)) groupSessions = prev.groupSessions; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.groupSessions)) groupSessions = data.groupSessions;
+  clean.groupSessions = groupSessions.slice(-20).map((g) => ({
+    id: String((g && g.id) || '').slice(0, 80),
+    text: String((g && g.text) || '').slice(0, 20000),
+    mode: String((g && g.mode) || '').slice(0, 30),
+    source: String((g && g.source) || 'user').slice(0, 30),
+    time: String((g && g.time) || '').slice(0, 40),
+    status: String((g && g.status) || '').slice(0, 30),
+    results: (g && Array.isArray(g.results) ? g.results : []).slice(0, 120).map((r) => ({
+      participantId: String((r && r.participantId) || '').slice(0, 120),
+      name: String((r && r.name) || '').slice(0, 80),
+      status: String((r && r.status) || '').slice(0, 30),
+      result: String((r && r.result) || '').slice(0, 30000),
+      error: String((r && r.error) || '').slice(0, 500),
+      time: String((r && r.time) || '').slice(0, 40),
+    })),
+  })).filter((g) => g.id && g.text);
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.
@@ -831,6 +858,7 @@ app.whenReady().then(() => {
   startSleepTimer();
   /* v1.1.35: siapkan + jalankan router AI lokal (bila diaktifkan). */
   initRouter();
+  initBridge();
   createMainWindow();
   /* Cek update otomatis saat dibuka (diam-diam; memberi tahu hanya
    * kalau ada update / ada masalah). */
@@ -853,9 +881,9 @@ app.on('window-all-closed', () => {
  * aplikasi ditutup — baik lewat menu Shutdown (app:quit) maupun lewat
  * × jendela (window-all-closed -> app.quit -> before-quit). */
 app.on('before-quit', (e) => {
-  if (router && router.getStatus().running) {
+  if ((router && router.getStatus().running) || (bridge && bridge.running())) {
     e.preventDefault();
-    router.stop().then(() => app.quit()).catch(() => app.quit());
+    Promise.allSettled([stopRouter(), bridge ? bridge.stop() : Promise.resolve()]).then(() => app.quit()).catch(() => app.quit());
   }
 });
 
@@ -1486,6 +1514,7 @@ ipcMain.handle('window:close', () => {
   return { ok: true };
 });
 
+ipcMain.handle('free-proxy:list', async (_event, payload) => listFreeProxies(payload && payload.country));
 ipcMain.handle('free-proxy:find', async (_event, payload) => {
   if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
   return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '');
@@ -1510,7 +1539,7 @@ ipcMain.handle('providers:test-compatible', async (_event, payload) => {
   if (!payload) throw new Error('Data tidak lengkap.');
   return testCompatible(payload.kind === 'anthropic' ? 'anthropic' : 'openai', payload.baseUrl, payload.apiKey);
 });
-ipcMain.handle('app:quit', async () => { await stopRouter(); app.quit(); return { ok: true }; });
+ipcMain.handle('app:quit', async () => { await stopRouter(); if (bridge) await bridge.stop(); app.quit(); return { ok: true }; });
 
 /* v1.1.35: Router AI lokal — IPC. Token/API key TIDAK PERNAH dikirim
  * ke renderer kecuali lewat router:getToken (saat user meminta tampil
@@ -1787,5 +1816,164 @@ ipcMain.handle('viewer:confirm', async (_event, message) => {
   });
   return { confirmed: result.response === 1 };
 });
+
+/* ------------------------------------------------------------------ */
+/*  Group Room + Local AI Agent Bridge + CLI Tools (v1.1.39)           */
+/*  Kirim beneran ke akun asli: tab akun dibuat/dibangunkan TANPA      */
+/*  merebut tampilan (view latar, partition login terpisah tetap),     */
+/*  kolom chat diisi + tombol kirim diklik (group.js), balasan        */
+/*  dipanen dari DOM. Gagal = dilaporkan jujur, tidak ada balasan     */
+/*  karangan. Bridge hanya 127.0.0.1:47821 + token; token disimpan    */
+/*  terenkripsi (bridge.json), hanya tampil saat user meminta.        */
+/* ------------------------------------------------------------------ */
+let bridge = null;
+let bridgeToken = null;
+let bridgeStartError = null;
+function bridgeConfigPath() { return path.join(app.getPath('userData'), 'bridge.json'); }
+function loadBridgeToken() {
+  try {
+    const d = JSON.parse(fs.readFileSync(bridgeConfigPath(), 'utf8'));
+    if (d && d.encrypted && typeof d.data === 'string' && safeStorage.isEncryptionAvailable()) {
+      const plain = JSON.parse(safeStorage.decryptString(Buffer.from(d.data, 'base64')));
+      if (plain && typeof plain.token === 'string' && plain.token.length >= 24) return plain.token;
+    }
+    if (d && typeof d.token === 'string' && d.token.length >= 24) return d.token;
+  } catch (err) { /* buat baru */ }
+  return null;
+}
+function saveBridgeToken() {
+  try {
+    fs.mkdirSync(path.dirname(bridgeConfigPath()), { recursive: true });
+    let text = JSON.stringify({ token: bridgeToken });
+    try {
+      if (safeStorage.isEncryptionAvailable()) text = JSON.stringify({ encrypted: true, data: safeStorage.encryptString(JSON.stringify({ token: bridgeToken })).toString('base64') });
+    } catch (err) { /* simpan biasa */ }
+    fs.writeFileSync(bridgeConfigPath(), text, 'utf8');
+  } catch (err) { console.error('[bridge] gagal menyimpan token:', err.message); }
+}
+function initBridge() {
+  bridgeToken = loadBridgeToken() || crypto.randomBytes(24).toString('hex');
+  saveBridgeToken();
+  bridge = groupHelpers.createBridge({
+    version: APP_VERSION,
+    getToken: () => bridgeToken,
+    getAccounts: () => (loadStore().accounts || []).map((a) => ({ id: a.id, name: a.name, serviceId: a.serviceId })),
+    getSessions: () => loadStore().groupSessions || [],
+    onInstruction: ({ text, targets }) => {
+      const store = loadStore();
+      const session = { id: 'bridge-' + Date.now(), text, mode: 'bridge', source: 'bridge-antigravity', time: new Date().toISOString(), status: 'menunggu', results: [] };
+      saveStore({ ...store, groupSessions: [...(store.groupSessions || []), session] });
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('group:bridge-instruction', { sessionId: session.id, text, targets });
+      return { sessionId: session.id, targets: targets.length };
+    },
+  });
+  bridge.start(47821).then((r) => { if (!r.ok) { bridgeStartError = r.error; console.error('[bridge] gagal start:', r.error); } });
+}
+function waitTabLoaded(tab, timeoutMs) {
+  return new Promise((resolve) => {
+    if (!tab.view) { resolve(false); return; }
+    const wc = tab.view.webContents;
+    if (!wc.isLoading()) { resolve(true); return; }
+    const done = (ok) => { clearTimeout(timer); wc.removeListener('did-finish-load', onLoad); wc.removeListener('did-fail-load', onFail); resolve(ok); };
+    const onLoad = () => done(true);
+    const onFail = () => done(false);
+    const timer = setTimeout(() => done(false), timeoutMs || 20000);
+    wc.once('did-finish-load', onLoad);
+    wc.once('did-fail-load', onFail);
+  });
+}
+async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
+  if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
+  let target;
+  try { target = new URL(url); } catch (err) { return { ok: false, error: 'URL layanan tidak valid.' }; }
+  if (target.protocol !== 'https:') return { ok: false, error: 'Hanya URL https yang diizinkan.' };
+  const tabId = tabIdFor(serviceId, accountId);
+  if (views.has(tabId)) {
+    const tab = views.get(tabId);
+    await applyProxy(tab.partition, proxy);
+    if (tab.sleeping || !tab.view) await wakeTab(tabId);
+    await waitTabLoaded(tab, 20000);
+    return { ok: true, tabId, tab };
+  }
+  const partition = partitionFor(serviceId, accountId);
+  hardenSession(partition);
+  await applyProxy(partition, proxy);
+  const tab = { tabId, view: null, serviceId, accountId, name, url: target.toString(), partition, title: name, currentUrl: target.toString(), proxy: proxy || null, lastActiveAt: Date.now(), sleeping: false, sleepAt: null, groupBackground: true };
+  views.set(tabId, tab);
+  createViewForTab(tab);
+  tab.view.setBounds({ x: 0, y: Math.round(viewerTop * mainZoomFactor), width: 1200, height: 800 });
+  tab.view.webContents.loadURL(target.toString());
+  await waitTabLoaded(tab, 25000);
+  /* Beri tahu renderer supaya tab muncul di strip (tab asli, bisa diklik). */
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('viewer:tab-opened', { tabId, name, url: target.toString(), title: name, serviceId, accountId, isBrowser: false, background: true });
+  }
+  return { ok: true, tabId, tab };
+}
+ipcMain.handle('group:send-to-account', async (_event, payload) => {
+  const text = String((payload && payload.text) || '').trim();
+  if (!text) return { ok: false, error: 'Pesan kosong.' };
+  const ensured = await ensureGroupTab(payload || {});
+  if (!ensured.ok) return ensured;
+  const adapter = groupHelpers.adapterFor(payload.serviceName || payload.serviceId);
+  try {
+    const baseline = await ensured.tab.view.webContents.executeJavaScript(groupHelpers.harvestScript(adapter), true).catch(() => ({ count: 0, text: '' }));
+    const r = await ensured.tab.view.webContents.executeJavaScript(groupHelpers.sendScript(text.slice(0, 20000), adapter), true);
+    if (!r || !r.ok) return { ok: false, tabId: ensured.tabId, error: (r && r.error) || 'Gagal mengirim ke akun.' };
+    return { ok: true, tabId: ensured.tabId, sent: !!r.sent, note: r.note || '', baselineCount: baseline ? baseline.count || 0 : 0, baselineText: baseline ? baseline.text || '' : '' };
+  } catch (err) { return { ok: false, tabId: ensured.tabId, error: err.message }; }
+});
+ipcMain.handle('group:harvest-account', async (_event, payload) => {
+  const tabId = tabIdFor(String(payload && payload.serviceId || ''), String(payload && payload.accountId || ''));
+  const tab = views.get(tabId);
+  if (!tab || !tab.view) return { ok: false, error: 'Tab akun belum terbuka.' };
+  const adapter = groupHelpers.adapterFor(payload.serviceName || payload.serviceId);
+  try {
+    const r = await tab.view.webContents.executeJavaScript(groupHelpers.harvestScript(adapter), true);
+    return { ok: true, count: r ? r.count || 0 : 0, text: r ? r.text || '' : '', generating: !!(r && r.generating) };
+  } catch (err) { return { ok: false, error: err.message }; }
+});
+ipcMain.handle('bridge:status', () => ({ ok: true, running: !!(bridge && bridge.running()), port: 47821, url: 'http://127.0.0.1:47821', agent: 'Antigravity', error: bridgeStartError }));
+ipcMain.handle('bridge:token', () => bridgeToken ? { ok: true, token: bridgeToken } : { ok: false, error: 'Token bridge belum dibuat.' });
+ipcMain.handle('bridge:regenerate-token', () => { bridgeToken = crypto.randomBytes(24).toString('hex'); saveBridgeToken(); return { ok: true, token: bridgeToken }; });
+ipcMain.handle('cli:detect', async () => ({ ok: true, tools: await cliTools.detectAll() }));
+ipcMain.handle('cli:pick-folder', async () => {
+  const r = await dialog.showOpenDialog(mainWindow, { title: 'Pilih folder proyek', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  return { ok: true, folder: r.filePaths[0] };
+});
+function routerEnvFor(tool) {
+  if (!tool || !tool.router || !routerCfg || !routerCfg.data || !routerCfg.data.token) return {};
+  if (tool.router === 'anthropic') return { ANTHROPIC_BASE_URL: 'http://127.0.0.1:8317', ANTHROPIC_API_KEY: routerCfg.data.token };
+  return { OPENAI_BASE_URL: 'http://127.0.0.1:8317/v1', OPENAI_API_KEY: routerCfg.data.token };
+}
+ipcMain.handle('cli:install', async (_event, payload) => {
+  const tool = cliTools.toolByName(String(payload && payload.name || ''));
+  if (!tool) return { ok: false, error: 'Tool tidak dikenal.' };
+  if (!payload || payload.confirmed !== true) return { ok: false, error: 'Install butuh persetujuan eksplisit user.' };
+  const cmd = cliTools.installCommand(tool, process.platform);
+  if (!cmd) return { ok: false, error: tool.note || 'Tidak ada perintah install untuk tool ini.' };
+  const r = cliTools.openVisibleTerminal(cmd, payload.folder || undefined, {});
+  return { ...r, command: cmd };
+});
+ipcMain.handle('cli:run', async (_event, payload) => {
+  const tool = cliTools.toolByName(String(payload && payload.name || ''));
+  if (!tool) return { ok: false, error: 'Tool tidak dikenal.' };
+  if (!payload || payload.confirmed !== true) return { ok: false, error: 'Menjalankan tool butuh persetujuan eksplisit user.' };
+  if (!tool.bin) return { ok: false, error: tool.note || 'Tool ini tidak punya perintah CLI untuk dijalankan.' };
+  const folder = String(payload.folder || '');
+  if (!folder || !fs.existsSync(folder)) return { ok: false, error: 'Pilih folder proyek dulu.' };
+  const env = payload.useRouter ? routerEnvFor(tool) : {};
+  if (payload.useRouter && tool.router && !Object.keys(env).length) return { ok: false, error: 'Router lokal belum siap (token belum dibuat).' };
+  const r = cliTools.openVisibleTerminal(tool.bin, folder, env);
+  return { ...r, command: tool.bin, router: !!(payload.useRouter && tool.router) };
+});
+ipcMain.handle('cli:run-prompt', async (_event, payload) => {
+  const tool = cliTools.toolByName(String(payload && payload.name || ''));
+  if (!tool) return { ok: false, error: 'Tool tidak dikenal.' };
+  const env = payload && payload.useRouter ? routerEnvFor(tool) : {};
+  return cliTools.runPrompt(tool, String(payload && payload.prompt || ''), String(payload && payload.folder || ''), env, 180000);
+});
+
 
 module.exports = { partitionFor, MAX_ACCOUNTS_PER_SERVICE, migrateLegacyUserData, LEGACY_APP_NAME };
