@@ -136,7 +136,7 @@ function logUsage(entry) {
 }
 
 function readUsageAggregate() {
-  const agg = { totalRequests: 0, byProvider: {}, byModel: {} };
+  const agg = { totalRequests: 0, todayRequests: 0, todayInputTokens: 0, todayOutputTokens: 0, todayErrors: 0, byProvider: {}, byModel: {} };
   let raw = '';
   try { raw = fs.readFileSync(USAGE_FILE, 'utf8'); } catch { return agg; }
   for (const line of raw.split('\n')) {
@@ -144,6 +144,15 @@ function readUsageAggregate() {
     let e;
     try { e = JSON.parse(line); } catch { continue; }
     agg.totalRequests += 1;
+    /* v1.1.44: pemakaian HARI INI (tanggal lokal) untuk Ringkasan Harian. */
+    const tsDate = e.ts ? new Date(e.ts) : null;
+    const nowDate = new Date();
+    if (tsDate && tsDate.getFullYear() === nowDate.getFullYear() && tsDate.getMonth() === nowDate.getMonth() && tsDate.getDate() === nowDate.getDate()) {
+      agg.todayRequests += 1;
+      agg.todayInputTokens += e.inputTokens || 0;
+      agg.todayOutputTokens += e.outputTokens || 0;
+      if (e.status >= 400) agg.todayErrors += 1;
+    }
     const p = (agg.byProvider[e.provider] ||= { requests: 0, inputTokens: 0, outputTokens: 0, errors: 0, totalLatencyMs: 0 });
     p.requests += 1;
     p.inputTokens += e.inputTokens || 0;
