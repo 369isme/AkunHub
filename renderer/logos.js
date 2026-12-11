@@ -251,6 +251,17 @@ function letterTile(name) {
   var ch = String(name || '?').trim().charAt(0).toUpperCase() || '?';
   return '<span class="letter-tile" aria-hidden="true">' + ch + '</span>';
 }
+/* v1.1.50 audit logo: ikon full-bleed (kotak app-icon gelap/berwarna
+ * penuh) tidak boleh di atas ubin putih — sudut transparannya jadi
+ * segitiga putih di pinggir (keluhan user: GLM Z, Kilo, Windsurf/
+ * Chutes, Meta, 01.AI). Ikon ini ditandai data-tile="full" dan CSS
+ * membuat ubinnya transparan mengikuti kartu. Glyph transparan
+ * (gelap/berwarna) tetap ubin putih supaya terbaca. */
+var FULL_BLEED_LOGOS = {
+  'glm.png': 1, 'chutes.png': 1, 'browseruse.png': 1, 'cohere.png': 1,
+  'groq.png': 1, 'kiro.png': 1, 'nebius.png': 1, 'openclaw.jpg': 1,
+  'pi.png': 1, 'yi.svg': 1, 'autogen.svg': 1, 'manus.svg': 1,
+};
 function logoForService(svc) {
   if (!svc) return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#fff"/></svg>';
   if (!svc.custom) return logoSVG(svc.id);
@@ -258,7 +269,9 @@ function logoForService(svc) {
   if (!url) return letterTile(svc.name);
   /* onerror TIDAK dipakai di sini (CSP memblokir inline handler) —
    * fallback dipasang lewat JS setelah render (bindCustomLogoFallbacks). */
-  return '<img class="custom-logo" data-service-name="' + String(svc.name).replace(/"/g, '') + '" src="' + url + '" alt="' + String(svc.name).replace(/"/g, '') + '" />';
+  var file = url.split('/').pop();
+  var tile = FULL_BLEED_LOGOS[file] ? ' data-tile="full"' : '';
+  return '<img class="custom-logo"' + tile + ' data-service-name="' + String(svc.name).replace(/"/g, '') + '" src="' + url + '" alt="' + String(svc.name).replace(/"/g, '') + '" />';
 }
 window.simpleIconSlug = simpleIconSlug;
 window.localProviderLogo = localProviderLogo;

@@ -215,7 +215,7 @@ function renderGroupPage() {
   }).join('');
   const history = [...groupSessions].reverse().slice(0, 5).map((g) => '<div class="group-history"><b>' + esc(g.text.slice(0, 140)) + '</b><span>' + esc(fmtLast(g.time)) + ' • ' + esc(g.mode || '') + ' • ' + (g.results || []).length + ' hasil</span></div>').join('');
   el.innerHTML = provHead('page.group.title', 'page.group.sub')
-    + '<p class="prov-note">Komunikasi <b>beneran</b>, bukan virtual: pesan diisi ke kolom chat akun asli + tombol kirim diklik di viewer akun itu (partisi login terpisah tetap), balasan dipanen dari halaman asli lalu diteruskan ke peserta lain. Kalau kolom/tombol tidak ditemukan (UI berubah / belum login) peserta ditandai <b>gagal jujur</b> — pakai <b>Buka Akun + Simpan Hasil</b> manual. Tidak ada balasan karangan.</p>'
+    + '<p class="prov-note">Komunikasi <b>beneran</b>, bukan virtual: pesan diisi ke kolom chat akun asli + tombol kirim diklik di latar (partisi login terpisah tetap, tanpa tab baru — tetap satu tab Group Room; Buka Akun baru memunculkan tab akunnya), balasan dipanen dari halaman asli lalu diteruskan ke peserta lain. Kalau kolom/tombol tidak ditemukan (UI berubah / belum login) peserta ditandai <b>gagal jujur</b> — pakai <b>Buka Akun + Simpan Hasil</b> manual. Tidak ada balasan karangan.</p>'
     + '<div class="group-modes">' + modes + '</div>' + personal
     + '<div class="group-compose"><textarea id="groupInput" rows="3" placeholder="Tulis tugas untuk semua peserta… (mis. buatkan rencana konten 7 hari)">' + esc(keepGroupInput) + '</textarea>'
     + '<div class="group-compose-row"><select id="groupTarget">' + targetOpts + '</select>'
