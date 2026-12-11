@@ -13,7 +13,7 @@
 window.PRESET_SECTIONS = ['OAuth', 'Gratis', 'API Key', 'Kompatibel API Key'];
 
 window.PRESET_PROVIDERS = [
-  { name: "Claude Code", section: "OAuth", url: "https://claude.com/product/claude-code", slug: "claudecode", logo: "claudecode.svg" },
+  { name: "Claude Code", section: "OAuth", url: "https://claude.com/product/claude-code", slug: "claudecode", logo: "claudecode.png" },
   { name: "Antigravity", section: "OAuth", url: "https://antigravity.google/", slug: null, logo: "antigravity.png" },
   { name: "OpenAI Codex", section: "OAuth", url: "https://openai.com/codex/", slug: null, logo: "codex.png" },
   { name: "GitHub Copilot", section: "OAuth", url: "https://github.com/features/copilot", slug: "githubcopilot", logo: "githubcopilot.svg" },

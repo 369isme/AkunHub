@@ -1690,7 +1690,7 @@ const I18N = {
     'nav.quota': 'Quota Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.32 — running',
+    'side.running': 'AkunHub v1.1.33 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1782,7 +1782,7 @@ const I18N = {
     'nav.quota': 'Pelacak Kuota', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.32 — berjalan',
+    'side.running': 'AkunHub v1.1.33 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2093,7 +2093,7 @@ function renderProvidersPage() {
     const titles = { 'OAuth': 'OAuth Providers', 'Gratis': 'Free Providers', 'API Key': 'API Key Providers', 'Kompatibel API Key': 'API Key Compatible Providers' };
     out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(titles[section] || section) + ' <span>(' + items.length + ')</span></h3>'
       + '<button type="button" class="prov-test-all" data-prov-act="test-all" data-section="' + esc(section) + '"' + (provTestingSection === section ? ' disabled' : '') + '>▶ ' + esc(t('common.testAll')) + '</button></div>'
-      + '<div class="preset-items">' + items.map((p) => providerCardHTML(p)).join('') + '</div></div>';
+      + '<div class="preset-items prov-2col">' + items.map((p) => providerCardHTML(p)).join('') + '</div></div>';
   }
   /* Endpoint kompatibel yang sudah disimpan — seksi ini hanya
    * tampil kalau sudah ada endpoint yang disimpan, supaya halaman
@@ -2106,7 +2106,7 @@ function renderProvidersPage() {
         const chip = c.status === 'connected' ? '<span class="prov-chip ok">✓ ' + esc(t('common.connected')) + '</span>'
           : c.status === 'failed' ? '<span class="prov-chip bad">✗ ' + esc(t('common.testFailed')) + '</span>'
           : '<span class="prov-chip idle">' + esc(t('common.untested')) + '</span>';
-        return '<tr><td><b>' + esc(c.name) + '</b> <span style="color:var(--muted)">(' + esc(c.kind) + ')</span></td>'
+        return '<tr><td><span class="ep-cell"><span class="logo-tile sm">' + window.logoForService({ name: c.name, custom: true }) + '</span><span><b>' + esc(c.name) + '</b> <span style="color:var(--muted)">(' + esc(c.kind) + ')</span></span></span></td>'
           + '<td class="mono">' + esc(c.baseUrl) + '</td><td>' + chip + (c.lastTested ? '<div style="font-size:11.5px;color:var(--muted)">' + esc(fmtLast(c.lastTested)) + '</div>' : '') + '</td>'
           + '<td style="white-space:nowrap"><button type="button" class="prov-btn" data-prov-act="compat-test" data-id="' + esc(c.id) + '">' + esc(t('common.test')) + '</button> '
           + '<button type="button" class="prov-btn danger" data-prov-act="compat-delete" data-id="' + esc(c.id) + '">' + esc(t('common.delete')) + '</button></td></tr>';
@@ -2201,13 +2201,14 @@ function renderProxyPoolsPage() {
       const server = px ? (px.type || 'http') + '://' + px.host + ':' + (px.port || '') : (a.proxy ? (a.proxy.type || 'http') + '://' + a.proxy.host + ':' + (a.proxy.port || '') : '—');
       const place = px ? [px.countryName || px.country, px.region].filter(Boolean).join(' — ') || '—' : '—';
       const modeLabel = mode === 'free' ? 'Proxy Gratis' : mode === 'custom' ? 'Proxy Sendiri' : mode;
-      out += '<tr><td><b>' + esc(a.name) + '</b></td><td>' + esc(svc ? svc.name : a.serviceId) + '</td><td>' + esc(modeLabel) + '</td><td class="mono">' + esc(server) + '</td><td>' + esc(place) + '</td>'
+      out += '<tr><td><b>' + esc(a.name) + '</b></td><td><span class="ep-cell">' + (svc ? '<span class="logo-tile sm">' + window.logoForService(svc) + '</span>' : '') + '<b>' + esc(svc ? svc.name : a.serviceId) + '</b></span></td><td>' + esc(modeLabel) + '</td><td class="mono">' + esc(server) + '</td><td>' + esc(place) + '</td>'
         + '<td>' + (on ? '<span class="prov-chip ok">ON</span>' : '<span class="prov-chip idle">OFF</span>') + '</td>'
         + '<td><button type="button" class="prov-toggle' + (on ? ' on' : '') + '" data-prov-act="proxy-toggle" data-acc="' + esc(a.id) + '" aria-label="Toggle proxy ' + esc(a.name) + '"></button></td></tr>';
     }
     out += '</tbody></table>';
   }
   el.innerHTML = out;
+  bindCustomLogoFallbacks();
 }
 async function togglePoolProxy(accId) {
   const acc = accounts.find((a) => a.id === accId);
@@ -2266,14 +2267,15 @@ function renderCombosPage() {
     out += '<div class="prov-empty">' + esc(t('combos.empty')) + '</div>';
   } else {
     out += combos.map((c) => {
-      const names = c.serviceIds.map((id) => { const s = svcById(id); return s ? s.name : id; });
-      return '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(c.name) + '</b><span>' + c.serviceIds.length + ' ' + esc(t('combos.services')) + ': ' + esc(names.join(', ')) + '</span></div>'
+      const chips = c.serviceIds.map((id) => { const s = svcById(id); return s ? '<span class="combo-svc"><span class="logo-tile xs">' + window.logoForService(s) + '</span>' + esc(s.name) + '</span>' : '<span class="combo-svc">' + esc(id) + '</span>'; }).join('');
+      return '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(c.name) + '</b><span>' + c.serviceIds.length + ' ' + esc(t('combos.services')) + '</span><span class="combo-svcs">' + chips + '</span></div>'
         + '<button type="button" class="prov-btn primary" data-prov-act="combo-open" data-id="' + esc(c.id) + '">' + esc(t('combos.open')) + '</button>'
         + '<button type="button" class="prov-btn" data-prov-act="combo-edit" data-id="' + esc(c.id) + '">' + esc(t('common.edit')) + '</button>'
         + '<button type="button" class="prov-btn danger" data-prov-act="combo-delete" data-id="' + esc(c.id) + '">' + esc(t('common.delete')) + '</button></div>';
     }).join('');
   }
   el.innerHTML = out;
+  bindCustomLogoFallbacks();
 }
 function comboFormHTML() {
   const editing = combos.find((c) => c.id === comboEditingId);
@@ -2281,7 +2283,7 @@ function comboFormHTML() {
   return '<div class="prov-form"><label for="fComboName">' + esc(t('common.createCombo').replace('+ ', '')) + '</label>'
     + '<input type="text" id="fComboName" placeholder="' + esc(t('combos.namePh')) + '" value="' + esc(editing ? editing.name : '') + '" />'
     + '<label>' + esc(t('combos.pick')) + '</label><div class="prov-checks">'
-    + SERVICES.map((s) => '<label class="prov-check' + (sel.includes(s.id) ? ' on' : '') + '"><input type="checkbox" data-combo-svc="' + esc(s.id) + '"' + (sel.includes(s.id) ? ' checked' : '') + ' /> ' + esc(s.name) + '</label>').join('')
+    + SERVICES.map((s) => '<label class="prov-check' + (sel.includes(s.id) ? ' on' : '') + '"><input type="checkbox" data-combo-svc="' + esc(s.id) + '"' + (sel.includes(s.id) ? ' checked' : '') + ' /><span class="logo-tile xs">' + window.logoForService(s) + '</span> ' + esc(s.name) + '</label>').join('')
     + '</div><div style="margin-top:12px;display:flex;gap:10px"><button type="button" class="prov-btn primary" data-prov-act="combo-save">' + esc(t('common.save')) + '</button>'
     + '<button type="button" class="prov-btn" data-prov-act="combo-cancel">' + esc(t('common.cancel')) + '</button></div></div>';
 }
@@ -2337,9 +2339,10 @@ function renderUsagePage() {
     + SERVICES.map((s) => {
       const n = accounts.filter((a) => a.serviceId === s.id).length;
       const cat = s.tab === 'ai' ? t('usage.catAI') : s.tab === 'sosial' ? t('usage.catSosial') : t('usage.catAkun');
-      return '<tr><td><b>' + esc(s.name) + '</b></td><td>' + esc(cat) + '</td><td>' + n + '</td></tr>';
+      return '<tr><td><span class="ep-cell"><span class="logo-tile sm">' + window.logoForService(s) + '</span><b>' + esc(s.name) + '</b></span></td><td>' + esc(cat) + '</td><td>' + n + '</td></tr>';
     }).join('') + '</tbody></table>';
   el.innerHTML = out;
+  bindCustomLogoFallbacks();
 }
 
 /* ---------------- Halaman Quota Tracker ---------------- */
@@ -2354,11 +2357,12 @@ function renderQuotaPage() {
     out += '<table class="prov-table"><thead><tr><th>' + esc(t('quota.colAccount')) + '</th><th>' + esc(t('quota.colService')) + '</th><th>' + esc(t('quota.colEmail')) + '</th><th></th></tr></thead><tbody>'
       + accounts.map((a) => {
         const s = svcById(a.serviceId);
-        return '<tr><td><b>' + esc(a.name) + '</b></td><td>' + esc(s ? s.name : a.serviceId) + '</td><td>' + esc(a.email || '—') + '</td>'
+        return '<tr><td><b>' + esc(a.name) + '</b></td><td><span class="ep-cell">' + (s ? '<span class="logo-tile sm">' + window.logoForService(s) + '</span>' : '') + '<b>' + esc(s ? s.name : a.serviceId) + '</b></span></td><td>' + esc(a.email || '—') + '</td>'
           + '<td><button type="button" class="prov-btn" data-prov-act="open-provider-site" data-name="' + esc(s ? s.name : '') + '" data-url="' + esc(s ? s.url : '') + '">' + esc(t('common.openSite')) + '</button></td></tr>';
       }).join('') + '</tbody></table>';
   }
   el.innerHTML = out;
+  bindCustomLogoFallbacks();
 }
 
 /* ---------------- Halaman MITM ---------------- */
@@ -2377,11 +2381,12 @@ function renderCliPage() {
   let out = provHead('page.cli.title', 'page.cli.sub');
   out += '<p class="prov-note">' + t('cli.note') + '</p>';
   out += '<table class="prov-table"><thead><tr><th>' + esc(t('cli.colTool')) + '</th><th>' + esc(t('cli.colCmd')) + '</th><th></th></tr></thead><tbody>'
-    + CLI_TOOLS.map((c) => '<tr><td><b>' + esc(c.name) + '</b></td><td>' + (c.cmd.startsWith('npm') ? '<span class="prov-code">' + esc(c.cmd) + '</span>' : esc(c.cmd)) + '</td>'
+    + CLI_TOOLS.map((c) => '<tr><td><span class="ep-cell"><span class="logo-tile sm">' + window.logoForService({ name: c.name, custom: true }) + '</span><b>' + esc(c.name) + '</b></span></td><td>' + (c.cmd.startsWith('npm') ? '<span class="prov-code">' + esc(c.cmd) + '</span>' : esc(c.cmd)) + '</td>'
       + '<td style="white-space:nowrap">' + (c.cmd.startsWith('npm') ? '<button type="button" class="prov-btn" data-prov-act="cli-copy" data-cmd="' + esc(c.cmd) + '">' + esc(t('common.copy')) + '</button> ' : '')
       + '<button type="button" class="prov-btn" data-prov-act="cli-docs" data-url="' + esc(c.docs) + '">' + esc(t('common.docs')) + '</button></td></tr>').join('')
     + '</tbody></table>';
   el.innerHTML = out;
+  bindCustomLogoFallbacks();
 }
 async function copyText(text) {
   try {
@@ -2481,22 +2486,20 @@ function agentLogoHTML(logo) {
   if (logo.kind === 'generic') return agentIconSVG(logo.icon || 'doc', '#8b9bb4');
   return '';
 }
-function agentRobotSVG() {
-  /* Robot foto n8n: kepala putih-ungu, antena + bola, telinga samping,
-   * visor gelap, dua mata biru bercahaya. Digambar sebagai SVG (bukan
-   * logo merek — ini ilustrasi robot dari foto user). */
-  return '<svg viewBox="0 0 200 160" aria-label="Robot n8n AI Agent" role="img">'
-    + '<defs><linearGradient id="agRobotHead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9b8ff"/></linearGradient>'
-    + '<radialGradient id="agEyeGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#9ff3ff"/><stop offset="0.55" stop-color="#4dd8ff"/><stop offset="1" stop-color="#4dd8ff" stop-opacity="0"/></radialGradient></defs>'
-    + '<line x1="100" y1="36" x2="100" y2="16" stroke="#d9ccff" stroke-width="4" stroke-linecap="round"/>'
-    + '<circle cx="100" cy="11" r="6" fill="#efeaff"/>'
-    + '<rect x="30" y="68" width="12" height="30" rx="6" fill="#b9a8ff"/>'
-    + '<rect x="158" y="68" width="12" height="30" rx="6" fill="#b9a8ff"/>'
-    + '<rect x="44" y="38" width="112" height="88" rx="36" fill="url(#agRobotHead)"/>'
-    + '<rect x="60" y="64" width="80" height="40" rx="20" fill="#171233"/>'
-    + '<circle cx="84" cy="84" r="11" fill="url(#agEyeGlow)"/><circle cx="116" cy="84" r="11" fill="url(#agEyeGlow)"/>'
-    + '<circle cx="84" cy="84" r="6" fill="#7ee7ff"/><circle cx="116" cy="84" r="6" fill="#7ee7ff"/>'
-    + '</svg>';
+/* v1.1.33: mata robot berkedip — dua "kelopak" (ellipse warna visor
+ * #171233) di atas tiap mata, dianimasikan scaleY lewat keyframes CSS
+ * (agentBlink, ~4,5 detik, tanpa JS). Saat terbuka kelopaknya
+ * scaleY(0) sehingga foto user terlihat utuh tanpa perubahan. */
+function agentRobotHTML() {
+  /* Robot foto n8n ASLI dari gambar yang dikirim user
+   * (renderer/assets/robot-agent.png — byte-identik dengan
+   * image-2d56cc44.png, tidak digambar ulang, tidak diubah warnanya):
+   * kepala putih-ungu, antena + bola, telinga samping, visor gelap,
+   * dua mata biru cyan menyala. Menggantikan wajah
+   * minimal yang digambar tangan di semua tempat robot tampil. */
+  return '<span class="agent-robot-img"><img src="assets/robot-agent.png" alt="Robot n8n AI Agent" />'
+    + '<span class="agent-blink" style="left:47.8%;top:55.8%"></span>'
+    + '<span class="agent-blink" style="left:56.4%;top:55.8%"></span></span>';
 }
 function renderAgentsPage() {
   const el = $('#page-agents');
@@ -2505,7 +2508,7 @@ function renderAgentsPage() {
   out += '<div class="agent-cards">' + window.AGENTS.map((a) => {
     const provCount = a.providers.reduce((n, p) => n + agentAccountCount(p.names), 0);
     const centerLogo = a.center.type === 'robot'
-      ? '<span class="agent-card-robot">' + agentRobotSVG() + '</span>'
+      ? '<span class="agent-card-robot">' + agentRobotHTML() + '</span>'
       : '<span class="agent-card-logo"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></span>';
     return '<article class="agent-card" data-prov-act="open-agent" data-agent="' + esc(a.id) + '" title="' + esc(a.title) + '">'
       + centerLogo
@@ -2563,12 +2566,12 @@ function renderAgentHubPage(id) {
     + '</div>';
   out += '<div class="agent-diagram" id="agentDiagram">';
   out += '<svg class="agent-wires" id="agentWires" aria-hidden="true"></svg>';
-  out += '<div class="agent-top">' + a.modules.map((m) => '<div class="agent-module" data-wire-top><span class="agent-module-ico">' + agentIconSVG(m.icon, '#c084fc') + '</span><span>' + esc(m.label) + '</span></div>').join('') + '</div>';
+  out += '<div class="agent-top">' + a.modules.map((m, i) => '<button type="button" class="agent-module" data-wire-top data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(m.label) + ' — klik untuk melihat isi"><span class="agent-module-ico">' + agentIconSVG(m.icon, '#c084fc') + '</span><span>' + esc(m.label) + '</span></button>').join('') + '</div>';
   out += '<div class="agent-mid">';
   out += '<div class="agent-col agent-col-left">' + a.providers.map((p, i) => agentProviderHTML(a, p, i)).join('') + '</div>';
   out += '<div class="agent-center"><div class="agent-ring" id="agentRing">'
     + (a.center.type === 'robot'
-      ? '<div class="agent-robot">' + agentRobotSVG() + '</div>'
+      ? '<div class="agent-robot">' + agentRobotHTML() + '</div>'
       : '<div class="agent-center-logo"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></div>')
     + '<div class="agent-center-name">' + esc(a.center.title) + '</div>'
     + '<div class="agent-center-sub">' + esc(a.center.sub) + '</div>'
@@ -2580,10 +2583,135 @@ function renderAgentHubPage(id) {
     + '</div><div class="agent-note">' + esc(execNote) + '</div></div>';
   out += '<div class="agent-add-row"><button type="button" class="prov-btn" data-prov-act="agent-add-provider" data-agent="' + esc(a.id) + '">' + esc(t('agent.addProvider')) + '</button>'
     + '<span class="agent-note">' + esc(t('agent.addNote')) + '</span></div>';
+  /* v1.1.33: detail modul — modal diisi showAgentModule() saat modul
+   * atas diklik; disembunyikan (hidden) sampai ada yang diklik. */
+  out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
+    + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
+    + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
+    + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
   out += '</div></div>';
   el.innerHTML = out;
   bindCustomLogoFallbacks();
   requestAnimationFrame(() => drawAgentWires());
+}
+/* ---------------- Detail modul agen (v1.1.33) ----------------
+ * Modul atas (MEMORY/TOOLS/VECTOR STORE, TERMINAL/FILE/GIT/MCP, ...)
+ * bisa diklik dan membuka tampilan detail isinya. Isi JUJUR: hanya data
+ * nyata dari store AkunHub (jumlah akun, layanan yang terhubung, perintah
+ * CLI resmi) — kalau AkunHub tidak punya fiturnya (mis. tidak ada vector
+ * store sendiri), dikatakan apa adanya dan diarahkan ke layanan terkait.
+ * Tidak ada data palsu di sini. */
+const AGENT_CLI_TOOL = { 'claude-code': 'Claude Code', codex: 'OpenAI Codex', 'gemini-cli': 'Gemini CLI' };
+const AGENT_DOCS_URL = {
+  'claude-code': 'https://code.claude.com/docs/en/overview',
+  codex: 'https://developers.openai.com/codex/',
+  'gemini-cli': 'https://geminicli.com/docs/',
+  antigravity: 'https://antigravity.google/',
+  n8n: 'https://docs.n8n.io/',
+};
+const AGENT_MCP_PATH = {
+  'claude-code': 'C:\\Users\\%USERNAME%\\.claude.json (bagian "mcpServers") atau .mcp.json di folder proyek',
+  codex: 'C:\\Users\\%USERNAME%\\.codex\\config.toml (bagian [mcp_servers])',
+  'gemini-cli': 'C:\\Users\\%USERNAME%\\.gemini\\settings.json (bagian "mcpServers")',
+  antigravity: 'Diatur di dalam IDE Antigravity (menu MCP) — bukan file di AkunHub',
+  n8n: 'n8n memakai node MCP / HTTP Request di dalam workflow — bukan file di AkunHub',
+};
+function agentModuleNote(text) {
+  return '<p class="agent-module-note">' + text + '</p>';
+}
+function agentModuleRows(items) {
+  return '<div class="agent-module-list">' + items.map((it) => '<div class="agent-module-row">'
+    + '<span class="logo-tile sm">' + it.logo + '</span>'
+    + '<span class="agent-module-row-text"><b>' + esc(it.name) + '</b><span>' + esc(it.sub) + '</span></span>'
+    + (it.btn || '') + '</div>').join('') + '</div>';
+}
+function agentModuleDetailHTML(a, m) {
+  const label = m.label;
+  const openBtn = (act, attrs, text) => '<button type="button" class="prov-btn primary" data-prov-act="' + act + '" ' + attrs + '>' + esc(text) + '</button>';
+  const primaryBtn = openBtn('agent-primary', 'data-agent="' + esc(a.id) + '"', a.primary.label);
+  const docsBtn = openBtn('cli-docs', 'data-url="' + esc(AGENT_DOCS_URL[a.id] || 'https://docs.n8n.io/') + '"', 'Buka dokumentasi');
+  const cli = AGENT_CLI_TOOL[a.id] ? CLI_TOOLS.find((c) => c.name === AGENT_CLI_TOOL[a.id]) : null;
+  const cliBlock = cli ? '<p class="agent-module-note">Perintah instal resmi:</p><p><span class="prov-code">' + esc(cli.cmd) + '</span> '
+    + '<button type="button" class="prov-btn" data-prov-act="cli-copy" data-cmd="' + esc(cli.cmd) + '">Salin</button></p>' : '';
+  if (label === 'MEMORY') {
+    const rows = a.providers.map((p, i) => {
+      const n = agentAccountCount(p.names);
+      return { logo: agentLogoHTML(p.logo), name: p.label, sub: n > 0 ? fmtAccounts(n) + ' — memori & konteks tersimpan di layanan ini' : 'Belum ada akun — tambahkan akun untuk memakai memorinya', btn: openBtn('agent-provider', 'data-agent="' + esc(a.id) + '" data-idx="' + i + '"', n > 0 ? 'Buka' : 'Tambah akun') };
+    });
+    return agentModuleNote('AkunHub tidak menyimpan memori agen sendiri — memori & konteks workflow tersimpan di layanan yang terhubung (n8n / model AI). Di bawah ini akun nyata yang memegang datanya:')
+      + agentModuleRows(rows) + '<p style="margin-top:12px">' + primaryBtn + '</p>';
+  }
+  if (label === 'TOOLS') {
+    const rows = a.integrations.map((g, i) => {
+      const n = g.svcNames ? agentAccountCount(g.svcNames) : 0;
+      const sub = g.via ? 'Via ' + g.via + ' (diatur di dalam n8n, bukan di AkunHub)'
+        : g.svcNames ? (n > 0 ? fmtAccounts(n) + ' — akun AkunHub' : 'Belum ada akun') : 'Dibuka dari situs resminya';
+      return { logo: agentLogoHTML(g.logo), name: g.label, sub, btn: openBtn('agent-integration', 'data-agent="' + esc(a.id) + '" data-idx="' + i + '"', 'Buka') };
+    });
+    return agentModuleNote('Perkakas yang bisa dipakai agen ini — status dihitung dari akun yang benar-benar ada di AkunHub:')
+      + agentModuleRows(rows);
+  }
+  if (label === 'VECTOR STORE') {
+    const db = a.integrations.findIndex((g) => g.label === 'Database');
+    return agentModuleNote('AkunHub tidak punya vector store sendiri. Data vektor tersimpan di database / layanan yang terhubung ke n8n — bukan di aplikasi ini, jadi tidak ada daftar isi yang bisa ditampilkan di sini.')
+      + (db >= 0 ? agentModuleRows([{ logo: agentLogoHTML(a.integrations[db].logo), name: 'Database', sub: 'Via n8n (diatur di dalam workflow n8n)', btn: openBtn('agent-integration', 'data-agent="' + esc(a.id) + '" data-idx="' + db + '"', 'Buka n8n') }]) : '')
+      + '<p style="margin-top:12px">' + primaryBtn + '</p>';
+  }
+  if (label === 'TERMINAL') {
+    if (!cli) return agentModuleNote('Antigravity punya terminal sendiri di dalam IDE-nya — AkunHub tidak menjalankan terminal di aplikasi ini. Buka IDE-nya untuk memakai terminalnya.') + '<p>' + primaryBtn + '</p>';
+    return agentModuleNote('AkunHub tidak menjalankan terminal di dalam aplikasi — terminal berjalan di PC kamu lewat CLI resmi di bawah ini.')
+      + cliBlock + '<p>' + docsBtn + '</p>';
+  }
+  if (label === 'FILE') {
+    return agentModuleNote('AkunHub tidak membuka / mengedit file proyek kamu — file dikelola oleh CLI agen di PC kamu, di folder proyek masing-masing.')
+      + cliBlock + '<p>' + docsBtn + '</p>';
+  }
+  if (label === 'GIT') {
+    return agentModuleNote('Git berjalan di terminal PC kamu lewat CLI agen — AkunHub tidak menyimpan riwayat git sendiri. Repositori dibuka di tab internal.')
+      + cliBlock
+      + '<p>' + openBtn('open-provider-site', 'data-url="https://github.com/" data-name="GitHub"', 'Buka GitHub') + ' ' + docsBtn + '</p>';
+  }
+  if (label === 'MCP') {
+    return agentModuleNote('AkunHub tidak mengelola server MCP — server MCP diatur di file konfigurasi CLI di PC kamu:')
+      + '<p class="agent-module-note">File konfigurasi: <span class="prov-code">' + esc(AGENT_MCP_PATH[a.id] || '') + '</span></p>'
+      + agentModuleNote('Tidak ada daftar server MCP di AkunHub karena belum ada yang dikonfigurasi di sini — yang tampil di atas adalah lokasi file aslinya, bukan data palsu.')
+      + '<p>' + docsBtn + '</p>';
+  }
+  if (label === 'SANDBOX') {
+    return agentModuleNote('Sandbox berjalan di dalam Codex CLI di PC kamu — AkunHub tidak menjalankan sandbox sendiri dan tidak menampilkan status sandbox palsu.')
+      + cliBlock + '<p>' + docsBtn + '</p>';
+  }
+  if (label === 'AGENTS.MD') {
+    return agentModuleNote('File AGENTS.md tinggal di repositori proyek kamu (satu file per proyek) dan dibaca oleh Codex saat bekerja — AkunHub tidak menyimpan atau mengedit file proyek.')
+      + cliBlock + '<p>' + docsBtn + '</p>';
+  }
+  if (label === 'WEB SEARCH') {
+    const n = agentAccountCount(['Gemini', 'Google AI Studio']);
+    return agentModuleNote('Pencarian web (grounding) di Gemini CLI memakai akun Gemini kamu yang terhubung di AkunHub:')
+      + agentModuleRows([{ logo: window.logoForService({ name: 'Gemini', custom: false, id: 'gemini' }), name: 'Gemini', sub: n > 0 ? fmtAccounts(n) + ' — grounding memakai akun ini' : 'Belum ada akun Gemini — tambahkan akun untuk memakai grounding', btn: openBtn('agent-provider', 'data-agent="' + esc(a.id) + '" data-idx="0"', n > 0 ? 'Buka' : 'Tambah akun') }])
+      + '<p style="margin-top:12px">' + docsBtn + '</p>';
+  }
+  if (label === 'EDITOR' || label === 'BROWSER') {
+    const what = label === 'EDITOR' ? 'editor kode' : 'browser';
+    return agentModuleNote('Antigravity punya ' + what + ' sendiri di dalam IDE-nya — AkunHub tidak menjalankan ' + what + ' agen di aplikasi ini. Buka IDE-nya untuk memakai ' + what + 'nya. (AkunHub sendiri membuka layanan di tab internal.)')
+      + '<p>' + primaryBtn + ' ' + docsBtn + '</p>';
+  }
+  return agentModuleNote('Modul "' + label + '" belum punya tampilan isi sendiri di AkunHub — tidak ada data palsu yang ditampilkan. Buka agennya untuk memakai modul ini di layanan aslinya.')
+    + '<p>' + primaryBtn + '</p>';
+}
+function showAgentModule(agentId, idx) {
+  const a = window.agentById(agentId);
+  const modal = document.getElementById('agentModuleModal');
+  if (!a || !modal || !a.modules[idx]) return;
+  const m = a.modules[idx];
+  document.getElementById('agentModuleTitle').textContent = a.name + ' — ' + m.label;
+  document.getElementById('agentModuleBody').innerHTML = agentModuleDetailHTML(a, m);
+  modal.hidden = false;
+  bindCustomLogoFallbacks();
+}
+function closeAgentModule() {
+  const modal = document.getElementById('agentModuleModal');
+  if (modal) modal.hidden = true;
 }
 function showAgentHub(id) {
   currentAgent = window.agentById(id) ? id : 'n8n';
@@ -2718,10 +2846,11 @@ function renderSettingsPage() {
   if (disabledServices.length) {
     out += '<table class="prov-table"><tbody>' + disabledServices.map((id) => {
       const s = svcById(id);
-      return '<tr><td><b>' + esc(s ? s.name : id) + '</b></td><td><button type="button" class="prov-btn" data-prov-act="enable-service" data-id="' + esc(id) + '">' + esc(providersLang === 'id' ? 'Aktifkan lagi' : 'Enable again') + '</button></td></tr>';
+      return '<tr><td><span class="ep-cell">' + (s ? '<span class="logo-tile sm">' + window.logoForService(s) + '</span>' : '') + '<b>' + esc(s ? s.name : id) + '</b></span></td><td><button type="button" class="prov-btn" data-prov-act="enable-service" data-id="' + esc(id) + '">' + esc(providersLang === 'id' ? 'Aktifkan lagi' : 'Enable again') + '</button></td></tr>';
     }).join('') + '</tbody></table>';
   }
   el.innerHTML = out;
+  bindCustomLogoFallbacks();
 }
 
 /* ---------------- Modal endpoint kompatibel ---------------- */
@@ -2846,6 +2975,9 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-provider') { const a = window.agentById(el.dataset.agent); if (a) await openAgentProvider(a, Number(el.dataset.idx)); return; }
   if (act === 'agent-integration') { const a = window.agentById(el.dataset.agent); if (a) await openAgentIntegration(a, Number(el.dataset.idx)); return; }
   if (act === 'agent-action') { const a = window.agentById(el.dataset.agent); if (a) await openAgentAction(a); return; }
+  /* v1.1.33: modul atas halaman agen bisa diklik — buka detail isinya. */
+  if (act === 'agent-module') { showAgentModule(el.dataset.agent, Number(el.dataset.idx)); return; }
+  if (act === 'agent-module-close') { closeAgentModule(); return; }
   if (act === 'toggle-provider') {
     e.stopPropagation();
     const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);

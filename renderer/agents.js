@@ -72,7 +72,7 @@ window.AGENTS = [
     title: 'Claude Code — AI Agent',
     sub: 'Agen coding di terminal — model Claude, tools file/terminal/git/MCP.',
     accent: '#d97757',
-    center: { type: 'logo', src: 'assets/providers/claudecode.svg', title: 'Claude Code', sub: 'AI AGENT' },
+    center: { type: 'logo', src: 'assets/providers/claudecode.png', title: 'Claude Code', sub: 'AI AGENT' },
     primary: { label: 'Buka Claude Code', preset: 'Claude Code' },
     providers: [
       { label: 'Claude', names: ['Claude', 'Anthropic'], logo: { kind: 'claude' }, color: '#fb923c', note: 'Model Sonnet / Opus' },
