@@ -45,7 +45,7 @@ window.AGENTS = [
     title: 'n8n AI Agent',
     sub: 'Workflow automation + AI Agent — bangun agen di n8n dari akun yang kamu punya.',
     accent: '#8b5cf6',
-    center: { type: 'robot', title: 'n8n', sub: 'AI AGENT' },
+    center: { type: 'robot', title: 'n8n', sub: 'AI AGENT', logo: 'assets/n8n.png' }, /* v1.1.36: kartu daftar pakai logo ini; robot hanya di hub */
     primary: { label: 'Buka n8n', service: 'n8n' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf' },
@@ -335,10 +335,10 @@ window.AGENTS = [
     title: 'Cursor Agent — AI Agent',
     sub: 'Agen coding di editor Cursor — ubah kode & aplikasi dari perintah bahasa alami.',
     accent: '#f97316',
-    center: { type: 'logo', src: 'assets/providers/cursor.svg', title: 'Cursor Agent', sub: 'AI AGENT' },
+    center: { type: 'logo', src: 'assets/providers/cursor.svg', onWhite: true, title: 'Cursor Agent', sub: 'AI AGENT' },
     primary: { label: 'Buka Cursor', preset: 'Cursor IDE' },
     providers: [
-      { label: 'Cursor IDE', names: ['Cursor IDE'], logo: { kind: 'file', src: 'assets/providers/cursor.svg' }, color: '#f97316', preset: 'Cursor IDE', addable: true, note: 'Akun Cursor' },
+      { label: 'Cursor IDE', names: ['Cursor IDE'], logo: { kind: 'file', src: 'assets/providers/cursor.svg', onWhite: true }, color: '#f97316', preset: 'Cursor IDE', addable: true, note: 'Akun Cursor' },
       { label: 'OpenAI', names: ['OpenAI'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'API key — model GPT' },
       { label: 'Claude', names: ['Claude', 'Anthropic'], logo: { kind: 'claude' }, color: '#fb923c', preset: 'Anthropic', addable: true, note: 'API key — model Claude' },
     ],
@@ -371,7 +371,7 @@ window.AGENTS = [
     center: { type: 'logo', src: 'assets/providers/windsurf.svg', onWhite: true, title: 'Windsurf', sub: 'AI AGENT' },
     primary: { label: 'Buka Windsurf', preset: 'Windsurf' },
     providers: [
-      { label: 'Windsurf', names: ['Windsurf'], logo: { kind: 'file', src: 'assets/providers/windsurf.svg' }, color: '#94a3b8', preset: 'Windsurf', addable: true, note: 'Akun Windsurf' },
+      { label: 'Windsurf', names: ['Windsurf'], logo: { kind: 'file', src: 'assets/providers/windsurf.svg', onWhite: true }, color: '#94a3b8', preset: 'Windsurf', addable: true, note: 'Akun Windsurf' },
       { label: 'OpenAI', names: ['OpenAI'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'API key — model GPT' },
       { label: 'Claude', names: ['Claude', 'Anthropic'], logo: { kind: 'claude' }, color: '#fb923c', preset: 'Anthropic', addable: true, note: 'API key — model Claude' },
     ],
@@ -465,7 +465,7 @@ window.AGENTS = [
     title: 'AutoGen — AI Agent',
     sub: 'Kolaborasi multi-agen Microsoft — agen percakapan yang saling bekerja sama.',
     accent: '#9ca3af',
-    center: { type: 'logo', src: 'assets/providers/autogen.svg', title: 'AutoGen', sub: 'AI AGENT' },
+    center: { type: 'logo', src: 'assets/providers/autogen.svg', onWhite: true, title: 'AutoGen', sub: 'AI AGENT' },
     primary: { label: 'Buka AutoGen', url: 'https://github.com/microsoft/autogen' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -631,10 +631,10 @@ window.AGENTS = [
     title: 'Cline — AI Agent',
     sub: 'Agen coding di VS Code — Cline membaca file, menjalankan perintah & memakai MCP.',
     accent: '#4ade80',
-    center: { type: 'logo', src: 'assets/providers/cline.svg', title: 'Cline', sub: 'AI AGENT' },
+    center: { type: 'logo', src: 'assets/providers/cline.svg', onWhite: true, title: 'Cline', sub: 'AI AGENT' },
     primary: { label: 'Buka Cline', preset: 'Cline' },
     providers: [
-      { label: 'Cline', names: ['Cline'], logo: { kind: 'file', src: 'assets/providers/cline.svg' }, color: '#4ade80', preset: 'Cline', addable: true, note: 'Ekstensi Cline' },
+      { label: 'Cline', names: ['Cline'], logo: { kind: 'file', src: 'assets/providers/cline.svg', onWhite: true }, color: '#4ade80', preset: 'Cline', addable: true, note: 'Ekstensi Cline' },
       { label: 'OpenAI', names: ['OpenAI'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'API key — model GPT' },
       { label: 'Claude', names: ['Claude', 'Anthropic'], logo: { kind: 'claude' }, color: '#fb923c', preset: 'Anthropic', addable: true, note: 'API key — model Claude' },
       { label: 'Gemini', names: ['Gemini', 'Google AI Studio'], logo: { kind: 'gemini' }, color: '#3b82f6', preset: 'Google AI Studio', addable: true, note: 'API key — model Gemini' },

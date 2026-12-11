@@ -1,20 +1,25 @@
 /* AkunHub — Windows. Tema gelap (bawaan).
- * Palet v1.1.32 (ditentukan user, berlaku konsisten di seluruh aplikasi):
- * DARK: latar #0f1115, sidebar #16181d, kartu #1e2128, garis #2a2e38,
- * teks #e8eaed, redup #9aa0aa. Aksen biru #3b82f6 + gradasi biru→ungu
- * (#3b82f6 → #8b5cf6) untuk tombol utama & sorotan; toggle aktif tetap
- * teal #2dd4bf (seperti layar Providers); sukses #22c55e, peringatan
- * #f59e0b, gagal #ef4444. Tile logo SELALU putih #ffffff di kedua tema
+ * Palet v1.1.36 (hitam netral elegan ala MuseHub Pro, bukan
+ * biru-kehitaman): DARK: latar #161618, sidebar #1a1a1c,
+ * kartu #252527, garis #2e2e30, teks #e8eaed, redup #9aa0aa.
+ * Aksen biru #3b82f6 + gradasi biru→ungu (#3b82f6 → #8b5cf6)
+ * untuk tombol utama & sorotan; toggle aktif tetap teal #2dd4bf
+ * (seperti layar Providers); sukses #22c55e, peringatan #f59e0b,
+ * gagal #ef4444. Tile logo SELALU putih #ffffff di kedua tema
  * supaya warna asli logo tidak berubah. Warna brand tiap layanan/logo
  * TIDAK PERNAH diubah — yang diatur hanya chrome aplikasi.
  * v1.1.33 vivid ("lebih hidup", seperti foto Endpoint Proxy / MAAM
- * Web): aksen oranye hangat #f97316 untuk halaman Providers (item
- * sidebar aktif, toggle provider, tombol "Tes Semua", tombol Add
- * Compatible, hover kartu) + kontras lebih kuat (permukaan kartu lebih
- * terang dari latar, garis lebih terlihat) + kartu Providers 2 kolom
- * lebar. Gradasi biru→ungu TETAP untuk tombol utama brand (Buka akun,
- * simpan, tab aktif). Status provider tetap JUJUR — tidak ada
- * "1 Terhubung" palsu seperti di MAAM Web.
+ * Web): aksen oranye hangat #f97316 untuk halaman Providers
+ * (toggle provider, tombol "Tes Semua", tombol Add Compatible,
+ * hover kartu) + kartu Providers 2 kolom lebar. Gradasi biru→ungu
+ * TETAP untuk tombol utama brand (Buka akun, simpan, tab aktif).
+ * Status provider tetap JUJUR — tidak ada "1 Terhubung" palsu
+ * seperti di MAAM Web.
+ * v1.1.36: warm body glow DIHAPUS (background jadi hitam netral
+ * bersih, tanpa semburat merah/oranye) dan item sidebar aktif
+ * bukan lagi coklat hangat #2b1a0d — highlight netral #262628.
+ * Oranye #f97316 hanya di elemen kecil interaktif (toggle, tombol,
+ * "Tes Semua"), bukan wash/glow background.
  * SEMUA warna permukaan didefinisikan sebagai variabel di sini. Tema
  * terang hanya meng-override variabel yang sama di
  * html[data-theme="light"] di bawah, jadi renderer cukup mengganti
@@ -23,8 +28,8 @@
  * tanpa animasi JS berat, supaya aplikasi tetap enteng. Kalau cantik
  * vs enteng berkonflik, enteng yang menang. */
 :root{
-  --bg:#0f1115; --bg2:#12151b; --panel:#16181d; --panel2:#1e222b;
-  --card:#1e2128; --line:#2a2e38; --line2:#3d4453;
+  --bg:#161618; --bg2:#1a1a1c; --panel:#1a1a1c; --panel2:#1e1e20;
+  --card:#252527; --line:#2e2e30; --line2:#3f3f42;
   --text:#e8eaed; --muted:#9aa0aa; --muted2:#7c838e;
   --teal:#2dd4bf; --teal2:#14c9b4; --teal-dark:#0b4a41;
   --accent:#3b82f6; --accent2:#8b5cf6; --accent-grad:linear-gradient(135deg,#3b82f6,#8b5cf6);
@@ -33,20 +38,23 @@
   /* v1.1.33 vivid: aksen oranye hangat (ala Endpoint Proxy / MAAM Web). */
   --vivid:#f97316; --vivid2:#fb923c; --vivid-grad:linear-gradient(135deg,#f97316,#ea580c);
   --vivid-bg:#2b1a0d; --vivid-text:#fdba74; --vivid-line:#7c3f16;
+  /* v1.1.36: item sidebar aktif netral (bukan coklat hangat) — oranye
+   * hanya di elemen kecil interaktif (toggle, tombol, "Tes Semua"). */
+  --side-active:#262628; --side-active-text:#e8eaed;
   /* Permukaan (gelap = nilai sekarang). */
-  --surface:#232833; --surface-line:#2a2e38;
-  --hover:#2a2f3a; --hover2:#313743; --hover3:#2a2f38;
-  --bar:#16181d; --input:#14171c;
-  --tab-bg:#1a1d23; --tab-line:#2a2e38; --tab-active:#262a33; --tab-active-line:#3a4150;
-  --tab-text:#9aa0aa; --soft:#c9ced6; --tab-close-bg:#262a33; --star-off:#7c838e;
-  --placeholder:#7c838e; --search-line:#2a2e38; --divider:#23272f; --menu-hover:#262a33;
-  --modal-bg:#242932; --preset-bg:#16181d;
+  --surface:#252527; --surface-line:#2e2e30;
+  --hover:#2e2e30; --hover2:#333336; --hover3:#2e2e30;
+  --bar:#1a1a1c; --input:#1e1e20;
+  --tab-bg:#1e1e20; --tab-line:#2e2e30; --tab-active:#2b2b2e; --tab-active-line:#3f3f42;
+  --tab-text:#9aa0aa; --soft:#c9ced6; --tab-close-bg:#2b2b2e; --star-off:#7c838e;
+  --placeholder:#7c838e; --search-line:#2e2e30; --divider:#262628; --menu-hover:#2b2b2e;
+  --modal-bg:#252527; --preset-bg:#1a1a1c;
   --note-bg:#0f2e2a; --note-text:#bfe9e2; --mint:#7fe3d6;
   --update-bg:#17273e; --update-hover:#1d3249;
-  --toast-bg:#1e2128; --toast-text:#e8eaed;
+  --toast-bg:#252527; --toast-text:#e8eaed;
   --danger-bg:#2a1518; --danger-line:#5c2b31; --danger-text:#f87171;
-  --dots-bg:#1a1d23; --nt-hover:#1e2128; --tabstrip-bg:#0f1115;
-  --proxy-tab-active:#12292b; --conn-line:#233140; --conn-hover:#1a2634;
+  --dots-bg:#1e1e20; --nt-hover:#252527; --tabstrip-bg:#1a1a1c;
+  --proxy-tab-active:#12292b; --conn-line:#2e2e30; --conn-hover:#262628;
 }
 /* --- Tema terang (v1.1.28) — hanya override variabel, tanpa ubah
  * struktur/tata letak. Berlaku untuk SEMUA permukaan UI AkunHub
@@ -83,7 +91,7 @@ html[data-theme="light"]{
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
-  background:radial-gradient(1200px 500px at 85% -10%, rgba(249,115,22,.10), transparent 60%),linear-gradient(180deg,var(--bg2),var(--bg) 320px);
+  background:var(--bg);
   color:var(--text);
   font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
   min-height:100vh;
@@ -156,6 +164,18 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .star svg{width:23px;height:23px}
 .star.on{color:var(--star)}
 .card-email{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+.card-email-val{color:var(--text);font-weight:600}
+/* v1.1.36: label berwarna di kartu akun. Nama (baris atas, dengan logo)
+ * dan kerja (baris sendiri di bawah, di atas tombol BUKA) adalah dua
+ * label di TEMPAT BERBEDA dengan warna yang SELALU BEDA di satu kartu
+ * (lihat labelColorsFor di renderer.js). Chip: latar warna solid +
+ * teks putih — terbaca jelas di tema gelap maupun terang. */
+.label-chip{display:inline-flex;align-items:center;max-width:100%;padding:2px 10px;border-radius:999px;background:var(--chip-bg,#2563eb);color:#fff;font-weight:700;font-size:12px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-name.label-chip{font-size:clamp(13px,3.2vw,15px);padding:3px 10px}
+.card-work-row{margin:2px 0 0}
+.work-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.work-chip-btn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.work-chip-btn:hover{border-color:var(--accent)}
 .card-note{color:var(--muted2);font-size:12.5px;margin-top:-6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-last{color:var(--muted2);font-size:12px;margin-top:-6px}
 .card-actions{display:flex;gap:9px;margin-top:auto}
@@ -366,7 +386,7 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .side-item{display:flex;align-items:center;gap:11px;width:100%;padding:9px 12px;border-radius:10px;color:var(--tab-text);font-size:14px;font-weight:600;text-align:left;background:none;border:none;cursor:pointer}
 .side-item svg{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .side-item:hover{background:var(--hover);color:var(--text)}
-.side-item.active{background:var(--vivid-bg);color:var(--vivid-text);font-weight:800}
+.side-item.active{background:var(--side-active);color:var(--side-active-text);font-weight:800}
 .side-label{font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--muted2);padding:12px 12px 5px}
 .side-status{padding:12px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);line-height:1.5}
 #homeContent{flex:1;min-width:0;height:100%;overflow-y:auto;overscroll-behavior:contain}
@@ -482,9 +502,9 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
  * diagram neon (ring bercahaya, garis ungu) tampil sama di tema
  * gelap maupun terang. Logo asli tidak pernah diubah warnanya. */
 .home-page#page-agent{max-width:1180px}
-.prov-agent-btn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);background:transparent;font-size:15px;line-height:1;cursor:pointer;flex:0 0 auto}
+.prov-agent-btn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);background:transparent;font-size:15px;line-height:1;cursor:pointer;flex:0 0 auto;overflow:hidden;padding:0}
 .prov-agent-btn:hover{border-color:var(--teal)}
-.agent-tile-btn{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--teal);color:var(--teal);font-size:14px;line-height:1;background:transparent;cursor:pointer}
+.agent-tile-btn{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--teal);color:var(--teal);font-size:14px;line-height:1;background:transparent;cursor:pointer;overflow:hidden;padding:0}
 .agent-tile-btn:hover{background:rgba(31,216,195,.15)}
 .agent-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:16px}
 .agent-card{background:#0d0d26;border:1px solid #2b2b5e;border-radius:16px;padding:20px 16px;color:#e6e9f2;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -494,8 +514,6 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
  * di kartu agen (di atas nama, tanpa toggle di dekatnya) dan di tengah
  * lingkaran hub (di atas "n8n / AI AGENT") — tidak pernah terselip di
  * bawah tombol apa pun. */
-.agent-card-robot{width:200px;display:block}
-.agent-card-robot .agent-robot-img{width:100%}
 .agent-card-logo{width:76px;height:76px;display:grid;place-items:center}
 .agent-card-logo img{max-width:76px;max-height:76px;object-fit:contain}
 /* v1.1.34: center 'generic' (Open Interpreter — tidak ada logo asli)
@@ -529,6 +547,10 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .agent-provider{text-align:center}
 .agent-node-logo{display:block;width:44px;height:44px;margin:0 auto 8px}
 .agent-node-logo img,.agent-node-logo svg{width:100%;height:100%;object-fit:contain;display:block}
+/* v1.1.36: logo GELAP (Cursor/Windsurf/Cline — hitam) di node gelap
+ * butuh disc putih supaya terbaca; logo putih/terang (GitHub invert,
+ * Manus, OpenAI putih) tetap di permukaan gelap, tanpa disc. */
+.agent-node-logo.on-white{background:#fff;border-radius:10px;padding:4px;box-sizing:border-box}
 .agent-node-logo.sm{width:34px;height:34px;margin:0;flex:0 0 auto}
 .agent-integration{display:flex;align-items:center;gap:10px;padding:10px 12px}
 .agent-node-text{display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left}
@@ -544,14 +566,25 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .agent-ring{position:relative;width:300px;height:300px;border-radius:50%;padding:3px;background:conic-gradient(from 180deg,#38bdf8,#8b5cf6,#d946ef,#38bdf8);box-shadow:0 0 42px rgba(139,92,246,.55),0 0 110px rgba(56,189,248,.22);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .agent-ring::before{content:"";position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle at 50% 32%,#171238,#070716 72%)}
 .agent-ring>*{position:relative;z-index:1}
-.agent-robot{width:280px}
+.agent-robot{width:220px}
 .agent-robot-img{position:relative;display:block}
 .agent-robot-img img{width:100%;height:auto;display:block}
 /* v1.1.33: mata robot berkedip — kelopak warna visor (#171233) di atas
  * tiap mata; keyframes ringan (CSS saja, tanpa JS). Mata terbuka =
- * kelopak scaleY(0) sehingga foto user terlihat utuh. */
-.agent-blink{position:absolute;width:7%;height:13%;border-radius:50%;background:#171233;transform:scaleY(0);transform-origin:center;animation:agentBlink 4.5s infinite;pointer-events:none}
+ * kelopak scaleY(0) sehingga foto user terlihat utuh.
+ * v1.1.36: foto di-crop persegi 300x300 — mata di (40.9%/60.1%, 61.5%),
+ * ukuran kelopak 11% (mata 9.3% + margin). Posisi left/top = pusat
+ * mata dikurangi setengah ukuran kelopak. */
+.agent-blink{position:absolute;width:11%;height:11%;border-radius:50%;background:#171233;transform:scaleY(0);transform-origin:center;animation:agentBlink 4.5s infinite;pointer-events:none}
 @keyframes agentBlink{0%,91%,100%{transform:scaleY(0)}93.5%{transform:scaleY(1)}96%{transform:scaleY(0)}}
+/* v1.1.36: robot mini di tombol agen (kartu Providers + tile n8n
+ * Dashboard) — gambar 217x202 berlatar gelap; kelopak memakai
+ * keyframes agentBlink yang sama (4.5s, tanpa JS). Ukuran/posisi
+ * kelopak 11% seperti robot hub; tombol overflow:hidden supaya
+ * gambar tidak keluar dari kotak/lingkaran tombol. */
+.mini-robot{position:relative;display:block;width:100%;height:100%}
+.mini-robot img{width:100%;height:100%;object-fit:cover;display:block}
+.mini-blink{position:absolute;width:11%;height:11%;border-radius:50%;background:#171233;transform:scaleY(0);transform-origin:center;animation:agentBlink 4.5s infinite;pointer-events:none}
 /* v1.1.33: modal detail modul agen (MEMORY/TOOLS/VECTOR STORE, ...). */
 .agent-module-modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center}
 .agent-module-modal[hidden]{display:none}
@@ -588,3 +621,43 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .agent-add-row{display:flex;align-items:center;gap:12px;margin-top:14px}
 .agent-add-row .prov-btn{background:#12102e;color:#dbe0ff;border:1px solid #2b2b5e}
 .agent-invert{filter:brightness(0) invert(1)}
+/* v1.1.36: hub agen responsif — di jendela sempit (lebar viewport
+ * <=1100px, area konten <=~828px) grid 3 kolom .agent-mid (210px +
+ * ring 300px + 210px, min ~832px) meluber dan overflow:hidden
+ * memotong kolom kiri + aksi bawah (bug laporan user 2026-12-11).
+ * Mode sempit: ring di tengah paling atas, lalu kolom kiri/kanan
+ * sebagai grid 2 kolom; ring mengecil; modul atas + aksi wrap
+ * sehingga keempat aksi selalu terlihat; wires dekoratif
+ * disembunyikan (garisnya akan menyilang layout yang ditumpuk).
+ * Berlaku untuk SEMUA halaman hub agen (pola layout sama). */
+@media (max-width:1100px){
+  .agent-top{flex-wrap:wrap}
+  .agent-mid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .agent-mid .agent-center{grid-column:1/-1;grid-row:1}
+  .agent-mid .agent-col-left{grid-column:1;grid-row:2}
+  .agent-mid .agent-col-right{grid-column:2;grid-row:2}
+  /* v1.1.36: daftar provider/integrasi jadi grid 2 kolom di mode
+   * sempit supaya tinggi halaman muat — keempat EXECUTE ACTIONS
+   * terlihat tanpa scroll di jendela ~864px (bukan cuma tidak
+   * terpotong). Node dibuat padat (logo + padding lebih kecil). */
+  .agent-col{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
+  .agent-provider{padding:10px 8px}
+  .agent-node-logo{width:36px;height:36px;margin:0 auto 6px}
+  .agent-integration{padding:8px 10px}
+  .agent-node-logo.sm{width:28px;height:28px}
+  .agent-ring{width:180px;height:180px}
+  .agent-ring .agent-robot{width:130px}
+  .agent-center-name{font-size:26px}
+  .agent-actions-row{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+  .agent-wires{display:none}
+  .agent-head{flex-wrap:wrap}
+  .agent-add-row{flex-wrap:wrap}
+  .home-page{padding:12px 16px 24px}
+}
+@media (max-width:640px){
+  /* Jendela sangat sempit: mid jadi 1 kolom (ring, lalu kiri, lalu
+   * kanan) — node tetap grid 2 kolom supaya tetap padat. */
+  .agent-mid{grid-template-columns:1fr}
+  .agent-mid .agent-center{grid-column:1;grid-row:1}
+  .agent-mid .agent-col-left,.agent-mid .agent-col-right{grid-column:1;grid-row:auto}
+}

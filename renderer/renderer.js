@@ -63,10 +63,23 @@ function zoomColumns(z) {
   return 2;
 }
 function applyZoom() {
+  /* v1.1.36: zoom global UI menu — #homeView membungkus sidebar +
+   * SEMUA halaman menu (Dashboard, Providers, Endpoint, Proxy Pools,
+   * hub agen, ...), jadi satu style.zoom di sini men-zoom semuanya
+   * dengan satu nilai zoomLevel yang sama (50-150%, langkah 10%,
+   * persisten). #groups TIDAK lagi di-zoom sendiri: dulu zoom hanya
+   * di #groups, makanya Ctrl+gulir di Providers/hub hanya mengubah
+   * angka label tanpa memperbesar halaman. --zoom-cols tetap diatur
+   * (jumlah kolom kartu mengikuti zoom) dan dataset.zoom pindah ke
+   * #homeView. Tab akun (BrowserView) BUKAN bagian DOM — zoom-nya
+   * tetap lewat applyWebZoom()/setZoomFactor, tidak berubah. */
+  const hv = document.getElementById('homeView');
+  if (hv) {
+    hv.style.zoom = String(zoomLevel / 100);
+    hv.dataset.zoom = String(zoomLevel);
+  }
   const g = document.getElementById('groups');
   if (g) {
-    g.style.zoom = String(zoomLevel / 100);
-    g.dataset.zoom = String(zoomLevel);
     g.style.setProperty('--zoom-cols', String(zoomColumns(zoomLevel)));
   }
   const lbl = $('#zoomLabel');
@@ -273,6 +286,12 @@ async function loadAccounts() {
     }
   } catch (e) { console.error('gagal memuat penyimpanan:', e); }
   accounts = SEED.map((a) => ({ ...a }));
+  /* v1.1.36: cabang seed (profil baru) juga menerapkan zoom + baris —
+   * sebelumnya hanya cabang store-berisi, jadi homeView.style.zoom
+   * tidak pernah ter-set di profil baru (label kebetulan benar karena
+   * default 100%). */
+  applyZoom();
+  applyRows();
   applyTheme();
   await persist();
 }
@@ -297,6 +316,28 @@ function nextName(svc) {
 }
 
 /* ---------------- Render dashboard ---------------- */
+/* v1.1.36: warna label akun — palet 6 warna solid + teks putih (terbaca
+ * di tema gelap maupun terang). Warna kerja deterministik per kata
+ * (kata umum dipetakan tetap, sisanya hash dari teks); warna nama hash
+ * dari nama, digeser +1 bila kebetulan sama dengan warna kerja di kartu
+ * yang sama — dua label di satu kartu SELALU beda warna. */
+const LABEL_COLORS = ['#2563eb', '#16a34a', '#7c3aed', '#dc2626', '#b45309', '#0d9488'];
+const LABEL_WORK_COLORS = { riset: 0, research: 0, coding: 1, code: 1, ngoding: 1, programming: 1, desain: 2, design: 2, video: 3, editing: 3, nulis: 4, writing: 4, konten: 4, content: 4, musik: 5, audio: 5, suara: 5 };
+function labelColorIndex(text) {
+  const t = String(text || '').trim().toLowerCase();
+  if (!t) return 0;
+  if (Object.prototype.hasOwnProperty.call(LABEL_WORK_COLORS, t)) return LABEL_WORK_COLORS[t];
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
+  return h % LABEL_COLORS.length;
+}
+function labelColorsFor(name, workLabel) {
+  const work = String(workLabel || '').trim();
+  const workIdx = work ? labelColorIndex(work) : -1;
+  let nameIdx = labelColorIndex(name);
+  if (workIdx >= 0 && nameIdx === workIdx) nameIdx = (nameIdx + 1) % LABEL_COLORS.length;
+  return { name: LABEL_COLORS[nameIdx], work: workIdx >= 0 ? LABEL_COLORS[workIdx] : '' };
+}
 function render() {
   const wrap = $('#groups');
   wrap.innerHTML = '';
@@ -310,7 +351,7 @@ function render() {
     if (disabledServices.includes(svc.id)) return;
     const list = accounts
       .filter((a) => a.serviceId === svc.id)
-      .filter((a) => !q || (a.name + ' ' + (a.email || '') + ' ' + (a.note || '') + ' ' + svc.name).toLowerCase().includes(q));
+      .filter((a) => !q || (a.name + ' ' + (a.email || '') + ' ' + (a.note || '') + ' ' + (a.workLabel || '') + ' ' + svc.name).toLowerCase().includes(q));
     if (q && list.length === 0) return;
     /* v1.1.30: layanan yang belum ada akun tidak dibuatkan panel
      * selebar layar — dikumpulkan ke grid kotak kecil di bawah. */
@@ -327,18 +368,24 @@ function render() {
       + '<button class="chev" data-toggle="' + svc.id + '" aria-label="Ciutkan / bentangkan">▲</button>'
       + '</div>';
     const body = '<div class="cards">' + list.map((a) => {
-        const emailRow = a.email ? '<div class="card-email"><span>Label email: ' + esc(a.email) + '</span></div>' : '';
+        const emailRow = a.email ? '<div class="card-email"><span>Label email: <b class="card-email-val">' + esc(a.email) + '</b></span></div>' : '';
         const effPx = effectiveProxyOf(a);
         const proxyRow = effPx ? '<div class="card-proxy">' + esc(proxyStatusText(effPx)) + '</div>'
           + '<div class="card-proxy-sub">' + esc(effPx.type || 'http') + '://' + esc(effPx.host) + ':' + esc(String(effPx.port || '')) + (effPx.exitIp ? ' • IP keluar: ' + esc(effPx.exitIp) : '') + '</div>'
           : (connModeOf(a) === 'vpn' ? '<div class="card-vpn">⬢ VPN sistem — aktifkan di aplikasi VPN kamu</div>' : '');
         const noteRow = a.note ? '<div class="card-note">' + esc(a.note) + '</div>' : '';
         const lastRow = a.lastOpened ? '<div class="card-last">Terakhir dibuka: ' + esc(fmtLast(a.lastOpened)) + '</div>' : '';
+        /* v1.1.36: dua label berwarna di TEMPAT BERBEDA — nama di baris
+         * atas (dengan logo), kerja di baris sendiri di atas tombol
+         * BUKA; warnanya selalu beda (labelColorsFor). Akun lama tanpa
+         * workLabel: tidak ada chip kerja, tidak ada error. */
+        const lc = labelColorsFor(a.name, a.workLabel);
+        const workRow = a.workLabel ? '<div class="card-work-row"><span class="label-chip" style="--chip-bg:' + lc.work + '">' + esc(a.workLabel) + '</span></div>' : '';
         const pxOn = !!effPx;
         return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '">' + '<div class="card-top"><span class="logo-tile sm">' + window.logoForService(svc) + '</span>'
-          + '<span class="card-name">' + esc(a.name) + '</span>'
+          + '<span class="card-name label-chip" style="--chip-bg:' + lc.name + '">' + esc(a.name) + '</span>'
           + '<button class="star' + (a.fav ? ' on' : '') + '" data-fav="' + a.id + '" aria-label="Favorit">' + starSVG(a.fav) + '</button></div>'
-          + emailRow + proxyRow + noteRow + lastRow
+          + emailRow + proxyRow + noteRow + lastRow + workRow
           + '<div class="card-actions">'
           + '<button class="open-btn" data-open="' + a.id + '">BUKA</button>'
           + '<button class="dots-btn" data-menu="' + a.id + '" aria-label="Menu akun">•••</button>'
@@ -361,7 +408,7 @@ function render() {
           + '<span class="logo-tile sm">' + window.logoForService(svc) + '</span>'
           + '<span class="empty-name">' + esc(svc.name) + '</span>'
           + '<span class="empty-count">0/' + MAX + '</span>'
-          + (svc.id === 'n8n' ? '<button class="agent-tile-btn" data-agent-hub="n8n" title="Buka hub AI Agent n8n">🤖</button>' : '')
+          + (svc.id === 'n8n' ? '<button class="agent-tile-btn" data-agent-hub="n8n" title="Buka hub AI Agent n8n">' + miniRobotHTML() + '</button>' : '')
           + '<span class="empty-add" aria-hidden="true">+</span>'
           + '</div>';
       }).join('') + '</div>';
@@ -828,8 +875,12 @@ $('#zoomInBtn').addEventListener('click', () => setZoom(zoomLevel + ZOOM_STEP));
 $('#zoomPillOut').addEventListener('click', () => setZoom(zoomLevel - ZOOM_STEP));
 $('#zoomPillIn').addEventListener('click', () => setZoom(zoomLevel + ZOOM_STEP));
 $('#zoomPillLabel').addEventListener('click', () => setZoom(100));
-/* v1.1.27: Ctrl+gulir di dashboard / New Tab (seperti Chrome):
- * gulir ke atas membesar, ke bawah mengecil. */
+/* v1.1.36: Ctrl+gulir di SEMUA halaman menu (Dashboard, Providers,
+ * Endpoint, hub agen, ...) — satu zoom global via setZoom/applyZoom
+ * (#homeView), seperti Chrome: gulir ke atas membesar, ke bawah
+ * mengecil. Tanpa Ctrl tetap scroll biasa. Tab akun punya jalurnya
+ * sendiri (viewer-preload) — event wheel dari view tidak sampai ke
+ * listener dokumen ini. */
 document.addEventListener('wheel', (e) => {
   if (!e.ctrlKey && !e.metaKey) return;
   e.preventDefault();
@@ -921,7 +972,9 @@ if (window.istana && window.istana.onUpdateStatus) {
   window.istana.onUpdateStatus((data) => { if (data) setUpdateUI(data.state, data); });
 }
 $('#zoomLabel').addEventListener('click', () => setZoom(100));
-/* Shortcut keyboard: Ctrl + zoom in, Ctrl - zoom out, Ctrl 0 reset. */
+/* Shortcut keyboard: Ctrl + zoom in, Ctrl - zoom out, Ctrl 0 reset.
+ * v1.1.36: sama seperti Ctrl+gulir — men-zoom seluruh UI menu
+ * (#homeView), bukan hanya Dashboard. */
 document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey && !e.metaKey) return;
   if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(zoomLevel + ZOOM_STEP); }
@@ -1058,7 +1111,7 @@ const KNOWN_URLS = {
   'ernie': 'https://qianfan.cloud.baidu.com/',
   'amazon nova': 'https://aws.amazon.com/nova/',
   'ai21 jamba': 'https://studio.ai21.com/',
-  /* v1.1.34: Marketplace — 13 marketplace baru (Shopee layanan bawaan). */
+  /* v1.1.34: URL layanan marketplace (Shopee layanan bawaan). */
   'tokopedia': 'https://www.tokopedia.com/',
   'lazada': 'https://www.lazada.co.id/',
   'bukalapak': 'https://www.bukalapak.com/',
@@ -1386,7 +1439,7 @@ function openModal(ctx) {
       title.textContent = 'Tambah Akun ' + ctx.service.name;
       desc.textContent = 'Maksimal ' + MAX + ' akun per layanan.';
       $('#fName').value = nextName(ctx.service);
-      $('#fEmail').value = ''; $('#fUrl').value = ''; $('#fNote').value = '';
+      $('#fEmail').value = ''; $('#fWorkLabel').value = ''; $('#fUrl').value = ''; $('#fNote').value = '';
       fillProxyForm(null);
       fillConnForm(null);
     } else {
@@ -1394,6 +1447,7 @@ function openModal(ctx) {
       desc.textContent = ctx.service.name;
       $('#fName').value = ctx.account.name;
       $('#fEmail').value = ctx.account.email || '';
+      $('#fWorkLabel').value = ctx.account.workLabel || '';
       $('#fUrl').value = ctx.account.url || '';
       $('#fNote').value = ctx.account.note || '';
       fillProxyForm(ctx.account.proxy);
@@ -1405,6 +1459,12 @@ function openModal(ctx) {
 }
 function closeModal() { $('#modalScrim').classList.remove('show'); modalCtx = null; }
 $('#modalCancel').addEventListener('click', closeModal);
+$('#workChips').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-work]');
+  if (!b) return;
+  $('#fWorkLabel').value = b.dataset.work;
+  $('#fWorkLabel').focus();
+});
 $('#fFreeFindBtn').addEventListener('click', findFreeProxyForModal);
 $('#fVpnProtonBtn').addEventListener('click', () => window.istana.openExternal('https://protonvpn.com/free-vpn'));
 $('#fVpnWindBtn').addEventListener('click', () => window.istana.openExternal('https://windscribe.com/'));
@@ -1433,6 +1493,7 @@ $('#modalOk').addEventListener('click', async () => {
       id: nextId(svc.id), serviceId: svc.id,
       name: $('#fName').value.trim() || nextName(svc),
       email: $('#fEmail').value.trim(), note: $('#fNote').value.trim(),
+      workLabel: $('#fWorkLabel').value.trim(),
       url: urlVal, fav: false, lastOpened: '', createdAt: new Date().toISOString(),
       proxy, connMode, freeProxy: connMode === 'free' ? pendingFreeProxy : null,
       freeCountry: ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '',
@@ -1443,7 +1504,8 @@ $('#modalOk').addEventListener('click', async () => {
   } else {
     const urlVal = $('#fUrl').value.trim();
     if (urlVal && !/^https:\/\//i.test(urlVal)) { toast('URL harus diawali https://'); return; }
-    // EDIT NAMA (v1.1): hanya nama/email/url/catatan yang diubah.
+    // EDIT NAMA (v1.1): hanya nama/email/label kerja/url/catatan yang
+    // diubah. Label akun (nama) teks BEBAS — bukan harus email.
     // id akun TIDAK PERNAH diubah di sini — id menentukan partition
     // (persist:<serviceId>-<accountId>), jadi mengubah id akan
     // menghilangkan / menukar sesi login akun itu. Jangan sentuh .id.
@@ -1453,6 +1515,7 @@ $('#modalOk').addEventListener('click', async () => {
     if (!proxy) return;
     modalCtx.account.name = newName;
     modalCtx.account.email = $('#fEmail').value.trim();
+    modalCtx.account.workLabel = $('#fWorkLabel').value.trim();
     modalCtx.account.url = urlVal;
     modalCtx.account.note = $('#fNote').value.trim();
     modalCtx.account.proxy = proxy;
@@ -1692,17 +1755,15 @@ const I18N = {
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
     'nav.quota': 'Quota Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
-    'nav.gratis': 'Free', 'nav.berbayar': 'Paid', 'nav.marketplace': 'Marketplace',
+    'nav.gratis': 'Free', 'nav.berbayar': 'Paid',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.35 — running',
+    'side.running': 'AkunHub v1.1.36 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
     'page.gratis.title': 'Free', 'page.gratis.sub': 'Everything free in AkunHub — free providers, free $0 OpenRouter models, and tools you use with your own account. No fake quotas or credits.',
     'page.berbayar.title': 'Paid', 'page.berbayar.sub': 'Paid API providers — connect with your own API key. Usage is billed per token by the provider, not a subscription quota.',
-    'page.marketplace.title': 'Marketplace', 'page.marketplace.sub': 'All the big marketplaces — open each in its own tab with its own session, and log in with your own account.',
-    'marketplace.note': 'Click a marketplace to open it in its own tab. If it is not a service yet, AkunHub adds it first (like a Providers preset), then opens it. Log in with your own account on the marketplace site — AkunHub sells nothing and never handles payments; checkout happens on the marketplace itself.',
     'gratis.note': 'Everything here is free to use — AkunHub charges nothing. Limits follow the provider: if AkunHub cannot read a remaining free quota or credit, it says so honestly — check it on the provider site.',
     'gratis.secProviders': 'Free Providers',
     'gratis.secOpenRouter': 'OpenRouter — free $0 models',
@@ -1801,7 +1862,7 @@ const I18N = {
     'settings.themeNote': 'Same theme as the dashboard toolbar (dark is the default).',
     'settings.rowsNote': 'Cards per column, going down — same as the “Baris ↓” control.',
     'settings.rowsEff': 'Currently showing {n} rows (set to {s}) because this window only fits {n} rows.',
-    'settings.zoomNote': 'Dashboard zoom, 50–150%.',
+    'settings.zoomNote': 'Menu zoom (Dashboard, Providers, all pages), 50–150%.',
     'settings.langNote': 'Language of this Providers screen only (dashboard stays in Bahasa Indonesia).',
     'common.sleep': 'Tab Sleep',
     'settings.sleepNote': 'Background tabs sleep after this many idle minutes — their view is destroyed to free memory, but the tab and its login stay (the session lives in the partition). Click a sleeping tab to wake it.',
@@ -1833,17 +1894,15 @@ const I18N = {
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
     'nav.quota': 'Pelacak Kuota', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
-    'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar', 'nav.marketplace': 'Marketplace',
+    'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.35 — berjalan',
+    'side.running': 'AkunHub v1.1.36 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
     'page.gratis.title': 'Gratis', 'page.gratis.sub': 'Semua yang gratis di AkunHub — provider gratis, model gratis $0 OpenRouter, dan alat yang dipakai dengan akunmu sendiri. Tanpa kuota/kredit palsu.',
     'page.berbayar.title': 'Berbayar', 'page.berbayar.sub': 'Provider API berbayar — hubungkan dengan API key kamu sendiri. Pemakaian ditagih per token oleh provider, bukan kuota langganan.',
-    'page.marketplace.title': 'Marketplace', 'page.marketplace.sub': 'Semua marketplace besar — buka masing-masing di tab sendiri dengan sesi sendiri, login dengan akunmu sendiri.',
-    'marketplace.note': 'Klik sebuah marketplace untuk membukanya di tab sendiri. Kalau belum ada sebagai layanan, AkunHub menambahkannya dulu (seperti preset Providers), lalu membuka. Login memakai akunmu sendiri di situs marketplace — AkunHub tidak menjual barang dan tidak memproses pembayaran; checkout/bayar terjadi di situs marketplace itu sendiri.',
     'gratis.note': 'Semua yang ada di sini gratis dipakai — AkunHub tidak mengenakan biaya apa pun. Batasnya mengikuti provider: kalau AkunHub tidak bisa membaca sisa kuota/kredit gratis, dikatakan apa adanya — cek di situs provider.',
     'gratis.secProviders': 'Provider Gratis',
     'gratis.secOpenRouter': 'OpenRouter — model gratis $0',
@@ -1942,7 +2001,7 @@ const I18N = {
     'settings.themeNote': 'Tema yang sama seperti toolbar dashboard (gelap adalah bawaan).',
     'settings.rowsNote': 'Kartu per kolom, ke bawah — sama seperti kontrol “Baris ↓”.',
     'settings.rowsEff': 'Saat ini tampil {n} baris (diatur {s}) karena jendela ini hanya muat {n} baris.',
-    'settings.zoomNote': 'Zoom dashboard, 50–150%.',
+    'settings.zoomNote': 'Zoom menu (Dashboard, Providers, semua halaman), 50–150%.',
     'settings.langNote': 'Bahasa layar Providers ini saja (dashboard tetap Bahasa Indonesia).',
     'common.sleep': 'Tab Tidur',
     'settings.sleepNote': 'Tab latar tidur setelah sekian menit tidak aktif — view-nya dihapus untuk menghemat memori, tapi tab dan login-nya tetap (sesi hidup di partition). Klik tab tidur untuk membangunkan.',
@@ -2081,7 +2140,7 @@ function applySidebarLabels() {
     dashboard: 'nav.dashboard', endpoint: 'nav.endpoint', providers: 'nav.providers',
     agents: 'nav.agents',
     'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
-    quota: 'nav.quota', gratis: 'nav.gratis', berbayar: 'nav.berbayar', marketplace: 'nav.marketplace',
+    quota: 'nav.quota', gratis: 'nav.gratis', berbayar: 'nav.berbayar',
     mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
     settings: 'nav.settings', shutdown: 'nav.shutdown',
   };
@@ -2121,7 +2180,6 @@ function showHomePage(page) {
   else if (page === 'quota') renderQuotaPage();
   else if (page === 'gratis') renderGratisPage();
   else if (page === 'berbayar') renderBerbayarPage();
-  else if (page === 'marketplace') renderMarketplacePage();
   else if (page === 'mitm') renderMitmPage();
   else if (page === 'cli') renderCliPage();
   else if (page === 'log') renderLogPage();
@@ -2193,7 +2251,7 @@ function providerCardHTML(p, withRouter) {
     + routerBit
     + '</span>'
     + '<button type="button" class="prov-toggle' + (disabled ? '' : ' on') + '" data-prov-act="toggle-provider" data-name="' + esc(p.name) + '" title="' + esc(disabled ? t('common.disabled') : t('common.connected')) + '" aria-label="Toggle ' + esc(p.name) + '"></button>'
-    + (window.AGENT_PRESET_IDS[p.name] ? '<button type="button" class="prov-agent-btn" data-prov-act="open-agent" data-agent="' + esc(window.AGENT_PRESET_IDS[p.name]) + '" title="Buka hub AI Agent">🤖</button>' : '')
+    + (window.AGENT_PRESET_IDS[p.name] ? '<button type="button" class="prov-agent-btn" data-prov-act="open-agent" data-agent="' + esc(window.AGENT_PRESET_IDS[p.name]) + '" title="Buka hub AI Agent">' + miniRobotHTML() + '</button>' : '')
     + '</article>';
 }
 async function openProvider(p) {
@@ -2796,61 +2854,6 @@ function renderBerbayarPage() {
   bindCustomLogoFallbacks();
 }
 
-/* ---------------- Halaman Marketplace (v1.1.34) ----------------
- * Semua marketplace besar dalam satu menu. Klik = tambah sebagai
- * layanan tab Akun (kalau belum ada) lalu buka di tab sendiri
- * dengan sesi sendiri — pola yang sama seperti kartu Providers.
- * Shopee tidak diduplikat: kartunya membuka layanan Shopee yang
- * sudah ada. Tanpa status/kuota palsu: jumlah akun nyata dari
- * store, URL + logo diverifikasi (lihat marketplaces.js). */
-function marketplaceCardHTML(m) {
-  const svc = SERVICES.find((s) => s.name.toLowerCase() === m.name.toLowerCase())
-    || SERVICES.find((s) => s.id === window.presetServiceId(m.name));
-  const n = svc ? accounts.filter((a) => a.serviceId === svc.id).length : 0;
-  const logo = m.service
-    ? window.logoForService(SERVICES.find((s) => s.name === m.service))
-    : window.logoForService({ name: m.name, logo: m.logo || '', custom: true });
-  return '<article class="preset-item prov-card" data-prov-act="open-marketplace" data-name="' + esc(m.name) + '" title="' + esc(m.name + ' — ' + m.url) + '">'
-    + '<span class="logo-tile preset-logo">' + logo + '</span>'
-    + '<span class="preset-text"><span class="preset-name">' + esc(m.name) + '</span>'
-    + '<span class="preset-status">' + esc(fmtAccounts(n)) + '</span>'
-    + '<span class="preset-status" style="color:var(--muted)">' + esc(m.url.replace(/^https:\/\//, '')) + '</span>'
-    + '</span>'
-    + '</article>';
-}
-function renderMarketplacePage() {
-  const el = $('#page-marketplace');
-  if (!el) return;
-  let out = provHead('page.marketplace.title', 'page.marketplace.sub');
-  out += '<p class="prov-note">' + esc(t('marketplace.note')) + '</p>';
-  out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(t('page.marketplace.title')) + ' <span>(14)</span></h3></div>'
-    + '<div class="preset-items prov-2col">' + window.MARKETPLACES.map((m) => marketplaceCardHTML(m)).join('') + '</div></div>';
-  el.innerHTML = out;
-  bindCustomLogoFallbacks();
-}
-async function openMarketplace(name) {
-  const m = window.MARKETPLACES.find((x) => x.name === name);
-  if (!m) return;
-  /* Shopee = layanan bawaan: buka langsung, jangan duplikat. */
-  let svc = SERVICES.find((s) => s.name.toLowerCase() === name.toLowerCase())
-    || SERVICES.find((s) => s.id === window.presetServiceId(name));
-  if (!svc) {
-    /* Marketplace belum jadi layanan: tambahkan sebagai layanan
-     * tab Akun (seperti preset Providers), lalu buka. */
-    const id = window.presetServiceId(name);
-    customServices.push({ id, name: m.name, url: m.url, tab: 'akun', slug: m.name.toLowerCase().replace(/[^a-z0-9]+/g, ''), logo: m.logo || '', logoUrl: '', custom: true });
-    mergeServices();
-    await persist();
-    render();
-    svc = svcById(id);
-    logEvent('Marketplace ditambahkan sebagai layanan: ' + m.name);
-    toast('"' + m.name + '" ditambahkan sebagai layanan.');
-  }
-  const list = accounts.filter((a) => a.serviceId === svc.id);
-  if (list.length > 0) { await openAccount(list[0]); return; }
-  await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: svc.id, accountId: 'browser' });
-}
-
 /* ---------------- Halaman MITM ---------------- */
 function renderMitmPage() {
   const el = $('#page-mitm');
@@ -2979,17 +2982,38 @@ function agentLogoHTML(logo) {
 /* v1.1.33: mata robot berkedip — dua "kelopak" (ellipse warna visor
  * #171233) di atas tiap mata, dianimasikan scaleY lewat keyframes CSS
  * (agentBlink, ~4,5 detik, tanpa JS). Saat terbuka kelopaknya
- * scaleY(0) sehingga foto user terlihat utuh tanpa perubahan. */
+ * scaleY(0) sehingga foto user terlihat utuh tanpa perubahan.
+ * v1.1.36: foto di-crop persegi 300x300 (crop 150x150 di x=112,y=9
+ * dari foto user 337x162, upscale Lanczos) — kepala besar memenuhi
+ * lingkaran. Mata terukur di file crop: kiri (40.9%, 61.5%), kanan
+ * (60.1%, 61.5%), ukuran mata 9.3%; kelopak 11% → left/top =
+ * pusat mata dikurangi 5.5%. */
 function agentRobotHTML() {
   /* Robot foto n8n ASLI dari gambar yang dikirim user
-   * (renderer/assets/robot-agent.png — byte-identik dengan
+   * (renderer/assets/robot-agent.png — di-crop persegi dari
    * image-2d56cc44.png, tidak digambar ulang, tidak diubah warnanya):
    * kepala putih-ungu, antena + bola, telinga samping, visor gelap,
    * dua mata biru cyan menyala. Menggantikan wajah
    * minimal yang digambar tangan di semua tempat robot tampil. */
   return '<span class="agent-robot-img"><img src="assets/robot-agent.png" alt="Robot n8n AI Agent" />'
-    + '<span class="agent-blink" style="left:47.8%;top:55.8%"></span>'
-    + '<span class="agent-blink" style="left:56.4%;top:55.8%"></span></span>';
+    + '<span class="agent-blink" style="left:35.4%;top:56.0%"></span>'
+    + '<span class="agent-blink" style="left:54.6%;top:56.0%"></span></span>';
+}
+function miniRobotHTML() {
+  /* v1.1.36: robot KECIL di tombol agen (kartu Providers + tile n8n
+   * Dashboard) — gambar robot mini ASLI dari gambar yang dikirim
+   * user (renderer/assets/robot-agent-mini.png — byte-identik dengan
+   * image-47b6edeb.png, 217x202, TIDAK digambar ulang): kepala
+   * putih-ungu di latar gelap, dua mata cyan di visor gelap.
+   * Mata TERUKUR di file: kiri 43.3%, kanan 59.1%, y 60.5%
+   * (mata 17px ≈ 7.8%). Kelopak 11% seperti robot hub, posisi =
+   * pusat mata − setengah kelopak (37.8%/53.6% × 55.0%); warna
+   * kelopak #171233 = warna visor, jadi saat menutup, mata tampak
+   * berkedip. JANGAN tertukar dengan robot-agent.png (foto hub n8n
+   * yang di-crop — gambar lain). */
+  return '<span class="mini-robot"><img src="assets/robot-agent-mini.png" alt="Robot AI Agent" />'
+    + '<span class="mini-blink" style="left:37.8%;top:55.0%"></span>'
+    + '<span class="mini-blink" style="left:53.6%;top:55.0%"></span></span>';
 }
 function renderAgentsPage() {
   const el = $('#page-agents');
@@ -3000,9 +3024,12 @@ function renderAgentsPage() {
     /* v1.1.34: center 'generic' (Open Interpreter — tidak ada logo
      * asli di mana pun) memakai ikon terminal garis, bukan ubin huruf
      * dan bukan logo karangan; center onWhite (Windsurf, AutoGPT)
-     * memakai disc putih supaya mark gelap terbaca di kartu gelap. */
+     * memakai disc putih supaya mark gelap terbaca di kartu gelap.
+     * v1.1.36: kartu n8n di DAFTAR ini memakai LOGO n8n asli
+     * (assets/n8n.png — simbol node coral-red), BUKAN robot; robot
+     * hanya di tengah halaman hub n8n (renderAgentHubPage). */
     const centerLogo = a.center.type === 'robot'
-      ? '<span class="agent-card-robot">' + agentRobotHTML() + '</span>'
+      ? '<span class="agent-card-logo"><img src="' + esc(a.center.logo || 'assets/n8n.png') + '" alt="' + esc(a.name) + '" /></span>'
       : a.center.type === 'generic'
         ? '<span class="agent-card-logo agent-generic">' + agentIconSVG(a.center.icon || 'terminal', '#8b9bb4') + '</span>'
         : '<span class="agent-card-logo' + (a.center.onWhite ? ' on-white' : '') + '"><img src="' + esc(a.center.src) + '" alt="' + esc(a.name) + '" /></span>';
@@ -3027,7 +3054,7 @@ function agentProviderHTML(a, p, i) {
     status = '<span class="agent-status idle">○ ' + esc(t('agent.noAccounts')) + '</span>';
   }
   return '<div class="agent-node agent-provider" data-wire-left data-wire-color="' + esc(p.color) + '" data-prov-act="agent-provider" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(p.label) + '">'
-    + '<span class="agent-node-logo">' + agentLogoHTML(p.logo) + '</span>'
+    + '<span class="agent-node-logo' + (p.logo && p.logo.onWhite ? ' on-white' : '') + '">' + agentLogoHTML(p.logo) + '</span>'
     + '<span class="agent-node-name">' + esc(p.label) + '</span>'
     + status
     + (p.note ? '<span class="agent-node-note">' + esc(p.note) + '</span>' : '')
@@ -3044,7 +3071,7 @@ function agentIntegrationHTML(a, g, i) {
       : '<span class="agent-status idle">○ ' + esc(t('agent.noAccounts')) + '</span>';
   }
   return '<div class="agent-node agent-integration" data-wire-right data-prov-act="agent-integration" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(g.label) + '">'
-    + '<span class="agent-node-logo sm">' + agentLogoHTML(g.logo) + '</span>'
+    + '<span class="agent-node-logo sm' + (g.logo && g.logo.onWhite ? ' on-white' : '') + '">' + agentLogoHTML(g.logo) + '</span>'
     + '<span class="agent-node-text"><span class="agent-node-name">' + esc(g.label) + '</span>' + status + '</span>'
     + '</div>';
 }
@@ -3505,8 +3532,6 @@ $('#homeContent').addEventListener('click', async (e) => {
     if (p) await openProvider(p);
     return;
   }
-  /* v1.1.34: Marketplace — buka marketplace sebagai tab akun. */
-  if (act === 'open-marketplace') { await openMarketplace(el.dataset.name); return; }
   /* v1.1.34: pindah halaman (tautan silang Gratis ↔ Berbayar). */
   if (act === 'goto-page') { showHomePage(el.dataset.page); return; }
   /* v1.1.34: Hubungkan dari menu Berbayar/Gratis — buka modal

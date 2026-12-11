@@ -109,14 +109,20 @@ function logoSVG(key){
     case "manus": inner = manusLogo(); break;
     case "chrome": inner = chromeLogo(); break;
     case "claude": inner = '<rect width="24" height="24" fill="#F0EEE6"/>' + glyph(P.anthropic,"#D97757",0.8); break;
-    case "chatgpt": inner = '<rect width="24" height="24" fill="#000"/>' + glyph(P.openai,"#fff",0.82); break;
+    /* v1.1.36: rect hitam "bleed" (x=-1,y=-1,26x26) — menutupi tepi
+     * tile sampai ke ujung meski skala fraksional/zoom, supaya tidak
+     * ada lagi putih tile yang bocor di pinggir; swirl 0.86 (dulu
+     * 0.82) supaya guratan lebih tebal dan rapi di tile kecil.
+     * Bentuk swirl TIDAK diubah — ini tetap logo OpenAI/ChatGPT
+     * yang benar; Codex tetap awan gradient (codex.png). */
+    case "chatgpt": inner = '<rect x="-1" y="-1" width="26" height="26" fill="#000"/>' + glyph(P.openai,"#fff",0.86); break;
     case "suno": inner = '<rect width="24" height="24" fill="#fff"/>' + glyph(P.suno,"#000",0.8); break;
     case "elevenlabs": inner = '<rect width="24" height="24" fill="#fff"/>' + glyph(P.elevenlabs,"#000",0.8); break;
     case "youtube": inner = '<rect width="24" height="24" fill="#fff"/>' + glyph(P.youtube,"#FF0000",0.88); break;
-    case "threads": inner = '<rect width="24" height="24" fill="#000"/>' + glyph(P.threads,"#fff",0.8); break;
+    case "threads": inner = '<rect x="-1" y="-1" width="26" height="26" fill="#000"/>' + glyph(P.threads,"#fff",0.8); break;
     case "facebook": inner = '<rect width="24" height="24" fill="#0866FF"/>' + glyph(P.facebook,"#fff",0.84); break;
     case "tiktok":
-      inner = '<rect width="24" height="24" fill="#010101"/>'
+      inner = '<rect x="-1" y="-1" width="26" height="26" fill="#010101"/>'
         + '<g transform="translate(2.55 2.4) scale(0.8)"><path d="'+P.tiktok+'" fill="#25F4EE" transform="translate(-0.85 0)"/><path d="'+P.tiktok+'" fill="#FE2C55" transform="translate(0.85 0)"/><path d="'+P.tiktok+'" fill="#fff"/></g>';
       break;
     case "proton": inner = '<rect width="24" height="24" fill="#fff"/>' + glyph(P.protonmail,"#6D4AFF",0.84); break;
@@ -211,7 +217,7 @@ var LOCAL_PROVIDER_LOGOS = {
   'openhands': 'openhands.svg', 'crewai': 'crewai.svg',
   'autogen': 'autogen.svg', 'langgraph': 'langgraph.svg',
   'autogpt': 'autogpt.svg',
-  /* v1.1.34: Marketplace — 13 marketplace baru (Shopee layanan
+  /* v1.1.34: logo layanan marketplace (Shopee layanan
    * bawaan, logonya glyph inline; Amazon reuse amazon.svg). */
   'tokopedia': 'tokopedia.svg', 'lazada': 'lazada.svg',
   'bukalapak': 'bukalapak.svg', 'blibli': 'blibli.svg',
