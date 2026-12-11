@@ -29,7 +29,7 @@
     <aside id="mainSidebar" aria-label="Menu utama">
       <div class="side-brand">
         <span class="side-mascot" id="sideMascot"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sideMascotGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#3FE8D2"/><stop offset="100%" stop-color="#0E9BB5"/></linearGradient></defs><rect x="6" y="10" width="52" height="46" rx="15" fill="url(#sideMascotGrad)"/><rect x="13" y="17" width="38" height="30" rx="11" fill="#EAFDFB"/><circle cx="25" cy="30" r="3.4" fill="#0B2B33"/><circle cx="39" cy="30" r="3.4" fill="#0B2B33"/><path d="M26 38c2 2.4 4 3.4 6 3.4s4-1 6-3.4" stroke="#0B2B33" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="19" cy="36" r="2.4" fill="#FFB3C7"/><circle cx="45" cy="36" r="2.4" fill="#FFB3C7"/><path d="M32 10V4M14 8l-2.5-3M50 8l2.5-3" stroke="#3FE8D2" stroke-width="2.6" stroke-linecap="round"/></svg></span>
-        <div class="side-brand-text"><div class="side-name">AkunHub</div><div class="side-ver" id="sideVer">v1.1.32</div></div>
+        <div class="side-brand-text"><div class="side-name">AkunHub</div><div class="side-ver" id="sideVer">v1.1.35</div></div>
       </div>
       <nav class="side-nav" id="sideNav">
         <button class="side-item active" data-page="dashboard"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>Dashboard</span></button>
@@ -183,8 +183,8 @@
         <div class="preset-box">
           <span class="preset-title">Preset siap pakai — ketuk untuk mengisi otomatis</span>
           <div id="presetList"></div>
-          <button type="button" class="btn-ok preset-add-all" id="presetAddAllBtn">+ Tambah Semua (40)</button>
-          <p class="field-note">Preset dari daftar provider MAAM (40 layanan AI).
+          <button type="button" class="btn-ok preset-add-all" id="presetAddAllBtn">+ Tambah Semua (50)</button>
+          <p class="field-note">Preset dari daftar provider MAAM (50 layanan AI).
           Semua preset berlogo asli. Layanan yang ditambahkan mulai dari 0 akun.</p>
         </div>
         <div class="svc-preview-row">
@@ -206,8 +206,9 @@
         <p class="field-note">Logo dicari otomatis (logo resmi dari situs provider
         atau Simple Icons). Kalau logo tidak ditemukan, layanan tetap tersimpan
         dan tampil huruf awalnya — atau isi URL logo sendiri di atas. Layanan tambahan
-        tersimpan di akun kamu dan bisa dihapus lewat tombol ✕ di grupnya
-        (hanya kalau belum ada akun di layanan itu).</p>
+        tersimpan di akun kamu. Layanan tidak bisa dihapus dari Dashboard —
+        kalau tidak mau ditampilkan, matikan dari halaman Providers (bisa
+        diaktifkan lagi kapan saja).</p>
       </div>
       <div class="modal-row">
         <button class="btn-cancel" id="serviceModalCancel">Batal</button>
@@ -277,6 +278,26 @@
       <div class="modal-row">
         <button class="btn-cancel" id="modalCancel">Batal</button>
         <button class="btn-ok" id="modalOk">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Hubungkan router (v1.1.35) — API key provider untuk router lokal -->
+  <div class="modal-scrim" id="routerModalScrim">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3 id="routerModalTitle">Hubungkan Provider</h3>
+      <p id="routerModalDesc"></p>
+      <div id="modalFields">
+        <label for="fRouterKey" id="routerKeyLabel">API Key</label>
+        <input id="fRouterKey" type="password" placeholder="sk-..." autocomplete="off" />
+        <p class="field-note" id="routerKeyNote"></p>
+        <div class="compat-test-row">
+          <button type="button" class="btn-ok" id="routerTestSaveBtn">Tes &amp; Simpan</button>
+          <span class="compat-test-result" id="routerTestResult"></span>
+        </div>
+      </div>
+      <div class="modal-row">
+        <button class="btn-cancel" id="routerCancel">Batal</button>
       </div>
     </div>
   </div>

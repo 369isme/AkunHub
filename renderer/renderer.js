@@ -323,7 +323,6 @@ function render() {
       + '<span class="gname">' + esc(svc.name) + '</span>'
       + '<span class="gcount">' + list.length + '/' + MAX + '</span>'
       + '<span class="spacer"></span>'
-      + (svc.custom ? '<button class="del-svc-btn" data-del-service="' + svc.id + '" title="Hapus layanan ' + esc(svc.name) + ' (hanya bisa kalau belum ada akun)">✕</button>' : '')
       + '<button class="add-btn" data-add="' + svc.id + '" aria-label="Tambah akun ' + esc(svc.name) + '">+</button>'
       + '<button class="chev" data-toggle="' + svc.id + '" aria-label="Ciutkan / bentangkan">▲</button>'
       + '</div>';
@@ -363,7 +362,6 @@ function render() {
           + '<span class="empty-name">' + esc(svc.name) + '</span>'
           + '<span class="empty-count">0/' + MAX + '</span>'
           + (svc.id === 'n8n' ? '<button class="agent-tile-btn" data-agent-hub="n8n" title="Buka hub AI Agent n8n">🤖</button>' : '')
-          + (svc.custom ? '<button class="del-svc-btn" data-del-service="' + svc.id + '" title="Hapus layanan ' + esc(svc.name) + ' (hanya bisa kalau belum ada akun)">✕</button>' : '')
           + '<span class="empty-add" aria-hidden="true">+</span>'
           + '</div>';
       }).join('') + '</div>';
@@ -1219,21 +1217,6 @@ async function addAllPresets() {
   toast(added + ' layanan ditambahkan dari preset' + (skipped ? ' (' + skipped + ' sudah ada, dilewati)' : '') + ' — masing-masing mulai dari 0 akun.');
 }
 $('#presetAddAllBtn').addEventListener('click', addAllPresets);
-async function deleteCustomService(svcId) {
-  const svc = customServices.find((s) => s.id === svcId);
-  if (!svc) return;
-  if (accounts.some((a) => a.serviceId === svcId)) {
-    toast('Hapus dulu semua akun "' + svc.name + '" sebelum menghapus layanannya.');
-    return;
-  }
-  const c = await window.istana.confirm('Hapus layanan "' + svc.name + '" dari daftar?');
-  if (!c || !c.confirmed) return;
-  customServices = customServices.filter((s) => s.id !== svcId);
-  mergeServices();
-  await persist();
-  render();
-  toast('Layanan "' + svc.name + '" dihapus.');
-}
 $('#addServiceBtn').addEventListener('click', openServiceModal);
 
 /* ---------------- Modal tambah / edit / hapus ---------------- */
@@ -1638,8 +1621,6 @@ document.addEventListener('click', (e) => {
 $('#groups').addEventListener('click', (e) => {
   const ag = e.target.closest('[data-agent-hub]');
   if (ag) { e.stopPropagation(); showAgentHub(ag.dataset.agentHub); return; }
-  const delSvc = e.target.closest('[data-del-service]');
-  if (delSvc) { e.stopPropagation(); deleteCustomService(delSvc.dataset.delService); return; }
   const add = e.target.closest('[data-add]');
   if (add) { openModal({ mode: 'add', service: svcById(add.dataset.add) }); return; }
   const tog = e.target.closest('[data-toggle]');
@@ -1714,7 +1695,7 @@ const I18N = {
     'nav.gratis': 'Free', 'nav.berbayar': 'Paid', 'nav.marketplace': 'Marketplace',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.34 — running',
+    'side.running': 'AkunHub v1.1.35 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1760,13 +1741,43 @@ const I18N = {
     'common.noDisabled': 'No providers are disabled.',
     'common.reachable': 'Reachable', 'common.noResponse': 'No response', 'common.untested': 'Not tested',
     'common.connected': 'Connected', 'common.testFailed': 'Test failed',
-    'endpoint.note': '<b>AkunHub is NOT a local AI router.</b> This page does not provide a localhost endpoint for Claude Code or Codex — there is no local server here. It lists the official API base URL of each provider and tests whether that server responds (a reachability test, not an API login). Providers marked “—” are OAuth/CLI tools with no public API endpoint.',
-    'endpoint.colProvider': 'Provider', 'endpoint.colBase': 'Base URL', 'endpoint.colStatus': 'Status',
+    'endpoint.note': '<b>AkunHub IS a local AI router.</b> The panel above shows the router running on this PC (127.0.0.1:8317) — point Claude Code / Codex at it. The table below lists the official API base URL of each provider and tests whether that server responds (a reachability test, not an API login). The Router column shows which providers the router can really send requests to. Providers marked “—” are OAuth/CLI tools with no public API endpoint.',
+    'endpoint.colProvider': 'Provider', 'endpoint.colBase': 'Base URL', 'endpoint.colStatus': 'Status', 'endpoint.colRouter': 'Router',
     'endpoint.noApi': '— (OAuth/CLI, no public API endpoint)',
     /* v1.1.34: catatan jujur di baris Endpoint — Nova butuh SigV4,
      * OpenRouter punya model gratis $0 (daftar live, bukan hardcode). */
     'endpoint.sigv4Note': 'Needs AWS SigV4 signing + region — a plain API key is not enough.',
     'endpoint.freeModelsNote': 'Free $0 models still need a free OpenRouter API key ($0 usage) — live list:',
+    /* v1.1.35: Router AI lokal — panel Endpoint, Hubungkan di kartu
+     * Providers, seksi Pemakaian Router di Usage, kolom router di
+     * Quota, toggle di Settings. */
+    'router.panelTitle': 'Local AI Router',
+    'router.statusOn': '● Router running at {url}',
+    'router.statusOff': '○ Router stopped',
+    'router.statusError': '○ Router stopped — {error}',
+    'router.summary': '{n} of {total} supported providers connected — {models} models available',
+    'router.summaryNone': 'No provider connected yet — press Connect on a provider card below.',
+    'router.showToken': 'Show token',
+    'router.hideToken': 'Hide token',
+    'router.regenToken': 'Regenerate',
+    'router.tokenNote': 'The token is only shown when you ask for it. Anyone with this token can use the connected API keys from this PC — do not share it.',
+    'router.tokenCopied': 'Token copied.',
+    'router.noModels': 'Key OK, but no usable models found',
+    'router.unsupported': 'Not supported',
+    'router.changeKey': 'Change key',
+    'router.testSave': 'Test & Save',
+    'router.usageTitle': 'Router usage',
+    'router.usageEmpty': 'No requests through the router yet.',
+    'router.usageNote': 'Real aggregates from the router log (router-usage.jsonl) — requests, tokens in/out, errors, average latency.',
+    'router.colRequests': 'Requests', 'router.colIn': 'Tokens in', 'router.colOut': 'Tokens out',
+    'router.colErrors': 'Errors', 'router.colLatency': 'Avg latency',
+    'router.quotaCol': 'Router usage',
+    'router.shortOAuth': 'OAuth — next step',
+    'router.shortFree': 'No public API key endpoint',
+    'router.shortGemini': 'Gemini format not supported yet',
+    'router.shortSpeech': 'Speech API, not chat',
+    'router.shortSigv4': 'Needs AWS SigV4',
+    'settings.routerNote': 'Local server at http://127.0.0.1:8317 for Claude Code / Codex. Turn it off when not in use — the router only listens on this PC.',
     'providers.compatNote': 'A compatible endpoint is an OpenAI- or Anthropic-compatible API you add yourself (own server or another provider). Status becomes <b>Connected</b> only after a real test succeeds.',
     'providers.compatEmpty': 'No compatible endpoints yet. Add one with the buttons below.',
     'proxyPools.empty': 'No proxy is installed on any account yet. Set a proxy in Edit Account (own proxy) or turn on Free Proxy from the ••• menu — it will appear here.',
@@ -1825,7 +1836,7 @@ const I18N = {
     'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar', 'nav.marketplace': 'Marketplace',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.34 — berjalan',
+    'side.running': 'AkunHub v1.1.35 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -1871,13 +1882,43 @@ const I18N = {
     'common.noDisabled': 'Tidak ada provider yang dimatikan.',
     'common.reachable': 'Terjangkau', 'common.noResponse': 'Tidak merespons', 'common.untested': 'Belum dites',
     'common.connected': 'Terhubung', 'common.testFailed': 'Tes gagal',
-    'endpoint.note': '<b>AkunHub BUKAN router AI lokal.</b> Halaman ini tidak menyediakan endpoint localhost untuk Claude Code atau Codex — tidak ada server lokal di sini. Halaman ini menampilkan base URL API resmi tiap provider dan mengetes apakah server itu merespons (tes keterjangkauan, bukan login API). Provider bertanda “—” adalah perkakas OAuth/CLI tanpa endpoint API publik.',
-    'endpoint.colProvider': 'Provider', 'endpoint.colBase': 'Base URL', 'endpoint.colStatus': 'Status',
+    'endpoint.note': '<b>AkunHub ADALAH router AI lokal.</b> Panel di atas menampilkan router yang jalan di PC ini (127.0.0.1:8317) — arahkan Claude Code / Codex ke sana. Tabel di bawah menampilkan base URL API resmi tiap provider dan mengetes apakah server itu merespons (tes keterjangkauan, bukan login API). Kolom Router menampilkan provider mana saja yang benar-benar bisa dipakai router untuk mengirim permintaan. Provider bertanda “—” adalah perkakas OAuth/CLI tanpa endpoint API publik.',
+    'endpoint.colProvider': 'Provider', 'endpoint.colBase': 'Base URL', 'endpoint.colStatus': 'Status', 'endpoint.colRouter': 'Router',
     'endpoint.noApi': '— (OAuth/CLI, tanpa endpoint API publik)',
     /* v1.1.34: catatan jujur di baris Endpoint — Nova butuh SigV4,
      * OpenRouter punya model gratis $0 (daftar live, bukan hardcode). */
     'endpoint.sigv4Note': 'Butuh AWS SigV4 + region — API key biasa tidak cukup.',
     'endpoint.freeModelsNote': 'Model gratis $0 tetap butuh API key OpenRouter (gratis, pemakaian $0) — daftar live:',
+    /* v1.1.35: Router AI lokal — panel Endpoint, Hubungkan di kartu
+     * Providers, seksi Pemakaian Router di Usage, kolom router di
+     * Quota, toggle di Settings. */
+    'router.panelTitle': 'Router AI Lokal',
+    'router.statusOn': '● Router jalan di {url}',
+    'router.statusOff': '○ Router mati',
+    'router.statusError': '○ Router mati — {error}',
+    'router.summary': '{n} dari {total} provider yang didukung sudah dihubungkan — {models} model tersedia',
+    'router.summaryNone': 'Belum ada provider yang dihubungkan — tekan Hubungkan di kartu provider di bawah.',
+    'router.showToken': 'Tampilkan token',
+    'router.hideToken': 'Sembunyikan token',
+    'router.regenToken': 'Regenerasi',
+    'router.tokenNote': 'Token hanya ditampilkan bila kamu memintanya. Siapa pun yang punya token ini bisa memakai API key yang terhubung dari PC ini — jangan dibagikan.',
+    'router.tokenCopied': 'Token disalin.',
+    'router.noModels': 'Kunci OK, tapi belum ada model yang bisa dipakai',
+    'router.unsupported': 'Tidak didukung',
+    'router.changeKey': 'Ubah key',
+    'router.testSave': 'Tes & Simpan',
+    'router.usageTitle': 'Pemakaian Router',
+    'router.usageEmpty': 'Belum ada permintaan lewat router.',
+    'router.usageNote': 'Agregat nyata dari log router (router-usage.jsonl) — permintaan, token masuk/keluar, error, latensi rata-rata.',
+    'router.colRequests': 'Permintaan', 'router.colIn': 'Token masuk', 'router.colOut': 'Token keluar',
+    'router.colErrors': 'Error', 'router.colLatency': 'Latensi rata-rata',
+    'router.quotaCol': 'Pemakaian router',
+    'router.shortOAuth': 'OAuth — tahap berikutnya',
+    'router.shortFree': 'Tanpa endpoint API key publik',
+    'router.shortGemini': 'Format Gemini belum didukung',
+    'router.shortSpeech': 'API suara, bukan chat',
+    'router.shortSigv4': 'Butuh AWS SigV4',
+    'settings.routerNote': 'Server lokal di http://127.0.0.1:8317 untuk Claude Code / Codex. Matikan bila tidak dipakai. Router hanya mendengarkan di komputer ini.',
     'providers.compatNote': 'Endpoint kompatibel adalah API yang kompatibel dengan Anthropic / OpenAI yang kamu tambah sendiri (server sendiri atau provider lain). Status menjadi <b>Terhubung</b> hanya setelah tes nyata berhasil.',
     'providers.compatEmpty': 'Belum ada endpoint kompatibel. Tambah lewat tombol di bawah.',
     'proxyPools.empty': 'Belum ada proxy terpasang di akun mana pun. Atur proxy di Edit Akun (proxy sendiri) atau nyalakan Proxy Gratis dari menu ••• — nanti muncul di sini.',
@@ -2117,18 +2158,39 @@ function provTestLine(name) {
   return '<span class="preset-status test-fail">✗ ' + esc(t('common.noResponse')) + (r.error ? ' — ' + esc(r.error) : '') + '</span>';
 }
 
-/* --- Kartu provider (komponen yang SAMA dengan preset di modal) --- */
-function providerCardHTML(p) {
+/* --- Kartu provider (komponen yang SAMA dengan preset di modal) ---
+ * withRouter = true hanya di halaman Providers: kartu API Key yang
+ * didukung router mendapat tombol Hubungkan / Ubah key + status tes
+ * nyata; kartu yang tidak didukung menampilkan alasan singkatnya. */
+function providerCardHTML(p, withRouter) {
   const svc = SERVICES.find((s) => s.name.toLowerCase() === p.name.toLowerCase())
     || SERVICES.find((s) => s.id === window.presetServiceId(p.name));
   const n = svc ? accounts.filter((a) => a.serviceId === svc.id).length : 0;
   const disabled = svc ? disabledServices.includes(svc.id) : false;
   const logo = window.logoForService({ name: p.name, slug: p.slug, logo: p.logo || '', custom: true });
+  let routerBit = '';
+  if (withRouter) {
+    const rp = routerProvider(p.name);
+    if (rp && rp.supported) {
+      const label = rp.hasKey ? t('router.changeKey') : t('berbayar.connect');
+      const st = rp.hasKey
+        ? (rp.lastStatus === 'connected'
+          ? '<span class="preset-status test-ok">✓ ' + esc(t('common.connected')) + ((rp.models || []).length ? ' (' + (rp.models || []).length + ' model)' : '') + '</span>'
+          : rp.lastStatus === 'failed'
+            ? '<span class="preset-status test-fail">✗ ' + esc(t('common.testFailed')) + '</span>'
+            : '')
+        : '';
+      routerBit = st + '<button type="button" class="prov-router-btn" data-prov-act="router-connect" data-name="' + esc(p.name) + '">' + esc(label) + '</button>';
+    } else if (rp && !rp.supported) {
+      routerBit = '<span class="preset-status router-unsupported" title="' + esc(rp.supportNote) + '">' + esc(routerShortNote(rp)) + '</span>';
+    }
+  }
   return '<article class="preset-item prov-card' + (disabled ? ' prov-disabled' : '') + '" data-prov-act="open-provider" data-name="' + esc(p.name) + '" title="' + esc(p.name + ' — ' + p.url) + '">'
     + '<span class="logo-tile preset-logo">' + logo + '</span>'
     + '<span class="preset-text"><span class="preset-name">' + esc(p.name) + '</span>'
     + '<span class="preset-status">' + esc(fmtAccounts(n)) + '</span>'
     + provTestLine(p.name)
+    + routerBit
     + '</span>'
     + '<button type="button" class="prov-toggle' + (disabled ? '' : ' on') + '" data-prov-act="toggle-provider" data-name="' + esc(p.name) + '" title="' + esc(disabled ? t('common.disabled') : t('common.connected')) + '" aria-label="Toggle ' + esc(p.name) + '"></button>'
     + (window.AGENT_PRESET_IDS[p.name] ? '<button type="button" class="prov-agent-btn" data-prov-act="open-agent" data-agent="' + esc(window.AGENT_PRESET_IDS[p.name]) + '" title="Buka hub AI Agent">🤖</button>' : '')
@@ -2169,6 +2231,16 @@ async function toggleProvider(p) {
   }
   /* Render dulu (optimistis) supaya toggle terasa instan —
    * render membaca disabledServices dari memori — baru simpan. */
+  /* v1.1.35: toggle kartu juga mengaktifkan/mematikan provider di
+   * router (berlaku langsung, tanpa restart router). */
+  try {
+    const rp = routerProvider(p.name);
+    if (rp && rp.supported) {
+      const r = await window.istana.routerSetProviderEnabled({ name: p.name, enabled: !disabledServices.includes(svc.id) });
+      if (r && r.status) routerStatusCache = r.status;
+      logEvent('Router provider ' + (disabledServices.includes(svc.id) ? 'dimatikan: ' : 'diaktifkan: ') + svc.name);
+    }
+  } catch (e) { /* router belum siap — toggle dashboard tetap jalan */ }
   render();
   renderProvidersPage();
   await persist();
@@ -2185,7 +2257,7 @@ function renderProvidersPage() {
     const titles = { 'OAuth': 'OAuth Providers', 'Gratis': 'Free Providers', 'API Key': 'API Key Providers', 'Kompatibel API Key': 'API Key Compatible Providers' };
     out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(titles[section] || section) + ' <span>(' + items.length + ')</span></h3>'
       + '<button type="button" class="prov-test-all" data-prov-act="test-all" data-section="' + esc(section) + '"' + (provTestingSection === section ? ' disabled' : '') + '>▶ ' + esc(t('common.testAll')) + '</button></div>'
-      + '<div class="preset-items prov-2col">' + items.map((p) => providerCardHTML(p)).join('') + '</div></div>';
+      + '<div class="preset-items prov-2col">' + items.map((p) => providerCardHTML(p, true)).join('') + '</div></div>';
   }
   /* Endpoint kompatibel yang sudah disimpan — seksi ini hanya
    * tampil kalau sudah ada endpoint yang disimpan, supaya halaman
@@ -2211,6 +2283,12 @@ function renderProvidersPage() {
     + '</div>';
   el.innerHTML = out;
   bindCustomLogoFallbacks();
+  /* v1.1.35: status router (untuk tombol Hubungkan di kartu) dimuat
+   * sekali — setelah ada, kartu di-render ulang dengan statusnya. */
+  if (!routerStatusCache && !routerStatusLoading) {
+    routerStatusLoading = true;
+    refreshRouterStatus().then(() => { routerStatusLoading = false; if (homePage === 'providers') renderProvidersPage(); });
+  }
 }
 async function testAllSection(section) {
   const items = window.PRESET_PROVIDERS.filter((p) => p.section === section);
@@ -2238,19 +2316,185 @@ async function testAllSection(section) {
   toast(t('toast.testSummary') + ' ' + section + ': ' + okCount + '/' + items.length + ' ' + t('toast.reachableOf') + '.');
 }
 
+/* ---------------- Router AI lokal (v1.1.35) ----------------
+ * Status router di-cache di sini (hasil router:getStatus — TANPA
+ * token, TANPA API key). Token hanya diminta saat user menekan
+ * "Tampilkan token" di panel Endpoint, ditampilkan sekali, dan
+ * disembunyikan lagi saat halaman di-render ulang. */
+let routerStatusCache = null;
+let routerStatusLoading = false;
+let routerUsageCache = null;
+let routerTokenShown = '';
+let routerConnectName = null;
+
+async function refreshRouterStatus() {
+  try {
+    const r = await window.istana.routerStatus();
+    if (r && r.ok !== false) { routerStatusCache = r; return r; }
+  } catch (e) { /* router belum siap — cache lama dipakai */ }
+  return routerStatusCache;
+}
+function routerProvider(name) {
+  if (!routerStatusCache || !Array.isArray(routerStatusCache.providers)) return null;
+  return routerStatusCache.providers.find((p) => p.name === name) || null;
+}
+async function refreshRouterUsage() {
+  try {
+    const r = await window.istana.routerUsage();
+    if (r && r.ok) { routerUsageCache = r.usage; return r.usage; }
+  } catch (e) { /* abaikan */ }
+  return routerUsageCache;
+}
+/* Alasan singkat (satu baris) untuk kartu provider yang tidak
+ * didukung router — alasan lengkapnya (supportNote) tampil di kolom
+ * Router halaman Endpoint sebagai tooltip + teks. */
+function routerShortNote(rp) {
+  if (!rp || rp.supported) return '';
+  if (rp.format === 'gemini') return t('router.shortGemini');
+  if (rp.format === 'speech') return t('router.shortSpeech');
+  if (rp.format === 'aws-sigv4') return t('router.shortSigv4');
+  if (rp.format === 'free-cli') return t('router.shortFree');
+  return t('router.shortOAuth');
+}
+/* Panel router di atas tabel Endpoint: status + token + ringkasan.
+ * Token TIDAK ditampilkan otomatis — hanya setelah "Tampilkan token". */
+function routerPanelHTML() {
+  const st = routerStatusCache;
+  let statusLine, summary;
+  if (!st) {
+    statusLine = '<span class="router-status">○ ' + (providersLang === 'id' ? 'Memuat status router…' : 'Loading router status…') + '</span>';
+    summary = '';
+  } else {
+    if (st.running) statusLine = '<span class="router-status on">' + esc(t('router.statusOn').replace('{url}', st.url)) + '</span>';
+    else if (st.startError) statusLine = '<span class="router-status off">' + esc(t('router.statusError').replace('{error}', st.startError)) + '</span>';
+    else if (!st.enabled) statusLine = '<span class="router-status off">' + esc(t('router.statusOff')) + ' — ' + (providersLang === 'id' ? 'dimatikan di Pengaturan' : 'disabled in Settings') + '</span>';
+    else statusLine = '<span class="router-status off">' + esc(t('router.statusOff')) + '</span>';
+    const supported = (st.providers || []).filter((p) => p.supported);
+    const connected = supported.filter((p) => p.hasKey && p.lastStatus === 'connected');
+    const models = connected.reduce((n, p) => n + (p.models || []).length, 0);
+    summary = connected.length
+      ? esc(t('router.summary').replace('{n}', connected.length).replace('{total}', supported.length).replace('{models}', models))
+      : esc(t('router.summaryNone'));
+  }
+  const tokenRow = routerTokenShown
+    ? '<div class="router-token-row"><code class="router-token">' + esc(routerTokenShown) + '</code>'
+      + '<button type="button" class="prov-btn" data-prov-act="router-copy-token">' + esc(t('common.copy')) + '</button>'
+      + '<button type="button" class="prov-btn" data-prov-act="router-regen-token">' + esc(t('router.regenToken')) + '</button>'
+      + '<button type="button" class="prov-btn" data-prov-act="router-hide-token">' + esc(t('router.hideToken')) + '</button></div>'
+      + '<div class="router-note">' + esc(t('router.tokenNote')) + '</div>'
+    : '<div class="router-token-row"><button type="button" class="prov-btn primary" data-prov-act="router-show-token">' + esc(t('router.showToken')) + '</button></div>';
+  return '<div class="router-panel" id="routerPanel"><div class="router-panel-head"><b>' + esc(t('router.panelTitle')) + '</b></div>'
+    + '<div class="router-status-line">' + statusLine + '</div>'
+    + (summary ? '<div class="router-note">' + summary + '</div>' : '')
+    + tokenRow + '</div>';
+}
+/* Sel kolom Router di tabel Endpoint (per provider). */
+function routerCellHTML(p) {
+  const rp = routerProvider(p.name);
+  if (!rp) return '<span class="prov-chip idle">—</span>';
+  if (!rp.supported) {
+    return '<span class="prov-chip idle">' + esc(t('router.unsupported')) + '</span><br><span class="router-note">' + esc(rp.supportNote) + '</span>';
+  }
+  if (rp.hasKey && rp.lastStatus === 'connected') {
+    if ((rp.models || []).length > 0) return '<span class="prov-chip ok">✓ ' + (rp.models || []).length + ' model</span>';
+    return '<span class="prov-chip ok">✓ ' + esc(t('common.connected')) + '</span><br><span class="router-note">' + esc(t('router.noModels')) + '</span>';
+  }
+  if (rp.hasKey && rp.lastStatus === 'failed') return '<span class="prov-chip bad">✗ ' + esc(t('common.testFailed')) + '</span>';
+  return '<span class="prov-chip idle">—</span>';
+}
+/* Modal Hubungkan router (API key provider): tes dulu, simpan bila
+ * upstream menjawab 200 + daftar model. Key tidak pernah disimpan
+ * sebagai "terhubung" bila tes gagal. */
+function openRouterModal(name) {
+  routerConnectName = name;
+  const p = window.PRESET_PROVIDERS.find((x) => x.name === name);
+  $('#routerModalTitle').textContent = (providersLang === 'id' ? 'Hubungkan ' : 'Connect ') + name;
+  $('#routerModalDesc').textContent = providersLang === 'id'
+    ? 'API key dipakai router untuk mengirim permintaan ke ' + name + '. Key dites dulu ke server provider, lalu disimpan terenkripsi di PC ini.'
+    : 'The router uses the API key to send requests to ' + name + '. The key is tested against the provider server first, then stored encrypted on this PC.';
+  $('#fRouterKey').value = '';
+  $('#fRouterKey').placeholder = name === 'Anthropic' ? 'sk-ant-...' : 'sk-...';
+  $('#routerKeyNote').textContent = p ? (providersLang === 'id' ? 'Konsol provider: ' + p.url : 'Provider console: ' + p.url) : '';
+  const res = $('#routerTestResult');
+  res.textContent = '';
+  res.className = 'compat-test-result';
+  $('#routerTestSaveBtn').textContent = t('router.testSave');
+  $('#routerCancel').textContent = t('common.cancel');
+  $('#routerModalScrim').classList.add('show');
+  setTimeout(() => $('#fRouterKey').focus(), 60);
+}
+function closeRouterModal() { $('#routerModalScrim').classList.remove('show'); routerConnectName = null; }
+async function saveRouterKey() {
+  const name = routerConnectName;
+  const apiKey = $('#fRouterKey').value.trim();
+  const res = $('#routerTestResult');
+  if (!name) return;
+  if (apiKey.length < 8) { toast(providersLang === 'id' ? 'API Key belum diisi.' : 'API Key is missing.'); return; }
+  res.textContent = providersLang === 'id' ? 'Mengetes…' : 'Testing…';
+  res.className = 'compat-test-result';
+  try {
+    const r = await window.istana.routerSaveProviderKey({ name, apiKey });
+    if (r && r.ok) {
+      res.textContent = '✓ ' + t('common.connected') + (r.models && r.models.length ? ' (' + r.models.length + ' model)' : ' — ' + t('router.noModels'));
+      res.className = 'compat-test-result ok';
+      if (r.routerStatus) routerStatusCache = r.routerStatus;
+      logEvent('Router: ' + name + ' tersambung (' + (r.models || []).length + ' model)');
+      toast(name + ': ' + t('common.connected'));
+      await refreshRouterStatus();
+      if (homePage === 'providers') renderProvidersPage();
+      else if (homePage === 'endpoint') renderEndpointPage();
+      setTimeout(closeRouterModal, 900);
+    } else {
+      res.textContent = '✗ ' + t('common.testFailed') + (r && r.status ? ' (HTTP ' + r.status + ')' : '') + (r && r.error ? ' — ' + r.error : '');
+      res.className = 'compat-test-result bad';
+      logEvent('Router: ' + name + ' gagal tersambung' + (r && r.status ? ' (HTTP ' + r.status + ')' : ''));
+      await refreshRouterStatus();
+    }
+  } catch (e) {
+    res.textContent = '✗ ' + t('common.testFailed') + ' — ' + String((e && e.message) || e).slice(0, 100);
+    res.className = 'compat-test-result bad';
+  }
+}
+/* Seksi Pemakaian Router di halaman Usage (agregat nyata dari log). */
+async function fillRouterUsageSlot() {
+  const slot = $('#routerUsageSlot');
+  if (!slot || homePage !== 'usage') return;
+  const u = await refreshRouterUsage();
+  if (!u || !u.totalRequests) {
+    slot.innerHTML = '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(t('router.usageTitle')) + '</h3></div>'
+      + '<p class="prov-note">' + esc(t('router.usageNote')) + '</p><div class="prov-empty">' + esc(t('router.usageEmpty')) + '</div></div>';
+    return;
+  }
+  const rows = Object.entries(u.byProvider || {}).map(([name, p]) => '<tr><td><b>' + esc(name) + '</b></td><td>' + p.requests + '</td><td>' + p.inputTokens + '</td><td>' + p.outputTokens + '</td><td>' + p.errors + '</td><td>' + p.avgLatencyMs + ' ms</td></tr>').join('');
+  slot.innerHTML = '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(t('router.usageTitle')) + ' <span>(' + u.totalRequests + ')</span></h3></div>'
+    + '<p class="prov-note">' + esc(t('router.usageNote')) + '</p>'
+    + '<table class="prov-table"><thead><tr><th>Provider</th><th>' + esc(t('router.colRequests')) + '</th><th>' + esc(t('router.colIn')) + '</th><th>' + esc(t('router.colOut')) + '</th><th>' + esc(t('router.colErrors')) + '</th><th>' + esc(t('router.colLatency')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+/* Pemakaian router untuk satu layanan (kolom Quota Tracker): angka
+ * nyata dari log router, atau '—' bila layanan itu bukan provider
+ * router / belum pernah dipakai. */
+function routerUsageForService(serviceName) {
+  if (!routerUsageCache || !routerUsageCache.byProvider) return '—';
+  const p = routerUsageCache.byProvider[serviceName];
+  if (!p) return '—';
+  return p.requests + ' req • ' + p.inputTokens + ' in / ' + p.outputTokens + ' out';
+}
+
 /* ---------------- Halaman Endpoint ---------------- */
 function renderEndpointPage() {
   const el = $('#page-endpoint');
   if (!el) return;
   let out = provHead('page.endpoint.title', 'page.endpoint.sub');
+  out += routerPanelHTML();
   out += '<p class="prov-note">' + t('endpoint.note') + '</p>';
-  out += '<table class="prov-table ep-table"><thead><tr><th>' + esc(t('endpoint.colProvider')) + '</th><th>' + esc(t('endpoint.colBase')) + '</th><th>' + esc(t('endpoint.colStatus')) + '</th><th></th></tr></thead><tbody>';
+  out += '<table class="prov-table ep-table"><thead><tr><th>' + esc(t('endpoint.colProvider')) + '</th><th>' + esc(t('endpoint.colBase')) + '</th><th>' + esc(t('endpoint.colStatus')) + '</th><th></th><th>' + esc(t('endpoint.colRouter')) + '</th></tr></thead><tbody>';
   for (const p of window.PRESET_PROVIDERS) {
     const base = PROVIDER_ENDPOINTS[p.name] || '';
     const r = provTestResults['ep:' + p.name];
     const status = !r ? '<span class="prov-chip idle">—</span>'
+      : (r.routerModels ? '<span class="prov-chip ok">✓ ' + r.routerModels.length + ' model</span>'
       : r.ok ? '<span class="prov-chip ok">✓ ' + esc(t('common.reachable')) + ' (' + r.status + ')</span>'
-      : '<span class="prov-chip bad">✗ ' + esc(t('common.noResponse')) + '</span>';
+      : '<span class="prov-chip bad">✗ ' + esc(t('common.noResponse')) + '</span>');
     /* v1.1.29: logo asli tiap provider di kolom Provider — sama
      * seperti kartu Providers (logoForService, aset lokal). */
     const logo = window.logoForService({ name: p.name, slug: p.slug, logo: p.logo || '', custom: true });
@@ -2264,13 +2508,29 @@ function renderEndpointPage() {
         ? '<br><span style="color:var(--muted);font-size:12px">' + esc(t('endpoint.freeModelsNote')) + ' <button type="button" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font-size:12px" data-prov-act="open-provider-site" data-name="OpenRouter" data-url="https://openrouter.ai/models">openrouter.ai/models</button></span>'
         : '';
     out += '<tr><td class="ep-cell"><span class="logo-tile sm">' + logo + '</span><b>' + esc(p.name) + '</b></td><td class="mono">' + (base ? esc(base) : esc(t('endpoint.noApi'))) + epNote + '</td><td>' + status + '</td>'
-      + '<td><button type="button" class="prov-btn" data-prov-act="test-endpoint" data-name="' + esc(p.name) + '">' + esc(t('common.test')) + '</button></td></tr>';
+      + '<td><button type="button" class="prov-btn" data-prov-act="test-endpoint" data-name="' + esc(p.name) + '">' + esc(t('common.test')) + '</button></td>'
+      + '<td>' + routerCellHTML(p) + '</td></tr>';
   }
   out += '</tbody></table>';
   el.innerHTML = out;
   bindCustomLogoFallbacks();
+  /* v1.1.35: status router (panel + kolom Router) dimuat sekali. */
+  if (!routerStatusCache && !routerStatusLoading) {
+    routerStatusLoading = true;
+    refreshRouterStatus().then(() => { routerStatusLoading = false; if (homePage === 'endpoint') renderEndpointPage(); });
+  }
 }
 async function testEndpoint(p) {
+  const rp = routerProvider(p.name);
+  if (rp && rp.supported && rp.hasKey) {
+    /* Provider sudah punya key: tes lewat router + key itu, supaya
+     * hasilnya mencerminkan jalur kirim nyata, bukan sekadar ping. */
+    const r = await window.istana.routerTestProvider({ name: p.name }).catch((e) => ({ ok: false, error: String((e && e.message) || e).slice(0, 80) }));
+    provTestResults['ep:' + p.name] = r && r.ok ? { ok: true, status: r.status, ms: null, routerModels: r.models || [] } : { ok: false, error: (r && r.error) || ('HTTP ' + (r && r.status)) };
+    if (homePage === 'endpoint') renderEndpointPage();
+    logEvent('Tes router ' + p.name + ': ' + (r && r.ok ? 'tersambung (' + (r.models || []).length + ' model)' : 'gagal'));
+    return;
+  }
   const url = PROVIDER_ENDPOINTS[p.name] || p.url;
   const r = await window.istana.pingProvider(url).catch((e) => ({ ok: false, error: String((e && e.message) || e).slice(0, 80) }));
   provTestResults['ep:' + p.name] = r && r.ok ? { ok: true, status: r.status, ms: r.ms } : { ok: false, error: (r && r.error) || '' };
@@ -2442,8 +2702,11 @@ function renderUsagePage() {
       const cat = s.tab === 'ai' ? t('usage.catAI') : s.tab === 'sosial' ? t('usage.catSosial') : t('usage.catAkun');
       return '<tr><td><span class="ep-cell"><span class="logo-tile sm">' + window.logoForService(s) + '</span><b>' + esc(s.name) + '</b></span></td><td>' + esc(cat) + '</td><td>' + n + '</td></tr>';
     }).join('') + '</tbody></table>';
+  out += '<div id="routerUsageSlot"><p class="prov-note">' + esc(providersLang === 'id' ? 'Memuat pemakaian router…' : 'Loading router usage…') + '</p></div>';
   el.innerHTML = out;
   bindCustomLogoFallbacks();
+  /* v1.1.35: seksi Pemakaian Router (agregat nyata dari log router). */
+  fillRouterUsageSlot();
 }
 
 /* ---------------- Halaman Quota Tracker ---------------- */
@@ -2455,15 +2718,20 @@ function renderQuotaPage() {
   if (!accounts.length) {
     out += '<div class="prov-empty">—</div>';
   } else {
-    out += '<table class="prov-table"><thead><tr><th>' + esc(t('quota.colAccount')) + '</th><th>' + esc(t('quota.colService')) + '</th><th>' + esc(t('quota.colEmail')) + '</th><th></th></tr></thead><tbody>'
+    out += '<table class="prov-table"><thead><tr><th>' + esc(t('quota.colAccount')) + '</th><th>' + esc(t('quota.colService')) + '</th><th>' + esc(t('quota.colEmail')) + '</th><th>' + esc(t('router.quotaCol')) + '</th><th></th></tr></thead><tbody>'
       + accounts.map((a) => {
         const s = svcById(a.serviceId);
         return '<tr><td><b>' + esc(a.name) + '</b></td><td><span class="ep-cell">' + (s ? '<span class="logo-tile sm">' + window.logoForService(s) + '</span>' : '') + '<b>' + esc(s ? s.name : a.serviceId) + '</b></span></td><td>' + esc(a.email || '—') + '</td>'
+          + '<td>' + esc(routerUsageForService(s ? s.name : '')) + '</td>'
           + '<td><button type="button" class="prov-btn" data-prov-act="open-provider-site" data-name="' + esc(s ? s.name : '') + '" data-url="' + esc(s ? s.url : '') + '">' + esc(t('common.openSite')) + '</button></td></tr>';
       }).join('') + '</tbody></table>';
   }
   el.innerHTML = out;
   bindCustomLogoFallbacks();
+  /* v1.1.35: kolom Pemakaian router diisi dari log router (bila ada). */
+  if (!routerUsageCache) {
+    refreshRouterUsage().then(() => { if (homePage === 'quota') renderQuotaPage(); });
+  }
 }
 
 /* ---------------- Halaman Gratis + Berbayar (v1.1.34) ----------------
@@ -3098,6 +3366,12 @@ function renderSettingsPage() {
   out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>☾ ' + esc(t('common.sleep')) + '</b><span>' + t('settings.sleepNote') + '</span></div>'
     + SLEEP_MINUTES_OPTIONS.map((m) => '<button type="button" class="prov-btn' + (tabSleepMinutes === m ? ' primary' : '') + '" data-prov-act="set-sleep-minutes" data-min="' + m + '">' + (m === 0 ? esc(t('settings.sleepOff')) : m + (providersLang === 'id' ? ' mnt' : ' min')) + '</button>').join('')
     + '<button type="button" class="prov-btn" data-prov-act="sleep-background-now">' + esc(t('settings.sleepNow')) + '</button></div>';
+  /* v1.1.35: Router AI Lokal — ON/OFF + status jalan/mati. */
+  const rSt = routerStatusCache;
+  const rLabel = !rSt ? '…' : (rSt.enabled ? '● ON' : 'OFF');
+  const rState = !rSt ? '' : (rSt.running ? '● ' + esc(rSt.url) : (rSt.startError ? '○ ' + esc(rSt.startError) : '○ ' + esc(t('router.statusOff'))));
+  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>Router AI Lokal</b><span>' + t('settings.routerNote') + (rState ? '<br>' + rState : '') + '</span></div>'
+    + '<button type="button" class="prov-btn' + (rSt && rSt.enabled ? ' primary' : '') + '" data-prov-act="router-toggle">' + rLabel + '</button></div>';
   out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.disabled')) + '</b><span>' + (disabledServices.length ? '' : t('common.noDisabled')) + '</span></div></div>';
   if (disabledServices.length) {
     out += '<table class="prov-table"><tbody>' + disabledServices.map((id) => {
@@ -3107,6 +3381,11 @@ function renderSettingsPage() {
   }
   el.innerHTML = out;
   bindCustomLogoFallbacks();
+  /* v1.1.35: status router (baris ON/OFF) dimuat sekali. */
+  if (!routerStatusCache && !routerStatusLoading) {
+    routerStatusLoading = true;
+    refreshRouterStatus().then(() => { routerStatusLoading = false; if (homePage === 'settings') renderSettingsPage(); });
+  }
 }
 
 /* ---------------- Modal endpoint kompatibel ---------------- */
@@ -3201,6 +3480,10 @@ $('#compatTestBtn').addEventListener('click', testCompatForm);
 $('#compatSave').addEventListener('click', saveCompat);
 $('#compatCancel').addEventListener('click', closeCompatModal);
 $('#compatModalScrim').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeCompatModal(); });
+/* v1.1.35: modal Hubungkan router (API key provider). */
+$('#routerTestSaveBtn').addEventListener('click', saveRouterKey);
+$('#routerCancel').addEventListener('click', closeRouterModal);
+$('#routerModalScrim').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeRouterModal(); });
 
 /* ---------------- Delegasi klik halaman menu utama ---------------- */
 $('#homeContent').addEventListener('click', async (e) => {
@@ -3256,6 +3539,36 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'test-endpoint') {
     const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);
     if (p) await testEndpoint(p);
+    return;
+  }
+  /* v1.1.35: Router AI lokal — Hubungkan, token, ON/OFF. */
+  if (act === 'router-connect') { e.stopPropagation(); openRouterModal(el.dataset.name); return; }
+  if (act === 'router-show-token') {
+    const r = await window.istana.routerToken().catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
+    if (r && r.ok) { routerTokenShown = r.token; if (homePage === 'endpoint') renderEndpointPage(); }
+    else toast(String((r && r.error) || 'Token tidak tersedia.'));
+    return;
+  }
+  if (act === 'router-hide-token') { routerTokenShown = ''; if (homePage === 'endpoint') renderEndpointPage(); return; }
+  if (act === 'router-copy-token') {
+    const ok = routerTokenShown ? await copyText(routerTokenShown) : false;
+    toast(ok ? t('router.tokenCopied') : (routerTokenShown || '—'));
+    return;
+  }
+  if (act === 'router-regen-token') {
+    const r = await window.istana.routerRegenerateToken().catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
+    if (r && r.ok) { routerTokenShown = r.token; logEvent('Router: token diregenerasi'); if (homePage === 'endpoint') renderEndpointPage(); }
+    else toast(String((r && r.error) || 'Gagal meregenerasi token.'));
+    return;
+  }
+  if (act === 'router-toggle') {
+    const next = !(routerStatusCache && routerStatusCache.enabled);
+    const r = await window.istana.routerSetEnabled({ enabled: next }).catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
+    if (r && r.status) routerStatusCache = r.status;
+    logEvent('Router ' + (next ? 'dinyalakan' : 'dimatikan') + (r && r.ok ? '' : ' — gagal: ' + ((r && r.error) || '')));
+    toast('Router ' + (next ? (r && r.ok ? 'jalan' : 'gagal dinyalakan') : 'dimatikan') + (r && !r.ok && r.error ? ': ' + r.error : ''));
+    if (homePage === 'settings') renderSettingsPage();
+    else if (homePage === 'endpoint') renderEndpointPage();
     return;
   }
   if (act === 'add-compat') { openCompatModal(el.dataset.kind === 'openai' ? 'openai' : 'anthropic', null); return; }
@@ -3337,6 +3650,18 @@ $('#homeContent').addEventListener('click', async (e) => {
   }
   if (act === 'enable-service') {
     disabledServices = disabledServices.filter((id) => id !== el.dataset.id);
+    /* v1.1.35: mengaktifkan lagi dari Settings juga mengaktifkan
+     * provider itu di router (bila didukung router). */
+    try {
+      const svc = svcById(el.dataset.id);
+      if (svc) {
+        const rp = routerProvider(svc.name);
+        if (rp && rp.supported) {
+          const r = await window.istana.routerSetProviderEnabled({ name: svc.name, enabled: true });
+          if (r && r.status) routerStatusCache = r.status;
+        }
+      }
+    } catch (e) { /* router belum siap — aktifkan dashboard tetap jalan */ }
     await persist();
     render();
     logEvent('Provider diaktifkan: ' + el.dataset.id);
@@ -3345,7 +3670,7 @@ $('#homeContent').addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeCompatModal();
+  if (e.key === 'Escape') { closeCompatModal(); closeRouterModal(); }
 });
 
 (async function init() {
@@ -3357,6 +3682,11 @@ document.addEventListener('keydown', (e) => {
   await loadAccounts();
   layoutHome();
   applySidebarLabels();
+  /* v1.1.35: log router (gagal start, fallback, dsb.) diteruskan ke
+   * Console Log — tanpa token/key (modul router menjamin itu). */
+  if (window.istana.onRouterStatus) {
+    window.istana.onRouterStatus((d) => { if (d && d.msg) logEvent(d.msg); });
+  }
   logEvent('Aplikasi dimulai (v' + (info.version || '') + ')');
   render();
 })();
