@@ -95,6 +95,9 @@ function applyZoom() {
    * ulang supaya bounds view tab aktif tetap persis di bawah
    * address bar (main menskalakan px CSS × faktor zoom). */
   measureViewerTop();
+  /* v1.1.40: lebar kartu berubah karena zoom — pas-kan lagi huruf
+   * nama panjang supaya tetap muat penuh 2 baris. */
+  requestAnimationFrame(fitCardNames);
 }
 function applyWebZoom() {
   /* Zoom isi tab aktif juga (halaman Muse ikut membesar/mengecil) —
@@ -160,6 +163,8 @@ function applyRows() {
       ? 'Baris diatur ' + rowsPerColumn + ' — jendela ini hanya muat ' + eff.rows + ' baris (' + eff.maxCols + ' kolom). Besarkan jendela supaya pengaturanmu terpakai penuh. Klik untuk reset ke 4.'
       : 'Baris per kolom — klik untuk reset ke 4';
   }
+  /* v1.1.40: lebar kartu berubah — nama panjang dipas-kan lagi. */
+  requestAnimationFrame(fitCardNames);
 }
 async function setRows(n, save = true) {
   rowsPerColumn = clampRows(n);
@@ -175,13 +180,14 @@ async function setRows(n, save = true) {
  * Baris ↓ user tetap tersimpan dan dipakai lagi begitu jendela
  * dibesarkan.
  * v1.1.32 (perbaikan "Baris ↓ kayak gak fungsi"): lebar minimum kartu
- * diturunkan 260 → 170px — kartu 170px masih layak (logo + nama +
- * tombol BUKA muat; email/proxy terpotong ellipsis seperti biasa),
+ * diturunkan 260 → 170px. v1.1.40 dinaikkan lagi ke 205px supaya
+ * nama akun panjang muat penuh 2 baris juga di zoom 150%/jendela
+ * sempit (kartu 170px membuat nama terpotong lagi),
  * jadi lebih banyak kolom muat dan tiap langkah Baris 2–12 terasa
  * bedanya. Dan label Baris menampilkan JUMLAH BARIS EFEKTIF (yang
  * benar-benar tampil), bukan hanya pengaturan — supaya user tahu apa
  * yang terjadi saat jendela sempit, bukan menebak dari tooltip. */
-const CARD_MIN_W = 170;
+const CARD_MIN_W = 205;
 function effectiveRows() {
   const g = document.getElementById('groups');
   const w = (g && g.clientWidth) || window.innerWidth;
@@ -205,6 +211,8 @@ function fitLayout() {
       ? 'Baris diatur ' + rowsPerColumn + ' — jendela ini hanya muat ' + eff.rows + ' baris (' + eff.maxCols + ' kolom). Besarkan jendela supaya pengaturanmu terpakai penuh. Klik untuk reset ke 4.'
       : 'Baris per kolom — klik untuk reset ke 4';
   }
+  /* v1.1.40: lebar kartu berubah — nama panjang dipas-kan lagi. */
+  requestAnimationFrame(fitCardNames);
 }
 let fitTimer = null;
 window.addEventListener('resize', () => {
@@ -335,14 +343,32 @@ function labelCapsule(a) {
   const label = String(a.email || '').trim();
   const work = String(a.workLabel || '').trim();
   if (!label && !work) return '';
+  const title = [label, work].filter(Boolean).join(' • ');
   if (label && work) {
-    return '<span class="label-capsule">'
+    return '<span title="' + esc(title) + '" class="label-capsule">'
       + '<span class="capsule-label">' + esc(label) + '</span>'
       + '<span class="capsule-sep"></span>'
       + '<span class="capsule-work">' + esc(work) + '</span></span>';
   }
-  if (label) return '<span class="label-capsule"><span class="capsule-label">' + esc(label) + '</span></span>';
-  return '<span class="label-capsule"><span class="capsule-work">' + esc(work) + '</span></span>';
+  if (label) return '<span title="' + esc(title) + '" class="label-capsule"><span class="capsule-label">' + esc(label) + '</span></span>';
+  return '<span title="' + esc(title) + '" class="label-capsule"><span class="capsule-work">' + esc(work) + '</span></span>';
+}
+/* v1.1.40: nama akun panjang TIDAK BOLEH kepotong. CSS membungkus
+ * nama sampai 2 baris; kalau di lebar kartu saat ini (zoom/jendela
+ * berapa pun, akun sebanyak apa pun) nama masih butuh >2 baris,
+ * hurufnya dikecilkan bertahap sampai muat penuh 2 baris (batas
+ * bawah 9px — hanya nama benar-benar ekstrem yang sesudah itu
+ * berakhir elipsis, nama penuhnya tetap di tooltip title). */
+function fitCardNames() {
+  document.querySelectorAll('.card-name').forEach((n) => {
+    if (n.textContent.length <= 20) return;
+    n.style.fontSize = '';
+    let size = 15.5;
+    while (n.scrollHeight > n.clientHeight + 1 && size > 9) {
+      size -= 0.5;
+      n.style.fontSize = size + 'px';
+    }
+  });
 }
 function render() {
   const wrap = $('#groups');
@@ -378,7 +404,7 @@ function render() {
         const proxyRow = effPx ? '<div class="card-proxy">' + esc(proxyStatusText(effPx)) + '</div>'
           + '<div class="card-proxy-sub">' + esc(effPx.type || 'http') + '://' + esc(effPx.host) + ':' + esc(String(effPx.port || '')) + (effPx.exitIp ? ' • IP keluar: ' + esc(effPx.exitIp) : '') + '</div>'
           : (connModeOf(a) === 'vpn' ? '<div class="card-vpn">⬢ VPN sistem — aktifkan di aplikasi VPN kamu</div>' : '');
-        const noteRow = a.note ? '<div class="card-note">' + esc(a.note) + '</div>' : '';
+        const noteRow = a.note ? '<div title="' + esc(a.note) + '" class="card-note">' + esc(a.note) + '</div>' : '';
         const lastRow = a.lastOpened ? '<div class="card-last">Terakhir dibuka: ' + esc(fmtLast(a.lastOpened)) + '</div>' : '';
         /* v1.1.37: nama akun polos seperti semula (tanpa pill
          * berwarna). Label + label kerja disambung satu kapsul
@@ -389,8 +415,14 @@ function render() {
         const capsule = labelCapsule(a);
         const pillRow = capsule ? '<div class="card-pills">' + capsule + '</div>' : '';
         const pxOn = !!effPx;
+        /* v1.1.40: nama membungkus 2 baris (tidak kepotong berapa
+         * pun jumlah akunnya); title = nama penuh untuk tooltip
+         * bila nama benar-benar ekstrem sampai elipsis. <wbr>
+         * sesudah pemisah (/ . _ -) supaya nama handle panjang
+         * membungkus efisien mengisi baris pertama, bukan mulai
+         * baris baru lalu terpotong. */
         return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '">' + '<div class="card-top"><span class="logo-tile sm">' + window.logoForService(svc) + '</span>'
-          + '<span class="card-name">' + esc(a.name) + '</span>'
+          + '<span title="' + esc(a.name) + '" class="card-name">' + esc(a.name).replace(/([/._-])/g, '$1<wbr>') + '</span>'
           + '<button class="star' + (a.fav ? ' on' : '') + '" data-fav="' + a.id + '" aria-label="Favorit">' + starSVG(a.fav) + '</button></div>'
           + pillRow + proxyRow + noteRow + lastRow
           + '<div class="card-actions">'
@@ -426,6 +458,7 @@ function render() {
   bindCustomLogoFallbacks();
   /* v1.1.19: sesuaikan grid kartu dengan lebar jendela saat ini. */
   fitLayout();
+  requestAnimationFrame(fitCardNames);
 }
 
 function updateStats() {
@@ -1773,7 +1806,7 @@ const I18N = {
     'nav.gratis': 'Free', 'nav.berbayar': 'Paid',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.39 — running',
+    'side.running': 'AkunHub v1.1.40 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1913,7 +1946,7 @@ const I18N = {
     'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.39 — berjalan',
+    'side.running': 'AkunHub v1.1.40 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -3106,9 +3139,10 @@ function agentRobotHTML(a) {
 function miniRobotHTML() {
   /* v1.1.36: robot KECIL di tombol agen (kartu Providers + tile n8n
    * Dashboard) — gambar robot mini ASLI dari gambar yang dikirim
-   * user (renderer/assets/robot-agent-mini.png — byte-identik dengan
-   * image-47b6edeb.png, 217x202, TIDAK digambar ulang): kepala
-   * putih-ungu di latar gelap, dua mata cyan di visor gelap.
+   * user (renderer/assets/robot-agent-mini.png, 217x202, TIDAK
+   * digambar ulang; v1.1.40 latar gelap gambar dihilangkan jadi
+   * transparan atas permintaan user — robotnya sendiri utuh):
+   * kepala putih-ungu, dua mata cyan di visor gelap.
    * Mata TERUKUR di file: kiri 43.3%, kanan 59.1%, y 60.5%
    * (mata 17px ≈ 7.8%). v1.1.39: kelopak diperbesar 16%x14%
    * + kedip lebih lama supaya JELAS terlihat di tombol 26-30px

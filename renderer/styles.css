@@ -166,30 +166,41 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 @media (max-width:560px){.cards{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none}}
 .rows-control{margin-left:0}
 .rows-caption{font-size:12px;color:var(--muted);padding:0 4px 0 8px;white-space:nowrap}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.card-top{display:flex;align-items:center;gap:9px;min-width:0}
-.card-name{font-size:clamp(15px,3.6vw,18px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.star{margin-left:auto;width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;border-radius:10px;color:var(--star-off)}
-.star svg{width:23px;height:23px}
+/* v1.1.40: kartu akun lebih estetik. Nama TIDAK BOLEH kepotong
+ * (keluhan user: "17 Muse /fauzi.zi" terpotong, apalagi kalau
+ * akunnya 1000) — nama membungkus sampai DUA baris dan terbaca
+ * penuh; hanya nama yang benar-benar ekstrem (>2 baris) yang
+ * berakhir elipsis, dan nama penuhnya ada di tooltip (title).
+ * overflow-wrap:anywhere supaya nama tanpa spasi (email/handle
+ * panjang) ikut membungkus, bukan meluber. Tombol BUKA lebih
+ * ramping (tidak "gendut"): tinggi 44→36px, huruf 16→13.5px,
+ * tetap teal + terbaca jelas. Spasi/tipografi dirapikan:
+ * padding 14px, gap konsisten 9px, bintang kecil sejajar atas. */
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:9px;min-width:0;box-shadow:0 1px 3px rgba(0,0,0,.28)}
+.card-top{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.card-top .logo-tile{margin-top:1px;width:28px;height:28px}
+.card-name{flex:1;min-width:0;font-size:15.5px;font-weight:600;line-height:1.32;letter-spacing:-.01em;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.star{margin-left:auto;width:28px;height:28px;flex:0 0 auto;display:grid;place-items:center;border-radius:9px;color:var(--star-off);margin-top:-3px;margin-right:-5px}
+.star svg{width:20px;height:20px}
 .star.on{color:var(--star)}
 /* v1.1.37: label + label kerja disambung SATU kapsul pill kecil
  * di kartu akun — gradient Galaxy (ungu → pink → biru) yang SAMA
  * untuk semua akun, teks label + kerja putih, pemisah tipis di
  * tengah. Nama akun polos seperti semula. */
-.card-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:-2px}
+.card-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:0}
 .label-capsule{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:3px 12px;background:linear-gradient(90deg, #7c3aed, #db2777, #2563eb);border-radius:999px;font-weight:700;font-size:11.5px;line-height:1.5;white-space:nowrap;overflow:hidden}
-.capsule-label{color:#fff;overflow:hidden;text-overflow:ellipsis}
-.capsule-work{color:#fff;overflow:hidden;text-overflow:ellipsis}
+.capsule-label{color:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.capsule-work{color:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .capsule-sep{flex:0 0 auto;width:1px;height:12px;background:rgba(255,255,255,.55)}
 .work-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
 .work-chip-btn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
 .work-chip-btn:hover{border-color:var(--accent)}
-.card-note{color:var(--muted2);font-size:12.5px;margin-top:-6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card-last{color:var(--muted2);font-size:12px;margin-top:-6px}
-.card-actions{display:flex;gap:9px;margin-top:auto}
-.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text);font-weight:800;letter-spacing:.05em;font-size:16px;border-radius:999px;padding:11px 10px;min-height:44px}
+.card-note{color:var(--muted2);font-size:12.5px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-last{color:var(--muted2);font-size:12px;line-height:1.45}
+.card-actions{display:flex;gap:8px;margin-top:auto;padding-top:3px}
+.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text);font-weight:700;letter-spacing:.06em;font-size:13.5px;border-radius:999px;padding:8px 10px;min-height:36px}
 .open-btn:hover{filter:brightness(1.1)}
-.dots-btn{width:52px;flex:0 0 auto;border:1.5px solid var(--line2);border-radius:14px;color:var(--teal);font-size:19px;letter-spacing:2px;display:grid;place-items:center;min-height:44px;background:var(--dots-bg)}
+.dots-btn{width:46px;flex:0 0 auto;border:1.5px solid var(--line2);border-radius:999px;color:var(--teal);font-size:15px;letter-spacing:2px;display:grid;place-items:center;min-height:36px;background:var(--dots-bg)}
 /* --- Grid layanan kosong (v1.1.30): kotak kecil rapi, gaya kartu
  * Providers tapi lebih padat — logo + nama + 0/100 + tombol +. --- */
 .empty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;padding-top:2px}
@@ -510,9 +521,18 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
  * diagram neon (ring bercahaya, garis ungu) tampil sama di tema
  * gelap maupun terang. Logo asli tidak pernah diubah warnanya. */
 .home-page#page-agent{max-width:1180px}
-.prov-agent-btn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);background:transparent;font-size:15px;line-height:1;cursor:pointer;flex:0 0 auto;overflow:hidden;padding:0}
-.prov-agent-btn:hover{border-color:var(--teal)}
-.agent-tile-btn{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--teal);color:var(--teal);font-size:14px;line-height:1;background:transparent;cursor:pointer;overflow:hidden;padding:0}
+/* v1.1.40: robot mini TANPA background kotak gelap (user 15:44
+ * "background robotnya hilangin yg di depan connected") — gambar
+ * robot kini transparan (latar gelapnya dihilangkan, robotnya
+ * sendiri tidak diubah) dan tombolnya tanpa border/kotak: robot
+ * tampil langsung di atas kartu. Berlaku ke SEMUA tombol robot
+ * mini di mana pun (semua kartu Providers + tile n8n Dashboard).
+ * Posisinya digeser sedikit ke bawah (align-self:flex-end) supaya
+ * berada di bawah tulisan Connected/status, rapi tidak menempel
+ * toggle oranye. Ukuran/kedip tetap. */
+.prov-agent-btn{width:30px;height:30px;border-radius:8px;border:none;background:transparent;font-size:15px;line-height:1;cursor:pointer;flex:0 0 auto;overflow:hidden;padding:0;align-self:flex-end;margin-bottom:1px}
+.prov-agent-btn:hover{background:rgba(45,212,191,.14)}
+.agent-tile-btn{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:none;color:var(--teal);font-size:14px;line-height:1;background:transparent;cursor:pointer;overflow:hidden;padding:0;align-self:flex-end}
 .agent-tile-btn:hover{background:rgba(31,216,195,.15)}
 .agent-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:16px}
 .agent-card{background:#0d0d26;border:1px solid #2b2b5e;border-radius:16px;padding:20px 16px;color:#e6e9f2;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -595,7 +615,8 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .agent-blink{position:absolute;width:13%;height:13%;border-radius:50%;background:#171233;transform:scaleY(0);transform-origin:center;animation:agentBlink 3.8s infinite;pointer-events:none}
 @keyframes agentBlink{0%,86%,100%{transform:scaleY(0)}89%,93%{transform:scaleY(1)}96%{transform:scaleY(0)}}
 /* v1.1.36: robot mini di tombol agen (kartu Providers + tile n8n
- * Dashboard) — gambar 217x202 berlatar gelap; kelopak memakai
+ * Dashboard) — gambar 217x202, v1.1.40 latar gelapnya dihilangkan
+ * jadi transparan (robot langsung di atas kartu); kelopak memakai
  * keyframes agentBlink yang sama (4.5s, tanpa JS). Ukuran/posisi
  * kelopak 11% seperti robot hub; tombol overflow:hidden supaya
  * gambar tidak keluar dari kotak/lingkaran tombol. */
@@ -707,6 +728,12 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .group-card{border:1px solid var(--line2);border-radius:14px;padding:14px;background:var(--preset-bg);color:var(--text)}
 .group-card-head{display:flex;align-items:center;gap:10px}
 .group-card-head b{display:block;font-size:14.5px}
+/* v1.1.40: nama peserta Group Room berwarna sesuai logo masing-
+ * masing (variabel --group-brand diisi per peserta di group.js;
+ * tema terang memakai versi lebih gelap --group-brand-light). */
+.group-name{color:var(--group-brand,var(--text));font-weight:700}
+html[data-theme="light"] .group-name{color:var(--group-brand-light,var(--text))}
+.group-result-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13.5px}
 .group-role{display:block;color:var(--muted);font-size:12px;line-height:1.4}
 .group-status{margin-left:auto;font-size:11.5px;font-weight:700;border:1px solid var(--line2);border-radius:999px;padding:3px 9px;white-space:nowrap}
 .group-status.st-done,.group-status.st-manual{color:#22c55e;border-color:#22c55e}

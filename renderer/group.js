@@ -32,6 +32,99 @@ const GROUP_AGENT_WEB = {
   n8n: 'n8n', manus: 'Cue by Manus', antigravity: 'Antigravity', devin: 'Devin',
   'cursor-agent': 'Cursor IDE', windsurf: 'Windsurf', 'replit-agent': 'Replit Agent', cline: 'Cline',
 };
+/* v1.1.40: warna nama peserta Group Room mengikuti warna LOGO
+ * masing-masing (khusus Group Room; logo sendiri tidak diubah,
+ * di luar Group Room warna nama tetap biasa). Warna diambil dari
+ * warna dominan file logo asli di aplikasi; yang terlalu gelap
+ * untuk background hitam pekat diterangkan secukupnya TANPA
+ * mengubah hue-nya, logo hitam-putih jadi putih terang. Tiap
+ * entri: [kata kunci nama, warna tema gelap, warna tema terang]
+ * — tema terang memakai versi lebih gelap supaya tetap terbaca
+ * di kartu putih. Urutan penting: yang spesifik (claude code,
+ * openai codex) sebelum yang umum (claude, openai). */
+const GROUP_BRAND_COLORS = [
+  ['claude code', '#e08b6d', '#c25e3a'],
+  ['openai codex', '#93a5ff', '#4c51bf'],
+  ['codex', '#93a5ff', '#4c51bf'],
+  ['gemini cli', '#5aa9ff', '#1a56db'],
+  ['google ai studio', '#5aa9ff', '#1a56db'],
+  ['nanobanana', '#facc15', '#a16207'],
+  ['muse', '#3b9eff', '#0b6fd6'],
+  ['claude', '#e08b6d', '#c25e3a'],
+  ['anthropic', '#f5f5f5', '#17181c'],
+  ['chatgpt', '#f5f5f5', '#17181c'],
+  ['openai', '#f5f5f5', '#17181c'],
+  ['gemini', '#5aa9ff', '#1a56db'],
+  ['antigravity', '#6ea8ff', '#1a56db'],
+  ['iflow', '#8b8eff', '#4338ca'],
+  ['siliconflow', '#9d6bff', '#6d28d9'],
+  ['flow', '#ff8ac6', '#d63384'],
+  ['dola', '#a78bfa', '#7c3aed'],
+  ['suno', '#f5f5f5', '#17181c'],
+  ['elevenlabs', '#f5f5f5', '#17181c'],
+  ['manus', '#f5f5f5', '#17181c'],
+  ['n8n', '#ff7766', '#d64533'],
+  ['github copilot', '#f5f5f5', '#17181c'],
+  ['microsoft copilot', '#ff7eb0', '#db2777'],
+  ['copilot', '#ff7eb0', '#db2777'],
+  ['cursor', '#f5f5f5', '#17181c'],
+  ['kilo', '#f5f5f5', '#17181c'],
+  ['cline', '#f5f5f5', '#17181c'],
+  ['devin', '#f5f5f5', '#17181c'],
+  ['windsurf', '#f5f5f5', '#17181c'],
+  ['replit', '#ff7a45', '#d84315'],
+  ['qwen', '#9380ff', '#5b21b6'],
+  ['kiro', '#b07dff', '#7c3aed'],
+  ['inflection', '#f5f5f5', '#17181c'],
+  ['openrouter', '#f5f5f5', '#17181c'],
+  ['glm', '#f5f5f5', '#17181c'],
+  ['kimi', '#f5f5f5', '#17181c'],
+  ['minimax', '#ff5c85', '#e11d48'],
+  ['deepseek', '#7d9bff', '#3b5bdb'],
+  ['alibaba', '#ff8a3d', '#e65100'],
+  ['groq', '#ff6a3d', '#d84315'],
+  ['xai', '#f5f5f5', '#17181c'],
+  ['grok', '#f5f5f5', '#17181c'],
+  ['mistral', '#ff7a45', '#d84315'],
+  ['perplexity', '#3ec6d8', '#0e7490'],
+  ['together', '#ff5fd2', '#c026d3'],
+  ['fireworks', '#d879e8', '#a21caf'],
+  ['cerebras', '#ff7a45', '#d84315'],
+  ['cohere', '#57b98a', '#2e6b4f'],
+  ['nvidia', '#8fd14f', '#4d7c0f'],
+  ['nebius', '#c6f542', '#65a30d'],
+  ['hyperbolic', '#938aff', '#5b21b6'],
+  ['deepgram', '#2ee6a8', '#059669'],
+  ['assemblyai', '#7d9bff', '#3b5bdb'],
+  ['chutes', '#f5f5f5', '#17181c'],
+  ['llama', '#4da3ff', '#0b6fd6'],
+  ['ernie', '#6b7cff', '#2932e1'],
+  ['baidu', '#6b7cff', '#2932e1'],
+  ['amazon', '#ffab2e', '#b45309'],
+  ['ai21', '#f5f5f5', '#17181c'],
+  ['yi', '#4caf7d', '#166534'],
+  ['openclaw', '#ff5252', '#dc2626'],
+  ['hermes', '#b08968', '#7a5c48'],
+  ['crewai', '#ff7a6e', '#dc2626'],
+  ['autogen', '#f5f5f5', '#17181c'],
+  ['langgraph', '#7fc8ff', '#0369a1'],
+  ['browser use', '#f5f5f5', '#17181c'],
+  ['openhands', '#f5f5f5', '#17181c'],
+  ['aider', '#f5f5f5', '#17181c'],
+  ['autogpt', '#6ea8ff', '#1e3a8a'],
+  ['open interpreter', '#c9ced6', '#4b5563'],
+];
+function groupBrandStyle(p) {
+  if (p && p.kind === 'support') return '--group-brand:#2dd4bf;--group-brand-light:#0b7d72';
+  const key = String((p && (p.serviceName || p.name)) || '').toLowerCase();
+  for (const [needle, dark, light] of GROUP_BRAND_COLORS) {
+    if (key.includes(needle)) return '--group-brand:' + dark + ';--group-brand-light:' + light;
+  }
+  return '--group-brand:var(--text);--group-brand-light:var(--text)';
+}
+function groupNameHTML(p) {
+  return '<span class="group-name" style="' + groupBrandStyle(p) + '">' + esc(p.name) + '</span>';
+}
 function groupLogoHTML(p) {
   if (p && p.account) { const svc = svcById(p.account.serviceId); if (svc) return window.logoForService(svc); }
   if (p && p.agentId) {
@@ -93,7 +186,7 @@ function renderGroupPage() {
   const modes = GROUP_MODES.map(([id, label, desc]) => '<button type="button" class="group-mode' + (groupMode === id ? ' on' : '') + '" data-group-act="mode" data-mode="' + id + '"><b>' + esc(label) + '</b><span>' + esc(desc) + '</span></button>').join('');
   let personal = '';
   if (groupMode === 'personal') {
-    const item = (p) => '<label class="group-check"><input type="checkbox" data-group-personal="' + esc(p.id) + '"' + (groupPersonal.has(p.id) ? ' checked' : '') + '><span class="logo-tile sm">' + groupLogoHTML(p) + '</span><span>' + esc(p.name) + '</span></label>';
+    const item = (p) => '<label class="group-check"><input type="checkbox" data-group-personal="' + esc(p.id) + '"' + (groupPersonal.has(p.id) ? ' checked' : '') + '><span class="logo-tile sm">' + groupLogoHTML(p) + '</span>' + groupNameHTML(p) + '</label>';
     personal = '<div class="group-personal"><h3>Centang peserta Personal</h3><div class="group-checks">'
       + ai.map(item).join('') + agents.map(item).join('') + support.map(item).join('') + '</div></div>';
   }
@@ -102,12 +195,12 @@ function renderGroupPage() {
   const cards = selected.map((p) => {
     const st = groupRunState.get(p.id) || { status: 'idle' };
     return '<article class="group-card" data-participant="' + esc(p.id) + '">'
-      + '<div class="group-card-head"><span class="logo-tile">' + groupLogoHTML(p) + '</span><div><b>' + esc(p.name) + '</b>'
+      + '<div class="group-card-head"><span class="logo-tile">' + groupLogoHTML(p) + '</span><div><b class="group-name" style="' + groupBrandStyle(p) + '">' + esc(p.name) + '</b>'
       + '<span class="group-role">' + esc(p.kind === 'ai' ? (p.serviceName + ' • ' + groupRole(p)) : (p.sub || groupRole(p))) + '</span></div>'
       + '<span class="group-status st-' + esc(st.status) + '">' + esc(groupStatusLabel(st.status)) + '</span></div>'
       + (st.task ? '<p class="group-task">' + esc(st.task) + '</p>' : '')
       + (st.error ? '<p class="group-error">' + esc(st.error) + '</p>' : '')
-      + (st.result ? '<div class="group-result">' + esc(st.result) + '</div>' : '')
+      + (st.result ? '<div class="group-result"><div class="group-result-head"><span class="logo-tile xs">' + groupLogoHTML(p) + '</span>' + groupNameHTML(p) + '</div>' + esc(st.result) + '</div>' : '')
       + '<div class="group-card-btns">'
       + '<button type="button" class="prov-btn primary" data-group-act="send-one" data-id="' + esc(p.id) + '">Kirim Otomatis</button>'
       + (p.account ? '<button type="button" class="prov-btn" data-group-act="open" data-id="' + esc(p.id) + '">Buka Akun</button>' : '')
