@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.48';
+const APP_VERSION = '1.1.49';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -158,7 +158,8 @@ let mainZoomFactor = 1;
 const SLEEP_CHECK_MS = 60000; /* periksa tiap 1 menit */
 const SLEEP_MINUTES_MIN = 0; /* 0 = tidak pernah tidur otomatis */
 const SLEEP_MINUTES_MAX = 120;
-const SLEEP_MINUTES_DEFAULT = 15;
+const SLEEP_MINUTES_DEFAULT = 5; /* v1.1.49: profil baru tidur lebih cepat (pengaturan tersimpan user tetap dihormati) */
+const MAX_LIVE_BACKGROUND_TABS = 4; /* v1.1.49: batas view latar hidup — sisanya tidur (sesi tetap login) */
 let sleepMinutes = SLEEP_MINUTES_DEFAULT;
 let sleepTimer = null;
 function clampSleepMinutes(v) {
@@ -433,7 +434,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.48' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.49' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -467,12 +468,18 @@ async function testCompatible(kind, baseUrl, apiKey) {
   } finally { clearTimeout(timer); }
 }
 
+const appliedProxyRules = new Map();
 async function applyProxy(partition, proxy) {
-  const ses = session.fromPartition(partition);
   const rules = buildProxyRules(proxy);
+  /* v1.1.49: proxy sama untuk partition yang sama tidak diterapkan
+   * ulang — setProxy di jalur buka/pindah akun jadi gratis. */
+  const cacheKey = rules || 'direct';
+  if (appliedProxyRules.get(partition) === cacheKey) return { ok: true, rules: cacheKey, cached: true };
+  const ses = session.fromPartition(partition);
   try {
     if (rules) await ses.setProxy({ proxyRules: rules });
     else await ses.setProxy({ mode: 'direct' });
+    appliedProxyRules.set(partition, cacheKey);
     return { ok: true, rules: rules || 'direct' };
   } catch (err) {
     console.error('[proxy] gagal menerapkan proxy untuk', partition, err.message);
@@ -519,6 +526,11 @@ function loadStore() {
 }
 
 function saveStore(data) {
+  /* v1.1.49: baca store lama SEKALI saja. Dulu tiap bagian memanggil
+   * loadStore() sendiri (14x baca + dekripsi DPAPI + parse per simpan)
+   * dan persist() ada di jalur buka akun — terasa lemot. */
+  let prevStore = null;
+  try { prevStore = loadStore(); } catch (err) { prevStore = null; }
   // Pertahanan berlapis: buang field kredensial apa pun sebelum disimpan.
   const clean = {
     version: 1,
@@ -534,7 +546,7 @@ function saveStore(data) {
   /* v1.1.10: pertahankan pengaturan (zoom dashboard) yang sudah tersimpan,
    * atau pakai yang baru dikirim renderer — selalu dikunci 50-150%. */
   let settings = {};
-  try { const prev = loadStore(); if (prev && typeof prev.settings === 'object') settings = { ...prev.settings }; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && typeof prev.settings === 'object') settings = { ...prev.settings }; } catch (err) { /* abaikan */ }
   if (data.settings && typeof data.settings === 'object') settings = { ...settings, ...data.settings };
   const z = Number(settings.zoom);
   settings.zoom = Number.isFinite(z) ? Math.min(150, Math.max(50, Math.round(z / 10) * 10)) : 100;
@@ -544,7 +556,7 @@ function saveStore(data) {
    * URL harus https — selain itu dibuang, supaya tidak ada skema
    * berbahaya yang tersimpan dan dibuka nanti. */
   let customServices = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.customServices)) customServices = prev.customServices; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.customServices)) customServices = prev.customServices; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.customServices)) customServices = data.customServices;
   clean.customServices = customServices
     .filter((s) => s && typeof s === 'object' && typeof s.id === 'string' && typeof s.name === 'string' && s.name.trim())
@@ -567,7 +579,7 @@ function saveStore(data) {
   /* v1.1.28: combo layanan (Providers > Combos) — hanya id, nama,
    * dan daftar id layanan. */
   let combos = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.combos)) combos = prev.combos; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.combos)) combos = prev.combos; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.combos)) combos = data.combos;
   clean.combos = combos
     .filter((c) => c && typeof c === 'object' && typeof c.name === 'string' && c.name.trim())
@@ -583,7 +595,7 @@ function saveStore(data) {
    * pola yang sama seperti accounts.json. Key HANYA dikirim ke
    * base URL yang user isi sendiri, saat menekan Tes. */
   let compatConfigs = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.compatConfigs)) compatConfigs = prev.compatConfigs; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.compatConfigs)) compatConfigs = prev.compatConfigs; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.compatConfigs)) compatConfigs = data.compatConfigs;
   clean.compatConfigs = compatConfigs
     .filter((c) => c && typeof c === 'object' && typeof c.name === 'string' && c.name.trim() && /^https:\/\//i.test(String(c.baseUrl || '')))
@@ -600,7 +612,7 @@ function saveStore(data) {
    * Dibatasi 20 sesi terakhir; teks dipotong supaya store tidak bengkak.
    * Token bridge TIDAK pernah masuk store ini. */
   let groupSessions = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.groupSessions)) groupSessions = prev.groupSessions; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.groupSessions)) groupSessions = prev.groupSessions; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.groupSessions)) groupSessions = data.groupSessions;
   clean.groupSessions = groupSessions.slice(-20).map((g) => ({
     id: String((g && g.id) || '').slice(0, 80),
@@ -624,7 +636,7 @@ function saveStore(data) {
    * daftar jujur RENDER_STATUSES. */
   const str = (v, n) => String(v == null ? '' : v).slice(0, n);
   let studioProjects = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.studioProjects)) studioProjects = prev.studioProjects; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.studioProjects)) studioProjects = prev.studioProjects; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.studioProjects)) studioProjects = data.studioProjects;
   clean.studioProjects = studioProjects.slice(-200).map((p) => ({
     id: str(p && p.id, 80),
@@ -639,7 +651,7 @@ function saveStore(data) {
     updatedAt: str(p && p.updatedAt, 40),
   })).filter((p) => p.id && p.title);
   let renderJobs = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.renderJobs)) renderJobs = prev.renderJobs; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.renderJobs)) renderJobs = prev.renderJobs; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.renderJobs)) renderJobs = data.renderJobs;
   clean.renderJobs = renderJobs.slice(-500).map((j) => ({
     id: str(j && j.id, 80),
@@ -661,7 +673,7 @@ function saveStore(data) {
     updatedAt: str(j && j.updatedAt, 40),
   })).filter((j) => j.id && j.serviceName);
   let mediaVault = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.mediaVault)) mediaVault = prev.mediaVault; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.mediaVault)) mediaVault = prev.mediaVault; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.mediaVault)) mediaVault = data.mediaVault;
   clean.mediaVault = mediaVault.slice(-2000).map((v) => ({
     id: str(v && v.id, 80),
@@ -677,7 +689,7 @@ function saveStore(data) {
   /* v1.1.43: AI & Kerja — Prompt Library, Catatan, Tugas. Data
    * lokal user sendiri; hanya field aman, dibatasi jumlahnya. */
   let promptLibrary = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.promptLibrary)) promptLibrary = prev.promptLibrary; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.promptLibrary)) promptLibrary = prev.promptLibrary; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.promptLibrary)) promptLibrary = data.promptLibrary;
   clean.promptLibrary = promptLibrary.slice(-1000).map((p) => ({
     id: str(p && p.id, 80),
@@ -689,7 +701,7 @@ function saveStore(data) {
     updatedAt: str(p && p.updatedAt, 40),
   })).filter((p) => p.id && p.title && p.body);
   let catatanList = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.catatanList)) catatanList = prev.catatanList; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.catatanList)) catatanList = prev.catatanList; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.catatanList)) catatanList = data.catatanList;
   clean.catatanList = catatanList.slice(-1000).map((n) => ({
     id: str(n && n.id, 80),
@@ -700,7 +712,7 @@ function saveStore(data) {
     updatedAt: str(n && n.updatedAt, 40),
   })).filter((n) => n.id && (n.title || n.body));
   let tugasList = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.tugasList)) tugasList = prev.tugasList; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.tugasList)) tugasList = prev.tugasList; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.tugasList)) tugasList = data.tugasList;
   clean.tugasList = tugasList.slice(-1000).map((t) => ({
     id: str(t && t.id, 80),
@@ -716,7 +728,7 @@ function saveStore(data) {
   /* v1.1.44: laporan Riset Web + riwayat aktivitas (bantuan
    * render/terjemahan/riset) untuk menu Riwayat Percakapan. */
   let researchReports = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.researchReports)) researchReports = prev.researchReports; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.researchReports)) researchReports = prev.researchReports; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.researchReports)) researchReports = data.researchReports;
   clean.researchReports = researchReports.slice(-200).map((r) => ({
     id: str(r && r.id, 80),
@@ -731,7 +743,7 @@ function saveStore(data) {
     })),
   })).filter((r) => r.id && r.topic);
   let activityHistory = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.activityHistory)) activityHistory = prev.activityHistory; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.activityHistory)) activityHistory = prev.activityHistory; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.activityHistory)) activityHistory = data.activityHistory;
   clean.activityHistory = activityHistory.slice(-300).map((a) => ({
     id: str(a && a.id, 80),
@@ -748,7 +760,7 @@ function saveStore(data) {
   /* v1.1.47: notifikasi kejadian nyata (render/Group Room/tugas/
    * pembaruan/proxy/unduhan). Hanya field aman, dibatasi 300. */
   let notifications = [];
-  try { const prev = loadStore(); if (prev && Array.isArray(prev.notifications)) notifications = prev.notifications; } catch (err) { /* abaikan */ }
+  try { const prev = prevStore; if (prev && Array.isArray(prev.notifications)) notifications = prev.notifications; } catch (err) { /* abaikan */ }
   if (Array.isArray(data.notifications)) notifications = data.notifications;
   clean.notifications = notifications.slice(0, 300).map((n) => ({
     id: str(n && n.id, 80),
@@ -1370,6 +1382,7 @@ async function activateTab(tabId) {
   mainWindow.contentView.addChildView(tab.view);
   applyBoundsToActive();
   sendTabUpdate(tabId);
+  enforceLiveTabCap(); /* v1.1.49: tab latar tertua tidur, sesi tetap */
   return { ok: true, activeTabId, tabId };
 }
 
@@ -1417,6 +1430,7 @@ function openExternalInNewTab(tab, url, background) {
   }).catch((err) => console.error('[viewer] gagal membuka tautan luar di tab baru:', err.message));
 }
 
+const faviconCache = new Map(); /* v1.1.49: favicon per host di-cache, tidak fetch ulang tiap tab/navigasi */
 function attachTabEvents(tabId, tab) {
   const wc = tab.view.webContents;
   const update = (url) => {
@@ -1457,6 +1471,7 @@ function attachTabEvents(tabId, tab) {
     const fav = Array.isArray(favicons) ? favicons.find((f) => /^https:/.test(String(f))) : null;
     if (!fav || tab.faviconSource === fav) return;
     tab.faviconSource = fav;
+    if (faviconCache.has(fav)) { tab.favicon = faviconCache.get(fav); sendTabUpdate(tabId); return; }
     try {
       const res = await net.fetch(fav, { signal: AbortSignal.timeout(5000) });
       if (!res.ok) return;
@@ -1465,6 +1480,8 @@ function attachTabEvents(tabId, tab) {
       const buf = Buffer.from(await res.arrayBuffer());
       if (!buf.length || buf.length > 65536) return;
       tab.favicon = 'data:' + type.split(';')[0] + ';base64,' + buf.toString('base64');
+      if (faviconCache.size > 200) faviconCache.clear();
+      faviconCache.set(fav, tab.favicon);
       sendTabUpdate(tabId);
     } catch (err) { /* tanpa favicon */ }
   });
@@ -1562,6 +1579,30 @@ function sleepBackgroundTabs() {
   return { ok: true, slept };
 }
 
+/* v1.1.49 PERFORMA: akar lemot saat banyak akun dibuka adalah tiap
+ * tab = satu WebContentsView Chromium penuh yang tetap hidup di
+ * latar (31 Muse = 31 halaman SPA berat; terukur 12 tab stub =
+ * 12 view hidup, pohon proses ~1,9 GB). Sekarang view latar hidup
+ * dibatasi MAX_LIVE_BACKGROUND_TABS: yang paling lama tidak aktif
+ * ditidurkan (view di-destroy, tab + sesi login tetap, klik untuk
+ * bangun). Tab aktif dan tab yang sedang bekerja (Group Room
+ * kirim/panen, render — busyUntil) tidak pernah ditidurkan.
+ * Pengaturan Tab Tidur = Mati (0) tetap dihormati: tanpa batas. */
+function enforceLiveTabCap() {
+  if (!sleepMinutes || sleepMinutes <= 0) return 0;
+  const now = Date.now();
+  const live = [...views.entries()]
+    .filter(([id, tab]) => id !== activeTabId && tab.view && !tab.sleeping && !(tab.busyUntil && tab.busyUntil > now))
+    .sort((a, b) => (a[1].lastActiveAt || 0) - (b[1].lastActiveAt || 0));
+  let slept = 0;
+  while (live.length > MAX_LIVE_BACKGROUND_TABS) {
+    const [id] = live.shift();
+    const r = sleepTab(id);
+    if (r && r.slept) slept += 1;
+  }
+  return slept;
+}
+
 /* Pemeriksaan berkala: tab yang tidak aktif lebih lama dari batas
  * tidur otomatis. Tab aktif tidak pernah ditidurkan. */
 function checkTabSleep() {
@@ -1571,9 +1612,11 @@ function checkTabSleep() {
   const now = Date.now();
   for (const [tabId, tab] of views) {
     if (tabId === activeTabId || tab.sleeping || !tab.view) continue;
+    if (tab.busyUntil && tab.busyUntil > now) continue; /* v1.1.49: sedang kirim/panen/render */
     const idleMs = now - (tab.lastActiveAt || now);
     if (idleMs >= limitMs) sleepTab(tabId);
   }
+  enforceLiveTabCap();
 }
 function startSleepTimer() {
   if (sleepTimer) return;
@@ -2167,6 +2210,7 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
       tab.currentUrl = target.toString();
     }
     await waitTabLoaded(tab, 20000);
+    tab.busyUntil = Date.now() + 180000; /* v1.1.49: jangan ditidurkan selagi kirim/panen/render */
     return { ok: true, tabId, tab };
   }
   const partition = partitionFor(serviceId, accountId);
@@ -2182,6 +2226,8 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('viewer:tab-opened', { tabId, name, url: target.toString(), title: name, serviceId, accountId, isBrowser: false, background: true });
   }
+  tab.busyUntil = Date.now() + 180000;
+  enforceLiveTabCap();
   return { ok: true, tabId, tab };
 }
 /* v1.1.46: orkestrasi kirim Group Room dari main process.
@@ -2310,6 +2356,7 @@ ipcMain.handle('group:harvest-account', async (_event, payload) => {
   const tab = views.get(tabId);
   if (!tab || !tab.view) return { ok: false, error: 'Tab akun belum terbuka.' };
   tab.lastActiveAt = Date.now();
+  tab.busyUntil = Date.now() + 180000;
   const adapter = groupHelpers.adapterFor(payload.serviceName || payload.serviceId);
   try {
     const r = await tab.view.webContents.executeJavaScript(groupHelpers.harvestScript(adapter), true);
