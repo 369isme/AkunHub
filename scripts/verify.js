@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.55', JSON.parse(read('package.json')).version === '1.1.55');
-check('APP_VERSION di main.js = 1.1.55', /APP_VERSION = '1.1.55'/.test(main));
+check('versi package.json = 1.1.56', JSON.parse(read('package.json')).version === '1.1.56');
+check('APP_VERSION di main.js = 1.1.56', /APP_VERSION = '1.1.56'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.55: versi package.json + package-lock = 1.1.55', pkg.version === '1.1.55' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.55'; } catch (e) { return false; } })());
-check('v1.1.55: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.55';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.55'"));
-check('v1.1.55: status sidebar memakai versi 1.1.55 (bukan hardcode v1.1.54)', renderer.includes("'side.running': 'AkunHub v1.1.55 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.55 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.54") && read('renderer/index.html').includes('id="sideVer">v1.1.55<'));
+check('v1.1.56: versi package.json + package-lock = 1.1.56', pkg.version === '1.1.56' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.56'; } catch (e) { return false; } })());
+check('v1.1.56: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.56';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.56'"));
+check('v1.1.56: status sidebar memakai versi 1.1.56 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.56 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.56 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.56<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -732,7 +732,7 @@ check('agen v1.1.34: cabang primary.url di openAgentPrimary', renderer.includes(
 check('agen v1.1.51: robot di-render di hub + logo bawah robot, logo di kartu (onWhite kartu)', renderer.includes('agentRobotHTML(a)') && renderer.includes('agentCenterLogoHTML(a)') && renderer.includes('a.center.onWhite'));
 /* (f) Popup (TUGAS 2): jendela nyata, partition akun, HTTPS-only, hardened. */
 const popupIdx = main.indexOf('function attachPopupHandlers');
-const popupSlice = popupIdx >= 0 ? main.slice(main.indexOf('function isAllowedPopupUrl'), popupIdx + 1600) : '';
+const popupSlice = popupIdx >= 0 ? main.slice(main.indexOf('function isAllowedPopupUrl'), main.indexOf('function createViewForTab')) : '';
 check('popup v1.1.42: attachPopupHandlers ada + URL tak diizinkan ditolak (deny)', popupSlice.includes('function attachPopupHandlers(contents, partition, isPopup, ownerTab)') && popupSlice.includes('if (!isAllowedPopupUrl(popupUrl)) return { action: \'deny\' };'));
 check('popup v1.1.42: popup diizinkan sebagai jendela nyata (allow + overrideBrowserWindowOptions)', popupSlice.includes("action: 'allow'") && popupSlice.includes('overrideBrowserWindowOptions: popupBrowserWindowOptions(partition, features)'));
 check('popup v1.1.42: popup memakai partition akun yang sama (tab + rekursif)', main.includes('attachPopupHandlers(view.webContents, tab.partition, false, tab)') && popupSlice.includes('attachPopupHandlers(popupWindow.webContents, partition, true, ownerTab)'));
@@ -981,7 +981,7 @@ check('popup v1.1.42: about:blank/kosong + https diizinkan, skema lain tidak (is
 })());
 check('popup v1.1.42: navigasi di dalam popup HTTPS-only (will-navigate + will-redirect + webview diblokir)', (function(){
   const i = main.indexOf('function attachPopupHandlers');
-  const slice = i >= 0 ? main.slice(i, i + 1600) : '';
+  const slice = i >= 0 ? main.slice(i, main.indexOf('function createViewForTab')) : '';
   return slice.includes("contents.on('will-navigate'") && slice.includes('if (!isAllowedPopupUrl(url)) e.preventDefault();')
     && slice.includes("contents.on('will-redirect'") && slice.includes("if (!String(url).startsWith('https:')) e.preventDefault();")
     && slice.includes("contents.on('will-attach-webview'");
@@ -1103,6 +1103,33 @@ check('stepper v1.1.55: Settings Baris/Zoom tampilkan pengaturan persis + disabl
 check('toggle v1.1.55: provider belum ditambahkan ditambahkan lalu dimatikan (bukan toast saja)', renderer.includes('await addPresetService(p.name);') && !renderer.includes('Tambahkan dulu provider ini'));
 check('toggle v1.1.55: Auto-Relay/ronde/target + CLI router tersinkron seketika', read('renderer/group.js').includes("e.target.id === 'groupRelay'") && read('renderer/group.js').includes("e.target.id === 'groupRounds'") && renderer.includes("e.target.id === 'cliRouter'"));
 check('v1.1.55: README punya entri changelog v1.1.55 (English)', read('README.md').includes('**v1.1.55: The Baris control works again'));
+
+/* --- 32. Link eksternal = tab anak penuh, OAuth tetap popup (v1.1.56) --- */
+check('tab anak v1.1.56: klasifikasi link eksternal vs OAuth (eval fungsi asli)', (function(){
+  const grab = (name) => { const m = main.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\r?\\n\\}')); return m ? m[0] : ''; };
+  const code = ['isSameSite', 'isAuthPopupUrl', 'hasPopupFeatures', 'shouldOpenAsChildTab'].map(grab).join('\n');
+  if (!code.includes('shouldOpenAsChildTab')) return false;
+  const fn = eval('(function(){' + code + '; return { isAuthPopupUrl, hasPopupFeatures, shouldOpenAsChildTab }; })()');
+  const tab = { currentUrl: 'https://muse.ai/', url: 'https://muse.ai/', hidden: false };
+  return fn.shouldOpenAsChildTab(tab, false, 'https://www.youtube.com/', '') === true
+    && fn.shouldOpenAsChildTab(tab, false, 'https://github.com/369isme/AkunHub', 'noopener') === true
+    && fn.shouldOpenAsChildTab(tab, false, 'https://muse.ai/settings', '') === false
+    && fn.shouldOpenAsChildTab(tab, false, 'https://github.com/login/oauth/authorize?client_id=x', '') === false
+    && fn.shouldOpenAsChildTab(tab, false, 'https://accounts.google.com/o/oauth2/v2/auth', '') === false
+    && fn.shouldOpenAsChildTab(tab, false, 'https://example.com/share', 'width=500,height=600') === false
+    && fn.shouldOpenAsChildTab(tab, true, 'https://www.youtube.com/', '') === false
+    && fn.shouldOpenAsChildTab({ ...tab, hidden: true }, false, 'https://www.youtube.com/', '') === false
+    && fn.shouldOpenAsChildTab(tab, false, 'http://www.youtube.com/', '') === false
+    && fn.isAuthPopupUrl('https://www.youtube.com/') === false
+    && fn.hasPopupFeatures('popup=yes') === true && fn.hasPopupFeatures('noopener') === false;
+})());
+check('tab anak v1.1.56: handler window.open/target=_blank eksternal jadi tab anak, blank-first OAuth tetap popup', main.includes('if (shouldOpenAsChildTab(ownerTab, isPopup, popupUrl, features))') && main.includes('openExternalInNewTab(ownerTab, popupUrl, false)') && main.includes("u === '' || /^about:blank([#?].*)?$/.test(u)"));
+check('tab anak v1.1.56: tab anak mewarisi partisi+proxy+akun sumber persis (sesi Muse 12 tetap Muse 12)', main.includes('openBrowserTab({') && main.includes('url, partition: tab.partition, name: host,') && main.includes('serviceId: tab.serviceId, accountId: tab.accountId, proxy: tab.proxy,'));
+check('tab anak v1.1.56: Ctrl/klik tengah tetap tab anak, tab tersembunyi tidak melahirkan tab terlihat', main.includes("disposition === 'foreground-tab'") && main.includes("disposition === 'background-tab'") && main.includes('if (!ownerTab.hidden) openExternalInNewTab(ownerTab, popupUrl'));
+check('tab anak v1.1.56: navigasi host sama di tab sama, redirect tidak dicegat (tanpa will-redirect di tab)', main.includes('if (current && !isSameSite(current, url) && !tab.hidden)') && !main.slice(main.indexOf('function attachTabEvents'), main.indexOf('function closeTab')).includes('will-redirect'));
+check('v1.1.56: README punya entri changelog v1.1.56 (English) + batas panel Muse jujur', read('README.md').includes('**v1.1.56: External links open as full AkunHub child tabs.**') && read('README.md').includes('browser panel inside muse.ai'));
+check('tab anak v1.1.56: favicon lewat sesi partisi akun + cadangan /favicon.ico', main.includes('session.fromPartition(tab.partition)') && main.includes("new URL(wc.getURL()).origin + '/favicon.ico'"));
+check('ikon + v1.1.56: semua tombol + lingkaran/stepper grid-center line-height 1 (audit semua menu)', ['.new-tab-btn{', '.add-btn{', '.zoom-btn{', '.zoom-pill-btn{', '.empty-tile .empty-add{'].every((sel) => { const i = styles.indexOf(sel); const rule = i >= 0 ? styles.slice(i, styles.indexOf('}', i)) : ''; return rule.includes('display:grid') && rule.includes('place-items:center') && rule.includes('line-height:1'); }));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
