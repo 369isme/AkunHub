@@ -27,6 +27,12 @@
  * terang hanya meng-override variabel yang sama di
  * html[data-theme="light"] di bawah, jadi renderer cukup mengganti
  * atribut data-theme di <html> untuk mengganti seluruh UI AkunHub.
+ * v1.1.48 (desain disetujui user 19:31 "ini keren bgt, buat
+ * keseluruhan kayak ini"): kapsul akun Ungu malam menggantikan
+ * Galaxy, ikon sidebar warna-warni cerah beda tiap menu kayak
+ * MuseHub + menu aktif hijau, dan mode terang diperbaiki total
+ * (kontras kuat, kartu putih berborder/bayangan jelas di atas
+ * latar terang yang lebih dalam, tidak pucat/menyatu lagi).
  * Desain: poles murah (CSS saja — gradasi, bayangan, transisi 0.15s);
  * tanpa animasi JS berat, supaya aplikasi tetap enteng. Kalau cantik
  * vs enteng berkonflik, enteng yang menang. */
@@ -47,7 +53,18 @@
   --vivid-bg:#2b1a0d; --vivid-text:#fdba74; --vivid-line:#7c3f16;
   /* v1.1.36: item sidebar aktif netral (bukan coklat hangat) — oranye
    * hanya di elemen kecil interaktif (toggle, tombol, "Tes Semua"). */
-  --side-active:#1a1a1a; --side-active-text:#e8eaed;
+  --side-active:#16a34a; --side-active-text:#ffffff;
+  /* v1.1.48: ikon sidebar warna-warni cerah (gelap). */
+  --ico-dashboard:#4ade80; --ico-group:#e879f9; --ico-agents:#f472b6;
+  --ico-render:#f87171; --ico-search:#38bdf8; --ico-favorites:#facc15;
+  --ico-notifications:#fb923c; --ico-endpoint:#22d3ee; --ico-providers:#a78bfa;
+  --ico-gratis:#4ade80; --ico-berbayar:#fbbf24; --ico-proxy:#2dd4bf;
+  --ico-combos:#fb923c; --ico-usage:#34d399; --ico-quota:#60a5fa;
+  --ico-studio:#facc15; --ico-vault:#2dd4bf; --ico-tracker:#93c5fd;
+  --ico-prompts:#c084fc; --ico-riwayat:#818cf8; --ico-catatan:#38bdf8;
+  --ico-tugas:#4ade80; --ico-ringkasan:#fbbf24; --ico-terjemahan:#f472b6;
+  --ico-riset:#22d3ee; --ico-mitm:#f87171; --ico-cli:#a3e635;
+  --ico-log:#cbd5e1; --ico-settings:#f59e0b; --ico-shutdown:#ef4444;
   /* Permukaan (gelap = nilai sekarang). */
   --surface:#141414; --surface-line:#262626;
   --hover:#1a1a1a; --hover2:#222222; --hover3:#1a1a1a;
@@ -71,31 +88,45 @@
  * (teks gelap di atas latar terang, aksen teal digelapkan supaya
  * tetap terbaca sebagai teks/ikon). --- */
 html[data-theme="light"]{
-  --bg:#f5f6f8; --bg2:#eef0f3; --panel:#ffffff; --panel2:#f5f6f8;
-  --card:#ffffff; --line:#e2e5ea; --line2:#d3d8de;
-  --text:#17181c; --muted:#6b7280; --muted2:#8a919c;
-  --teal:#0b9c8a; --teal2:#0a8a7c; --teal-dark:#a8ddd3;
-  /* v1.1.37: gradasi teal yang sama seperti tema gelap + teks gelap
-   * (kontras tinggi di atas teal cerah, terbaca di kartu putih). */
+  /* v1.1.48: mode terang diperbaiki total — latar lebih dalam
+   * (#e8edf4) supaya kartu putih + border tegas + bayangan jelas
+   * terpisah dari latar (tidak pucat/menyatu seperti keluhan user
+   * 19:19), sidebar putih rapi, teks gelap berkontras kuat. */
+  --bg:#e8edf4; --bg2:#dde4ee; --panel:#f7f9fc; --panel2:#ffffff;
+  --card:#ffffff; --line:#c3cedd; --line2:#a9b8cc;
+  --text:#0f172a; --muted:#475569; --muted2:#5b6b82;
+  --teal:#0b7d6e; --teal2:#0a6e61; --teal-dark:#0f766e;
   --accent:#0d9488; --accent2:#14b8a6; --accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf); --accent-text:#04241f;
-  --toggle:#2dd4bf; --success:#22c55e; --warning:#f59e0b;
-  --danger:#ef4444; --star:#d9930d;
-  /* v1.1.33 vivid: aksen oranye hangat (terang = oranye lebih gelap supaya terbaca). */
+  --toggle:#2dd4bf; --success:#16a34a; --warning:#d97706;
+  --danger:#dc2626; --star:#d97706;
   --vivid:#ea580c; --vivid2:#f97316; --vivid-grad:linear-gradient(135deg,#f97316,#ea580c);
   --vivid-bg:#ffedd5; --vivid-text:#c2410c; --vivid-line:#fdba74;
-  --surface:#ffffff; --surface-line:#e2e5ea;
-  --hover:#eef0f3; --hover2:#e6eaee; --hover3:#e9edf1;
+  --side-active:#16a34a; --side-active-text:#ffffff;
+  /* Ikon sidebar warna-warni versi terang (lebih gelap, terbaca
+   * di sidebar putih). */
+  --ico-dashboard:#16a34a; --ico-group:#c026d3; --ico-agents:#db2777;
+  --ico-render:#dc2626; --ico-search:#0284c7; --ico-favorites:#ca8a04;
+  --ico-notifications:#ea580c; --ico-endpoint:#0891b2; --ico-providers:#7c3aed;
+  --ico-gratis:#16a34a; --ico-berbayar:#d97706; --ico-proxy:#0d9488;
+  --ico-combos:#ea580c; --ico-usage:#059669; --ico-quota:#2563eb;
+  --ico-studio:#ca8a04; --ico-vault:#0d9488; --ico-tracker:#3b82f6;
+  --ico-prompts:#9333ea; --ico-riwayat:#6366f1; --ico-catatan:#0284c7;
+  --ico-tugas:#16a34a; --ico-ringkasan:#d97706; --ico-terjemahan:#db2777;
+  --ico-riset:#0891b2; --ico-mitm:#dc2626; --ico-cli:#65a30d;
+  --ico-log:#475569; --ico-settings:#d97706; --ico-shutdown:#dc2626;
+  --surface:#ffffff; --surface-line:#c3cedd;
+  --hover:#e6ecf5; --hover2:#dbe4f0; --hover3:#e6ecf5;
   --bar:#ffffff; --input:#ffffff;
-  --tab-bg:#eef0f3; --tab-line:#e2e5ea; --tab-active:#ffffff; --tab-active-line:#c9d1d9;
-  --tab-text:#6b7280; --soft:#3a4550; --tab-close-bg:#e6eaee; --star-off:#9aa0aa;
-  --placeholder:#8a919c; --search-line:#d3d8de; --divider:#e9edf1; --menu-hover:#eef0f3;
-  --modal-bg:#ffffff; --preset-bg:#f5f6f8;
-  --note-bg:#d9f2ee; --note-text:#0a5c52; --mint:#0b7d72;
-  --update-bg:#e3ecfd; --update-hover:#d2e0fb;
-  --toast-bg:#ffffff; --toast-text:#17181c;
-  --danger-bg:#fdecec; --danger-line:#f0c0c0; --danger-text:#dc2626;
-  --dots-bg:#eef0f3; --nt-hover:#f5f6f8; --tabstrip-bg:#eceef1;
-  --proxy-tab-active:#c4e9e2; --conn-line:#a9d6cd; --conn-hover:#c4e9e2;
+  --tab-bg:#e6ecf5; --tab-line:#c3cedd; --tab-active:#ffffff; --tab-active-line:#a9b8cc;
+  --tab-text:#334155; --soft:#1e293b; --tab-close-bg:#dbe4f0; --star-off:#64748b;
+  --placeholder:#64748b; --search-line:#a9b8cc; --divider:#dbe4f0; --menu-hover:#e6ecf5;
+  --modal-bg:#ffffff; --preset-bg:#f1f5fa;
+  --note-bg:#ccf2ea; --note-text:#065f56; --mint:#0b6e61;
+  --update-bg:#dbeafe; --update-hover:#bfdbfe;
+  --toast-bg:#ffffff; --toast-text:#0f172a;
+  --danger-bg:#fee2e2; --danger-line:#fca5a5; --danger-text:#b91c1c;
+  --dots-bg:#eef2f7; --nt-hover:#f1f5fa; --tabstrip-bg:#ffffff;
+  --proxy-tab-active:#99e5d8; --conn-line:#5ec4b5; --conn-hover:#99e5d8;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -183,15 +214,16 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .star{margin-left:auto;width:28px;height:28px;flex:0 0 auto;display:grid;place-items:center;border-radius:9px;color:var(--star-off);margin-top:-3px;margin-right:-5px}
 .star svg{width:20px;height:20px}
 .star.on{color:var(--star)}
-/* v1.1.37: label + label kerja disambung SATU kapsul pill kecil
- * di kartu akun — gradient Galaxy (ungu → pink → biru) yang SAMA
- * untuk semua akun, teks label + kerja putih, pemisah tipis di
- * tengah. Nama akun polos seperti semula. */
+/* v1.1.48: label + label kerja disambung SATU kapsul pill kecil
+ * Ungu malam (desain disetujui user 19:31, menggantikan Galaxy) —
+ * gradasi gelap #1e1b4b → #4c1d95 → #7c3aed, teks #ede9fe, border
+ * 1px #8b5cf6, SAMA untuk semua akun, pemisah tipis di tengah,
+ * terbaca di gelap dan terang. Nama akun polos seperti semula. */
 .card-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:0}
-.label-capsule{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:3px 12px;background:linear-gradient(90deg, #7c3aed, #db2777, #2563eb);border-radius:999px;font-weight:700;font-size:11.5px;line-height:1.5;white-space:nowrap;overflow:hidden}
-.capsule-label{color:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.capsule-work{color:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.capsule-sep{flex:0 0 auto;width:1px;height:12px;background:rgba(255,255,255,.55)}
+.label-capsule{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:3px 12px;background:linear-gradient(90deg,#1e1b4b,#4c1d95,#7c3aed);color:#ede9fe;border:1px solid #8b5cf6;border-radius:999px;font-weight:700;font-size:11.5px;line-height:1.5;white-space:nowrap;overflow:hidden}
+.capsule-label{color:#ede9fe;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.capsule-work{color:#ede9fe;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.capsule-sep{flex:0 0 auto;width:1px;height:12px;background:rgba(237,233,254,.45)}
 .work-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
 .work-chip-btn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
 .work-chip-btn:hover{border-color:var(--accent)}
@@ -851,3 +883,45 @@ html[data-theme="light"] .group-name{color:var(--group-brand-light,var(--text))}
 .main-notif.unread{border-color:var(--teal)}
 .main-notif.read{opacity:.75}
 .main-notif-dot{width:9px;height:9px;border-radius:50%;background:var(--teal);flex:0 0 auto}
+
+/* --- v1.1.48: sidebar warna-warni kayak MuseHub + mode terang tegas --- */
+.side-item[data-page="dashboard"] svg{color:var(--ico-dashboard)}
+.side-item[data-page="group"] svg{color:var(--ico-group)}
+.side-item[data-page="agents"] svg{color:var(--ico-agents)}
+.side-item[data-page="render"] svg{color:var(--ico-render)}
+.side-item[data-page="search"] svg{color:var(--ico-search)}
+.side-item[data-page="favorites"] svg{color:var(--ico-favorites)}
+.side-item[data-page="notifications"] svg{color:var(--ico-notifications)}
+.side-item[data-page="endpoint"] svg{color:var(--ico-endpoint)}
+.side-item[data-page="providers"] svg{color:var(--ico-providers)}
+.side-item[data-page="gratis"] svg{color:var(--ico-gratis)}
+.side-item[data-page="berbayar"] svg{color:var(--ico-berbayar)}
+.side-item[data-page="proxy-pools"] svg{color:var(--ico-proxy)}
+.side-item[data-page="combos"] svg{color:var(--ico-combos)}
+.side-item[data-page="usage"] svg{color:var(--ico-usage)}
+.side-item[data-page="quota"] svg{color:var(--ico-quota)}
+.side-item[data-page="studio"] svg{color:var(--ico-studio)}
+.side-item[data-page="vault"] svg{color:var(--ico-vault)}
+.side-item[data-page="tracker"] svg{color:var(--ico-tracker)}
+.side-item[data-page="prompts"] svg{color:var(--ico-prompts)}
+.side-item[data-page="riwayat"] svg{color:var(--ico-riwayat)}
+.side-item[data-page="catatan"] svg{color:var(--ico-catatan)}
+.side-item[data-page="tugas"] svg{color:var(--ico-tugas)}
+.side-item[data-page="ringkasan"] svg{color:var(--ico-ringkasan)}
+.side-item[data-page="terjemahan"] svg{color:var(--ico-terjemahan)}
+.side-item[data-page="riset"] svg{color:var(--ico-riset)}
+.side-item[data-page="mitm"] svg{color:var(--ico-mitm)}
+.side-item[data-page="cli"] svg{color:var(--ico-cli)}
+.side-item[data-page="log"] svg{color:var(--ico-log)}
+.side-item[data-page="settings"] svg{color:var(--ico-settings)}
+.side-item[data-page="shutdown"] svg{color:var(--ico-shutdown)}
+.side-item.active{box-shadow:0 4px 14px rgba(22,163,74,.35)}
+.side-item.active svg{color:#ffffff}
+.side-group-head .side-group-chev{color:var(--vivid2)}
+/* Mode terang: kartu/panel putih terangkat jelas dari latar. */
+html[data-theme="light"] .card,html[data-theme="light"] .group,html[data-theme="light"] .preset-item,html[data-theme="light"] .work-item,html[data-theme="light"] .media-project,html[data-theme="light"] .media-job,html[data-theme="light"] .group-card,html[data-theme="light"] .main-result,html[data-theme="light"] .prov-stat,html[data-theme="light"] .router-panel,html[data-theme="light"] .empty-tile,html[data-theme="light"] .media-svc-card{box-shadow:0 2px 10px rgba(15,23,42,.09)}
+html[data-theme="light"] .modal{box-shadow:0 20px 50px rgba(15,23,42,.22)}
+html[data-theme="light"] .menu{box-shadow:0 16px 40px rgba(15,23,42,.18)}
+html[data-theme="light"] #mainSidebar{box-shadow:2px 0 12px rgba(15,23,42,.06)}
+html[data-theme="light"] .tabs{box-shadow:0 2px 10px rgba(15,23,42,.08)}
+html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}

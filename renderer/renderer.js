@@ -353,11 +353,11 @@ function nextName(svc) {
 /* ---------------- Render dashboard ---------------- */
 /* v1.1.37: nama akun polos lagi (tanpa pill berwarna — fungsi
  * label bebas tetap). Label + label kerja disambung jadi SATU
- * kapsul pill kecil dengan gradient Galaxy yang SAMA untuk semua
- * akun (ungu #7c3aed → pink #db2777 → biru #2563eb, di styles.css
+ * kapsul pill kecil Ungu malam yang SAMA untuk semua akun
+ * (gradasi #1e1b4b → #4c1d95 → #7c3aed + border #8b5cf6, di styles.css
  * .label-capsule): teks label + teks kerja sama-sama putih,
  * pemisah tipis di tengah, tanpa kata awalan. Satu sisi saja:
- * kapsul Galaxy yang sama tanpa pemisah; dua-duanya kosong:
+ * kapsul Ungu malam yang sama tanpa pemisah; dua-duanya kosong:
  * tidak ada kapsul. */
 function labelCapsule(a) {
   const label = String(a.email || '').trim();
@@ -430,7 +430,7 @@ function render() {
          * berwarna). Label + label kerja disambung satu kapsul
          * gradient kecil (lihat labelCapsule). Urutan kartu: nama
          * → kapsul → Terakhir dibuka → BUKA. Satu sisi kosong:
-         * kapsul Galaxy tanpa pemisah; dua-duanya kosong: tidak
+         * kapsul Ungu malam tanpa pemisah; dua-duanya kosong: tidak
          * ada kapsul. */
         const capsule = labelCapsule(a);
         const pillRow = capsule ? '<div class="card-pills">' + capsule + '</div>' : '';
@@ -2029,7 +2029,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.47 — running',
+    'side.running': 'AkunHub v1.1.48 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2171,7 +2171,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.47 — berjalan',
+    'side.running': 'AkunHub v1.1.48 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
