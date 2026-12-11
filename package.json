@@ -59,7 +59,7 @@
     "start": "electron .",
     "verify": "node scripts/verify.js"
   },
-  "version": "1.1.32",
+  "version": "1.1.33",
   "dependencies": {
     "electron-updater": "^6.8.11"
   }
