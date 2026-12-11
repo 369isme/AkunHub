@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.46';
+const APP_VERSION = '1.1.47';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -433,7 +433,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.46' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.47' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -684,6 +684,7 @@ function saveStore(data) {
     title: str(p && p.title, 300),
     tag: str(p && p.tag, 80),
     body: str(p && p.body, 50000),
+    fav: !!(p && p.fav),
     createdAt: str(p && p.createdAt, 40),
     updatedAt: str(p && p.updatedAt, 40),
   })).filter((p) => p.id && p.title && p.body);
@@ -694,6 +695,7 @@ function saveStore(data) {
     id: str(n && n.id, 80),
     title: str(n && n.title, 300),
     body: str(n && n.body, 100000),
+    fav: !!(n && n.fav),
     createdAt: str(n && n.createdAt, 40),
     updatedAt: str(n && n.updatedAt, 40),
   })).filter((n) => n.id && (n.title || n.body));
@@ -706,6 +708,7 @@ function saveStore(data) {
     priority: ['tinggi', 'sedang', 'rendah'].includes(t && t.priority) ? t.priority : 'sedang',
     due: /^\d{4}-\d{2}-\d{2}$/.test(String((t && t.due) || '')) ? String(t.due) : '',
     done: !!(t && t.done),
+    fav: !!(t && t.fav),
     doneAt: str(t && t.doneAt, 40),
     createdAt: str(t && t.createdAt, 40),
     updatedAt: str(t && t.updatedAt, 40),
@@ -742,6 +745,21 @@ function saveStore(data) {
       text: str(e && e.text, 50000), error: str(e && e.error, 1000),
     })),
   })).filter((a) => a.id && a.title);
+  /* v1.1.47: notifikasi kejadian nyata (render/Group Room/tugas/
+   * pembaruan/proxy/unduhan). Hanya field aman, dibatasi 300. */
+  let notifications = [];
+  try { const prev = loadStore(); if (prev && Array.isArray(prev.notifications)) notifications = prev.notifications; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.notifications)) notifications = data.notifications;
+  clean.notifications = notifications.slice(0, 300).map((n) => ({
+    id: str(n && n.id, 80),
+    kind: ['render', 'group', 'tugas', 'update', 'proxy', 'vault', 'info'].includes(n && n.kind) ? n.kind : 'info',
+    title: str(n && n.title, 300),
+    body: str(n && n.body, 2000),
+    page: str(n && n.page, 40),
+    dedupKey: str(n && n.dedupKey, 200),
+    time: str(n && n.time, 40),
+    read: !!(n && n.read),
+  })).filter((n) => n.id && n.title);
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.
