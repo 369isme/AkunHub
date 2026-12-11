@@ -294,6 +294,11 @@ async function loadAccounts() {
       if (Array.isArray(data.renderJobs)) renderJobs = data.renderJobs;
       if (Array.isArray(data.mediaVault)) mediaVault = data.mediaVault;
       if (data.settings && data.settings.mediaGroupOpen === false) mediaGroupOpen = false;
+      /* v1.1.43: AI & Kerja — Prompt Library, Catatan, Tugas. */
+      if (Array.isArray(data.promptLibrary)) promptLibrary = data.promptLibrary;
+      if (Array.isArray(data.catatanList)) catatanList = data.catatanList;
+      if (Array.isArray(data.tugasList)) tugasList = data.tugasList;
+      if (data.settings && data.settings.workGroupOpen === false) workGroupOpen = false;
       /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
       if (Array.isArray(data.customServices)) {
         customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
@@ -317,7 +322,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -539,7 +544,20 @@ function renderTabStrip() {
     el.className = 'chrome-tab' + (t.tabId === activeTabId ? ' active' : '');
     el.setAttribute('role', 'tab');
     el.dataset.tab = t.tabId;
-    const label = t.isNewTab ? 'New Tab' : (t.title || t.name);
+    /* v1.1.43: judul tab akun = NAMA AKUN (mis. "10 Muse AI"),
+     * bukan judul halaman generik ("Chat — Muse") — user harus
+     * langsung tahu tab mana akun ke berapa. Nama diambil langsung
+     * dari daftar akun, jadi ganti nama di Edit Akun langsung
+     * mengubah judul tab. Judul halaman asli + URL tetap bisa
+     * dilihat di tooltip tab. Tab browser internal (tanpa akun,
+     * accountId 'browser') tetap memakai judul halamannya. Tab
+     * tidur tetap nama akun (tanda ☾ di sampingnya). Nama panjang
+     * terpotong rapi dengan elipsis CSS + tooltip penuh. */
+    const tabAcc = t.isNewTab ? null : accounts.find((x) => x.id === t.accountId);
+    const label = t.isNewTab ? 'New Tab' : (tabAcc ? tabAcc.name : (t.title || t.name));
+    const pageTitle = (t.title && t.title !== label) ? t.title : '';
+    el.title = t.isNewTab ? 'New Tab'
+      : [label, pageTitle, t.currentUrl || t.url || ''].filter(Boolean).join('\n');
     const logo = t.isNewTab ? '<span class="tab-logo">＋</span>' : '<span class="tab-logo">' + window.logoForService(svcById(t.serviceId)) + '</span>';
     const px = t.isNewTab ? null : proxyOfAccount(t.accountId);
     if (px) el.className += ' tab-proxy';
@@ -1579,10 +1597,14 @@ $('#modalOk').addEventListener('click', async () => {
     logEvent('Akun diubah: ' + newName + ' (' + svc.name + ')');
     // Nama baru langsung menjalar ke tab viewer yang sedang terbuka
     // (tanpa membuat tab baru) dan ke daftar New Tab.
-    const openTab = tabs.find((t) => !t.isNewTab && t.accountId === modalCtx.account.id);
+    const openTabs = tabs.filter((t) => !t.isNewTab && t.accountId === modalCtx.account.id);
+    const openTab = openTabs[0] || null;
     if (openTab) {
-      openTab.name = newName;
-      if (!openTab.title || openTab.title === oldName) openTab.title = newName;
+      /* v1.1.43: judul tab membaca nama akun langsung dari daftar
+       * akun, jadi renderTabStrip saja cukup; t.name ikut diperbarui
+       * untuk semua tab akun ini, t.title (judul halaman asli untuk
+       * tooltip) TIDAK ditimpa nama. */
+      openTabs.forEach((t) => { t.name = newName; });
       renderTabStrip();
       // Koneksi baru langsung dipakai: terapkan ke partition tab itu
       // saja, lalu tab dimuat ulang oleh main process.
@@ -1804,6 +1826,10 @@ let studioProjects = []; /* proyek Studio (v1.1.41) */
 let renderJobs = []; /* pekerjaan Render Tracker (v1.1.41) */
 let mediaVault = []; /* catatan Media Vault (v1.1.41) */
 let mediaGroupOpen = true; /* grup sidebar VIDEO & MEDIA terbuka */
+let promptLibrary = []; /* Prompt Library (v1.1.43) */
+let catatanList = []; /* Catatan (v1.1.43) */
+let tugasList = []; /* Tugas (v1.1.43) */
+let workGroupOpen = true; /* grup sidebar AI & KERJA terbuka */
 let provTestResults = {}; /* nama provider -> {ok, status, ms, error} */
 let provTestingSection = null;
 let APP_LOG = []; /* log sesi ini saja (in-memory) */
@@ -1819,9 +1845,10 @@ const I18N = {
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
     'nav.quota': 'Quota Tracker', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.gratis': 'Free', 'nav.berbayar': 'Paid',
+    'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.42 — running',
+    'side.running': 'AkunHub v1.1.43 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1959,9 +1986,10 @@ const I18N = {
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
     'nav.quota': 'Pelacak Kuota', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar',
+    'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.42 — berjalan',
+    'side.running': 'AkunHub v1.1.43 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2206,6 +2234,7 @@ function applySidebarLabels() {
     agents: 'nav.agents',
     'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
     quota: 'nav.quota', group: 'nav.group', render: 'nav.render', studio: 'nav.studio', vault: 'nav.vault', tracker: 'nav.tracker', gratis: 'nav.gratis', berbayar: 'nav.berbayar',
+    prompts: 'nav.prompts', catatan: 'nav.catatan', tugas: 'nav.tugas',
     mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
     settings: 'nav.settings', shutdown: 'nav.shutdown',
   };
@@ -2248,6 +2277,9 @@ function showHomePage(page) {
   else if (page === 'studio') renderStudioPage();
   else if (page === 'vault') renderVaultPage();
   else if (page === 'tracker') renderTrackerPage();
+  else if (page === 'prompts') renderPromptsPage();
+  else if (page === 'catatan') renderCatatanPage();
+  else if (page === 'tugas') renderTugasPage();
   else if (page === 'gratis') renderGratisPage();
   else if (page === 'berbayar') renderBerbayarPage();
   else if (page === 'mitm') renderMitmPage();
@@ -2278,6 +2310,17 @@ function applyMediaGroup() {
 }
 const sideMediaHeadEl = $('#sideMediaHead');
 if (sideMediaHeadEl) sideMediaHeadEl.addEventListener('click', async () => { mediaGroupOpen = !mediaGroupOpen; applyMediaGroup(); await persist(); });
+/* v1.1.43: grup sidebar AI & KERJA bisa dilipat (pola sama). */
+function applyWorkGroup() {
+  const body = $('#sideWorkBody'); const head = $('#sideWorkHead');
+  if (!body || !head) return;
+  body.style.display = workGroupOpen ? '' : 'none';
+  head.setAttribute('aria-expanded', workGroupOpen ? 'true' : 'false');
+  const chev = head.querySelector('.side-group-chev');
+  if (chev) chev.textContent = workGroupOpen ? '▾' : '▸';
+}
+const sideWorkHeadEl = $('#sideWorkHead');
+if (sideWorkHeadEl) sideWorkHeadEl.addEventListener('click', async () => { workGroupOpen = !workGroupOpen; applyWorkGroup(); await persist(); });
 
 /* --- Header halaman Providers (judul + ikon kanan atas) --- */
 function provHead(titleKey, subKey) {
@@ -3929,6 +3972,7 @@ document.addEventListener('keydown', (e) => {
   layoutHome();
   applySidebarLabels();
   applyMediaGroup();
+  applyWorkGroup();
   /* v1.1.35: log router (gagal start, fallback, dsb.) diteruskan ke
    * Console Log — tanpa token/key (modul router menjamin itu). */
   if (window.istana.onRouterStatus) {

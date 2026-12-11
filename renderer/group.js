@@ -181,6 +181,10 @@ function groupStatusLabel(st) {
 function renderGroupPage() {
   const el = $('#page-group');
   if (!el) return;
+  /* v1.1.43: isi kolom tugas dijaga saat halaman digambar ulang
+   * (mis. status bridge selesai dimuat, atau prompt dimuat dari
+   * Prompt Library) — teks yang sudah ada tidak boleh hilang. */
+  const keepGroupInput = ($('#groupInput') || {}).value || '';
   const { ai, agents, support } = groupParticipants();
   const selected = groupSelected();
   const modes = GROUP_MODES.map(([id, label, desc]) => '<button type="button" class="group-mode' + (groupMode === id ? ' on' : '') + '" data-group-act="mode" data-mode="' + id + '"><b>' + esc(label) + '</b><span>' + esc(desc) + '</span></button>').join('');
@@ -213,7 +217,7 @@ function renderGroupPage() {
   el.innerHTML = provHead('page.group.title', 'page.group.sub')
     + '<p class="prov-note">Komunikasi <b>beneran</b>, bukan virtual: pesan diisi ke kolom chat akun asli + tombol kirim diklik di viewer akun itu (partisi login terpisah tetap), balasan dipanen dari halaman asli lalu diteruskan ke peserta lain. Kalau kolom/tombol tidak ditemukan (UI berubah / belum login) peserta ditandai <b>gagal jujur</b> — pakai <b>Buka Akun + Simpan Hasil</b> manual. Tidak ada balasan karangan.</p>'
     + '<div class="group-modes">' + modes + '</div>' + personal
-    + '<div class="group-compose"><textarea id="groupInput" rows="3" placeholder="Tulis tugas untuk semua peserta… (mis. buatkan rencana konten 7 hari)"></textarea>'
+    + '<div class="group-compose"><textarea id="groupInput" rows="3" placeholder="Tulis tugas untuk semua peserta… (mis. buatkan rencana konten 7 hari)">' + esc(keepGroupInput) + '</textarea>'
     + '<div class="group-compose-row"><select id="groupTarget">' + targetOpts + '</select>'
     + '<label class="group-toggle"><input type="checkbox" id="groupRelay"' + (groupAutoRelay ? ' checked' : '') + '> Auto-Relay</label>'
     + '<label>Ronde <select id="groupRounds">' + [1, 2, 3].map((n) => '<option value="' + n + '"' + (groupRounds === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>'

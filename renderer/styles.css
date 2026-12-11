@@ -809,3 +809,22 @@ html[data-theme="light"] .group-name{color:var(--group-brand-light,var(--text))}
 .media-helper-result{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:11px 13px;margin-top:10px}
 .media-helper-head{display:flex;align-items:center;gap:9px}
 .media-helper-text{margin-top:8px;font-size:13.5px;line-height:1.6;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* --- AI & Kerja (v1.1.43): Prompt Library / Catatan / Tugas --- */
+.work-item{border:1px solid var(--line2);border-radius:14px;background:var(--card);padding:14px;margin:12px 0}
+.work-item-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.work-item-head b{font-size:15px;color:var(--text)}
+.work-chip{flex:0 0 auto;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--teal);color:var(--teal)}
+.work-chip.prio-tinggi{border-color:var(--danger);color:var(--danger)}
+.work-chip.prio-sedang{border-color:var(--warning);color:var(--warning)}
+.work-chip.prio-rendah{border-color:var(--line2);color:var(--muted)}
+.work-meta{font-size:12px;color:var(--muted)}
+.work-meta.overdue{color:var(--danger);font-weight:800}
+.work-body{margin-top:10px;font-size:13.5px;line-height:1.6;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.work-account-row{display:flex;align-items:center;gap:8px}
+.work-account-row select{flex:1;min-width:0}
+.work-tugas{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.work-check{display:flex;align-items:center;gap:9px;flex:1;min-width:200px;cursor:pointer;font-size:14px;color:var(--text)}
+.work-check input{width:18px;height:18px;accent-color:var(--teal);flex:0 0 auto}
+.work-tugas.done .work-tugas-title{text-decoration:line-through;color:var(--muted)}
+.work-inline-actions{margin-top:0}
