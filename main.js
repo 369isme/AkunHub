@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.49';
+const APP_VERSION = '1.1.50';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -434,7 +434,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.49' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.50' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1451,7 +1451,12 @@ function attachTabEvents(tabId, tab) {
      * Google) tidak lewat will-navigate, jadi alur login tetap
      * mendarat di tab yang benar. */
     const current = tab.currentUrl || tab.url || '';
-    if (current && !isSameSite(current, url)) {
+    /* v1.1.50 Group Room satu tab: tab peserta tersembunyi tidak
+     * boleh melahirkan tab turunan terlihat (strip banjir). Navigasi
+     * situs lain di tab tersembunyi berjalan di tempat — sesi tetap
+     * akun itu, dan ensureGroupTab menavigasi balik ke chat layanan
+     * pada kiriman berikutnya. */
+    if (current && !isSameSite(current, url) && !tab.hidden) {
       e.preventDefault();
       openExternalInNewTab(tab, url);
     }
@@ -1509,7 +1514,8 @@ function closeTab(tabId) {
   views.delete(tabId);
   // Kalau tab yang ditutup adalah tab aktif, aktifkan tab lain yang tersisa.
   if (activeTabId === tabId) {
-    const remaining = [...views.keys()];
+    /* v1.1.50: tab peserta tersembunyi tidak pernah jadi tab aktif. */
+    const remaining = [...views.entries()].filter(([, t]) => !t.hidden).map(([id]) => id);
     activeTabId = null;
     if (remaining.length > 0) {
       activateTab(remaining[remaining.length - 1]);
@@ -1639,6 +1645,9 @@ async function openViewer({ serviceId, accountId, name, url, proxy }) {
   // Akun yang sama sudah terbuka: aktifkan tab lamanya, jangan duplikat.
   if (views.has(tabId)) {
     const existing = views.get(tabId);
+    /* v1.1.50: tab peserta Group Room yang tersembunyi dimunculkan
+     * hanya saat user sendiri membuka akunnya (Buka Akun / BUKA). */
+    existing.hidden = false;
     existing.name = name || existing.name;
     // Terapkan ulang proxy akun ini (mis. baru diubah di modal Edit).
     await applyProxy(existing.partition, proxy);
@@ -2216,16 +2225,18 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
   const partition = partitionFor(serviceId, accountId);
   hardenSession(partition);
   await applyProxy(partition, proxy);
-  const tab = { tabId, view: null, serviceId, accountId, name, url: target.toString(), partition, title: name, currentUrl: target.toString(), proxy: proxy || null, lastActiveAt: Date.now(), sleeping: false, sleepAt: null, groupBackground: true };
+  const tab = { tabId, view: null, serviceId, accountId, name, url: target.toString(), partition, title: name, currentUrl: target.toString(), proxy: proxy || null, lastActiveAt: Date.now(), sleeping: false, sleepAt: null, groupBackground: true, hidden: true };
   views.set(tabId, tab);
   createViewForTab(tab);
   tab.view.setBounds({ x: 0, y: Math.round(viewerTop * mainZoomFactor), width: 1200, height: 800 });
   tab.view.webContents.loadURL(target.toString());
   await waitTabLoaded(tab, 25000);
-  /* Beri tahu renderer supaya tab muncul di strip (tab asli, bisa diklik). */
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('viewer:tab-opened', { tabId, name, url: target.toString(), title: name, serviceId, accountId, isBrowser: false, background: true });
-  }
+  /* v1.1.50 Group Room SATU TAB (disetujui user): peserta bekerja
+   * di latar TANPA tab terlihat di strip — tidak ada event
+   * tab-opened. Kemajuan terlihat di kartu Group Room; tab akun
+   * hanya muncul bila user klik Buka Akun (openViewer meng-unhide).
+   * Berlaku juga pembantu Render/Studio, Terjemahan, Riset, dan
+   * Prompt kirim ke akun — semuanya lewat ensureGroupTab ini. */
   tab.busyUntil = Date.now() + 180000;
   enforceLiveTabCap();
   return { ok: true, tabId, tab };
