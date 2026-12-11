@@ -45,7 +45,7 @@ window.AGENTS = [
     title: 'n8n AI Agent',
     sub: 'Workflow automation + AI Agent — bangun agen di n8n dari akun yang kamu punya.',
     accent: '#8b5cf6',
-    center: { type: 'robot', title: 'n8n', sub: 'AI AGENT', logo: 'assets/n8n.png' }, /* v1.1.38: robot + logo dahi di hub; kartu daftar pakai logo ini */
+    center: { type: 'robot', title: 'n8n', sub: 'AI AGENT', logo: 'assets/n8n.png' }, /* v1.1.38: robot hub, logo di bawah robot v1.1.51; kartu daftar pakai logo ini */
     primary: { label: 'Buka n8n', service: 'n8n' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf' },
@@ -697,7 +697,7 @@ window.AGENTS = [
     title: 'Open Interpreter — AI Agent',
     sub: 'Agen coding di terminal untuk model terbuka — jalankan perintah komputer dari chat.',
     accent: '#2dd4bf',
-    center: { type: 'robot', icon: 'terminal', title: 'Open Interpreter', sub: 'AI AGENT' } /* tidak ada logo asli: ikon terminal generik di dahi */,
+    center: { type: 'robot', icon: 'terminal', title: 'Open Interpreter', sub: 'AI AGENT' } /* tidak ada logo asli: ikon terminal generik di bawah robot */,
     primary: { label: 'Buka Open Interpreter', url: 'https://docs.openinterpreter.com/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },

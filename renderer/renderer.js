@@ -2033,7 +2033,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.50 — running',
+    'side.running': 'AkunHub v1.1.51 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2175,7 +2175,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.50 — berjalan',
+    'side.running': 'AkunHub v1.1.51 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -3382,26 +3382,30 @@ function agentLogoHTML(logo) {
  * (60.1%, 61.5%), ukuran mata 9.3%; kelopak 11% → left/top =
  * pusat mata dikurangi 5.5%. */
 function agentRobotHTML(a) {
-  /* v1.1.39: SEMUA hub AI Agent memakai wajah robot yang sama
-   * (foto asli user, assets/robot-agent.png) di dalam lingkar,
-   * dengan logo ASLI agent itu kecil nempel di DAHI robot
-   * (mockup final yang disetujui user) + mulut senyum cyan kecil
-   * di bawah visor + mata berkedip. Logo tidak digambar ulang /
-   * tidak diubah warnanya; logo terang (LangGraph/OpenHands)
-   * diberi disc gelap kecil supaya terbaca di dahi putih robot.
-   * Open Interpreter tidak punya logo asli di mana pun: dahinya
-   * ikon terminal generik, bukan logo karangan.
-   * Posisi terukur di file robot 300x300: dahi tengah (50%, 37%),
-   * mata (40.9%/60.1%, 61.5%), mulut (50%, 80.5%). */
-  const c = (a && a.center) || {};
-  const forehead = c.logo
-    ? '<span class="agent-forehead' + (c.foreheadDark ? ' on-dark' : '') + '"><img src="' + esc(c.logo) + '" alt="' + esc(a.name) + '" /></span>'
-    : '<span class="agent-forehead on-dark agent-generic">' + agentIconSVG(c.icon || 'terminal', '#7dd3fc') + '</span>';
+  /* v1.1.51: desain final user — robot persis foto referensi
+   * (kepala bulat putih-lavender, kuping ungu, antena bola, wajah
+   * gelap, mata cyan berkedip) TANPA mulut dan TANPA logo di dahi.
+   * Aset robot-agent.png sendiri memang tanpa mulut (mulut dulu
+   * overlay SVG, kini dihapus). Logo asli agent ada di BAWAH robot
+   * (agentCenterLogoHTML), nama + AI AGENT tetap di dalam lingkar.
+   * Mata terukur (40.9%/60.1%, 61.5%); kelopak 13%. */
   return '<span class="agent-robot-img"><img src="assets/robot-agent.png" alt="Robot ' + esc(a ? a.name : '') + ' AI Agent" />'
-    + forehead
-    + '<svg class="agent-mouth" viewBox="0 0 40 16" aria-hidden="true"><path d="M4 3 Q20 15 36 3" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/></svg>'
     + '<span class="agent-blink" style="left:34.4%;top:55.0%"></span>'
     + '<span class="agent-blink" style="left:53.6%;top:55.0%"></span></span>';
+}
+function agentCenterLogoHTML(a) {
+  /* v1.1.51: logo ASLI agent agak besar di bawah robot, ubin bersih
+   * sesuai audit v1.1.50: ikon full-bleed (Manus/Browser Use/
+   * OpenClaw/AutoGen) ubin transparan supaya sudutnya tidak putih;
+   * logo terang (LangGraph/OpenHands, foreheadDark lama) ubin
+   * gelap; sisanya ubin putih membulat. Warna brand tidak diubah.
+   * Open Interpreter tidak punya logo asli: ikon terminal generik. */
+  const c = (a && a.center) || {};
+  if (!c.logo) return '<span class="agent-center-logo on-dark agent-generic">' + agentIconSVG(c.icon || 'terminal', '#7dd3fc') + '</span>';
+  const file = c.logo.split('/').pop();
+  const fullBleed = { 'manus.svg': 1, 'browseruse.png': 1, 'openclaw.jpg': 1, 'autogen.svg': 1 }[file];
+  const cls = fullBleed ? ' full' : c.foreheadDark ? ' on-dark' : ' on-white';
+  return '<span class="agent-center-logo' + cls + '"><img src="' + esc(c.logo) + '" alt="' + esc(a.name) + '" /></span>';
 }
 function miniRobotHTML() {
   /* v1.1.36: robot KECIL di tombol agen (kartu Providers + tile n8n
@@ -3500,6 +3504,7 @@ function renderAgentHubPage(id) {
   const nameCls = a.center.title.length > 13 ? ' long' : a.center.title.length > 10 ? ' medium' : '';
   out += '<div class="agent-center"><div class="agent-ring" id="agentRing">'
     + '<div class="agent-robot">' + agentRobotHTML(a) + '</div>'
+    + agentCenterLogoHTML(a)
     + '<div class="agent-center-name' + nameCls + '">' + esc(a.center.title) + '</div>'
     + '<div class="agent-center-sub">' + esc(a.center.sub) + '</div>'
     + '</div></div>';
