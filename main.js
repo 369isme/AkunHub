@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.59';
+const APP_VERSION = '1.1.60';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -434,7 +434,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.59' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.60' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1429,6 +1429,18 @@ function createViewForTab(tab) {
   return view;
 }
 
+/* v1.1.60: tab peserta Group Room tersembunyi/tidak terpasang
+ * di-throttle Chromium (backgroundThrottling:true) — timer/rAF
+ * SPA diperlambat, sesudah ~5 menit intensive throttling; itu
+ * ikut membuat 35 peserta macet "Mengirim" (bukti user 06:30).
+ * Selama tab BEKERJA (kirim/panen/render/baca perintah)
+ * throttling dimatikan; sesudah selesai (release-tabs / tidak
+ * sibuk lagi) dinyalakan lagi supaya tab latar idle tetap hemat. */
+function setTabThrottling(tab, on) {
+  if (!tab || !tab.view) return;
+  try { tab.view.webContents.setBackgroundThrottling(!!on); } catch (err) { /* abaikan */ }
+  tab.throttling = !!on;
+}
 function applyBoundsToActive() {
   if (!mainWindow) return;
   const tab = activeTabId ? views.get(activeTabId) : null;
@@ -1732,6 +1744,7 @@ function checkTabSleep() {
   for (const [tabId, tab] of views) {
     if (tabId === activeTabId || tab.sleeping || !tab.view) continue;
     if (tab.busyUntil && tab.busyUntil > now) continue; /* v1.1.49: sedang kirim/panen/render */
+    if (tab.throttling === false) setTabThrottling(tab, true); /* v1.1.60: kerja selesai, hemat lagi */
     const idleMs = now - (tab.lastActiveAt || now);
     if (idleMs >= limitMs) sleepTab(tabId);
   }
@@ -2321,6 +2334,8 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
     tab.busyUntil = Date.now() + 180000; /* v1.1.57: tandai sibuk SEBELUM apa pun */
     await applyProxy(tab.partition, proxy);
     if (tab.sleeping || !tab.view) await wakeTab(tabId);
+    setTabThrottling(tab, false); /* v1.1.60: bekerja = tanpa throttle */
+    const wasLoaded = !!(tab.view && !tab.view.webContents.isLoading());
     tab.lastActiveAt = Date.now();
     /* v1.1.46: tab lama bisa sedang di halaman lain (riset FB/GitHub
      * di sesi akun ini, halaman login, about:blank). Kalau host-nya
@@ -2333,13 +2348,19 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
      * Group Room tidak memakai forceUrl (perilaku lama utuh). */
     let curUrl = '';
     try { curUrl = tab.view.webContents.getURL() || tab.currentUrl || ''; } catch (err) { curUrl = ''; }
-    if (curHost !== target.host || (forceUrl && curUrl !== target.toString())) {
+    const navigated = curHost !== target.host || (forceUrl && curUrl !== target.toString());
+    if (navigated) {
       tab.view.webContents.loadURL(target.toString());
       tab.currentUrl = target.toString();
     }
-    await waitTabLoaded(tab, 20000);
+    /* v1.1.60 prewarm/reuse: tab yang sudah terbuka & termuat di
+     * host yang sama dipakai ulang SEKETIKA (tanpa tunggu muat).
+     * Yang baru navigasi ditunggu maks 8 detik lalu lanjut probe
+     * composer (SPA sering siap sebelum did-finish-load; dulu
+     * menunggu 20-25 detik penuh ikut menumpuk status Mengirim). */
+    if (navigated || !wasLoaded) await waitTabLoaded(tab, 8000);
     tab.busyUntil = Date.now() + 180000; /* v1.1.49: jangan ditidurkan selagi kirim/panen/render */
-    return { ok: true, tabId, tab };
+    return { ok: true, tabId, tab, reused: wasLoaded && !navigated };
   }
   const partition = partitionFor(serviceId, accountId);
   hardenSession(partition);
@@ -2347,9 +2368,10 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
   const tab = { tabId, view: null, serviceId, accountId, name, url: target.toString(), partition, title: name, currentUrl: target.toString(), proxy: proxy || null, lastActiveAt: Date.now(), sleeping: false, sleepAt: null, groupBackground: true, hidden: true, busyUntil: Date.now() + 180000 };
   views.set(tabId, tab);
   createViewForTab(tab);
+  setTabThrottling(tab, false); /* v1.1.60 */
   tab.view.setBounds({ x: 0, y: Math.round(viewerTop * mainZoomFactor), width: 1200, height: 800 });
   tab.view.webContents.loadURL(target.toString());
-  await waitTabLoaded(tab, 25000);
+  await waitTabLoaded(tab, 8000); /* v1.1.60: lanjut probe, jangan tunggu penuh */
   /* v1.1.50 Group Room SATU TAB (disetujui user): peserta bekerja
    * di latar TANPA tab terlihat di strip — tidak ada event
    * tab-opened. Kemajuan terlihat di kartu Group Room; tab akun
@@ -2358,7 +2380,7 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
    * Prompt kirim ke akun — semuanya lewat ensureGroupTab ini. */
   tab.busyUntil = Date.now() + 180000;
   enforceLiveTabCap();
-  return { ok: true, tabId, tab };
+  return { ok: true, tabId, tab, reused: false };
 }
 /* v1.1.46: orkestrasi kirim Group Room dari main process.
  * Halaman SPA merender composer sesudah load, tab latar tidak
@@ -2387,7 +2409,11 @@ ipcMain.handle('group:cancel', (_event, runId) => {
 ipcMain.handle('group:release-tabs', (_event, list) => {
   for (const item of Array.isArray(list) ? list : []) {
     const tab = views.get(tabIdFor(String(item.serviceId || ''), String(item.accountId || '')));
-    if (tab) tab.busyUntil = 0;
+    if (tab) {
+      tab.busyUntil = 0;
+      if (tab.tabId !== activeTabId) setTabThrottling(tab, true); /* v1.1.60 hemat lagi */
+      if (tab.view) tab.view.webContents.executeJavaScript(groupHelpers.unwatchScript('generic'), true).catch(() => {});
+    }
   }
   return { ok: true, slept: enforceLiveTabCap() };
 });
@@ -2416,7 +2442,7 @@ async function waitForComposer(tab, adapter, targetUrl, timeoutMs, runId) {
      * menahan peserta lain (v1.1.57). */
     if (last && last.diag && last.diag.passwordFields > 0) {
       if (!loginSince) loginSince = Date.now();
-      else if (Date.now() - loginSince > 2500) return last;
+      else if (Date.now() - loginSince > 1500) return last;
     } else loginSince = 0;
     /* Separuh jalan belum ada composer dan URL bukan halaman chat
      * layanan: navigasi sekali ke URL chat, lalu polling lagi. */
@@ -2427,12 +2453,12 @@ async function waitForComposer(tab, adapter, targetUrl, timeoutMs, runId) {
         navigated = true;
         tab.view.webContents.loadURL(targetUrl);
         tab.currentUrl = targetUrl;
-        await waitTabLoaded(tab, 20000);
+        await waitTabLoaded(tab, 6000);
         continue;
       }
       navigated = true;
     }
-    await groupSleepMs(300);
+    await groupSleepMs(200);
   }
   return last;
 }
@@ -2444,7 +2470,7 @@ async function verifySent(tab, adapter, text, baselineCount, timeoutMs, runId) {
     tab.lastActiveAt = Date.now();
     try { last = await groupEval(tab, groupHelpers.stateScript(text, adapter)); } catch (err) { last = null; }
     if (last && (!last.composerHasText || last.generating || last.userEcho || last.replyCount > baselineCount)) return { sent: true, state: last };
-    await groupSleepMs(300);
+    await groupSleepMs(200);
   }
   return { sent: false, state: last };
 }
@@ -2462,42 +2488,45 @@ async function groupSendToAccount(payload) {
   const tab = ensured.tab;
   const adapter = groupHelpers.adapterFor(payload.serviceName || payload.serviceId);
   try {
-    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), 30000, runId);
+    /* v1.1.60 batas kirim PENDEK: tab reuse 9dtk, tab dingin 14dtk
+     * untuk composer (dulu 30dtk) — gagal jujur cepat. */
+    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), ensured.reused ? 9000 : 14000, runId);
     if (groupRunCancelled(runId)) return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
     if (!probe || !probe.hasComposer) {
-      const d = probe && probe.diag;
+      const d = await groupEval(tab, groupHelpers.diagScript(adapter)).catch(() => probe && probe.diag);
       const loginHint = d && d.passwordFields ? ' Halaman ini tampaknya halaman login — login dulu di tab akun itu.' : ' Pastikan sudah login dan halaman chat terbuka.';
       return { ok: false, tabId: ensured.tabId, error: 'Kolom chat tidak ditemukan setelah menunggu halaman termuat.' + loginHint + ' Lalu pakai Buka Akun + Simpan Hasil manual. ' + groupHelpers.diagText(d), diag: d || null };
     }
     const baseline = await groupEval(tab, groupHelpers.harvestScript(adapter)).catch(() => ({ count: 0, text: '', texts: [] }));
-    const baselineTexts = (baseline && baseline.texts) || [];
+    const baselineTexts = baseline && baseline.text ? [baseline.text] : [];
+    const baselineCount = (baseline && baseline.count) || 0;
     /* Isi teks: fokus + insertText terpercaya dulu (memicu framework
      * seperti ketikan asli), strategi DOM cadangan bila belum masuk. */
     await groupEval(tab, groupHelpers.focusScript(adapter)).catch(() => null);
     try { await tab.view.webContents.insertText(text); } catch (err) { /* cadangan di bawah */ }
-    await groupSleepMs(150);
+    await groupSleepMs(80);
     let state = await groupEval(tab, groupHelpers.stateScript(text, adapter)).catch(() => null);
     if (!state || !state.composerHasText) {
       const filled = await groupEval(tab, groupHelpers.fillScript(text, adapter)).catch(() => null);
-      await groupSleepMs(150);
+      await groupSleepMs(80);
       state = await groupEval(tab, groupHelpers.stateScript(text, adapter)).catch(() => null);
       if ((!state || !state.composerHasText) && !(filled && filled.ok)) {
-        const d = (state && state.diag) || (filled && filled.diag) || probe.diag;
+        const d = await groupEval(tab, groupHelpers.diagScript(adapter)).catch(() => (filled && filled.diag) || probe.diag);
         return { ok: false, tabId: ensured.tabId, error: 'Teks tidak berhasil masuk ke kolom chat. Pakai Buka Akun + Simpan Hasil manual. ' + groupHelpers.diagText(d), diag: d || null };
       }
     }
     /* Klik tombol kirim: polling sampai tombol aktif (framework
      * mendaftarkan input dulu), lalu verifikasi terkirim. */
     let clicked = null;
-    const clickDeadline = Date.now() + 6000;
+    const clickDeadline = Date.now() + 3000; /* v1.1.60 */
     while (Date.now() < clickDeadline && !clicked) {
       if (groupRunCancelled(runId)) return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
       const c = await groupEval(tab, groupHelpers.clickSendScript(adapter)).catch(() => null);
       if (c && c.ok) clicked = c;
-      else await groupSleepMs(250);
+      else await groupSleepMs(200);
     }
     let verdict = clicked
-      ? await verifySent(tab, adapter, text, baselineTexts.length, 8000, runId)
+      ? await verifySent(tab, adapter, text, baselineCount, 3000, runId)
       : { sent: false, state: null };
     if (!verdict.sent) {
       /* Cadangan: Enter TERPERCAYA (sendInputEvent), bukan
@@ -2507,25 +2536,28 @@ async function groupSendToAccount(payload) {
       wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
       wc.sendInputEvent({ type: 'char', keyCode: 'Return' });
       wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
-      verdict = await verifySent(tab, adapter, text, baselineTexts.length, 8000, runId);
+      verdict = await verifySent(tab, adapter, text, baselineCount, 3000, runId);
     }
     if (!verdict.sent && !clicked) {
       /* Enter belum menggerakkan apa-apa: coba tombol sekali lagi
        * (mungkin baru aktif sekarang), lalu verifikasi lagi. */
       const c = await groupEval(tab, groupHelpers.clickSendScript(adapter)).catch(() => null);
-      if (c && c.ok) verdict = await verifySent(tab, adapter, text, baselineTexts.length, 8000, runId);
+      if (c && c.ok) verdict = await verifySent(tab, adapter, text, baselineCount, 2000, runId);
     }
     if (!verdict.sent && (verdict.cancelled || groupRunCancelled(runId))) {
       return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
     }
     if (!verdict.sent) {
-      const d = (verdict.state && verdict.state.diag) || probe.diag;
+      const d = await groupEval(tab, groupHelpers.diagScript(adapter)).catch(() => probe.diag);
       return { ok: false, tabId: ensured.tabId, sent: false, error: 'Teks terisi tapi pengiriman tidak terverifikasi (kolom chat tidak kosong, tidak ada indikator membalas). Periksa tab akun, tekan kirim sendiri di sana, lalu Simpan Hasil. ' + groupHelpers.diagText(d), diag: d || null };
     }
+    /* v1.1.60: pasang MutationObserver SEGERA sesudah terkirim —
+     * token pertama balasan langsung ter-cache di halaman. */
+    await groupEval(tab, groupHelpers.watchScript(adapter)).catch(() => null);
     return {
-      ok: true, tabId: ensured.tabId, sent: true,
+      ok: true, tabId: ensured.tabId, sent: true, reused: !!ensured.reused,
       note: 'Kolom chat diisi, terkirim, dan terverifikasi di halaman akun.',
-      baselineCount: baselineTexts.length,
+      baselineCount,
       baselineText: baselineTexts.length ? baselineTexts[baselineTexts.length - 1] : '',
       baselineTexts,
       diag: (verdict.state && verdict.state.diag) || probe.diag,

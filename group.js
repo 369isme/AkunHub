@@ -35,7 +35,28 @@
  * daftar teks balasan lama (hanya teks BARU yang dipanen), dan
  * diagnostik jujur (URL, judul, jumlah kandidat) tanpa isi chat.
  * Tidak ada balasan karangan: gagal = gagal jujur + fallback
- * Buka Akun + Simpan Hasil manual. */
+ * Buka Akun + Simpan Hasil manual.
+ *
+ * v1.1.60 (bukti user: 35 peserta macet "Mengirim" 5 menit):
+ * akar masalahnya BUKAN dispatch (sudah seketika v1.1.57) tapi
+ * (1) backgroundThrottling:true untuk semua view — tab peserta
+ * tersembunyi/tidak terpasang di-throttle Chromium (timer/rAF
+ * diperlambat, sesudah ~5 menit intensive throttling), SPA
+ * lambat merender composer & mendaftarkan input; (2) tiap
+ * probe/state/harvest memanggil diag() yang memindai ulang
+ * SEMUA kandidat composer + SEMUA tombol (termasuk innerHTML)
+ * + innerText semua balasan + getComputedStyle leluhur —
+ * dipolling 250-300ms x 35 peserta = CPU jenuh, executeJavaScript
+ * antre; (3) timeout bertumpuk (muat 20-25dtk + composer 30dtk
+ * + klik 6dtk + verifikasi 8+8+8dtk) dengan status tetap
+ * "Mengirim" sepanjang itu; (4) balasan hanya ditampilkan
+ * sesudah selesai+stabil, tidak ada parsial mengalir.
+ * Perbaikan: throttling dimatikan hanya selama tab bekerja
+ * (main), jalur cepat selector adapter tanpa diag (diag penuh
+ * sekali saja saat gagal), MutationObserver di halaman yang
+ * meng-cache balasan terakhir (panen = baca cache, bukan pindai
+ * DOM), batas kirim pendek per fase, dan parsial tampil di
+ * kartu <=1 detik sesudah AI mulai menulis. */
 const http = require('node:http');
 const crypto = require('node:crypto');
 
@@ -151,7 +172,31 @@ function pageRuntime(cfg) {
     out.sort(function (a, b) { return b.score - a.score; });
     return out;
   }
+  /* v1.1.60 jalur cepat: selector adapter dicoba langsung, kandidat
+   * pertama yang layak langsung dipakai — tanpa memindai semua
+   * textarea/contenteditable/button di halaman. Pindai penuh
+   * (composerCandidates) hanya cadangan bila jalur cepat kosong. */
+  function fastComposer() {
+    for (var i = 0; i < cfg.inputs.length; i += 1) {
+      var els = [];
+      try { els = Array.from(document.querySelectorAll(cfg.inputs[i])); } catch (err) { els = []; }
+      for (var j = 0; j < els.length; j += 1) {
+        var e = els[j];
+        var type = String(e.getAttribute && e.getAttribute('type') || '').toLowerCase();
+        if (['hidden', 'password', 'search', 'email', 'url', 'tel', 'number', 'checkbox', 'radio', 'file'].includes(type)) continue;
+        if (disabled(e) || e.readOnly) continue;
+        if (e.getAttribute && (e.getAttribute('aria-hidden') === 'true' || e.hidden)) continue;
+        var label = labelOf(e);
+        if (BAD_INPUT.test(label) && !CHAT_WORD.test(label.replace(BAD_INPUT, ''))) continue;
+        var ce = e.isContentEditable || e.getAttribute('contenteditable') === 'true' || e.getAttribute('contenteditable') === '';
+        return { box: e, kind: ce ? 'contenteditable' : (e.tagName || '').toLowerCase(), count: 1, fast: true };
+      }
+    }
+    return null;
+  }
   function findComposer() {
+    var fast = fastComposer();
+    if (fast) return fast;
     var cands = composerCandidates();
     return { box: cands.length ? cands[0].el : null, kind: cands.length ? cands[0].kind : '', count: cands.length };
   }
@@ -236,6 +281,46 @@ function pageRuntime(cfg) {
     }
     return false;
   }
+  /* v1.1.60: indikator generating jalur cepat — selector sempit,
+   * bukan memindai semua button + textContent-nya. */
+  function generatingFast() {
+    var sels = ['[aria-busy="true"]', 'button[aria-label*="stop" i]', '[role="button"][aria-label*="stop" i]',
+      'button[aria-label*="berhenti" i]', 'button[aria-label*="hentikan" i]', '[role="progressbar"]'];
+    for (var i = 0; i < sels.length; i += 1) {
+      var els = [];
+      try { els = Array.from(document.querySelectorAll(sels[i])); } catch (err) { els = []; }
+      for (var j = 0; j < els.length; j += 1) {
+        var b = els[j];
+        if (b.hidden || (b.getAttribute && b.getAttribute('aria-hidden') === 'true')) continue;
+        if (b.getAttribute && b.getAttribute('aria-busy') === 'true') return true;
+        var s = norm([b.getAttribute && b.getAttribute('aria-label'), b.title].join(' '));
+        if (/stop|berhenti|hentikan/i.test(s) && !/stopwatch|stopped/i.test(s)) return true;
+        if (b.getAttribute && b.getAttribute('role') === 'progressbar') return true;
+      }
+    }
+    return false;
+  }
+  /* Balasan TERAKHIR saja (streaming selalu di elemen terakhir):
+   * innerText satu elemen, bukan semua riwayat chat. */
+  function replyLast() {
+    for (var i = 0; i < cfg.replies.length; i += 1) {
+      var els = [];
+      try { els = Array.from(document.querySelectorAll(cfg.replies[i])); } catch (err) { els = []; }
+      for (var j = els.length - 1; j >= 0; j -= 1) {
+        if (els[j].hidden || (els[j].getAttribute && els[j].getAttribute('aria-hidden') === 'true')) continue;
+        var t = norm(els[j].innerText || els[j].textContent || '');
+        if (t && t.length < 30000) return { count: els.length, text: t };
+      }
+      if (els.length) return { count: els.length, text: '' };
+    }
+    return { count: 0, text: '' };
+  }
+  function diagLight() {
+    var passwords = 0;
+    try { passwords = document.querySelectorAll('input[type="password"]').length; } catch (err) { passwords = 0; }
+    return { url: String(location.href || '').slice(0, 200), title: norm(document.title).slice(0, 120),
+      readyState: document.readyState, composerCount: 0, sendCount: 0, sendEnabled: 0, replyCount: 0, passwordFields: passwords };
+  }
   function diag(found) {
     var cands = composerCandidates();
     var sends = sendCandidates(found && found.box ? found.box : (cands.length ? cands[0].el : null));
@@ -265,18 +350,21 @@ function pageRuntime(cfg) {
   return {
     probe: function () {
       var f = findComposer();
-      return { hasComposer: !!f.box, kind: f.kind, diag: diag(f) };
+      /* Ringan: diag penuh (pindai semua) hanya diminta sekali
+       * saat gagal final lewat diagFull. */
+      return { hasComposer: !!f.box, kind: f.kind, diag: f.box ? null : diagLight() };
     },
+    diagFull: function () { return diag(findComposer()); },
     focus: function () {
       var f = findComposer();
-      if (!f.box) return { ok: false, diag: diag(f) };
+      if (!f.box) return { ok: false, diag: diagLight() };
       selectAllIn(f.box);
-      return { ok: true, kind: f.kind, diag: diag(f), textBefore: norm(composerText(f.box)).slice(0, 80) };
+      return { ok: true, kind: f.kind, diag: null, textBefore: norm(composerText(f.box)).slice(0, 80) };
     },
     fill: function () {
       var t = String(cfg.text || '');
       var f = findComposer();
-      if (!f.box) return { ok: false, diag: diag(f) };
+      if (!f.box) return { ok: false, diag: diagLight() };
       var box = f.box;
       var needle = norm(t).slice(0, 60);
       function entered() { return norm(composerText(box)).includes(needle); }
@@ -296,39 +384,87 @@ function pageRuntime(cfg) {
           box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: t }));
         }
       }
-      return { ok: entered(), kind: f.kind, diag: diag(f) };
+      return { ok: entered(), kind: f.kind, diag: entered() ? null : diagLight() };
     },
     clickSend: function () {
+      /* Jalur cepat: selector kirim adapter langsung. */
+      for (var i = 0; i < cfg.send.length; i += 1) {
+        var els = [];
+        try { els = Array.from(document.querySelectorAll(cfg.send[i])); } catch (err) { els = []; }
+        for (var j = 0; j < els.length; j += 1) {
+          var b = els[j];
+          if (disabled(b) || b.hidden || (b.getAttribute && b.getAttribute('aria-hidden') === 'true')) continue;
+          var label = norm([b.getAttribute && b.getAttribute('aria-label'), b.title, norm(b.textContent).slice(0, 40)].join(' '));
+          if (SEND_BAD.test(label) && !SEND_WORD.test(label)) continue;
+          try { b.focus(); } catch (err) { /* abaikan */ }
+          b.click();
+          return { ok: true, label: label.slice(0, 60), diag: null };
+        }
+      }
       var f = findComposer();
       var sends = sendCandidates(f.box);
       var btn = sends.find(function (s) { return !s.disabled; });
-      if (!btn) return { ok: false, diag: diag(f) };
+      if (!btn) return { ok: false, diag: diagLight() };
       try { btn.el.focus(); } catch (err) { /* abaikan */ }
       btn.el.click();
-      return { ok: true, label: btn.label, diag: diag(f) };
+      return { ok: true, label: btn.label, diag: null };
     },
     state: function () {
+      /* Ringan: tanpa diag, tanpa innerText semua balasan. */
       var f = findComposer();
-      var texts = replyTexts();
+      var ct = norm(composerText(f.box));
+      var last = replyLast();
       return {
-        composerLen: norm(composerText(f.box)).length,
-        composerHasText: norm(composerText(f.box)).includes(norm(cfg.text || '').slice(0, 60)),
-        generating: generating(),
+        composerLen: ct.length,
+        composerHasText: ct.includes(norm(cfg.text || '').slice(0, 60)),
+        generating: generatingFast(),
         userEcho: userEcho(cfg.text || ''),
-        replyCount: texts.length,
-        texts: texts,
-        diag: diag(f),
+        replyCount: last.count,
+        texts: last.text ? [last.text] : [],
+        diag: null,
       };
     },
     harvest: function () {
-      var texts = replyTexts();
-      return {
-        count: texts.length,
-        text: texts.length ? texts[texts.length - 1] : '',
-        texts: texts,
-        generating: generating(),
-        diag: diag(findComposer()),
-      };
+      /* Cache MutationObserver (watch) bila segar: panen = baca
+       * cache, nol pindai DOM. Cadangan: balasan terakhir saja. */
+      var cache = window.__akunhubReply;
+      if (cache && Date.now() - cache.at < 2000) {
+        return { count: cache.count, text: cache.text, texts: cache.text ? [cache.text] : [],
+          generating: cache.generating, observed: true, diag: null };
+      }
+      var last = replyLast();
+      return { count: last.count, text: last.text, texts: last.text ? [last.text] : [],
+        generating: generatingFast(), observed: false, diag: null };
+    },
+    /* v1.1.60: observer di halaman — tiap perubahan DOM (token
+     * streaming masuk) memperbarui cache balasan terakhir,
+     * di-throttle 120ms di dalam halaman. Renderer tinggal
+     * membaca cache tiap 300ms: parsial tampil <=1 detik
+     * sesudah AI mulai menulis, tanpa pindai DOM besar 35x. */
+    watch: function () {
+      try { if (window.__akunhubObs) window.__akunhubObs.disconnect(); } catch (err) { /* abaikan */ }
+      if (window.__akunhubObsTimer) { clearInterval(window.__akunhubObsTimer); window.__akunhubObsTimer = null; }
+      var pending = false;
+      function update() {
+        pending = false;
+        var last = replyLast();
+        window.__akunhubReply = { count: last.count, text: last.text, generating: generatingFast(), at: Date.now() };
+      }
+      function schedule() { if (!pending) { pending = true; setTimeout(update, 120); } }
+      update();
+      var obs = new MutationObserver(schedule);
+      obs.observe(document.body || document.documentElement, { childList: true, subtree: true, characterData: true });
+      window.__akunhubObs = obs;
+      /* Tombol Stop hilang / generating berubah tanpa mutasi teks:
+       * segarkan cache berkala ringan. */
+      window.__akunhubObsTimer = setInterval(update, 600);
+      return { ok: true };
+    },
+    unwatch: function () {
+      try { if (window.__akunhubObs) window.__akunhubObs.disconnect(); } catch (err) { /* abaikan */ }
+      window.__akunhubObs = null;
+      if (window.__akunhubObsTimer) { clearInterval(window.__akunhubObsTimer); window.__akunhubObsTimer = null; }
+      return { ok: true };
     },
   };
 }
@@ -343,6 +479,9 @@ function fillScript(text, adapterName) { return pageScript(adapterName, 'fill', 
 function clickSendScript(adapterName) { return pageScript(adapterName, 'clickSend'); }
 function stateScript(text, adapterName) { return pageScript(adapterName, 'state', text); }
 function harvestScript(adapterName) { return pageScript(adapterName, 'harvest'); }
+function watchScript(adapterName) { return pageScript(adapterName, 'watch'); }
+function unwatchScript(adapterName) { return pageScript(adapterName, 'unwatch'); }
+function diagScript(adapterName) { return pageScript(adapterName, 'diagFull'); }
 /* Kompatibilitas: kirim sekali jalan tanpa orkestrasi main.
  * Main process TIDAK lagi memakai ini untuk Group Room (memakai
  * probe/focus/insertText/clickSend/state + verifikasi); tetap
@@ -431,4 +570,4 @@ function createBridge(opts) {
     running() { return !!server; },
   };
 }
-module.exports = { ADAPTERS, adapterFor, sendScript, harvestScript, probeScript, focusScript, fillScript, clickSendScript, stateScript, newReply, diagText, createBridge, tokenOk };
+module.exports = { ADAPTERS, adapterFor, sendScript, harvestScript, probeScript, focusScript, fillScript, clickSendScript, stateScript, watchScript, unwatchScript, diagScript, newReply, diagText, createBridge, tokenOk };
