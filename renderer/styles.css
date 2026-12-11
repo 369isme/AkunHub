@@ -2,17 +2,20 @@
  * Palet v1.1.36 (hitam netral elegan ala MuseHub Pro, bukan
  * biru-kehitaman): DARK: latar #161618, sidebar #1a1a1c,
  * kartu #252527, garis #2e2e30, teks #e8eaed, redup #9aa0aa.
- * Aksen biru #3b82f6 + gradasi biru→ungu (#3b82f6 → #8b5cf6)
- * untuk tombol utama & sorotan; toggle aktif tetap teal #2dd4bf
- * (seperti layar Providers); sukses #22c55e, peringatan #f59e0b,
- * gagal #ef4444. Tile logo SELALU putih #ffffff di kedua tema
+ * Aksen utama teal/tosca (v1.1.37, kembali seperti tampilan lama):
+ * gradasi #14b8a6 → #2dd4bf + teks gelap #04241f untuk tombol
+ * utama (BUKA, simpan) & tab aktif AI/Media Sosial/Akun; toggle
+ * aktif tetap teal #2dd4bf (seperti layar Providers); sukses
+ * #22c55e, peringatan #f59e0b, gagal #ef4444. Tile logo SELALU
+ * putih #ffffff di kedua tema
  * supaya warna asli logo tidak berubah. Warna brand tiap layanan/logo
  * TIDAK PERNAH diubah — yang diatur hanya chrome aplikasi.
  * v1.1.33 vivid ("lebih hidup", seperti foto Endpoint Proxy / MAAM
  * Web): aksen oranye hangat #f97316 untuk halaman Providers
  * (toggle provider, tombol "Tes Semua", tombol Add Compatible,
- * hover kartu) + kartu Providers 2 kolom lebar. Gradasi biru→ungu
- * TETAP untuk tombol utama brand (Buka akun, simpan, tab aktif).
+ * hover kartu) + kartu Providers 2 kolom lebar. Gradasi teal/tosca
+ * untuk tombol utama brand (Buka akun, simpan, tab aktif) sejak
+ * v1.1.37 (sebelumnya biru→ungu).
  * Status provider tetap JUJUR — tidak ada "1 Terhubung" palsu
  * seperti di MAAM Web.
  * v1.1.36: warm body glow DIHAPUS (background jadi hitam netral
@@ -32,7 +35,11 @@
   --card:#252527; --line:#2e2e30; --line2:#3f3f42;
   --text:#e8eaed; --muted:#9aa0aa; --muted2:#7c838e;
   --teal:#2dd4bf; --teal2:#14c9b4; --teal-dark:#0b4a41;
-  --accent:#3b82f6; --accent2:#8b5cf6; --accent-grad:linear-gradient(135deg,#3b82f6,#8b5cf6);
+  /* v1.1.37: aksen utama kembali teal/tosca seperti tampilan lama
+   * (tombol BUKA + tab aktif AI/Media Sosial/Akun) dengan teks
+   * GELAP di atasnya — menggantikan gradasi biru→violet. Background
+   * tetap hitam netral v1.1.36. */
+  --accent:#14b8a6; --accent2:#2dd4bf; --accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf); --accent-text:#04241f;
   --toggle:#2dd4bf; --success:#22c55e; --warning:#f59e0b;
   --danger:#ef4444; --star:#ffc531; --radius:18px;
   /* v1.1.33 vivid: aksen oranye hangat (ala Endpoint Proxy / MAAM Web). */
@@ -68,7 +75,9 @@ html[data-theme="light"]{
   --card:#ffffff; --line:#e2e5ea; --line2:#d3d8de;
   --text:#17181c; --muted:#6b7280; --muted2:#8a919c;
   --teal:#0b9c8a; --teal2:#0a8a7c; --teal-dark:#a8ddd3;
-  --accent:#3b82f6; --accent2:#8b5cf6; --accent-grad:linear-gradient(135deg,#3b82f6,#8b5cf6);
+  /* v1.1.37: gradasi teal yang sama seperti tema gelap + teks gelap
+   * (kontras tinggi di atas teal cerah, terbaca di kartu putih). */
+  --accent:#0d9488; --accent2:#14b8a6; --accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf); --accent-text:#04241f;
   --toggle:#2dd4bf; --success:#22c55e; --warning:#f59e0b;
   --danger:#ef4444; --star:#d9930d;
   /* v1.1.33 vivid: aksen oranye hangat (terang = oranye lebih gelap supaya terbaca). */
@@ -115,7 +124,7 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .search input::placeholder{color:var(--placeholder)}
 .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;margin-top:16px;background:var(--surface);border:1px solid var(--surface-line);border-radius:14px;padding:4px}
 .tab{padding:11px 4px;border-radius:11px;font-size:clamp(14px,3.4vw,18px);font-weight:600;color:var(--tab-text);text-align:center;min-height:44px}
-.tab.active{background:var(--accent-grad);color:#fff;box-shadow:0 4px 14px rgba(59,130,246,.35)}
+.tab.active{background:var(--accent-grad);color:var(--accent-text);box-shadow:0 4px 14px rgba(45,212,191,.35)}
 .groups{margin-top:18px;display:flex;flex-direction:column;gap:18px}
 .group{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:22px;padding:14px 14px 16px}
 .group-head{display:flex;align-items:center;gap:12px;padding:2px 2px 12px}
@@ -163,23 +172,22 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .star{margin-left:auto;width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;border-radius:10px;color:var(--star-off)}
 .star svg{width:23px;height:23px}
 .star.on{color:var(--star)}
-.card-email{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
-.card-email-val{color:var(--text);font-weight:600}
-/* v1.1.36: label berwarna di kartu akun. Nama (baris atas, dengan logo)
- * dan kerja (baris sendiri di bawah, di atas tombol BUKA) adalah dua
- * label di TEMPAT BERBEDA dengan warna yang SELALU BEDA di satu kartu
- * (lihat labelColorsFor di renderer.js). Chip: latar warna solid +
- * teks putih — terbaca jelas di tema gelap maupun terang. */
-.label-chip{display:inline-flex;align-items:center;max-width:100%;padding:2px 10px;border-radius:999px;background:var(--chip-bg,#2563eb);color:#fff;font-weight:700;font-size:12px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card-name.label-chip{font-size:clamp(13px,3.2vw,15px);padding:3px 10px}
-.card-work-row{margin:2px 0 0}
+/* v1.1.37: label + label kerja disambung SATU kapsul pill kecil
+ * di kartu akun — gradient Galaxy (ungu → pink → biru) yang SAMA
+ * untuk semua akun, teks label + kerja putih, pemisah tipis di
+ * tengah. Nama akun polos seperti semula. */
+.card-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:-2px}
+.label-capsule{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:3px 12px;background:linear-gradient(90deg, #7c3aed, #db2777, #2563eb);border-radius:999px;font-weight:700;font-size:11.5px;line-height:1.5;white-space:nowrap;overflow:hidden}
+.capsule-label{color:#fff;overflow:hidden;text-overflow:ellipsis}
+.capsule-work{color:#fff;overflow:hidden;text-overflow:ellipsis}
+.capsule-sep{flex:0 0 auto;width:1px;height:12px;background:rgba(255,255,255,.55)}
 .work-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
 .work-chip-btn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
 .work-chip-btn:hover{border-color:var(--accent)}
 .card-note{color:var(--muted2);font-size:12.5px;margin-top:-6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-last{color:var(--muted2);font-size:12px;margin-top:-6px}
 .card-actions{display:flex;gap:9px;margin-top:auto}
-.open-btn{flex:1;background:var(--accent-grad);color:#fff;font-weight:800;letter-spacing:.05em;font-size:16px;border-radius:999px;padding:11px 10px;min-height:44px}
+.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text);font-weight:800;letter-spacing:.05em;font-size:16px;border-radius:999px;padding:11px 10px;min-height:44px}
 .open-btn:hover{filter:brightness(1.1)}
 .dots-btn{width:52px;flex:0 0 auto;border:1.5px solid var(--line2);border-radius:14px;color:var(--teal);font-size:19px;letter-spacing:2px;display:grid;place-items:center;min-height:44px;background:var(--dots-bg)}
 /* --- Grid layanan kosong (v1.1.30): kotak kecil rapi, gaya kartu
@@ -307,7 +315,7 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .field-note{font-size:12.5px;color:var(--muted2);line-height:1.5;margin-top:14px}
 .modal-row button{flex:1;border-radius:12px;padding:12px;font-size:15px;font-weight:700;min-height:46px}
 .btn-cancel{background:var(--hover3);color:var(--text)}
-.btn-ok{background:var(--accent-grad);color:#fff}
+.btn-ok{background:var(--accent-grad);color:var(--accent-text)}
 .btn-danger{background:var(--danger-bg);color:var(--danger-text);border:1px solid var(--danger-line)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--toast-bg);border:1px solid var(--teal-dark);color:var(--toast-text);padding:12px 18px;border-radius:999px;font-size:14.5px;opacity:0;pointer-events:none;transition:all .22s;z-index:80;max-width:92vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -450,7 +458,7 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .prov-btn{padding:7px 11px;border-radius:9px;border:1px solid var(--line2);background:var(--surface);color:var(--text);font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .prov-btn:hover{background:var(--hover)}
 .prov-btn:disabled{opacity:.55;cursor:default}
-.prov-btn.primary{background:var(--accent-grad);border-color:var(--accent);color:#fff}
+.prov-btn.primary{background:var(--accent-grad);border-color:var(--accent);color:var(--accent-text)}
 .prov-btn.danger{color:var(--danger);border-color:var(--danger-line)}
 .prov-chip{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:800}
 .prov-chip.ok{background:var(--note-bg);color:var(--teal)}

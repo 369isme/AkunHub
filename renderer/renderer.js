@@ -63,20 +63,21 @@ function zoomColumns(z) {
   return 2;
 }
 function applyZoom() {
-  /* v1.1.36: zoom global UI menu — #homeView membungkus sidebar +
-   * SEMUA halaman menu (Dashboard, Providers, Endpoint, Proxy Pools,
-   * hub agen, ...), jadi satu style.zoom di sini men-zoom semuanya
-   * dengan satu nilai zoomLevel yang sama (50-150%, langkah 10%,
-   * persisten). #groups TIDAK lagi di-zoom sendiri: dulu zoom hanya
-   * di #groups, makanya Ctrl+gulir di Providers/hub hanya mengubah
-   * angka label tanpa memperbesar halaman. --zoom-cols tetap diatur
-   * (jumlah kolom kartu mengikuti zoom) dan dataset.zoom pindah ke
-   * #homeView. Tab akun (BrowserView) BUKAN bagian DOM — zoom-nya
-   * tetap lewat applyWebZoom()/setZoomFactor, tidak berubah. */
+  /* v1.1.37: zoom global UI menu = zoom browser beneran di jendela
+   * utama (IPC window:set-zoom → webContents.setZoomFactor di main):
+   * layout reflow, konten memenuhi jendela di semua level — di 70%
+   * lebih banyak baris akun kelihatan, di 150% membesar dengan
+   * scroll normal. Menggantikan CSS zoom di #homeView (v1.1.36)
+   * yang membuat seluruh UI menyusut jadi 70% ukuran dan sisa
+   * jendela kosong hitam. Satu nilai zoomLevel yang sama (50-150%,
+   * langkah 10%, persisten) untuk UI menu, tab strip, dan tab akun.
+   * --zoom-cols tetap diatur (jumlah kolom kartu mengikuti zoom)
+   * dan dataset.zoom tetap di #homeView. Tab akun (WebContentsView)
+   * BUKAN bagian DOM — zoom-nya tetap lewat applyWebZoom(). */
   const hv = document.getElementById('homeView');
-  if (hv) {
-    hv.style.zoom = String(zoomLevel / 100);
-    hv.dataset.zoom = String(zoomLevel);
+  if (hv) hv.dataset.zoom = String(zoomLevel);
+  if (window.istana && window.istana.setWindowZoom) {
+    window.istana.setWindowZoom({ factor: zoomLevel / 100 }).catch(() => {});
   }
   const g = document.getElementById('groups');
   if (g) {
@@ -89,6 +90,11 @@ function applyZoom() {
   const pillLbl = $('#zoomPillLabel');
   if (pillLbl) pillLbl.textContent = zoomLevel + '%';
   applyWebZoom();
+  /* v1.1.37: tinggi tab strip + address bar dalam px CSS bisa
+   * berubah karena layout reflow di zoom baru (media query) — ukur
+   * ulang supaya bounds view tab aktif tetap persis di bawah
+   * address bar (main menskalakan px CSS × faktor zoom). */
+  measureViewerTop();
 }
 function applyWebZoom() {
   /* Zoom isi tab aktif juga (halaman Muse ikut membesar/mengecil) —
@@ -287,9 +293,9 @@ async function loadAccounts() {
   } catch (e) { console.error('gagal memuat penyimpanan:', e); }
   accounts = SEED.map((a) => ({ ...a }));
   /* v1.1.36: cabang seed (profil baru) juga menerapkan zoom + baris —
-   * sebelumnya hanya cabang store-berisi, jadi homeView.style.zoom
-   * tidak pernah ter-set di profil baru (label kebetulan benar karena
-   * default 100%). */
+   * sebelumnya hanya cabang store-berisi, jadi zoom UI tidak pernah
+   * ter-set di profil baru (label kebetulan benar karena default
+   * 100%). v1.1.37: zoom-nya kini setZoomFactor jendela utama. */
   applyZoom();
   applyRows();
   applyTheme();
@@ -316,27 +322,26 @@ function nextName(svc) {
 }
 
 /* ---------------- Render dashboard ---------------- */
-/* v1.1.36: warna label akun — palet 6 warna solid + teks putih (terbaca
- * di tema gelap maupun terang). Warna kerja deterministik per kata
- * (kata umum dipetakan tetap, sisanya hash dari teks); warna nama hash
- * dari nama, digeser +1 bila kebetulan sama dengan warna kerja di kartu
- * yang sama — dua label di satu kartu SELALU beda warna. */
-const LABEL_COLORS = ['#2563eb', '#16a34a', '#7c3aed', '#dc2626', '#b45309', '#0d9488'];
-const LABEL_WORK_COLORS = { riset: 0, research: 0, coding: 1, code: 1, ngoding: 1, programming: 1, desain: 2, design: 2, video: 3, editing: 3, nulis: 4, writing: 4, konten: 4, content: 4, musik: 5, audio: 5, suara: 5 };
-function labelColorIndex(text) {
-  const t = String(text || '').trim().toLowerCase();
-  if (!t) return 0;
-  if (Object.prototype.hasOwnProperty.call(LABEL_WORK_COLORS, t)) return LABEL_WORK_COLORS[t];
-  let h = 0;
-  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
-  return h % LABEL_COLORS.length;
-}
-function labelColorsFor(name, workLabel) {
-  const work = String(workLabel || '').trim();
-  const workIdx = work ? labelColorIndex(work) : -1;
-  let nameIdx = labelColorIndex(name);
-  if (workIdx >= 0 && nameIdx === workIdx) nameIdx = (nameIdx + 1) % LABEL_COLORS.length;
-  return { name: LABEL_COLORS[nameIdx], work: workIdx >= 0 ? LABEL_COLORS[workIdx] : '' };
+/* v1.1.37: nama akun polos lagi (tanpa pill berwarna — fungsi
+ * label bebas tetap). Label + label kerja disambung jadi SATU
+ * kapsul pill kecil dengan gradient Galaxy yang SAMA untuk semua
+ * akun (ungu #7c3aed → pink #db2777 → biru #2563eb, di styles.css
+ * .label-capsule): teks label + teks kerja sama-sama putih,
+ * pemisah tipis di tengah, tanpa kata awalan. Satu sisi saja:
+ * kapsul Galaxy yang sama tanpa pemisah; dua-duanya kosong:
+ * tidak ada kapsul. */
+function labelCapsule(a) {
+  const label = String(a.email || '').trim();
+  const work = String(a.workLabel || '').trim();
+  if (!label && !work) return '';
+  if (label && work) {
+    return '<span class="label-capsule">'
+      + '<span class="capsule-label">' + esc(label) + '</span>'
+      + '<span class="capsule-sep"></span>'
+      + '<span class="capsule-work">' + esc(work) + '</span></span>';
+  }
+  if (label) return '<span class="label-capsule"><span class="capsule-label">' + esc(label) + '</span></span>';
+  return '<span class="label-capsule"><span class="capsule-work">' + esc(work) + '</span></span>';
 }
 function render() {
   const wrap = $('#groups');
@@ -368,24 +373,25 @@ function render() {
       + '<button class="chev" data-toggle="' + svc.id + '" aria-label="Ciutkan / bentangkan">▲</button>'
       + '</div>';
     const body = '<div class="cards">' + list.map((a) => {
-        const emailRow = a.email ? '<div class="card-email"><span>Label email: <b class="card-email-val">' + esc(a.email) + '</b></span></div>' : '';
         const effPx = effectiveProxyOf(a);
         const proxyRow = effPx ? '<div class="card-proxy">' + esc(proxyStatusText(effPx)) + '</div>'
           + '<div class="card-proxy-sub">' + esc(effPx.type || 'http') + '://' + esc(effPx.host) + ':' + esc(String(effPx.port || '')) + (effPx.exitIp ? ' • IP keluar: ' + esc(effPx.exitIp) : '') + '</div>'
           : (connModeOf(a) === 'vpn' ? '<div class="card-vpn">⬢ VPN sistem — aktifkan di aplikasi VPN kamu</div>' : '');
         const noteRow = a.note ? '<div class="card-note">' + esc(a.note) + '</div>' : '';
         const lastRow = a.lastOpened ? '<div class="card-last">Terakhir dibuka: ' + esc(fmtLast(a.lastOpened)) + '</div>' : '';
-        /* v1.1.36: dua label berwarna di TEMPAT BERBEDA — nama di baris
-         * atas (dengan logo), kerja di baris sendiri di atas tombol
-         * BUKA; warnanya selalu beda (labelColorsFor). Akun lama tanpa
-         * workLabel: tidak ada chip kerja, tidak ada error. */
-        const lc = labelColorsFor(a.name, a.workLabel);
-        const workRow = a.workLabel ? '<div class="card-work-row"><span class="label-chip" style="--chip-bg:' + lc.work + '">' + esc(a.workLabel) + '</span></div>' : '';
+        /* v1.1.37: nama akun polos seperti semula (tanpa pill
+         * berwarna). Label + label kerja disambung satu kapsul
+         * gradient kecil (lihat labelCapsule). Urutan kartu: nama
+         * → kapsul → Terakhir dibuka → BUKA. Satu sisi kosong:
+         * kapsul Galaxy tanpa pemisah; dua-duanya kosong: tidak
+         * ada kapsul. */
+        const capsule = labelCapsule(a);
+        const pillRow = capsule ? '<div class="card-pills">' + capsule + '</div>' : '';
         const pxOn = !!effPx;
         return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '">' + '<div class="card-top"><span class="logo-tile sm">' + window.logoForService(svc) + '</span>'
-          + '<span class="card-name label-chip" style="--chip-bg:' + lc.name + '">' + esc(a.name) + '</span>'
+          + '<span class="card-name">' + esc(a.name) + '</span>'
           + '<button class="star' + (a.fav ? ' on' : '') + '" data-fav="' + a.id + '" aria-label="Favorit">' + starSVG(a.fav) + '</button></div>'
-          + emailRow + proxyRow + noteRow + lastRow + workRow
+          + pillRow + proxyRow + noteRow + lastRow
           + '<div class="card-actions">'
           + '<button class="open-btn" data-open="' + a.id + '">BUKA</button>'
           + '<button class="dots-btn" data-menu="' + a.id + '" aria-label="Menu akun">•••</button>'
@@ -877,10 +883,10 @@ $('#zoomPillIn').addEventListener('click', () => setZoom(zoomLevel + ZOOM_STEP))
 $('#zoomPillLabel').addEventListener('click', () => setZoom(100));
 /* v1.1.36: Ctrl+gulir di SEMUA halaman menu (Dashboard, Providers,
  * Endpoint, hub agen, ...) — satu zoom global via setZoom/applyZoom
- * (#homeView), seperti Chrome: gulir ke atas membesar, ke bawah
- * mengecil. Tanpa Ctrl tetap scroll biasa. Tab akun punya jalurnya
- * sendiri (viewer-preload) — event wheel dari view tidak sampai ke
- * listener dokumen ini. */
+ * (v1.1.37: setZoomFactor jendela utama), seperti Chrome: gulir ke
+ * atas membesar, ke bawah mengecil. Tanpa Ctrl tetap scroll biasa.
+ * Tab akun punya jalurnya sendiri (viewer-preload) — event wheel
+ * dari view tidak sampai ke listener dokumen ini. */
 document.addEventListener('wheel', (e) => {
   if (!e.ctrlKey && !e.metaKey) return;
   e.preventDefault();
@@ -974,7 +980,7 @@ if (window.istana && window.istana.onUpdateStatus) {
 $('#zoomLabel').addEventListener('click', () => setZoom(100));
 /* Shortcut keyboard: Ctrl + zoom in, Ctrl - zoom out, Ctrl 0 reset.
  * v1.1.36: sama seperti Ctrl+gulir — men-zoom seluruh UI menu
- * (#homeView), bukan hanya Dashboard. */
+ * (v1.1.37: setZoomFactor jendela utama), bukan hanya Dashboard. */
 document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey && !e.metaKey) return;
   if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(zoomLevel + ZOOM_STEP); }
@@ -1758,7 +1764,7 @@ const I18N = {
     'nav.gratis': 'Free', 'nav.berbayar': 'Paid',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.36 — running',
+    'side.running': 'AkunHub v1.1.37 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1897,7 +1903,7 @@ const I18N = {
     'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.36 — berjalan',
+    'side.running': 'AkunHub v1.1.37 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
