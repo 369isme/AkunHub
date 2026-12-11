@@ -2033,7 +2033,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.51 — running',
+    'side.running': 'AkunHub v1.1.52 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2175,7 +2175,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.51 — berjalan',
+    'side.running': 'AkunHub v1.1.52 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -3390,8 +3390,8 @@ function agentRobotHTML(a) {
    * (agentCenterLogoHTML), nama + AI AGENT tetap di dalam lingkar.
    * Mata terukur (40.9%/60.1%, 61.5%); kelopak 13%. */
   return '<span class="agent-robot-img"><img src="assets/robot-agent.png" alt="Robot ' + esc(a ? a.name : '') + ' AI Agent" />'
-    + '<span class="agent-blink" style="left:34.4%;top:55.0%"></span>'
-    + '<span class="agent-blink" style="left:53.6%;top:55.0%"></span></span>';
+    + '<span class="agent-blink" style="left:33.4%;top:54.0%"></span>'
+    + '<span class="agent-blink" style="left:52.6%;top:54.0%"></span></span>';
 }
 function agentCenterLogoHTML(a) {
   /* v1.1.51: logo ASLI agent agak besar di bawah robot, ubin bersih
@@ -3423,8 +3423,8 @@ function miniRobotHTML() {
    * berkedip. JANGAN tertukar dengan robot-agent.png (foto hub n8n
    * yang di-crop — gambar lain). */
   return '<span class="mini-robot"><img src="assets/robot-agent-mini.png" alt="Robot AI Agent" />'
-    + '<span class="mini-blink" style="left:35.3%;top:53.5%"></span>'
-    + '<span class="mini-blink" style="left:51.1%;top:53.5%"></span></span>';
+    + '<span class="mini-blink" style="left:34.3%;top:52.5%"></span>'
+    + '<span class="mini-blink" style="left:50.1%;top:52.5%"></span></span>';
 }
 function renderAgentsPage() {
   const el = $('#page-agents');
