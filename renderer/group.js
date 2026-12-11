@@ -7,7 +7,7 @@
  * membagi tugas per kemampuan, mengumpulkan balasan ASLI, failover
  * ke peserta lain bila satu gagal/habis kuota. Tidak ada balasan
  * karangan: gagal ditandai jujur + fallback Buka Akun + Simpan Hasil. */
-let groupSessions = [];
+/* groupSessions dideklarasikan di renderer.js (urutan muat script). */
 let groupMode = 'semua-ai';
 let groupPersonal = new Set();
 let groupTarget = 'all';

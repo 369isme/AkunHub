@@ -289,6 +289,11 @@ async function loadAccounts() {
       if (Array.isArray(data.combos)) combos = data.combos.filter((c) => c && c.id && c.name && Array.isArray(c.serviceIds));
       if (Array.isArray(data.compatConfigs)) compatConfigs = data.compatConfigs.filter((c) => c && c.id && c.name && c.baseUrl);
       if (Array.isArray(data.groupSessions)) groupSessions = data.groupSessions;
+      /* v1.1.41: Video & Media — proyek Studio, pekerjaan render, Media Vault. */
+      if (Array.isArray(data.studioProjects)) studioProjects = data.studioProjects;
+      if (Array.isArray(data.renderJobs)) renderJobs = data.renderJobs;
+      if (Array.isArray(data.mediaVault)) mediaVault = data.mediaVault;
+      if (data.settings && data.settings.mediaGroupOpen === false) mediaGroupOpen = false;
       /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
       if (Array.isArray(data.customServices)) {
         customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
@@ -312,7 +317,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes }, customServices, combos, compatConfigs, groupSessions }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -1789,6 +1794,16 @@ let providersLang = 'en'; /* label layar ini mengikuti foto (English); bisa diga
 let disabledServices = []; /* id layanan yang dimatikan dari Providers — disembunyikan dari dashboard */
 let combos = []; /* {id, name, serviceIds[]} */
 let compatConfigs = []; /* {id, name, baseUrl, apiKey, kind, status, lastTested} */
+/* State yang dimuat loadAccounts()/persist() dideklarasikan DI SINI
+ * (bukan di group.js/media.js yang dimuat sesudahnya) — init async
+ * bisa lanjut sebelum script berikutnya dieksekusi, dan assignment
+ * ke variabel let yang belum dideklarasikan melempar ReferenceError
+ * yang membuat akun jatuh ke seed. */
+let groupSessions = []; /* sesi Group Room (v1.1.39) */
+let studioProjects = []; /* proyek Studio (v1.1.41) */
+let renderJobs = []; /* pekerjaan Render Tracker (v1.1.41) */
+let mediaVault = []; /* catatan Media Vault (v1.1.41) */
+let mediaGroupOpen = true; /* grup sidebar VIDEO & MEDIA terbuka */
 let provTestResults = {}; /* nama provider -> {ok, status, ms, error} */
 let provTestingSection = null;
 let APP_LOG = []; /* log sesi ini saja (in-memory) */
@@ -1802,11 +1817,11 @@ const I18N = {
     'nav.dashboard': 'Dashboard', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
-    'nav.quota': 'Quota Tracker', 'nav.group': 'Group Room', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
+    'nav.quota': 'Quota Tracker', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.gratis': 'Free', 'nav.berbayar': 'Paid',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.40 — running',
+    'side.running': 'AkunHub v1.1.41 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1942,11 +1957,11 @@ const I18N = {
     'nav.dashboard': 'Beranda', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
     'nav.agents': 'AI Agent',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
-    'nav.quota': 'Pelacak Kuota', 'nav.group': 'Group Room', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
+    'nav.quota': 'Pelacak Kuota', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.40 — berjalan',
+    'side.running': 'AkunHub v1.1.41 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2190,7 +2205,7 @@ function applySidebarLabels() {
     dashboard: 'nav.dashboard', endpoint: 'nav.endpoint', providers: 'nav.providers',
     agents: 'nav.agents',
     'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
-    quota: 'nav.quota', group: 'nav.group', gratis: 'nav.gratis', berbayar: 'nav.berbayar',
+    quota: 'nav.quota', group: 'nav.group', render: 'nav.render', studio: 'nav.studio', vault: 'nav.vault', tracker: 'nav.tracker', gratis: 'nav.gratis', berbayar: 'nav.berbayar',
     mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
     settings: 'nav.settings', shutdown: 'nav.shutdown',
   };
@@ -2229,6 +2244,10 @@ function showHomePage(page) {
   else if (page === 'usage') renderUsagePage();
   else if (page === 'quota') renderQuotaPage();
   else if (page === 'group') renderGroupPage();
+  else if (page === 'render') renderRenderPage();
+  else if (page === 'studio') renderStudioPage();
+  else if (page === 'vault') renderVaultPage();
+  else if (page === 'tracker') renderTrackerPage();
   else if (page === 'gratis') renderGratisPage();
   else if (page === 'berbayar') renderBerbayarPage();
   else if (page === 'mitm') renderMitmPage();
@@ -2248,6 +2267,17 @@ $('#sideNav').addEventListener('click', (e) => {
   if (!b) return;
   showHomePage(b.dataset.page);
 });
+/* v1.1.41: grup sidebar VIDEO & MEDIA bisa dilipat. */
+function applyMediaGroup() {
+  const body = $('#sideMediaBody'); const head = $('#sideMediaHead');
+  if (!body || !head) return;
+  body.style.display = mediaGroupOpen ? '' : 'none';
+  head.setAttribute('aria-expanded', mediaGroupOpen ? 'true' : 'false');
+  const chev = head.querySelector('.side-group-chev');
+  if (chev) chev.textContent = mediaGroupOpen ? '▾' : '▸';
+}
+const sideMediaHeadEl = $('#sideMediaHead');
+if (sideMediaHeadEl) sideMediaHeadEl.addEventListener('click', async () => { mediaGroupOpen = !mediaGroupOpen; applyMediaGroup(); await persist(); });
 
 /* --- Header halaman Providers (judul + ikon kanan atas) --- */
 function provHead(titleKey, subKey) {
@@ -3898,6 +3928,7 @@ document.addEventListener('keydown', (e) => {
   await loadAccounts();
   layoutHome();
   applySidebarLabels();
+  applyMediaGroup();
   /* v1.1.35: log router (gagal start, fallback, dsb.) diteruskan ke
    * Console Log — tanpa token/key (modul router menjamin itu). */
   if (window.istana.onRouterStatus) {
