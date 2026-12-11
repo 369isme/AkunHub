@@ -222,7 +222,12 @@ window.addEventListener('resize', () => {
 
 let state = { tab: 'ai', query: '', closed: {} };
 /* --- Tab viewer (v1.1, seperti Chrome) --- */
-let tabs = []; // {tabId, accountId, serviceId, name, url, currentUrl, title, isNewTab}
+let tabs = []; // {tabId, accountId, serviceId, name, url, currentUrl, title, kind, isBlank, isNewTab, favicon}
+/* v1.1.45: kind tab — 'main' tab utama akun (judul nama akun),
+ * 'child' tab turunan/riset akun (judul "Situs • Nama Akun"),
+ * 'browser' tab internal tanpa akun (judul halaman biasa).
+ * isBlank = tab baru kosong ber-address bar (belum ada view di
+ * main; isNewTab tetap true supaya jalur tutup/zoom lama aman). */
 let activeTabId = null;
 /* v1.1.32: tab yang sedang tidur (view di-destroy, partition tetap).
  * Diisi dari event main 'viewer:tab-sleep-state'; dipakai renderTabStrip
@@ -231,7 +236,7 @@ const sleepingTabs = new Set();
 function activeTab() { return tabs.find((t) => t.tabId === activeTabId) || null; }
 function currentViewerAccount() {
   const t = activeTab();
-  if (!t || t.isNewTab) return null;
+  if (!t || t.accountId === 'browser') return null;
   return accounts.find((a) => a.id === t.accountId) || null;
 }
 
@@ -547,22 +552,44 @@ function renderTabStrip() {
     el.className = 'chrome-tab' + (t.tabId === activeTabId ? ' active' : '');
     el.setAttribute('role', 'tab');
     el.dataset.tab = t.tabId;
-    /* v1.1.43: judul tab akun = NAMA AKUN (mis. "10 Muse AI"),
-     * bukan judul halaman generik ("Chat — Muse") — user harus
-     * langsung tahu tab mana akun ke berapa. Nama diambil langsung
-     * dari daftar akun, jadi ganti nama di Edit Akun langsung
-     * mengubah judul tab. Judul halaman asli + URL tetap bisa
-     * dilihat di tooltip tab. Tab browser internal (tanpa akun,
-     * accountId 'browser') tetap memakai judul halamannya. Tab
-     * tidur tetap nama akun (tanda ☾ di sampingnya). Nama panjang
-     * terpotong rapi dengan elipsis CSS + tooltip penuh. */
-    const tabAcc = t.isNewTab ? null : accounts.find((x) => x.id === t.accountId);
-    const label = t.isNewTab ? 'New Tab' : (tabAcc ? tabAcc.name : (t.title || t.name));
+    /* v1.1.45: judul tab membedakan tab utama dan tab riset —
+     * utama: nama akun ("10 Muse AI") + logo asli layanan;
+     * turunan/riset: "Judul Situs • Nama Akun" ("Instagram •
+     * 11 Muse") + favicon situs bila ada, kalau tidak logo
+     * layanan akun; tab baru kosong: "Tab baru • Nama Akun";
+     * internal tanpa akun: judul halaman biasa. Nama akun diambil
+     * langsung dari daftar akun, jadi ganti nama di Edit Akun
+     * memperbarui tab utama DAN semua tab turunannya. Tooltip:
+     * nama akun + judul halaman + URL. */
+    const tabAcc = accounts.find((x) => x.id === t.accountId) || null;
+    const accName = tabAcc ? tabAcc.name : '';
+    const kind = t.kind || (t.accountId === 'browser' ? 'browser' : 'main');
+    let siteTitle = (t.title || '').trim();
+    if (!siteTitle || siteTitle === accName || siteTitle === t.name) {
+      try { siteTitle = new URL(t.currentUrl || t.url || '').hostname.replace(/^www\./, ''); } catch (e) { siteTitle = siteTitle || t.name || 'Tab'; }
+    }
+    let label; let labelHtml;
+    if (t.isBlank) {
+      label = accName ? 'Tab baru • ' + accName : 'Tab baru';
+      labelHtml = 'Tab baru' + (accName ? ' <span class="tab-acc">• ' + esc(accName) + '</span>' : '');
+    } else if (kind === 'child' && accName) {
+      label = siteTitle + ' • ' + accName;
+      labelHtml = esc(siteTitle) + ' <span class="tab-acc">• ' + esc(accName) + '</span>';
+    } else if (kind === 'browser') {
+      label = siteTitle;
+      labelHtml = esc(siteTitle);
+    } else {
+      label = accName || t.title || t.name;
+      labelHtml = esc(label);
+    }
     const pageTitle = (t.title && t.title !== label) ? t.title : '';
-    el.title = t.isNewTab ? 'New Tab'
-      : [label, pageTitle, t.currentUrl || t.url || ''].filter(Boolean).join('\n');
-    const logo = t.isNewTab ? '<span class="tab-logo">＋</span>' : '<span class="tab-logo">' + window.logoForService(svcById(t.serviceId)) + '</span>';
-    const px = t.isNewTab ? null : proxyOfAccount(t.accountId);
+    el.title = [accName, pageTitle, t.currentUrl || t.url || ''].filter(Boolean).join('\n') || label;
+    const logo = (!t.isBlank && kind !== 'main' && t.favicon)
+      ? '<span class="tab-logo"><img src="' + esc(t.favicon) + '" alt="" /></span>'
+      : (kind === 'browser'
+        ? '<span class="tab-logo">🌐</span>'
+        : '<span class="tab-logo">' + window.logoForService(svcById(t.serviceId)) + '</span>');
+    const px = proxyOfAccount(t.accountId);
     if (px) el.className += ' tab-proxy';
     /* v1.1.32: Tab Tidur — tab yang sedang tidur bertanda ☾ (view
      * di-destroy, partition tetap; klik = bangun lagi, tetap login). */
@@ -570,8 +597,8 @@ function renderTabStrip() {
     if (isSleeping) el.className += ' tab-sleeping';
     const sleepMark = isSleeping ? '<span class="tab-sleep-mark" title="Tab tidur — klik untuk membangunkan (sesi tetap login)">☾</span>' : '';
     const pxBadge = px ? '<span class="tab-proxy-badge" title="' + esc(proxyStatusText(px)) + '">⬢ PROXY' + (px.country ? ' • ' + esc(px.country) : '') + '</span>' : '';
-    const vpnBadge = (!t.isNewTab && !px && connModeOf(accounts.find((x) => x.id === t.accountId)) === 'vpn') ? '<span class="tab-vpn-badge" title="VPN sistem — aktifkan di aplikasi VPN kamu (AkunHub tidak punya server VPN sendiri)">⬢ VPN</span>' : '';
-    el.innerHTML = logo + '<span class="tab-label">' + esc(label) + '</span>' + sleepMark + pxBadge + vpnBadge
+    const vpnBadge = (!px && tabAcc && connModeOf(tabAcc) === 'vpn') ? '<span class="tab-vpn-badge" title="VPN sistem — aktifkan di aplikasi VPN kamu (AkunHub tidak punya server VPN sendiri)">⬢ VPN</span>' : '';
+    el.innerHTML = logo + '<span class="tab-label">' + labelHtml + '</span>' + sleepMark + pxBadge + vpnBadge
       + '<button class="tab-close" data-close-tab="' + t.tabId + '" aria-label="Tutup tab">×</button>';
     row.appendChild(el);
   });
@@ -590,12 +617,26 @@ function updateAddressBar() {
   const t = activeTab();
   const input = $('#urlInput');
   if (input) {
-    input.value = t ? (t.currentUrl || t.url || '') : '';
+    input.value = t && !t.isBlank ? (t.currentUrl || t.url || '') : '';
     input.disabled = !t;
+    if (t && t.isBlank) {
+      const bAcc = accounts.find((a) => a.id === t.accountId);
+      input.placeholder = bAcc
+        ? 'Ketik alamat, mis. instagram.com — tab ini sesi ' + bAcc.name
+        : 'Ketik alamat, mis. instagram.com';
+    } else {
+      input.placeholder = 'https://...';
+    }
   }
   const note = $('#viewerNote');
   if (note) {
     if (!t) { note.textContent = ''; }
+    else if (t.isBlank) {
+      const bAcc = accounts.find((a) => a.id === t.accountId);
+      note.textContent = bAcc
+        ? 'Tab baru di sesi ' + bAcc.name + ' — ketik alamat di atas (mis. instagram.com) lalu Enter. Login dan proxy akun ini ikut dipakai, sama seperti tab baru di satu Chrome yang sama.'
+        : 'Tab baru internal — ketik alamat di atas lalu Enter. Tab ini tidak terikat akun mana pun.';
+    }
     else {
       const acc = accounts.find((a) => a.id === t.accountId);
       note.textContent = 'Sesi terpisah: ' + partitionName(t.serviceId, t.accountId)
@@ -617,7 +658,7 @@ function updateAddressBar() {
   }
   /* v1.1.8: semua tombol address bar dihapus (← → ⟳, —, ⏻, ↗) —
    * address bar tinggal kotak URL + lencana proxy. Fungsinya tetap ada:
-   * minimize tab = klik tab lain / tombol + (tab lama tetap jalan),
+   * minimize tab = klik tab lain / tombol ⌂ Menu (tab lama tetap jalan),
    * logout & buka di tab baru = lewat menu ••• tiap akun. */
   void t;
 }
@@ -631,7 +672,9 @@ function showViewer() {
   $('#viewer').style.display = 'flex';
   updateTabsButton();
   // Kalau kembali dari dashboard, tampilkan lagi view tab aktif.
-  if (activeTabId) window.istana.activateTab(activeTabId);
+  const at = activeTab();
+  if (activeTabId && at && !at.isBlank) window.istana.activateTab(activeTabId);
+  else if (at && at.isBlank) window.istana.activateTab(null);
   layoutViewer();
 }
 
@@ -652,26 +695,89 @@ async function switchTab(tabId) {
   const t = tabs.find((x) => x.tabId === tabId);
   if (!t) return;
   activeTabId = tabId;
-  await window.istana.activateTab(t.isNewTab ? null : tabId);
+  await window.istana.activateTab(t.isBlank ? null : tabId);
   /* v1.1.29: klik tab dari Dashboard harus menampilkan viewer-nya
    * (dulu hanya view native yang aktif, #viewer/address bar tetap
-   * tersembunyi di balik Dashboard — tab seolah tidak kembali). */
-  if (!t.isNewTab) showViewer();
+   * tersembunyi di balik Dashboard — tab seolah tidak kembali).
+   * v1.1.45: tab baru kosong juga menampilkan viewer (address bar
+   * siap ketik), hanya view halamannya yang belum ada. */
+  showViewer();
+  if (t.isBlank) { const inp = $('#urlInput'); if (inp) { inp.focus(); inp.select(); } }
   renderTabStrip();
   applyWebZoom();
   measureViewerTop();
 }
 
-async function newTab() {
-  /* v1.1.29: tombol + langsung ke Dashboard — bukan lagi halaman
-   * New Tab daftar akun. Tab yang sudah terbuka tetap jalan di
-   * belakang (kembali lewat tombol "Tab (N)" di toolbar dashboard),
-   * dan minimize tab (minimizeActiveTab) juga memakai jalur ini. */
-  activeTabId = null;
+/* v1.1.45: ⌂ Menu — balik ke Dashboard/menu utama buat buka
+ * Muse/AI lain. Tab yang terbuka tetap jalan di belakang dan
+ * konteks akun aktif dipertahankan (tombol + sesudah ini tetap
+ * membuka tab baru di akun itu). Selalu terlihat di deretan tab,
+ * juga saat sedang di Dashboard — tidak ada jalan buntu. */
+async function goHomeMenu() {
   await showDashboardKeepTabs();
   showHomePage('dashboard');
   renderTabStrip();
   updateTabsButton();
+}
+
+let blankTabCounter = 0;
+/* v1.1.45: tab baru kosong seperti Chrome — di sesi akun yang
+ * sedang aktif (partition + proxy akun itu), atau internal tanpa
+ * akun kalau belum ada akun aktif. Judul awal "Tab baru • Nama
+ * Akun"; mengetik alamat mengubahnya jadi tab turunan akun itu. */
+async function openBlankTab(sourceTab) {
+  const src = sourceTab || activeTab();
+  const acc = src && src.accountId !== 'browser' ? accounts.find((a) => a.id === src.accountId) : null;
+  blankTabCounter += 1;
+  const tab = {
+    tabId: 'tab-blank-' + blankTabCounter,
+    accountId: acc ? acc.id : 'browser',
+    serviceId: acc ? acc.serviceId : 'browser',
+    name: acc ? acc.name : 'Browser',
+    url: '', currentUrl: '', title: '',
+    kind: acc ? 'child' : 'browser',
+    isBlank: true, isNewTab: true, isBrowser: !acc,
+  };
+  const idx = src ? tabs.findIndex((x) => x.tabId === src.tabId) : -1;
+  if (idx !== -1) tabs.splice(idx + 1, 0, tab); else tabs.push(tab);
+  activeTabId = tab.tabId;
+  await window.istana.activateTab(null);
+  showViewer();
+  renderTabStrip();
+  measureViewerTop();
+  const inp = $('#urlInput');
+  if (inp) { inp.value = ''; inp.focus(); }
+  return tab;
+}
+
+/* v1.1.45: duplikat tab — halaman yang sama di tab baru sesi yang
+ * sama (tab utama yang diduplikat jadi tab turunan akunnya). */
+async function duplicateTab(tabId) {
+  const t = tabs.find((x) => x.tabId === tabId);
+  if (!t) return;
+  if (t.isBlank) { await openBlankTab(t); return; }
+  const acc = accounts.find((a) => a.id === t.accountId);
+  await openBrowserTabInternal({
+    url: t.currentUrl || t.url,
+    partition: partitionName(t.serviceId, t.accountId),
+    name: t.name, serviceId: t.serviceId, accountId: t.accountId,
+    proxy: acc ? effectiveProxyOf(acc) : null,
+    kind: t.accountId === 'browser' ? 'browser' : 'child',
+    insertAfter: t.tabId,
+  });
+}
+
+/* v1.1.45: tutup semua tab lain, tab ini tetap + jadi aktif. */
+async function closeOtherTabs(tabId) {
+  const keep = tabs.find((x) => x.tabId === tabId);
+  if (!keep) return;
+  for (const t of [...tabs]) {
+    if (t.tabId === tabId) continue;
+    tabs.splice(tabs.indexOf(t), 1);
+    sleepingTabs.delete(t.tabId);
+    if (!t.isNewTab) { try { await window.istana.closeTab(t.tabId); } catch (e) { /* abaikan */ } }
+  }
+  await switchTab(tabId);
 }
 
 async function openAccount(acc) {
@@ -689,7 +795,7 @@ async function openAccount(acc) {
   if (!res || !res.ok) { toast('Gagal membuka akun: ' + (res && res.error ? res.error : 'kesalahan tidak diketahui')); return; }
   const tab = {
     tabId: res.tabId || tabId, accountId: acc.id, serviceId: svc.id,
-    name: acc.name, url, currentUrl: url, title: acc.name, isNewTab: false,
+    name: acc.name, url, currentUrl: url, title: acc.name, kind: 'main', isNewTab: false,
   };
   /* Seperti Chrome: kalau akun dipilih dari New Tab yang sedang aktif,
    * tab New Tab itu BERUBAH jadi tab akun — bukan ditambah tab baru di
@@ -697,7 +803,7 @@ async function openAccount(acc) {
    * user: New Tab di antara tab Muse). Kalau dibuka dari dashboard /
    * tab akun lain, tetap tambah tab baru seperti biasa. */
   const active = activeTab();
-  if (active && active.isNewTab) {
+  if (active && active.isBlank) {
     const idx = tabs.findIndex((x) => x.tabId === active.tabId);
     if (idx !== -1) tabs[idx] = tab; else tabs.push(tab);
   } else {
@@ -720,6 +826,7 @@ async function closeTab(tabId) {
   const wasActive = tabs[idx].tabId === activeTabId;
   const isAccountTab = !tabs[idx].isNewTab;
   tabs.splice(idx, 1);
+  sleepingTabs.delete(tabId);
   if (isAccountTab) await window.istana.closeTab(tabId);
   if (tabs.length === 0) {
     activeTabId = null;
@@ -780,6 +887,7 @@ if (window.istana && window.istana.onTabUpdated) {
     if (!t) return;
     if (data.url) t.currentUrl = data.url;
     if (data.title) t.title = data.title;
+    if (data.favicon) t.favicon = data.favicon;
     if (t.tabId === activeTabId) {
       renderTabStrip();
     } else {
@@ -812,10 +920,14 @@ if (window.istana && window.istana.onTabOpened) {
       tabId: data.tabId, accountId: data.accountId || 'browser', serviceId: data.serviceId || 'browser',
       name: data.name || data.title || data.url, url: data.url, currentUrl: data.url,
       title: data.title || data.name || data.url, isNewTab: false, isBrowser: true,
+      /* v1.1.45: tab dari main — latar Group Room = tab utama akun;
+       * tautan luar / Ctrl+klik = tab turunan akun itu. */
+      kind: data.isBrowser === false ? 'main' : ((data.accountId && data.accountId !== 'browser') ? 'child' : 'browser'),
     };
     tabs.push(tab);
-    /* v1.1.39: tab latar Group Room tidak merebut tampilan. */
-    if (data.background) { tab.isBrowser = false; renderTabStrip(); updateTabsButton(); return; }
+    /* v1.1.39: tab latar Group Room tidak merebut tampilan.
+     * v1.1.45: Ctrl+klik tautan juga latar, tapi tetap tab turunan. */
+    if (data.background) { if (data.isBrowser === false) tab.isBrowser = false; renderTabStrip(); updateTabsButton(); return; }
     activeTabId = tab.tabId;
     showViewer();
     renderTabStrip();
@@ -847,10 +959,10 @@ function navigateFromAddressBar() {
   if (/^https:\/\//i.test(v)) target = v;
   else if (/^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(v)) target = 'https://' + v;
   else target = 'https://www.google.com/search?q=' + encodeURIComponent(v);
-  // Di New Tab, mengetik URL mengubah tab ini menjadi tab browser
-  // internal dengan partition umum persist:browser (terpisah dari
-  // partition akun Muse/Gmail mana pun).
-  if (t.isNewTab) { openBrowserTabFromNewTab(target); return; }
+  // v1.1.45: di tab baru kosong, mengetik alamat mengubah tab ini
+  // jadi tab turunan akunnya (partition + proxy akun yang sama),
+  // atau tab internal persist:browser kalau tanpa akun.
+  if (t.isBlank) { openBrowserTabFromBlank(t, target); return; }
   window.istana.navigateViewer({ tabId: t.tabId, url: target });
 }
 
@@ -858,16 +970,18 @@ function navigateFromAddressBar() {
  * Membuka URL sebagai tab baru DI DALAM aplikasi, memakai partition
  * yang diberikan. Kalau dari akun, partition akun yang sama dipakai
  * supaya sesi login tetap sama. Tidak pernah ke Chrome luar. */
-async function openBrowserTabInternal({ url, partition, name, serviceId, accountId, proxy }) {
+async function openBrowserTabInternal({ url, partition, name, serviceId, accountId, proxy, kind, insertAfter }) {
   const res = await window.istana.openBrowserTab({ url, partition, name, serviceId, accountId, proxy: proxy || null });
   if (!res || !res.ok) { toast('Gagal membuka tab baru: ' + (res && res.error ? res.error : 'kesalahan tidak diketahui')); return null; }
   let host = name || url;
   try { host = new URL(url).hostname; } catch (e) { /* pakai nama */ }
   const tab = {
     tabId: res.tabId, accountId: accountId || 'browser', serviceId: serviceId || 'browser',
-    name: name || host, url, currentUrl: url, title: name || host, isNewTab: false, isBrowser: true,
+    name: name || host, url, currentUrl: url, title: host, isNewTab: false, isBrowser: true,
+    kind: kind || ((accountId && accountId !== 'browser') ? 'child' : 'browser'),
   };
-  tabs.push(tab);
+  const afterIdx = insertAfter ? tabs.findIndex((x) => x.tabId === insertAfter) : -1;
+  if (afterIdx !== -1) tabs.splice(afterIdx + 1, 0, tab); else tabs.push(tab);
   activeTabId = tab.tabId;
   showViewer();
   renderTabStrip();
@@ -877,35 +991,47 @@ async function openBrowserTabInternal({ url, partition, name, serviceId, account
   return tab;
 }
 
-async function openBrowserTabFromNewTab(url) {
-  const res = await window.istana.openBrowserTab({ url, partition: 'persist:browser', name: 'Browser', serviceId: 'browser', accountId: 'browser' });
+async function openBrowserTabFromBlank(blankTab, url) {
+  const acc = accounts.find((a) => a.id === blankTab.accountId);
+  const partition = acc ? partitionName(blankTab.serviceId, blankTab.accountId) : 'persist:browser';
+  const res = await window.istana.openBrowserTab({
+    url, partition, name: acc ? acc.name : 'Browser',
+    serviceId: blankTab.serviceId, accountId: blankTab.accountId,
+    proxy: acc ? effectiveProxyOf(acc) : null,
+  });
   if (!res || !res.ok) { toast('Gagal membuka halaman: ' + (res && res.error ? res.error : 'kesalahan tidak diketahui')); return; }
   let host = url;
   try { host = new URL(url).hostname; } catch (e) { /* abaikan */ }
   const tab = {
-    tabId: res.tabId, accountId: 'browser', serviceId: 'browser',
-    name: 'Browser', url, currentUrl: url, title: host, isNewTab: false, isBrowser: true,
+    tabId: res.tabId, accountId: blankTab.accountId, serviceId: blankTab.serviceId,
+    name: acc ? acc.name : 'Browser', url, currentUrl: url, title: host,
+    kind: acc ? 'child' : 'browser', isNewTab: false, isBrowser: true,
   };
-  // Ganti tab New Tab yang aktif dengan tab browser ini (bukan tambah tab).
-  const idx = tabs.findIndex((x) => x.tabId === activeTabId);
+  // Ganti tab kosong itu di tempatnya (bukan tambah tab di samping).
+  const idx = tabs.findIndex((x) => x.tabId === blankTab.tabId);
   if (idx !== -1) tabs[idx] = tab; else tabs.push(tab);
   activeTabId = tab.tabId;
   showViewer();
   renderTabStrip();
   measureViewerTop();
-  /* v1.1.27: tab browser baru ikut level zoom yang sedang aktif. */
   applyWebZoom();
+}
+async function openBrowserTabFromNewTab(url) {
+  const t = activeTab();
+  if (t && t.isBlank) return openBrowserTabFromBlank(t, url);
+  return undefined;
 }
 
 async function openCurrentPageInNewTab() {
   const t = activeTab();
-  if (!t || t.isNewTab) return;
+  if (!t || t.isBlank) return;
   const url = t.currentUrl || t.url;
   const acc = accounts.find((a) => a.id === t.accountId);
   await openBrowserTabInternal({
     url, partition: partitionName(t.serviceId, t.accountId),
     name: t.name, serviceId: t.serviceId, accountId: t.accountId,
     proxy: acc ? effectiveProxyOf(acc) : null,
+    kind: t.accountId === 'browser' ? 'browser' : 'child', insertAfter: t.tabId,
   });
 }
 
@@ -915,7 +1041,7 @@ async function openAccountInNewTab(acc) {
   await openBrowserTabInternal({
     url: accountUrl(acc), partition: partitionName(svc.id, acc.id),
     name: acc.name, serviceId: svc.id, accountId: acc.id,
-    proxy: acc.proxy || null,
+    proxy: effectiveProxyOf(acc), kind: 'child',
   });
 }
 
@@ -933,8 +1059,50 @@ $('#tabsRow').addEventListener('click', async (e) => {
   const tabEl = e.target.closest('[data-tab]');
   if (tabEl) await switchTab(tabEl.dataset.tab);
 });
-$('#newTabBtn').addEventListener('click', newTab);
+$('#newTabBtn').addEventListener('click', () => openBlankTab());
+$('#homeMenuBtn').addEventListener('click', goHomeMenu);
+/* v1.1.45: klik kanan tab = menu seperti Chrome. */
+let tabMenuTabId = null;
+function hideTabMenu() { const m = $('#tabMenu'); if (m) m.classList.remove('show'); tabMenuTabId = null; }
+$('#tabsRow').addEventListener('contextmenu', (e) => {
+  const tabEl = e.target.closest('[data-tab]');
+  if (!tabEl) return;
+  e.preventDefault();
+  tabMenuTabId = tabEl.dataset.tab;
+  const t = tabs.find((x) => x.tabId === tabMenuTabId);
+  const acc = t ? accounts.find((a) => a.id === t.accountId) : null;
+  const newBtn = document.querySelector('#tabMenu [data-tab-act="newtab"]');
+  if (newBtn) newBtn.textContent = acc ? 'Tab baru (' + acc.name + ')' : 'Tab baru';
+  const m = $('#tabMenu');
+  m.classList.add('show');
+  const mw = m.offsetWidth || 220; const mh = m.offsetHeight || 190;
+  m.style.left = Math.max(4, Math.min(e.clientX, window.innerWidth - mw - 4)) + 'px';
+  m.style.top = Math.max(4, Math.min(e.clientY, window.innerHeight - mh - 4)) + 'px';
+});
+$('#tabMenu').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-tab-act]');
+  if (!btn || !tabMenuTabId) return;
+  const act = btn.dataset.tabAct; const tabId = tabMenuTabId;
+  hideTabMenu();
+  const t = tabs.find((x) => x.tabId === tabId);
+  if (!t) return;
+  if (act === 'newtab') await openBlankTab(t);
+  else if (act === 'duplicate') await duplicateTab(tabId);
+  else if (act === 'close') await closeTab(tabId);
+  else if (act === 'closeothers') await closeOtherTabs(tabId);
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('#tabMenu')) hideTabMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTabMenu(); });
 $('#showTabsBtn').addEventListener('click', showViewer);
+/* v1.1.45: Ctrl+T/Ctrl+W dari dalam halaman akun (viewer-preload
+ * meneruskan lewat main) — fokus di halaman tidak menelan shortcut. */
+if (window.istana && window.istana.onTabShortcut) {
+  window.istana.onTabShortcut((data) => {
+    if (!data) return;
+    if (data.action === 'new-tab') openBlankTab();
+    else if (data.action === 'close-tab' && activeTabId) closeTab(activeTabId);
+  });
+}
 $('#urlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') navigateFromAddressBar(); });
 /* Kontrol zoom dashboard: tombol − / + / label (klik = reset 100%). */
 $('#zoomOutBtn').addEventListener('click', () => setZoom(zoomLevel - ZOOM_STEP));
@@ -1056,6 +1224,8 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '0') { e.preventDefault(); setZoom(100); }
   /* v1.1.18: Ctrl+W menutup tab aktif (cara ketiga nutup tab Muse). */
   else if ((e.ctrlKey || e.metaKey) && (e.key === 'w' || e.key === 'W')) { e.preventDefault(); if (activeTabId) closeTab(activeTabId); }
+  /* v1.1.45: Ctrl+T = tab baru di akun aktif, seperti Chrome. */
+  else if ((e.ctrlKey || e.metaKey) && (e.key === 't' || e.key === 'T')) { e.preventDefault(); openBlankTab(); }
 });
 /* v1.1.8: tombol ← → ⟳ dihapus — tidak perlu dipasang. */
 /* (Tombol ← Daftar di address bar dihapus di v1.1.2 — fungsinya sama
@@ -1069,8 +1239,8 @@ document.addEventListener('keydown', (e) => {
  * yang minimize JENDELA aplikasi ke taskbar. */
 async function minimizeActiveTab() {
   const t = activeTab();
-  if (!t || t.isNewTab) return;
-  await newTab();
+  if (!t) return;
+  await goHomeMenu();
 }
 
 function updateMaximizeIcon(maximized) {
@@ -1853,7 +2023,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.44 — running',
+    'side.running': 'AkunHub v1.1.45 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -1994,7 +2164,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.44 — berjalan',
+    'side.running': 'AkunHub v1.1.45 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',

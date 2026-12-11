@@ -221,9 +221,9 @@ footer{margin-top:26px;color:var(--muted2);font-size:13px;line-height:1.6;paddin
 #viewer{position:fixed;left:0;right:0;bottom:0;top:var(--viewer-top,48px);display:flex;flex-direction:column;background:var(--bg);z-index:10}
 /* --- Tab strip seperti Chrome (v1.1) --- */
 #tabStrip{flex:0 0 auto;display:flex;align-items:flex-end;gap:4px;padding:8px 8px 0;background:var(--tabstrip-bg);border-bottom:1px solid var(--line);overflow:hidden;-webkit-app-region:drag}
-#tabStrip .chrome-tab,#tabStrip .new-tab-btn,#tabStrip .win-controls,#tabStrip .win-btn{-webkit-app-region:no-drag}
+#tabStrip .chrome-tab,#tabStrip .new-tab-btn,#tabStrip .home-menu-btn,#tabStrip .win-controls,#tabStrip .win-btn{-webkit-app-region:no-drag}
 body.maximized #tabStrip{padding-top:0;border-radius:0}
-#tabsRow{display:flex;align-items:flex-end;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}
+#tabsRow{display:flex;align-items:flex-end;gap:4px;flex:0 1 auto;max-width:calc(100% - 240px);min-width:0;overflow-x:auto;scrollbar-width:thin}
 .chrome-tab{flex:0 1 200px;min-width:96px;max-width:220px;display:flex;align-items:center;gap:7px;padding:8px 8px 8px 10px;background:var(--tab-bg);border:1px solid var(--tab-line);border-bottom:none;border-radius:10px 10px 0 0;color:var(--tab-text);font-size:13.5px;cursor:pointer;white-space:nowrap;overflow:hidden}
 .chrome-tab:hover{background:var(--hover3);color:var(--text)}
 .chrome-tab.active{background:var(--tab-active);color:var(--text);border-color:var(--tab-active-line);box-shadow:inset 0 2px 0 var(--teal)}
@@ -243,10 +243,15 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .conn-free-row button,.conn-vpn-row button{background:var(--hover);color:var(--teal);border:1px solid var(--conn-line);border-radius:8px;padding:7px 10px;font-size:12.5px;cursor:pointer}
 .conn-free-row button:hover,.conn-vpn-row button:hover{background:var(--conn-hover)}
 .conn-free-row button:disabled{opacity:.5;cursor:default}
-.new-tab-btn{flex:0 0 auto;width:32px;height:32px;margin-bottom:4px;border-radius:50%;display:grid;place-items:center;color:var(--teal);font-size:22px;line-height:1}
-.new-tab-btn:hover{background:var(--hover)}
+/* v1.1.45: satu tombol + bulat teal seperti gambaran yang disetujui
+ * user — klik = tab baru di akun aktif (seperti Chrome). */
+.new-tab-btn{flex:0 0 auto;width:32px;height:32px;margin-bottom:4px;border-radius:50%;display:grid;place-items:center;background:var(--teal);color:#04211c;font-size:20px;font-weight:700;line-height:1}
+.new-tab-btn:hover{filter:brightness(1.12)}
+.home-menu-btn{flex:0 0 auto;height:32px;margin-bottom:4px;padding:0 12px;border-radius:10px;display:grid;place-items:center;background:var(--tab-bg);border:1px solid var(--tab-line);color:var(--soft);font-size:13px;white-space:nowrap}
+.home-menu-btn:hover{background:var(--hover3);color:var(--text)}
+.chrome-tab .tab-label .tab-acc{color:var(--teal);font-size:11.5px}
 /* --- Kelompok kontrol — □ × di ujung tab strip (v1.1) --- */
-#tabStrip .spacer{flex:0 0 4px}
+#tabStrip .spacer{flex:1 1 auto;min-width:4px}
 .win-controls{flex:0 0 auto;display:flex;align-items:center;gap:2px;margin-bottom:4px}
 .win-btn{width:30px;height:30px;display:grid;place-items:center;border-radius:6px;color:var(--soft);font-size:15px;line-height:1}
 .win-btn:hover{background:var(--hover2);color:#fff}

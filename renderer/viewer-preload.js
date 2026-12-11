@@ -57,5 +57,14 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     e.stopPropagation();
     ipcRenderer.send('viewer:zoom-reset');
+  } else if (e.key === 't' || e.key === 'T') {
+    /* v1.1.45: Ctrl+T di dalam akun = tab baru sesi akun ini. */
+    e.preventDefault();
+    e.stopPropagation();
+    ipcRenderer.send('viewer:tab-shortcut', 'new-tab');
+  } else if (e.key === 'w' || e.key === 'W') {
+    e.preventDefault();
+    e.stopPropagation();
+    ipcRenderer.send('viewer:tab-shortcut', 'close-tab');
   }
 }, true);
