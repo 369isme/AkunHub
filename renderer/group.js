@@ -132,7 +132,8 @@ function groupLogoHTML(p) {
     if (a && a.center && a.center.logo) return '<img src="' + esc(a.center.logo) + '" alt="">';
     return agentIconSVG('terminal', '#8b9bb4');
   }
-  if (p && p.kind === 'support') return '<img src="assets/robot-agent-mini.png" alt="">';
+  /* v1.1.54: pendukung bukan AI Agent — ikon sesuai fungsi, bukan robot. */
+  if (p && p.kind === 'support') return agentIconSVG(p.icon || 'gear', '#2dd4bf');
   return window.logoForService({ name: (p && p.logoName) || '', custom: true });
 }
 function groupParticipants() {
@@ -146,9 +147,9 @@ function groupParticipants() {
   }
   const agents = (window.AGENTS || []).map((a) => ({ id: 'agent:' + a.id, kind: 'agent', name: a.name, agentId: a.id, logoName: a.name, sub: a.sub || '' }));
   const support = [
-    { id: 'support:router', kind: 'support', name: 'Router Lokal AkunHub', logoName: 'AkunHub', sub: '127.0.0.1:8317 — fallback API antar provider' },
-    { id: 'support:cli', kind: 'support', name: 'CLI Tools', logoName: 'Claude Code', sub: 'Tool baris perintah terpasang di PC' },
-    { id: 'support:proxy', kind: 'support', name: 'Proxy per Akun', logoName: 'AkunHub', sub: 'Proxy tiap akun tetap dipakai saat kirim' },
+    { id: 'support:router', kind: 'support', icon: 'router', name: 'Router Lokal AkunHub', logoName: 'AkunHub', sub: '127.0.0.1:8317 — fallback API antar provider' },
+    { id: 'support:cli', kind: 'support', icon: 'terminal', name: 'CLI Tools', logoName: 'Claude Code', sub: 'Tool baris perintah terpasang di PC' },
+    { id: 'support:proxy', kind: 'support', icon: 'globe', name: 'Proxy per Akun', logoName: 'AkunHub', sub: 'Proxy tiap akun tetap dipakai saat kirim' },
   ];
   return { ai, agents, support };
 }

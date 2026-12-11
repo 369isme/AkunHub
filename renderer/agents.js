@@ -448,7 +448,7 @@ window.AGENTS = [
     integrations: [
       { label: 'GitHub', logo: { kind: 'file', src: 'assets/github.svg', invert: true }, url: 'https://github.com/crewAIInc/crewAI' },
       { label: 'Terminal', logo: { kind: 'generic', icon: 'terminal' }, url: 'https://www.crewai.com/' },
-      { label: 'PyPI', logo: { kind: 'generic', icon: 'gear' }, url: 'https://pypi.org/project/crewai/' },
+      { label: 'PyPI', logo: { kind: 'file', src: 'assets/providers/pypi.svg', onWhite: true }, url: 'https://pypi.org/project/crewai/' },
       { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, url: 'https://docs.crewai.com/' },
     ],
     actions: [
@@ -465,7 +465,7 @@ window.AGENTS = [
     title: 'AutoGen — AI Agent',
     sub: 'Kolaborasi multi-agen Microsoft — agen percakapan yang saling bekerja sama.',
     accent: '#9ca3af',
-    center: { type: 'robot', logo: 'assets/providers/autogen.svg', onWhite: true, title: 'AutoGen', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/autogen.svg', title: 'AutoGen', sub: 'AI AGENT' },
     primary: { label: 'Buka AutoGen', url: 'https://github.com/microsoft/autogen' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -481,7 +481,7 @@ window.AGENTS = [
     integrations: [
       { label: 'GitHub', logo: { kind: 'file', src: 'assets/github.svg', invert: true }, url: 'https://github.com/microsoft/autogen' },
       { label: 'Terminal', logo: { kind: 'generic', icon: 'terminal' }, url: 'https://microsoft.github.io/autogen/' },
-      { label: 'AutoGen Studio', logo: { kind: 'generic', icon: 'editor' }, url: 'https://github.com/microsoft/autogen' },
+      { label: 'AutoGen Studio', logo: { kind: 'file', src: 'assets/providers/autogen.svg' }, url: 'https://github.com/microsoft/autogen' },
       { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, url: 'https://microsoft.github.io/autogen/' },
     ],
     actions: [
@@ -513,7 +513,7 @@ window.AGENTS = [
     ],
     integrations: [
       { label: 'GitHub', logo: { kind: 'file', src: 'assets/github.svg', invert: true }, url: 'https://github.com/langchain-ai/langgraph' },
-      { label: 'LangSmith', logo: { kind: 'generic', icon: 'chart' }, url: 'https://www.langchain.com/langsmith' },
+      { label: 'LangSmith', logo: { kind: 'file', src: 'assets/providers/langchain.svg', onWhite: true }, url: 'https://www.langchain.com/langsmith' },
       { label: 'Terminal', logo: { kind: 'generic', icon: 'terminal' }, url: 'https://www.langchain.com/langgraph' },
       { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, url: 'https://langchain-ai.github.io/langgraph/' },
     ],
@@ -545,7 +545,7 @@ window.AGENTS = [
       { icon: 'browser', label: 'WEB' },
     ],
     integrations: [
-      { label: 'Chrome', logo: { kind: 'generic', icon: 'browser' }, svcNames: ['Chrome'] },
+      { label: 'Chrome', logo: { kind: 'chrome' }, svcNames: ['Chrome'] },
       { label: 'GitHub', logo: { kind: 'file', src: 'assets/github.svg', invert: true }, url: 'https://github.com/browser-use/browser-use' },
       { label: 'Terminal', logo: { kind: 'generic', icon: 'terminal' }, url: 'https://browser-use.com/' },
       { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, url: 'https://docs.browser-use.com/' },
@@ -564,7 +564,7 @@ window.AGENTS = [
     title: 'OpenHands — AI Agent',
     sub: 'Pengembangan perangkat lunak otonom — OpenHands menulis, menguji & memperbaiki kode.',
     accent: '#34d399',
-    center: { type: 'robot', logo: 'assets/providers/openhands.svg', foreheadDark: true, title: 'OpenHands', sub: 'AI AGENT' },
+    center: { type: 'robot', logo: 'assets/providers/openhands.svg', title: 'OpenHands', sub: 'AI AGENT' },
     primary: { label: 'Buka OpenHands', url: 'https://all-hands.dev/' },
     providers: [
       { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', preset: 'OpenAI', addable: true, note: 'Model GPT' },
@@ -580,7 +580,7 @@ window.AGENTS = [
     integrations: [
       { label: 'GitHub', logo: { kind: 'file', src: 'assets/github.svg', invert: true }, url: 'https://github.com/All-Hands-AI/OpenHands' },
       { label: 'Terminal', logo: { kind: 'generic', icon: 'terminal' }, url: 'https://all-hands.dev/' },
-      { label: 'Docker', logo: { kind: 'generic', icon: 'gear' }, url: 'https://www.docker.com/' },
+      { label: 'Docker', logo: { kind: 'file', src: 'assets/providers/docker.svg', onWhite: true }, url: 'https://www.docker.com/' },
       { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, url: 'https://docs.all-hands.dev/' },
     ],
     actions: [
@@ -680,7 +680,7 @@ window.AGENTS = [
     integrations: [
       { label: 'GitHub', logo: { kind: 'file', src: 'assets/github.svg', invert: true }, url: 'https://github.com/Significant-Gravitas/AutoGPT' },
       { label: 'Terminal', logo: { kind: 'generic', icon: 'terminal' }, url: 'https://agpt.co/' },
-      { label: 'Docker', logo: { kind: 'generic', icon: 'gear' }, url: 'https://www.docker.com/' },
+      { label: 'Docker', logo: { kind: 'file', src: 'assets/providers/docker.svg', onWhite: true }, url: 'https://www.docker.com/' },
       { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, url: 'https://agpt.co/docs/' },
     ],
     actions: [

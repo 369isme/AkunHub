@@ -137,7 +137,7 @@ window.logoSVG = logoSVG;
 /* ============ Tambah Layanan (v1.1.17): logo otomatis ============ */
 /* Layanan yang ditambah user (mis. CapCut) tidak punya glyph di atas.
  * Logonya diambil otomatis dari Simple Icons (CDN gratis, logo resmi):
- * ketik nama → slug → https://cdn.simpleicons.org/<slug>.
+ * ketik nama dikenal → logo lokal ter-bundel (v1.1.54, tanpa CDN).
  * Kalau slug tidak ada di Simple Icons, gambar gagal dimuat dan
  * renderer menggantinya dengan ubin huruf awal (lihat
  * bindCustomLogoFallbacks di renderer.js) — bukan kotak kosong.
@@ -226,6 +226,32 @@ var LOCAL_PROVIDER_LOGOS = {
   'temu': 'temu.svg', 'zalora': 'zalora.svg',
   'carousell': 'carousell.png', 'olx': 'olx.svg',
   'facebook marketplace': 'facebookmarketplace.svg',
+  /* v1.1.54: Render Video + nama manual dikenal — semua lokal, tanpa CDN.
+   * Kling/Runway/CapCut ikon resmi dari situsnya; sisanya Simple Icons/
+   * Wikimedia/LobeHub dibundel. Berlaku semua menu (Dashboard, Providers,
+   * Endpoint, CLI, Group Room, Render/Studio/Vault/Tracker, tab, Cari,
+   * Favorit) karena semua lewat logoForService. */
+  'kling': 'kling.png', 'kling ai': 'kling.png', 'runway': 'runway.png',
+  'capcut': 'capcut.png', 'canva': 'canva.svg', 'notion': 'notion.svg',
+  'figma': 'figma.svg', 'discord': 'discord.svg', 'telegram': 'telegram.svg',
+  'whatsapp': 'whatsapp.svg', 'spotify': 'spotify.svg', 'netflix': 'netflix.svg',
+  'zoom': 'zoom.svg', 'slack': '../slack.svg', 'trello': 'trello.svg',
+  'dropbox': 'dropbox.svg', 'google drive': 'googledrive.svg', 'drive': 'googledrive.svg',
+  'midjourney': 'midjourney.svg', 'pinterest': 'pinterest.svg',
+  'linkedin': 'linkedin.svg', 'x': 'x.svg', 'twitter': 'x.svg',
+  'github': 'github.svg', 'gitlab': 'gitlab.svg', 'bitbucket': 'bitbucket.svg',
+  'reddit': 'reddit.svg', 'snapchat': 'snapchat.svg', 'twitch': 'twitch.svg',
+  'vimeo': 'vimeo.svg', 'dailymotion': 'dailymotion.svg',
+  'soundcloud': 'soundcloud.svg', 'pocket': 'pocket.svg', 'evernote': 'evernote.svg',
+  'asana': 'asana.svg', 'airtable': 'airtable.svg', 'monday': 'monday.png',
+  'clickup': 'clickup.svg', 'obs': 'obsstudio.svg', 'obs studio': 'obsstudio.svg',
+  'kdenlive': 'kdenlive.svg', 'davinci': 'davinciresolve.svg',
+  'filmora': 'wondersharefilmora.svg', 'kinemaster': 'kinemaster.png',
+  'alight motion': 'alightmotion.png', 'pypi': 'pypi.svg', 'docker': 'docker.svg',
+  'langsmith': 'langchain.svg', 'langchain': 'langchain.svg',
+  'autogen studio': 'autogen.svg', 'vs code': '../vscode.svg',
+  'google cloud': '../googlecloud.svg', 'salesforce': '../salesforce.svg',
+  'claude': '../claude.svg',
 };
 function localProviderLogo(name) {
   return LOCAL_PROVIDER_LOGOS[String(name || '').toLowerCase().trim()] || '';
@@ -243,9 +269,10 @@ function customLogoUrl(svc) {
    * Simple Icons — langsung ubin huruf, jangan tebak URL CDN yang pasti
    * 404. (slug ''/tidak ada = belum diketahui, tetap ditebak dari nama
    * seperti layanan yang diketik manual.) */
-  if (svc.slug === null) return '';
-  var slug = svc.slug || simpleIconSlug(svc.name);
-  return slug ? 'https://cdn.simpleicons.org/' + slug : '';
+  /* v1.1.54: TIDAK ada CDN logo lagi. Layanan bernama yang dikenal
+   * semuanya lokal di atas; nama tak dikenal = ubin huruf jujur
+   * (atau logoUrl https pilihan user sendiri di atas). */
+  return '';
 }
 function letterTile(name) {
   var ch = String(name || '?').trim().charAt(0).toUpperCase() || '?';
@@ -261,6 +288,8 @@ var FULL_BLEED_LOGOS = {
   'glm.png': 1, 'chutes.png': 1, 'browseruse.png': 1, 'cohere.png': 1,
   'groq.png': 1, 'kiro.png': 1, 'nebius.png': 1, 'openclaw.jpg': 1,
   'pi.png': 1, 'yi.svg': 1, 'autogen.svg': 1, 'manus.svg': 1,
+  'kling.png': 1, 'runway.png': 1, 'capcut.png': 1, 'openhands.svg': 1,
+  'linkedin.svg': 1, 'monday.png': 1, 'kinemaster.png': 1, 'alightmotion.png': 1,
 };
 function logoForService(svc) {
   if (!svc) return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#fff"/></svg>';

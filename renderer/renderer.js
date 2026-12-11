@@ -13,7 +13,7 @@ function mergeServices() {
   SERVICES = window.SERVICES.slice().concat(customServices);
 }
 function bindCustomLogoFallbacks() {
-  /* Logo layanan tambahan dimuat dari CDN (Simple Icons). Kalau gagal
+  /* Logo layanan tambahan lokal ter-bundel (v1.1.54, tanpa CDN). Kalau gagal
    * (slug tidak ada / offline), ganti <img> dengan ubin huruf awal —
    * jangan biarkan kotak kosong. Inline onerror tidak dipakai (CSP). */
   document.querySelectorAll('img.custom-logo').forEach((img) => {
@@ -2033,7 +2033,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.53 — running',
+    'side.running': 'AkunHub v1.1.54 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2175,7 +2175,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.53 — berjalan',
+    'side.running': 'AkunHub v1.1.54 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -3350,6 +3350,8 @@ function agentIconSVG(icon, color) {
     check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
     send: '<path d="M21 3L10.5 13.5M21 3l-7 18-3.5-7.5L3 10z"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    router: '<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01M6 13V9M12 13V6M18 13V9"/><circle cx="6" cy="7" r="1.6"/><circle cx="12" cy="4.5" r="1.6"/><circle cx="18" cy="7" r="1.6"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/>',
   };
   const d = paths[icon] || paths.doc;
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:' + (color || '#8b9bb4') + '" aria-hidden="true">' + d + '</svg>';
@@ -3366,6 +3368,7 @@ function agentLogoHTML(logo) {
     }
     return '<img src="assets/providers/openai.svg" class="agent-invert" alt="OpenAI" />';
   }
+  if (logo.kind === 'chrome') return window.logoSVG('chrome');
   if (logo.kind === 'claude') return '<img src="assets/claude.svg" alt="Claude" />';
   if (logo.kind === 'gemini') return '<img src="assets/gemini.png" alt="Gemini" />';
   if (logo.kind === 'file') return '<img src="' + esc(logo.src) + '" alt=""' + (logo.invert ? ' class="agent-invert"' : '') + ' />';
@@ -3403,7 +3406,7 @@ function agentCenterLogoHTML(a) {
   const c = (a && a.center) || {};
   if (!c.logo) return '<span class="agent-center-logo on-dark agent-generic">' + agentIconSVG(c.icon || 'terminal', '#7dd3fc') + '</span>';
   const file = c.logo.split('/').pop();
-  const fullBleed = { 'manus.svg': 1, 'browseruse.png': 1, 'openclaw.jpg': 1, 'autogen.svg': 1 }[file];
+  const fullBleed = { 'manus.svg': 1, 'browseruse.png': 1, 'openclaw.jpg': 1, 'autogen.svg': 1, 'openhands.svg': 1 }[file];
   const cls = fullBleed ? ' full' : c.foreheadDark ? ' on-dark' : ' on-white';
   return '<span class="agent-center-logo' + cls + '"><img src="' + esc(c.logo) + '" alt="' + esc(a.name) + '" /></span>';
 }

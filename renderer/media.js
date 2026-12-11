@@ -21,9 +21,9 @@
 
 const MEDIA_SERVICES = [
   { name: 'Flow', serviceId: 'flow', url: 'https://labs.google/fx/tools/flow', slug: null, kind: 'video', note: 'Google Flow (Veo) — lewat akun Google/Gemini Pro kamu.' },
-  { name: 'Kling', serviceId: '', url: 'https://kling.ai', slug: 'kling', kind: 'video', note: 'Kling AI — memakai kredit akun Kling kamu.' },
-  { name: 'Runway', serviceId: '', url: 'https://runwayml.com', slug: 'runway', kind: 'video', note: 'Runway — memakai kredit akun Runway kamu.' },
-  { name: 'CapCut', serviceId: '', url: 'https://www.capcut.com', slug: 'capcut', kind: 'video', note: 'CapCut web — editor/AI video di akun CapCut kamu.' },
+  { name: 'Kling', serviceId: '', url: 'https://kling.ai', slug: null, logo: 'kling.png', kind: 'video', note: 'Kling AI — memakai kredit akun Kling kamu.' },
+  { name: 'Runway', serviceId: '', url: 'https://runwayml.com', slug: null, logo: 'runway.png', kind: 'video', note: 'Runway — memakai kredit akun Runway kamu.' },
+  { name: 'CapCut', serviceId: '', url: 'https://www.capcut.com', slug: null, logo: 'capcut.png', kind: 'video', note: 'CapCut web — editor/AI video di akun CapCut kamu.' },
   { name: 'Suno', serviceId: 'suno', url: 'https://suno.com', slug: null, kind: 'audio', note: 'Suno — musik dari prompt, memakai kredit akun Suno kamu.' },
   { name: 'ElevenLabs', serviceId: 'elevenlabs', url: 'https://elevenlabs.io', slug: null, kind: 'audio', note: 'ElevenLabs — suara/narasi, memakai kuota akun kamu.' },
 ];
@@ -54,7 +54,7 @@ function mediaSvcOf(cat) {
 function mediaLogoHTML(cat) {
   const svc = mediaSvcOf(cat);
   if (svc) return window.logoForService(svc);
-  return window.logoForService({ name: cat.name, slug: cat.slug, custom: true });
+  return window.logoForService({ name: cat.name, slug: cat.slug, logo: cat.logo || '', custom: true });
 }
 function mediaHead(title, sub) {
   return '<div class="prov-head"><div class="prov-head-text"><h2 class="prov-title">' + esc(title) + '</h2>'
