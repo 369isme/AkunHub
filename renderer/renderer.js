@@ -89,6 +89,9 @@ function applyZoom() {
    * kebenaran tetap zoomLevel, apa pun jalur zoom-nya. */
   const pillLbl = $('#zoomPillLabel');
   if (pillLbl) pillLbl.textContent = zoomLevel + '%';
+  /* v1.1.55: tombol zoom mati di batas 50%/150% (batas jujur). */
+  ['#zoomOutBtn', '#zoomPillOut'].forEach((s) => { const b = $(s); if (b) b.disabled = zoomLevel <= ZOOM_MIN; });
+  ['#zoomInBtn', '#zoomPillIn'].forEach((s) => { const b = $(s); if (b) b.disabled = zoomLevel >= ZOOM_MAX; });
   applyWebZoom();
   /* v1.1.37: tinggi tab strip + address bar dalam px CSS bisa
    * berubah karena layout reflow di zoom baru (media query) — ukur
@@ -155,14 +158,16 @@ function clampRows(n) {
 function applyRows() {
   const g = document.getElementById('groups');
   if (g) g.style.setProperty('--card-rows', String(rowsPerColumn));
-  const eff = effectiveRows();
   const lbl = $('#rowsLabel');
   if (lbl) {
-    lbl.textContent = String(eff.rows);
-    lbl.title = eff.rows !== rowsPerColumn
-      ? 'Baris diatur ' + rowsPerColumn + ' — jendela ini hanya muat ' + eff.rows + ' baris (' + eff.maxCols + ' kolom). Besarkan jendela supaya pengaturanmu terpakai penuh. Klik untuk reset ke 4.'
-      : 'Baris per kolom — klik untuk reset ke 4';
+    /* v1.1.55: label = pengaturan persis. Dulu label menampilkan
+     * "baris efektif" dari total SEMUA akun, jadi klik −/+ mengubah
+     * pengaturan tapi label + grid macet (user: Baris 11 gak fungsi). */
+    lbl.textContent = String(rowsPerColumn);
+    lbl.title = 'Baris per kolom: ' + rowsPerColumn + ' — klik untuk reset ke 4';
   }
+  const minus = $('#rowsMinusBtn'); if (minus) minus.disabled = rowsPerColumn <= ROWS_MIN;
+  const plus = $('#rowsPlusBtn'); if (plus) plus.disabled = rowsPerColumn >= ROWS_MAX;
   /* v1.1.40: lebar kartu berubah — nama panjang dipas-kan lagi. */
   requestAnimationFrame(fitCardNames);
 }
@@ -173,46 +178,21 @@ async function setRows(n, save = true) {
   if (save) await persist();
 }
 
-/* --- Ikut mengecil, tetap kelihatan (v1.1.19) --- */
-/* Kalau jendela dikecilkan, grid kartu menyesuaikan: kolom dibatasi
- * supaya tiap kartu tetap cukup lebar dan tidak ada kartu yang
- * terpotong atau hilang. Baris efektif naik bila perlu; pengaturan
- * Baris ↓ user tetap tersimpan dan dipakai lagi begitu jendela
- * dibesarkan.
- * v1.1.32 (perbaikan "Baris ↓ kayak gak fungsi"): lebar minimum kartu
- * diturunkan 260 → 170px. v1.1.40 dinaikkan lagi ke 205px supaya
- * nama akun panjang muat penuh 2 baris juga di zoom 150%/jendela
- * sempit (kartu 170px membuat nama terpotong lagi),
- * jadi lebih banyak kolom muat dan tiap langkah Baris 2–12 terasa
- * bedanya. Dan label Baris menampilkan JUMLAH BARIS EFEKTIF (yang
- * benar-benar tampil), bukan hanya pengaturan — supaya user tahu apa
- * yang terjadi saat jendela sempit, bukan menebak dari tooltip. */
-const CARD_MIN_W = 205;
+/* --- Baris persis seperti diatur user (v1.1.55) ---
+ * Akar masalah "Baris 11 gak fungsi": effectiveRows() lama
+ * menghitung dari total SEMUA akun (mis. 58) dibagi kolom yang
+ * muat, lalu menimpa pengaturan user — klik −/+ mengubah nilai
+ * tersimpan tapi label + grid tetap (macet di 15 pada uji 58 akun).
+ * Sekarang pengaturan user selalu terpakai persis: grid memakai
+ * --card-rows = rowsPerColumn, label menampilkan nilai itu, dan
+ * bila kolomnya banyak kartu tetap minimum 150px dengan gulir
+ * samping (CSS .cards) supaya nama tidak kepotong. */
+const CARD_MIN_W = 150;
 function effectiveRows() {
-  const g = document.getElementById('groups');
-  const w = (g && g.clientWidth) || window.innerWidth;
-  const maxCols = Math.max(1, Math.floor((w - 16) / CARD_MIN_W));
-  const total = accounts.length || 1;
-  const needCols = Math.ceil(total / rowsPerColumn);
-  return {
-    rows: needCols > maxCols ? Math.ceil(total / maxCols) : rowsPerColumn,
-    maxCols,
-  };
+  return { rows: rowsPerColumn };
 }
 function fitLayout() {
-  const g = document.getElementById('groups');
-  if (!g) return;
-  const eff = effectiveRows();
-  g.style.setProperty('--card-rows', String(eff.rows));
-  const lbl = $('#rowsLabel');
-  if (lbl) {
-    lbl.textContent = String(eff.rows);
-    lbl.title = eff.rows !== rowsPerColumn
-      ? 'Baris diatur ' + rowsPerColumn + ' — jendela ini hanya muat ' + eff.rows + ' baris (' + eff.maxCols + ' kolom). Besarkan jendela supaya pengaturanmu terpakai penuh. Klik untuk reset ke 4.'
-      : 'Baris per kolom — klik untuk reset ke 4';
-  }
-  /* v1.1.40: lebar kartu berubah — nama panjang dipas-kan lagi. */
-  requestAnimationFrame(fitCardNames);
+  applyRows();
 }
 let fitTimer = null;
 window.addEventListener('resize', () => {
@@ -1134,6 +1114,11 @@ $('#rowsPlusBtn').addEventListener('click', () => setRows(rowsPerColumn + 1));
 $('#rowsLabel').addEventListener('click', () => setRows(4));
 /* Tema gelap / terang (v1.1.28): tombol di toolbar dashboard. */
 $('#themeToggleBtn').addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
+/* v1.1.55: checkbox CLI router tersinkron seketika (render ulang
+ * halaman CLI tidak mengembalikan centang lama). */
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.id === 'cliRouter') cliUseRouter = e.target.checked;
+});
 
 /* ---------------- Update otomatis via GitHub (v1.1.13) ---------------- */
 /* Tombol di toolbar dashboard (bukan di bar atas + — □ ×).
@@ -2033,7 +2018,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.54 — running',
+    'side.running': 'AkunHub v1.1.55 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2137,7 +2122,6 @@ const I18N = {
     'log.note': 'Log of this session only — it is kept in memory and cleared when the app closes.',
     'settings.themeNote': 'Same theme as the dashboard toolbar (dark is the default).',
     'settings.rowsNote': 'Cards per column, going down — same as the “Baris ↓” control.',
-    'settings.rowsEff': 'Currently showing {n} rows (set to {s}) because this window only fits {n} rows.',
     'settings.zoomNote': 'Menu zoom (Dashboard, Providers, all pages), 50–150%.',
     'settings.langNote': 'Language of this Providers screen only (dashboard stays in Bahasa Indonesia).',
     'common.sleep': 'Tab Sleep',
@@ -2175,7 +2159,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.54 — berjalan',
+    'side.running': 'AkunHub v1.1.55 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2279,7 +2263,6 @@ const I18N = {
     'log.note': 'Log sesi ini saja — disimpan di memori dan hilang saat aplikasi ditutup.',
     'settings.themeNote': 'Tema yang sama seperti toolbar dashboard (gelap adalah bawaan).',
     'settings.rowsNote': 'Kartu per kolom, ke bawah — sama seperti kontrol “Baris ↓”.',
-    'settings.rowsEff': 'Saat ini tampil {n} baris (diatur {s}) karena jendela ini hanya muat {n} baris.',
     'settings.zoomNote': 'Zoom menu (Dashboard, Providers, semua halaman), 50–150%.',
     'settings.langNote': 'Bahasa layar Providers ini saja (dashboard tetap Bahasa Indonesia).',
     'common.sleep': 'Tab Tidur',
@@ -2591,9 +2574,18 @@ async function openProvider(p) {
   await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: svc.id, accountId: 'browser' });
 }
 async function toggleProvider(p) {
-  const svc = SERVICES.find((s) => s.name.toLowerCase() === p.name.toLowerCase())
+  let svc = SERVICES.find((s) => s.name.toLowerCase() === p.name.toLowerCase())
     || SERVICES.find((s) => s.id === window.presetServiceId(p.name));
-  if (!svc) { toast('Tambahkan dulu provider ini (klik kartunya).'); return; }
+  /* v1.1.55: toggle provider yang belum ditambahkan dulu hanya
+   * toast "tambahkan dulu" — terlihat seperti toggle rusak.
+   * Sekarang layanannya ditambahkan lalu dimatikan, jadi klik
+   * toggle selalu mengubah keadaan yang terlihat. */
+  if (!svc) {
+    await addPresetService(p.name);
+    svc = SERVICES.find((s) => s.name.toLowerCase() === p.name.toLowerCase())
+      || SERVICES.find((s) => s.id === window.presetServiceId(p.name));
+  }
+  if (!svc) { toast('Provider ini belum bisa ditambahkan.'); return; }
   const idx = disabledServices.indexOf(svc.id);
   if (idx === -1) {
     disabledServices.push(svc.id);
@@ -3790,11 +3782,10 @@ function renderSettingsPage() {
   let out = provHead('page.settings.title', 'page.settings.sub');
   out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.theme')) + '</b><span>' + t('settings.themeNote') + '</span></div>'
     + '<button type="button" class="prov-btn" data-prov-act="prov-theme">' + (theme === 'dark' ? '☀ Terang' : '☾ Gelap') + '</button></div>';
-  const effRows = effectiveRows();
-  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.rows')) + '</b><span>' + t('settings.rowsNote') + (effRows.rows !== rowsPerColumn ? ' ' + t('settings.rowsEff').replace('{n}', effRows.rows).replace('{s}', rowsPerColumn) : '') + '</span></div>'
-    + '<button type="button" class="prov-btn" data-prov-act="set-rows-minus">−</button><b>' + effRows.rows + '</b><button type="button" class="prov-btn" data-prov-act="set-rows-plus">+</button></div>';
+  out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.rows')) + '</b><span>' + t('settings.rowsNote') + '</span></div>'
+    + '<button type="button" class="prov-btn" data-prov-act="set-rows-minus"' + (rowsPerColumn <= ROWS_MIN ? ' disabled' : '') + '>−</button><b>' + rowsPerColumn + '</b><button type="button" class="prov-btn" data-prov-act="set-rows-plus"' + (rowsPerColumn >= ROWS_MAX ? ' disabled' : '') + '>+</button></div>';
   out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.zoom')) + '</b><span>' + t('settings.zoomNote') + '</span></div>'
-    + '<button type="button" class="prov-btn" data-prov-act="set-zoom-minus">−</button><b>' + zoomLevel + '%</b><button type="button" class="prov-btn" data-prov-act="set-zoom-plus">+</button></div>';
+    + '<button type="button" class="prov-btn" data-prov-act="set-zoom-minus"' + (zoomLevel <= ZOOM_MIN ? ' disabled' : '') + '>−</button><b>' + zoomLevel + '%</b><button type="button" class="prov-btn" data-prov-act="set-zoom-plus"' + (zoomLevel >= ZOOM_MAX ? ' disabled' : '') + '>+</button></div>';
   out += '<div class="prov-setting-row"><div class="prov-setting-text"><b>' + esc(t('common.language')) + '</b><span>' + t('settings.langNote') + '</span></div>'
     + '<button type="button" class="prov-btn' + (providersLang === 'en' ? ' primary' : '') + '" data-prov-act="set-lang" data-lang="en">English</button>'
     + '<button type="button" class="prov-btn' + (providersLang === 'id' ? ' primary' : '') + '" data-prov-act="set-lang" data-lang="id">Bahasa Indonesia</button></div>';

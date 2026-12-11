@@ -439,6 +439,12 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', (e) => {
   const cb = e.target.closest('[data-group-personal]');
   if (cb) { if (cb.checked) groupPersonal.add(cb.dataset.groupPersonal); else groupPersonal.delete(cb.dataset.groupPersonal); renderGroupPage(); }
+  /* v1.1.55: Auto-Relay/ronde/target tersinkron seketika — dulu
+   * baru dibaca saat tombol jalan ditekan, jadi render ulang
+   * halaman (ganti mode dsb.) mengembalikan centang lama. */
+  if (e.target.id === 'groupRelay') groupAutoRelay = e.target.checked;
+  if (e.target.id === 'groupRounds') groupRounds = Number(e.target.value) || 2;
+  if (e.target.id === 'groupTarget') groupTarget = e.target.value;
 });
 if (window.istana && window.istana.onBridgeInstruction) {
   window.istana.onBridgeInstruction(async (d) => {
