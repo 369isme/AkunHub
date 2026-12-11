@@ -93,6 +93,8 @@ contextBridge.exposeInMainWorld('istana', {
    * lewat bridgeToken() saat user meminta tampil. */
   groupSendToAccount: (payload) => ipcRenderer.invoke('group:send-to-account', payload),
   groupHarvestAccount: (payload) => ipcRenderer.invoke('group:harvest-account', payload),
+  groupCancel: (runId) => ipcRenderer.invoke('group:cancel', runId),
+  groupReleaseTabs: (list) => ipcRenderer.invoke('group:release-tabs', list),
   bridgeStatus: () => ipcRenderer.invoke('bridge:status'),
   bridgeToken: () => ipcRenderer.invoke('bridge:token'),
   bridgeRegenerateToken: () => ipcRenderer.invoke('bridge:regenerate-token'),

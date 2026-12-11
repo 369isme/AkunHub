@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.56';
+const APP_VERSION = '1.1.57';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -434,7 +434,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.56' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.57' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2274,6 +2274,7 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
   const tabId = tabIdFor(serviceId, accountId);
   if (views.has(tabId)) {
     const tab = views.get(tabId);
+    tab.busyUntil = Date.now() + 180000; /* v1.1.57: tandai sibuk SEBELUM apa pun */
     await applyProxy(tab.partition, proxy);
     if (tab.sleeping || !tab.view) await wakeTab(tabId);
     tab.lastActiveAt = Date.now();
@@ -2294,7 +2295,7 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
   const partition = partitionFor(serviceId, accountId);
   hardenSession(partition);
   await applyProxy(partition, proxy);
-  const tab = { tabId, view: null, serviceId, accountId, name, url: target.toString(), partition, title: name, currentUrl: target.toString(), proxy: proxy || null, lastActiveAt: Date.now(), sleeping: false, sleepAt: null, groupBackground: true, hidden: true };
+  const tab = { tabId, view: null, serviceId, accountId, name, url: target.toString(), partition, title: name, currentUrl: target.toString(), proxy: proxy || null, lastActiveAt: Date.now(), sleeping: false, sleepAt: null, groupBackground: true, hidden: true, busyUntil: Date.now() + 180000 };
   views.set(tabId, tab);
   createViewForTab(tab);
   tab.view.setBounds({ x: 0, y: Math.round(viewerTop * mainZoomFactor), width: 1200, height: 800 });
@@ -2318,17 +2319,56 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy }) {
  * terpercaya (sendInputEvent) sebagai cadangan, lalu VERIFIKASI
  * terkirim sebelum dinyatakan terkirim. Gagal = jujur + diagnostik. */
 const groupSleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+/* v1.1.57: pembatalan per run + kunci kirim per tab.
+ * Stop di renderer mengirim runId ke sini; loop polling kirim
+ * berhenti seketika (dulu kirim lama tetap jalan sampai timeout
+ * dan menahan kirim ulang). Kunci per tab mencegah run lama dan
+ * run baru mengisi composer akun yang sama bersamaan. */
+const groupCancelledRuns = new Map(); /* runId -> waktu batal */
+function groupRunCancelled(runId) { return !!(runId && groupCancelledRuns.has(runId)); }
+ipcMain.handle('group:cancel', (_event, runId) => {
+  if (runId) groupCancelledRuns.set(String(runId), Date.now());
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  for (const [id, t] of groupCancelledRuns) if (t < cutoff) groupCancelledRuns.delete(id);
+  return { ok: true };
+});
+/* Sesudah run selesai tab peserta latar kembali ke batas tab
+ * hidup (tidur, sesi login tetap) — dispatch massal seketika
+ * tidak meninggalkan puluhan view hidup yang bikin lemot. */
+ipcMain.handle('group:release-tabs', (_event, list) => {
+  for (const item of Array.isArray(list) ? list : []) {
+    const tab = views.get(tabIdFor(String(item.serviceId || ''), String(item.accountId || '')));
+    if (tab) tab.busyUntil = 0;
+  }
+  return { ok: true, slept: enforceLiveTabCap() };
+});
+const groupSendLocks = new Map(); /* tabId -> promise rantai */
+function groupWithTabLock(tabId, fn) {
+  const prev = groupSendLocks.get(tabId) || Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  groupSendLocks.set(tabId, run.catch(() => {}));
+  return run;
+}
 async function groupEval(tab, script) {
   return tab.view.webContents.executeJavaScript(script, true);
 }
-async function waitForComposer(tab, adapter, targetUrl, timeoutMs) {
+async function waitForComposer(tab, adapter, targetUrl, timeoutMs, runId) {
   const deadline = Date.now() + (timeoutMs || 30000);
   let last = null;
   let navigated = false;
+  let loginSince = 0;
   while (Date.now() < deadline) {
+    if (groupRunCancelled(runId)) return last;
     tab.lastActiveAt = Date.now();
     try { last = await groupEval(tab, groupHelpers.probeScript(adapter)); } catch (err) { last = null; }
     if (last && last.hasComposer) return last;
+    /* Halaman login tidak akan memunculkan composer: gagal cepat
+     * sesudah ~2,5 detik kepastian, bukan menunggu 30 detik dan
+     * menahan peserta lain (v1.1.57). */
+    if (last && last.diag && last.diag.passwordFields > 0) {
+      if (!loginSince) loginSince = Date.now();
+      else if (Date.now() - loginSince > 2500) return last;
+    } else loginSince = 0;
     /* Separuh jalan belum ada composer dan URL bukan halaman chat
      * layanan: navigasi sekali ke URL chat, lalu polling lagi. */
     if (!navigated && targetUrl && Date.now() > deadline - (timeoutMs || 30000) / 2) {
@@ -2343,30 +2383,38 @@ async function waitForComposer(tab, adapter, targetUrl, timeoutMs) {
       }
       navigated = true;
     }
-    await groupSleepMs(700);
+    await groupSleepMs(300);
   }
   return last;
 }
-async function verifySent(tab, adapter, text, baselineCount, timeoutMs) {
+async function verifySent(tab, adapter, text, baselineCount, timeoutMs, runId) {
   const deadline = Date.now() + (timeoutMs || 8000);
   let last = null;
   while (Date.now() < deadline) {
+    if (groupRunCancelled(runId)) return { sent: false, cancelled: true, state: last };
     tab.lastActiveAt = Date.now();
     try { last = await groupEval(tab, groupHelpers.stateScript(text, adapter)); } catch (err) { last = null; }
     if (last && (!last.composerHasText || last.generating || last.userEcho || last.replyCount > baselineCount)) return { sent: true, state: last };
-    await groupSleepMs(600);
+    await groupSleepMs(300);
   }
   return { sent: false, state: last };
 }
 ipcMain.handle('group:send-to-account', async (_event, payload) => {
+  const tabId = tabIdFor(String(payload && payload.serviceId || ''), String(payload && payload.accountId || ''));
+  return groupWithTabLock(tabId, () => groupSendToAccount(payload || {}));
+});
+async function groupSendToAccount(payload) {
   const text = String((payload && payload.text) || '').trim().slice(0, 20000);
   if (!text) return { ok: false, error: 'Pesan kosong.' };
+  const runId = String(payload.runId || '');
+  if (groupRunCancelled(runId)) return { ok: false, cancelled: true, error: 'Dihentikan user.' };
   const ensured = await ensureGroupTab(payload || {});
   if (!ensured.ok) return ensured;
   const tab = ensured.tab;
   const adapter = groupHelpers.adapterFor(payload.serviceName || payload.serviceId);
   try {
-    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), 30000);
+    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), 30000, runId);
+    if (groupRunCancelled(runId)) return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
     if (!probe || !probe.hasComposer) {
       const d = probe && probe.diag;
       const loginHint = d && d.passwordFields ? ' Halaman ini tampaknya halaman login — login dulu di tab akun itu.' : ' Pastikan sudah login dan halaman chat terbuka.';
@@ -2378,11 +2426,11 @@ ipcMain.handle('group:send-to-account', async (_event, payload) => {
      * seperti ketikan asli), strategi DOM cadangan bila belum masuk. */
     await groupEval(tab, groupHelpers.focusScript(adapter)).catch(() => null);
     try { await tab.view.webContents.insertText(text); } catch (err) { /* cadangan di bawah */ }
-    await groupSleepMs(450);
+    await groupSleepMs(150);
     let state = await groupEval(tab, groupHelpers.stateScript(text, adapter)).catch(() => null);
     if (!state || !state.composerHasText) {
       const filled = await groupEval(tab, groupHelpers.fillScript(text, adapter)).catch(() => null);
-      await groupSleepMs(450);
+      await groupSleepMs(150);
       state = await groupEval(tab, groupHelpers.stateScript(text, adapter)).catch(() => null);
       if ((!state || !state.composerHasText) && !(filled && filled.ok)) {
         const d = (state && state.diag) || (filled && filled.diag) || probe.diag;
@@ -2394,12 +2442,13 @@ ipcMain.handle('group:send-to-account', async (_event, payload) => {
     let clicked = null;
     const clickDeadline = Date.now() + 6000;
     while (Date.now() < clickDeadline && !clicked) {
+      if (groupRunCancelled(runId)) return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
       const c = await groupEval(tab, groupHelpers.clickSendScript(adapter)).catch(() => null);
       if (c && c.ok) clicked = c;
-      else await groupSleepMs(600);
+      else await groupSleepMs(250);
     }
     let verdict = clicked
-      ? await verifySent(tab, adapter, text, baselineTexts.length, 8000)
+      ? await verifySent(tab, adapter, text, baselineTexts.length, 8000, runId)
       : { sent: false, state: null };
     if (!verdict.sent) {
       /* Cadangan: Enter TERPERCAYA (sendInputEvent), bukan
@@ -2409,13 +2458,16 @@ ipcMain.handle('group:send-to-account', async (_event, payload) => {
       wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
       wc.sendInputEvent({ type: 'char', keyCode: 'Return' });
       wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
-      verdict = await verifySent(tab, adapter, text, baselineTexts.length, 8000);
+      verdict = await verifySent(tab, adapter, text, baselineTexts.length, 8000, runId);
     }
     if (!verdict.sent && !clicked) {
       /* Enter belum menggerakkan apa-apa: coba tombol sekali lagi
        * (mungkin baru aktif sekarang), lalu verifikasi lagi. */
       const c = await groupEval(tab, groupHelpers.clickSendScript(adapter)).catch(() => null);
-      if (c && c.ok) verdict = await verifySent(tab, adapter, text, baselineTexts.length, 8000);
+      if (c && c.ok) verdict = await verifySent(tab, adapter, text, baselineTexts.length, 8000, runId);
+    }
+    if (!verdict.sent && (verdict.cancelled || groupRunCancelled(runId))) {
+      return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
     }
     if (!verdict.sent) {
       const d = (verdict.state && verdict.state.diag) || probe.diag;
@@ -2430,7 +2482,7 @@ ipcMain.handle('group:send-to-account', async (_event, payload) => {
       diag: (verdict.state && verdict.state.diag) || probe.diag,
     };
   } catch (err) { return { ok: false, tabId: ensured.tabId, error: err.message }; }
-});
+}
 ipcMain.handle('group:harvest-account', async (_event, payload) => {
   const tabId = tabIdFor(String(payload && payload.serviceId || ''), String(payload && payload.accountId || ''));
   const tab = views.get(tabId);
