@@ -228,7 +228,7 @@ check('jendela (v1.1.18): posisi/ukuran tersimpan dijepit ke layar supaya bar at
 
 /* --- Ikut mengecil, tetap kelihatan (v1.1.19) --- */
 check('ikut mengecil (v1.1.19): toolbar dashboard bisa membungkus (flex-wrap) supaya kontrol tidak terpotong', read('renderer/styles.css').includes('.toolbar{display:flex;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap}'));
-check('ikut mengecil (v1.1.19): fitLayout batasi kolom supaya kartu tetap cukup lebar saat jendela dikecilkan', renderer.includes('function fitLayout()') && renderer.includes('maxCols') && renderer.includes("g.style.setProperty('--card-rows'"));
+check('baris v1.1.55: fitLayout menerapkan pengaturan Baris persis (tanpa timpaan baris efektif)', renderer.includes('function fitLayout()') && renderer.includes('applyRows();') && !renderer.includes('maxCols'));
 check('ikut mengecil (v1.1.19): fitLayout jalan saat render dan saat jendela di-resize', renderer.includes('fitLayout();') && renderer.includes("window.addEventListener('resize'"));
 check('ikut mengecil (v1.1.19): tab aktif digeser ke tampilan di tab strip', renderer.includes('scrollIntoView'));
 
@@ -402,7 +402,7 @@ check('agen v1.1.32: Figma 5 warna asli (bukan monokrom hitam)', (function(){ co
 check('agen v1.1.32: tombol hub dari kartu Providers + tile n8n + dispatcher aksi agen', renderer.includes('data-prov-act="open-agent"') && renderer.includes('data-agent-hub="n8n"') && renderer.includes("act === 'agent-provider'") && renderer.includes("act === 'agent-integration'") && renderer.includes("act === 'agent-action'") && renderer.includes("act === 'agent-add-service'"));
 check('agen v1.1.32: CSS halaman agen ada (.agent-hub gelap, .agent-ring, .agent-wires, .agent-diagram)', styles.includes('.agent-hub') && styles.includes('.agent-ring') && styles.includes('.agent-wires') && styles.includes('.agent-diagram') && styles.includes('#050514'));
 /* Baris ↓ (v1.1.32): kartu lebih sempit supaya Baris benar-benar berpengaruh; label tampilkan baris efektif. */
-check('baris v1.1.40: lebar kartu minimum 205px (nama panjang muat 2 baris di zoom 150%) + label baris efektif', renderer.includes('CARD_MIN_W = 205') && renderer.includes('function effectiveRows(') && renderer.includes('rowsEff') && !renderer.includes('CARD_MIN_W = 260'));
+check('baris v1.1.55: label = pengaturan persis, kartu minimum 150px gulir samping, tanpa rowsEff', renderer.includes('CARD_MIN_W = 150') && renderer.includes('lbl.textContent = String(rowsPerColumn)') && !renderer.includes('rowsEff') && read('renderer/styles.css').includes('grid-auto-columns:minmax(150px,1fr)') && read('renderer/styles.css').includes('overflow-x:auto'));
 /* Tab strip (v1.1.32): menutup tab TERAKHIR harus me-render ulang strip — kalau tidak tab hantu tertinggal. */
 check('tab v1.1.32: closeViewer me-render ulang tab strip (tidak ada tab hantu)', (function(){ const i = renderer.indexOf('async function closeViewer('); const b = renderer.slice(i, i + 900); return b.includes('renderTabStrip()'); })());
 /* Palet: background hitam netral v1.1.36 (dark #161618/#1a1a1c/
@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.54', JSON.parse(read('package.json')).version === '1.1.54');
-check('APP_VERSION di main.js = 1.1.54', /APP_VERSION = '1.1.54'/.test(main));
+check('versi package.json = 1.1.55', JSON.parse(read('package.json')).version === '1.1.55');
+check('APP_VERSION di main.js = 1.1.55', /APP_VERSION = '1.1.55'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.54: versi package.json + package-lock = 1.1.54', pkg.version === '1.1.54' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.54'; } catch (e) { return false; } })());
-check('v1.1.54: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.54';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.54'"));
-check('v1.1.54: status sidebar memakai versi 1.1.54 (bukan hardcode v1.1.53)', renderer.includes("'side.running': 'AkunHub v1.1.54 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.54 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.53") && read('renderer/index.html').includes('id="sideVer">v1.1.54<'));
+check('v1.1.55: versi package.json + package-lock = 1.1.55', pkg.version === '1.1.55' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.55'; } catch (e) { return false; } })());
+check('v1.1.55: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.55';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.55'"));
+check('v1.1.55: status sidebar memakai versi 1.1.55 (bukan hardcode v1.1.54)', renderer.includes("'side.running': 'AkunHub v1.1.55 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.55 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.54") && read('renderer/index.html').includes('id="sideVer">v1.1.55<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1094,6 +1094,15 @@ check('logo v1.1.54: modul hub merek asli (PyPI/LangSmith/Docker/Chrome/AutoGen 
 check('v1.1.54: README punya entri changelog v1.1.54 (English)', read('README.md').includes('**v1.1.54: Real local logos everywhere, no CDN, no letter tiles.**'));
 
 check('ikon v1.1.54: pendukung Group Room ikon fungsi (router/terminal/globe), robot hanya AI Agent', read('renderer/group.js').includes("icon: 'router'") && read('renderer/group.js').includes("icon: 'terminal'") && read('renderer/group.js').includes("icon: 'globe'") && !read('renderer/group.js').includes('robot-agent-mini') && renderer.includes('router:') && renderer.includes('globe:'));
+
+
+/* --- 31. Baris berfungsi + audit stepper/toggle semua (v1.1.55) --- */
+check('baris v1.1.55: handler −/+ dan label reset ada', renderer.includes("$('#rowsMinusBtn').addEventListener('click', () => setRows(rowsPerColumn - 1))") && renderer.includes("$('#rowsPlusBtn').addEventListener('click', () => setRows(rowsPerColumn + 1))") && renderer.includes("$('#rowsLabel').addEventListener('click', () => setRows(4))"));
+check('baris v1.1.55: tombol mati di batas min 2 / maks 12, zoom mati di 50/150', renderer.includes('minus.disabled = rowsPerColumn <= ROWS_MIN') && renderer.includes('plus.disabled = rowsPerColumn >= ROWS_MAX') && renderer.includes('b.disabled = zoomLevel <= ZOOM_MIN') && renderer.includes('b.disabled = zoomLevel >= ZOOM_MAX') && read('renderer/styles.css').includes('.zoom-btn:disabled'));
+check('stepper v1.1.55: Settings Baris/Zoom tampilkan pengaturan persis + disabled di batas', renderer.includes("</button><b>' + rowsPerColumn + '</b>") && renderer.includes('rowsPerColumn <= ROWS_MIN') && renderer.includes('zoomLevel >= ZOOM_MAX'));
+check('toggle v1.1.55: provider belum ditambahkan ditambahkan lalu dimatikan (bukan toast saja)', renderer.includes('await addPresetService(p.name);') && !renderer.includes('Tambahkan dulu provider ini'));
+check('toggle v1.1.55: Auto-Relay/ronde/target + CLI router tersinkron seketika', read('renderer/group.js').includes("e.target.id === 'groupRelay'") && read('renderer/group.js').includes("e.target.id === 'groupRounds'") && renderer.includes("e.target.id === 'cliRouter'"));
+check('v1.1.55: README punya entri changelog v1.1.55 (English)', read('README.md').includes('**v1.1.55: The Baris control works again'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
