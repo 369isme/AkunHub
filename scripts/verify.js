@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.68', JSON.parse(read('package.json')).version === '1.1.68');
-check('APP_VERSION di main.js = 1.1.68', /APP_VERSION = '1.1.68'/.test(main));
+check('versi package.json = 1.1.69', JSON.parse(read('package.json')).version === '1.1.69');
+check('APP_VERSION di main.js = 1.1.69', /APP_VERSION = '1.1.69'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.68: versi package.json + package-lock = 1.1.68', pkg.version === '1.1.68' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.68'; } catch (e) { return false; } })());
-check('v1.1.68: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.68';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.68'"));
-check('v1.1.68: status sidebar memakai versi 1.1.68 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.68 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.68 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.68<'));
+check('v1.1.69: versi package.json + package-lock = 1.1.69', pkg.version === '1.1.69' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.69'; } catch (e) { return false; } })());
+check('v1.1.69: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.69';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.69'"));
+check('v1.1.69: status sidebar memakai versi 1.1.69 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.69 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.69 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.69<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1252,5 +1252,13 @@ check('pengendali v1.1.68: halaman memenuhi lebar, sidebar sembunyi khusus penge
 check('pengendali v1.1.68: wajah robot aset potongan mockup user + kelopak kedip + tanpa tulisan v2.1', (function(){ const c = read('renderer/controller.js'); const st = read('renderer/styles.css'); let asset = false; try { asset = fs.statSync(path.join(root, 'renderer/assets/controller-robot.png')).size > 50000; } catch (e) {} return asset && c.includes('assets/controller-robot.png') && c.includes('ctrl-lid lid-l') && st.includes('.ctrl-lid{') && st.includes('@keyframes ctrl-blink{0%,91%,100%{opacity:0}') && !c.includes('v2.1'); })());
 check('pengendali v1.1.68: lingkar sirkuit SVG berlapis (busur, tick, jejak, simpul) + header Admin + chip berikon', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerRingSVG') && c.includes('ctrl-ring-svg') && c.includes('Admin • AkunPro') && c.includes('CONTROLLER_EXAMPLE_ICONS') && read('renderer/styles.css').includes('.ctrl-ring{width:560px'); })());
 check('v1.1.68: README changelog English Pengendali semirip mockup', read('README.md').includes('**v1.1.68: Central Controller much closer to the mockup'));
+
+/* --- 42. Kartu KOSONG dihilangkan (v1.1.69, user 16:30) --- */
+check('v1.1.69: migrasi renderer menghapus KOSONG tanpa label email + penomoran rapi + persist', renderer.includes('function isEmptySlotAccount') && renderer.includes('function migrateRemoveEmptySlots') && renderer.includes('migrateRemoveEmptySlots(data.accounts)') && renderer.includes('Kartu KOSONG dihilangkan'));
+check('v1.1.69: kartu berlabel email asli tidak pernah dihapus (hasRealLabel)', renderer.includes('const hasRealLabel') && renderer.includes('if (hasRealLabel) return false;'));
+check('v1.1.69: cegah kartu kosong baru di form tambah/edit', (renderer.match(/Kartu KOSONG tidak/g) || []).length >= 2);
+check('v1.1.69: main saveStore backstop strip KOSONG tanpa label', main.includes('backstop migrasi renderer') && main.includes('marker.test(String(a.name'));
+check('v1.1.69: README changelog English KOSONG cards removed', read('README.md').includes('**v1.1.69: KOSONG (empty) cards removed.**'));
+
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
