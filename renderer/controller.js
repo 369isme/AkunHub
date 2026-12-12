@@ -63,24 +63,34 @@ const controllerLife = { emoTimer: null, armTimer: null, lifeTimer: null };
 function controllerApplyLife() {
   const page = document.querySelector('.ctrl-page');
   if (!page) return;
-  page.classList.remove('ctrl-emo-idle', 'ctrl-emo-thinking', 'ctrl-emo-confused', 'ctrl-emo-happy', 'ctrl-emo-laughing', 'ctrl-emo-surprised', 'ctrl-emo-serious');
+  page.classList.remove('ctrl-emo-idle', 'ctrl-emo-thinking', 'ctrl-emo-confused', 'ctrl-emo-happy', 'ctrl-emo-laughing', 'ctrl-emo-surprised', 'ctrl-emo-serious', 'ctrl-emo-angry', 'ctrl-emo-frustrated', 'ctrl-emo-idea');
   page.classList.add('ctrl-emo-' + controllerState.emotion);
   page.classList.toggle('ctrl-arms-up', !!controllerState.armsUp);
   /* v1.1.74 gerakan mengikuti isi ucapan (user 17:49): tangan
    * tidak statis terangkat terus — sapa melambai, mikir tangan
    * ke dagu, bingung angkat bahu, senang/tertawa/kaget angkat
    * tangan, menjelaskan gerak tangan bergantian saat bicara. */
-  const gesture = controllerState.emotion === 'thinking' ? 'chin'
+  /* v1.1.77 gerakan natural seperti video humanoid emosi:
+   * kerja = tangan di depan badan siku menekuk, ide = telunjuk
+   * naik, marah = tangan mengepal naik, kaget = lengan rentang,
+   * mikir (tidak sedang jalan) = tangan ke pipi, bicara =
+   * menjelaskan, diam = tangan rileks di depan badan. */
+  const gesture = controllerState.emotion === 'angry' ? 'fist'
+    : controllerState.emotion === 'idea' ? 'idea'
+    : controllerState.emotion === 'surprised' ? 'spread'
+    : controllerState.emotion === 'frustrated' ? 'work'
+    : controllerState.running ? 'work'
+    : controllerState.emotion === 'thinking' ? 'chin'
     : controllerState.emotion === 'confused' ? 'shrug'
-    : controllerState.emotion === 'happy' || controllerState.emotion === 'laughing' || controllerState.emotion === 'surprised' ? 'celebrate'
+    : controllerState.emotion === 'happy' || controllerState.emotion === 'laughing' ? 'celebrate'
     : controllerState.armsUp ? 'wave'
     : (typeof controllerVoice !== 'undefined' && controllerVoice.speaking) ? 'explain' : 'rest';
   controllerState.gesture = gesture;
-  page.classList.remove('ctrl-gesture-rest', 'ctrl-gesture-wave', 'ctrl-gesture-chin', 'ctrl-gesture-shrug', 'ctrl-gesture-celebrate', 'ctrl-gesture-explain');
+  page.classList.remove('ctrl-gesture-rest', 'ctrl-gesture-wave', 'ctrl-gesture-chin', 'ctrl-gesture-shrug', 'ctrl-gesture-celebrate', 'ctrl-gesture-explain', 'ctrl-gesture-work', 'ctrl-gesture-idea', 'ctrl-gesture-fist', 'ctrl-gesture-spread');
   page.classList.add('ctrl-gesture-' + gesture);
   page.classList.toggle('ctrl-jumping', !!controllerState.jumping);
   const mark = page.querySelector('.ctrl-emo-mark');
-  if (mark) mark.textContent = controllerState.emotion === 'thinking' ? '…' : controllerState.emotion === 'confused' ? '?' : controllerState.emotion === 'happy' ? '✦' : controllerState.emotion === 'laughing' ? '😂' : controllerState.emotion === 'surprised' ? '!' : controllerState.emotion === 'serious' ? '◆' : '';
+  if (mark) mark.textContent = controllerState.emotion === 'thinking' ? '…' : controllerState.emotion === 'confused' ? '?' : controllerState.emotion === 'happy' ? '✦' : controllerState.emotion === 'laughing' ? '😂' : controllerState.emotion === 'surprised' ? '!' : controllerState.emotion === 'serious' ? '◆' : controllerState.emotion === 'angry' ? '💢' : controllerState.emotion === 'frustrated' ? '⏳' : controllerState.emotion === 'idea' ? '💡' : '';
   const label = page.querySelector('.ctrl-emo-label');
   if (label) label.textContent = controllerState.emotion === 'thinking' ? '— Berpikir —'
     : controllerState.emotion === 'confused' ? '— Bingung —'
@@ -88,6 +98,9 @@ function controllerApplyLife() {
     : controllerState.emotion === 'laughing' ? '— Tertawa —'
     : controllerState.emotion === 'surprised' ? '— Kaget —'
     : controllerState.emotion === 'serious' ? '— Serius —'
+    : controllerState.emotion === 'angry' ? '— Marah —'
+    : controllerState.emotion === 'frustrated' ? '— Frustrasi —'
+    : controllerState.emotion === 'idea' ? '— Ide —'
     : (controllerState.running ? '— Bekerja —' : '— Siap & Aktif —');
 }
 function controllerSetEmotion(emo, holdMs) {
@@ -193,8 +206,11 @@ function controllerSetSpeaking(on) {
 function controllerEmotionForText(text) {
   const t = String(text || '');
   if (controllerLooksFunny(t)) return 'laughing';
+  if (/(marah|kesal|jengkel|gagal|error|bermasalah)/i.test(t)) return 'angry';
+  if (/(frustrasi|lama sekali|menunggu lama|capek menunggu|kok lama)/i.test(t)) return 'frustrated';
   if (/(wow|wah+|astaga|kaget|luar biasa|hebat sekali|tidak menyangka)/i.test(t)) return 'surprised';
-  if (/(serius|penting|hati-hati|peringatan|gagal|error|bermasalah)/i.test(t)) return 'serious';
+  if (/(ide|gagasan|solusi|caranya begini|begini caranya)/i.test(t)) return 'idea';
+  if (/(serius|penting|hati-hati|peringatan)/i.test(t)) return 'serious';
   if (/(berhasil|sukses|selamat|mantap|bagus sekali|siap & aktif|semua sistem hijau)/i.test(t)) return 'happy';
   if (/(bingung|tidak tahu|kurang jelas|maksudnya|ragu)/i.test(t)) return 'confused';
   if (/(pikir|mikir|pertimbangkan|analisis|renungkan)/i.test(t)) return 'thinking';
@@ -219,7 +235,7 @@ function controllerSpeak(text, onDone) {
   controllerVoice.lastText = clean;
   const emo = controllerEmotionForText(clean);
   if (emo === 'laughing') controllerMaybeLaugh(clean);
-  else if (emo) { controllerSetEmotion(emo, 4200); if (emo === 'happy' || emo === 'surprised') controllerRaiseArms(3400); }
+  else if (emo) { controllerSetEmotion(emo, 4200); if (emo === 'happy') controllerRaiseArms(3400); }
   if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) { if (onDone) setTimeout(onDone, 0); return false; }
   try {
     window.speechSynthesis.cancel();
@@ -376,27 +392,56 @@ function controllerRobotSVG() {
    * Mata tetap berkedip lewat overlay kelopak gelap di posisi
    * mata; mulut bergerak lewat glow senyum saat bicara. */
   const arm = (side) => {
-    /* v1.1.76 lengan+badan satu kesatuan (user 20:03 masih
-     * kacau): TIDAK ada pauldron roda / sendi bahu tempelan.
-     * Pangkal lengan melebar jadi deltoid armour sewarna torso
-     * (indigo gelap + trim cyan) yang masuk menimpa bahu badan
-     * tanpa garis tepi di sisi dalam, jadi terlihat tumbuh dari
-     * badan. Pivot rotasi CSS tepat di pangkal (248,378). */
+    /* v1.1.77 lengan natural dua segmen seperti video humanoid
+     * emosi (user 20:30): badan menyatu, pivot bahu di sisi
+     * torso (202,332), siku menekuk (202,218), pergelangan
+     * (202,126). Segmen atas + segmen bawah berputar sendiri
+     * dengan easing bertahap di CSS, jadi pose kerja di depan
+     * badan, telunjuk naik, kepal marah, rentang kaget semua
+     * dari sendi yang sama — bukan satu kapsul kaku berputar.
+     * Wajah robot pengendali user tidak diganti. */
     const g = 'armG-' + side;
-    const finger = (d, dots) => '<path d="' + d + '" fill="none" stroke="#131a4a" stroke-width="21" stroke-linecap="round"/>'
-      + '<path d="' + d + '" fill="none" stroke="url(#' + g + ')" stroke-width="16.5" stroke-linecap="round"/>'
-      + '<path d="' + d + '" fill="none" stroke="#e0f2fe" stroke-width="4.5" stroke-linecap="round" opacity=".65"/>'
-      + dots.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="4.6" fill="#0b1030" stroke="#22d3ee" stroke-width="2"/>'
-        + '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="1.7" fill="#a5f3fc"/>').join('');
+    const finger = (d, dots) => '<path d="' + d + '" fill="none" stroke="#131a4a" stroke-width="19" stroke-linecap="round"/>'
+      + '<path d="' + d + '" fill="none" stroke="url(#' + g + ')" stroke-width="14.5" stroke-linecap="round"/>'
+      + '<path d="' + d + '" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" opacity=".65"/>'
+      + dots.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="4.2" fill="#0b1030" stroke="#22d3ee" stroke-width="2"/>'
+        + '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="1.6" fill="#a5f3fc"/>').join('');
     const joint = (cx, cy, r) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="url(#' + g + 'j)" stroke="#67e8f9" stroke-width="2.6"/>'
-      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.74).toFixed(1) + '" fill="none" stroke="#1e1b4b" stroke-width="3" opacity=".7"/>'
-      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.56).toFixed(1) + '" fill="#141038" stroke="#22d3ee" stroke-width="2.4"/>'
-      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.3).toFixed(1) + '" fill="none" stroke="#67e8f9" stroke-width="2.2"/>'
-      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.15).toFixed(1) + '" fill="#cffafe"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.72).toFixed(1) + '" fill="none" stroke="#1e1b4b" stroke-width="3" opacity=".7"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.54).toFixed(1) + '" fill="#141038" stroke="#22d3ee" stroke-width="2.4"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.28).toFixed(1) + '" fill="none" stroke="#67e8f9" stroke-width="2.2"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.14).toFixed(1) + '" fill="#cffafe"/>'
       + [0, 60, 120, 180, 240, 300].map((a) => { const rad = a * Math.PI / 180;
-          return '<circle cx="' + (cx + r * 0.86 * Math.cos(rad)).toFixed(1) + '" cy="' + (cy + r * 0.86 * Math.sin(rad)).toFixed(1) + '" r="2.2" fill="#a5f3fc" opacity=".9"/>'; }).join('');
-    const rivets = (pts) => pts.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.4" fill="#0b1030" stroke="#a5f3fc" stroke-width="1.2"/>').join('');
-    return '<svg class="ctrl-arm ctrl-arm-' + side + '" viewBox="0 0 300 420" aria-hidden="true">'
+          return '<circle cx="' + (cx + r * 0.86 * Math.cos(rad)).toFixed(1) + '" cy="' + (cy + r * 0.86 * Math.sin(rad)).toFixed(1) + '" r="2.1" fill="#a5f3fc" opacity=".9"/>'; }).join('');
+    const rivets = (pts) => pts.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.3" fill="#0b1030" stroke="#a5f3fc" stroke-width="1.2"/>').join('');
+    /* Telapak + tiga bentuk tangan: terbuka, telunjuk, kepal. */
+    const palm = '<path d="M172 124 Q164 84 176 64 Q184 50 202 50 Q220 50 228 64 Q240 84 232 124 Q218 138 202 138 Q186 138 172 124 Z" fill="url(#' + g + ')" stroke="#a5f3fc" stroke-width="2.6" stroke-linejoin="round"/>'
+      + '<path d="M184 112 Q182 84 192 66 L212 66 Q222 84 220 112 Q202 122 184 112 Z" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".85"/>'
+      + '<circle cx="202" cy="92" r="10" fill="#0b1030" stroke="#22d3ee" stroke-width="2.4"/>'
+      + '<circle cx="202" cy="92" r="4.6" fill="#67e8f9"><animate attributeName="opacity" values="1;.45;1" dur="2.2s" repeatCount="indefinite"/></circle>';
+    const handOpen = '<g class="ctrl-hand ctrl-hand-open">' + palm
+      + finger('M180 62 Q166 44 156 26', [[172, 50], [163, 37]])
+      + finger('M194 56 Q188 34 184 14', [[191, 42], [187, 27]])
+      + finger('M207 55 Q207 32 208 10', [[207, 40], [208, 24]])
+      + finger('M220 60 Q228 40 234 24', [[224, 47], [230, 35]])
+      + finger('M232 98 Q250 88 258 68', [[244, 86]])
+      + '</g>';
+    const handIndex = '<g class="ctrl-hand ctrl-hand-index">' + palm
+      + finger('M207 55 Q207 30 208 6', [[207, 38], [208, 21]])
+      + '<circle cx="182" cy="58" r="10" fill="url(#' + g + ')" stroke="#a5f3fc" stroke-width="2.4"/>'
+      + '<circle cx="196" cy="52" r="10" fill="url(#' + g + ')" stroke="#a5f3fc" stroke-width="2.4"/>'
+      + '<circle cx="222" cy="58" r="10" fill="url(#' + g + ')" stroke="#a5f3fc" stroke-width="2.4"/>'
+      + finger('M230 104 Q246 96 252 78', [[242, 94]])
+      + '</g>';
+    const handFist = '<g class="ctrl-hand ctrl-hand-fist">'
+      + '<path d="M168 118 Q160 74 178 58 Q202 46 226 58 Q244 74 236 118 Q220 136 202 136 Q184 136 168 118 Z" fill="url(#' + g + ')" stroke="#a5f3fc" stroke-width="2.8" stroke-linejoin="round"/>'
+      + '<path d="M176 84 Q202 72 228 84 M178 104 Q202 94 226 104" fill="none" stroke="#22d3ee" stroke-width="2.8" opacity=".85"/>'
+      + '<circle cx="184" cy="66" r="9" fill="url(#' + g + 'j)" stroke="#67e8f9" stroke-width="2.2"/>'
+      + '<circle cx="202" cy="60" r="9" fill="url(#' + g + 'j)" stroke="#67e8f9" stroke-width="2.2"/>'
+      + '<circle cx="220" cy="66" r="9" fill="url(#' + g + 'j)" stroke="#67e8f9" stroke-width="2.2"/>'
+      + finger('M232 108 Q248 100 254 84', [[244, 98]])
+      + '</g>';
+    return '<svg class="ctrl-arm ctrl-arm-' + side + '" viewBox="0 0 260 380" aria-hidden="true">'
       + '<defs>'
       + '<linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0">'
       + '<stop offset="0" stop-color="#120e42"/><stop offset=".24" stop-color="#3730a3"/>'
@@ -408,45 +453,42 @@ function controllerRobotSVG() {
       + '<linearGradient id="' + g + 'p" x1="0" y1="0" x2="1" y2="1">'
       + '<stop offset="0" stop-color="#c7d2fe"/><stop offset=".3" stop-color="#6366f1"/>'
       + '<stop offset=".62" stop-color="#2e2a7a"/><stop offset="1" stop-color="#100c38"/></linearGradient></defs>'
-      /* lengan atas: bahu (248,378) -> siku (158,282), berotot */
-      + '<path d="M300 420 L300 336 Q248 296 198 250 L122 302 Q176 378 226 420 Z" fill="url(#' + g + ')"/>'
-      /* lengan bawah: siku (158,282) -> pergelangan (104,138) */
-      + '<path d="M192 262 Q158 190 130 118 L76 138 Q104 214 128 298 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.4" stroke-linejoin="round"/>'
-      /* specular + bayangan silinder tiap segmen */
-      + '<path d="M252 348 Q214 304 184 266" fill="none" stroke="#f0f9ff" stroke-width="9" stroke-linecap="round" opacity=".5"/>'
-      + '<path d="M164 268 Q136 200 114 140" fill="none" stroke="#f0f9ff" stroke-width="8" stroke-linecap="round" opacity=".5"/>'
-      + '<path d="M214 392 Q180 344 150 306" fill="none" stroke="#0b1030" stroke-width="10" stroke-linecap="round" opacity=".45"/>'
-      + '<path d="M122 284 Q100 216 84 152" fill="none" stroke="#0b1030" stroke-width="9" stroke-linecap="round" opacity=".45"/>'
-      /* garis panel melintang + sirkuit + ventilasi */
-      + '<path d="M228 310 Q196 336 168 356 M204 282 Q174 306 148 324" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".8"/>'
-      + '<path d="M162 208 Q136 222 112 232 M146 166 Q122 178 100 186" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".8"/>'
-      + '<path d="M238 366 l-26 16 M222 340 l-24 14 M206 316 l-22 12" stroke="#a5f3fc" stroke-width="3.6" stroke-linecap="round" opacity=".85"/>'
-      + '<path d="M148 232 l-28 10 M136 196 l-26 9 M126 162 l-24 8" stroke="#a5f3fc" stroke-width="3.6" stroke-linecap="round" opacity=".85"/>'
-      + '<path d="M196 352 h26 v18 h-14 M140 244 h22 v16 h-12" fill="none" stroke="#22d3ee" stroke-width="2.2" opacity=".75"/>'
-      + rivets([[236, 330], [214, 304], [186, 356], [166, 328], [150, 222], [132, 182], [116, 246], [100, 204]])
-      /* telapak membulat berpanel + inti cahaya */
-      + '<path d="M62 122 Q48 78 60 52 Q70 32 96 32 Q122 32 130 54 Q138 84 128 118 Q118 140 95 140 Q72 140 62 122 Z" fill="url(#' + g + ')" stroke="#a5f3fc" stroke-width="2.6" stroke-linejoin="round"/>'
-      + '<path d="M74 108 Q70 76 84 56 L108 56 Q118 78 112 106 Q94 118 74 108 Z" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".85"/>'
-      + '<circle cx="95" cy="86" r="11" fill="#0b1030" stroke="#22d3ee" stroke-width="2.4"/>'
-      + '<circle cx="95" cy="86" r="5" fill="#67e8f9"><animate attributeName="opacity" values="1;.45;1" dur="2.2s" repeatCount="indefinite"/></circle>'
-      /* jari lentur bersegmen, berakar di telapak */
-      + finger('M66 54 Q48 36 36 16', [[56, 42], [45, 28]])
-      + finger('M84 44 Q74 22 66 4', [[79, 31], [71, 16]])
-      + finger('M102 42 Q100 20 98 2', [[101, 29], [99, 14]])
-      + finger('M118 50 Q124 28 130 12', [[121, 36], [126, 23]])
-      + finger('M126 92 Q144 80 154 60', [[139, 79]])
-      /* deltoid: pangkal lengan menyatu torso, tanpa roda;
-       * trim cyan hanya di tepi luar, sisi dalam tanpa garis */
-      + '<path class="ctrl-deltoid" d="M300 420 L300 354 Q260 332 228 346 Q203 357 207 388 Q211 410 240 420 Z" fill="url(#' + g + 'p)"/>'
-      + '<path d="M300 356 Q260 334 230 348" fill="none" stroke="#67e8f9" stroke-width="3" stroke-linecap="round" opacity=".9"/>'
-      + '<path d="M214 386 Q252 372 300 380" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".7"/>'
-      + joint(158, 282, 27) + joint(104, 138, 21)
+      + '<g class="ctrl-upper">'
+      /* lengan atas bahu (202,332) -> siku (202,218), berotot */
+      + '<path d="M164 352 Q158 284 172 224 L232 224 Q246 284 240 352 Q202 368 164 352 Z" fill="url(#' + g + ')"/>'
+      + '<path d="M188 336 Q182 284 190 238" fill="none" stroke="#f0f9ff" stroke-width="9" stroke-linecap="round" opacity=".5"/>'
+      + '<path d="M222 340 Q230 288 224 242" fill="none" stroke="#0b1030" stroke-width="9" stroke-linecap="round" opacity=".45"/>'
+      + '<path d="M172 268 Q202 280 232 268 M170 306 Q202 318 234 306" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".8"/>'
+      + '<path d="M182 322 l26 4 M180 288 l24 4" stroke="#a5f3fc" stroke-width="3.6" stroke-linecap="round" opacity=".85"/>'
+      + rivets([[182, 248], [222, 248], [180, 330], [224, 330]])
+      /* bola bahu menyatu torso di titik pivot (202,332):
+       * lingkaran tidak berubah bentuk saat lengan berputar,
+       * jadi bahu selalu menempel badan di semua pose */
+      + '<circle class="ctrl-deltoid" cx="202" cy="332" r="36" fill="url(#' + g + 'p)"/>'
+      + '<circle cx="202" cy="332" r="36" fill="none" stroke="#67e8f9" stroke-width="2.6" opacity=".75"/>'
+      + '<path d="M172 316 Q202 302 232 316" fill="none" stroke="#a5f3fc" stroke-width="3" stroke-linecap="round" opacity=".8"/>'
+      + '<g class="ctrl-fore">'
+      /* lengan bawah siku (202,218) -> pergelangan (202,126) */
+      + '<path d="M174 230 Q178 178 182 130 L222 130 Q226 178 230 230 Q202 244 174 230 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.4" stroke-linejoin="round"/>'
+      + '<path d="M192 220 Q194 180 196 142" fill="none" stroke="#f0f9ff" stroke-width="8" stroke-linecap="round" opacity=".5"/>'
+      + '<path d="M216 222 Q218 182 216 144" fill="none" stroke="#0b1030" stroke-width="8" stroke-linecap="round" opacity=".45"/>'
+      + '<path d="M180 196 Q202 206 224 196 M182 164 Q202 173 222 164" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".8"/>'
+      + '<path d="M188 214 l26 3 M190 182 l24 3" stroke="#a5f3fc" stroke-width="3.6" stroke-linecap="round" opacity=".85"/>'
+      + rivets([[188, 152], [216, 152], [186, 222], [218, 222]])
+      + handOpen + handIndex + handFist
+      + joint(202, 126, 18)
+      + '</g>'
+      + joint(202, 218, 25)
+      + '</g>'
       + '</svg>';
   };
   return '<span class="ctrl-robot-imgwrap">' + arm('l') + arm('r')
     + '<img class="ctrl-robot-img" src="assets/controller-robot.png" alt="" />'
     + '<span class="ctrl-brows" aria-hidden="true"><i class="ctrl-brow brow-l"></i><i class="ctrl-brow brow-r"></i></span>'
+    + '<span class="ctrl-eye-glow" aria-hidden="true"><i class="glow-l"></i><i class="glow-r"></i></span>'
     + '<span class="ctrl-eyes" aria-hidden="true"><i class="ctrl-lid lid-l"></i><i class="ctrl-lid lid-r"></i></span>'
+    + '<span class="ctrl-steam steam-l" aria-hidden="true"><i></i><i></i><i></i></span>'
+    + '<span class="ctrl-steam steam-r" aria-hidden="true"><i></i><i></i><i></i></span>'
     + '<i class="ctrl-mouth" aria-hidden="true"></i>'
     + '<span class="ctrl-cheeks" aria-hidden="true"><i></i><i></i></span>'
     + '<span class="ctrl-emo-mark" aria-hidden="true"></span></span>';
@@ -909,6 +951,12 @@ async function controllerRun() {
   };
   controllerState.running = true;
   controllerSetEmotion('thinking');
+  /* v1.1.77: proses lama (>30 dtk) = frustrasi, mata kuning,
+   * asap bahu overheat seperti video humanoid emosi. */
+  if (controllerLife.longTimer) clearTimeout(controllerLife.longTimer);
+  controllerLife.longTimer = setTimeout(() => {
+    if (controllerState.running) controllerSetEmotion('frustrated');
+  }, 30000);
   controllerState.runId = run.id;
   controllerCtx = { stopped: false, groupCtx: null };
   await controllerPersistRun(run);
@@ -966,6 +1014,7 @@ async function controllerRun() {
     run.resultText = outputs.join('\n\n').slice(0, 12000)
       || run.steps.map((s) => '## ' + s.title + '\n' + (s.note || CONTROLLER_STEP_LABEL[s.status])).join('\n\n');
     controllerState.running = false;
+    if (controllerLife.longTimer) { clearTimeout(controllerLife.longTimer); controllerLife.longTimer = null; }
     controllerCtx = null;
     await controllerPersistRun(run);
     controllerState.convo = [...controllerState.convo, { q: text, a: run.resultText || '' }].slice(-8);
@@ -979,7 +1028,7 @@ async function controllerRun() {
         text.slice(0, 160), 'pengendali');
     }
     if (!controllerMaybeLaugh(text + ' ' + (run.resultText || ''))) {
-      controllerSetEmotion(run.status === 'SUCCESS' ? 'happy' : 'confused', 6000);
+      controllerSetEmotion(run.status === 'SUCCESS' ? 'happy' : run.status === 'FAILED' ? 'angry' : 'confused', 6000);
       if (run.status === 'SUCCESS') { controllerRaiseArms(4200); controllerJump(1500); }
     }
     if (homePage === 'pengendali') renderControllerPage();
