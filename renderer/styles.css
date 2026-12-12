@@ -2088,3 +2088,43 @@ body.ctrl-full .width-handle{display:none}
 .ctrl-brow{height:1.35%}
 .ctrl-page.ctrl-gesture-work .ctrl-fore{transform:rotate(142deg)}
 @keyframes ctrl-work-fore{0%,100%{transform:rotate(134deg)}50%{transform:rotate(150deg)}}
+
+/* ===== Pengendali v1.1.78: robot utuh, tanpa lengan tempelan =====
+ * User 20:47: kacau semua, perbaiki lagi sampai rapi.
+ * Lengan SVG dihapus total. Pose tangan naik = aset robot
+ * bertangan menyatu dari gambar user (tepi fade), kepala
+ * sejajar pose diam, crossfade + gerak halus antar pose.
+ * Mata warna/kedip/mulut/alis/asap overlay tetap. */
+.ctrl-robot img.ctrl-robot-arms{position:absolute;left:-28.4%;top:-2.5%;width:156.7%;height:auto;
+  z-index:2;pointer-events:none;opacity:0;
+  transform:translateY(16px) scale(.965);transform-origin:50% 88%;
+  transition:opacity .65s ease,transform .8s cubic-bezier(.34,1.25,.4,1)}
+.ctrl-pose-idle{transition:opacity .65s ease,transform .8s cubic-bezier(.34,1.22,.4,1)}
+.ctrl-page.ctrl-arms-up .ctrl-robot-arms,
+.ctrl-page.ctrl-gesture-wave .ctrl-robot-arms,
+.ctrl-page.ctrl-gesture-celebrate .ctrl-robot-arms,
+.ctrl-page.ctrl-gesture-spread .ctrl-robot-arms,
+.ctrl-page.ctrl-gesture-fist .ctrl-robot-arms,
+.ctrl-page.ctrl-gesture-idea .ctrl-robot-arms{opacity:1;transform:translateY(0) scale(1)}
+.ctrl-page.ctrl-arms-up .ctrl-pose-idle,
+.ctrl-page.ctrl-gesture-wave .ctrl-pose-idle,
+.ctrl-page.ctrl-gesture-celebrate .ctrl-pose-idle,
+.ctrl-page.ctrl-gesture-spread .ctrl-pose-idle,
+.ctrl-page.ctrl-gesture-fist .ctrl-pose-idle,
+.ctrl-page.ctrl-gesture-idea .ctrl-pose-idle{opacity:0}
+/* goyang badan halus saat tangan naik (tangan ikut bergerak) */
+@keyframes ctrl-arms-sway{0%,100%{transform:rotate(-1.15deg) translateY(0)}50%{transform:rotate(1.15deg) translateY(-5px)}}
+.ctrl-page.ctrl-gesture-wave .ctrl-robot-arms,
+.ctrl-page.ctrl-gesture-celebrate .ctrl-robot-arms,
+.ctrl-page.ctrl-gesture-idea .ctrl-robot-arms{animation:ctrl-arms-sway 1.7s ease-in-out infinite}
+@keyframes ctrl-arms-angry{0%,100%{transform:translateX(-3px) rotate(-.8deg)}50%{transform:translateX(3px) rotate(.8deg)}}
+.ctrl-page.ctrl-gesture-fist .ctrl-robot-arms{animation:ctrl-arms-angry .3s ease-in-out infinite}
+.ctrl-page.ctrl-gesture-wave .ctrl-center,.ctrl-page.ctrl-gesture-celebrate .ctrl-center,
+.ctrl-page.ctrl-gesture-spread .ctrl-center,.ctrl-page.ctrl-gesture-fist .ctrl-center,
+.ctrl-page.ctrl-gesture-idea .ctrl-center{z-index:3}
+@media (prefers-reduced-motion:reduce){
+  .ctrl-robot-arms,.ctrl-pose-idle{transition:none}
+  .ctrl-page.ctrl-gesture-wave .ctrl-robot-arms,.ctrl-page.ctrl-gesture-celebrate .ctrl-robot-arms,
+  .ctrl-page.ctrl-gesture-idea .ctrl-robot-arms,.ctrl-page.ctrl-gesture-fist .ctrl-robot-arms{animation:none !important}
+}
+.ctrl-page.ctrl-blinking .ctrl-eyes{opacity:1 !important}
