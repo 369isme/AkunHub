@@ -386,7 +386,7 @@ function controllerPlanPreviewHTML(text) {
     + '</div>';
 }
 function controllerRobotSVG() {
-  /* v1.1.79: video buatan user persis (21:02: sama persis
+  /* v1.1.80: video baru user, ultra HD setajam mungkin (crop resolusi penuh 800x680, bitrate tinggi). v1.1.79: video buatan user persis (21:02: sama persis
    * kayak itu, cahaya yg keluar juga samain, jangan
    * ditambah2in jangan dikurangin). Robot + lingkar +
    * cahaya + tulisan dari video user sendiri, loop mulus,

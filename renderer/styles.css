@@ -2142,3 +2142,7 @@ body.ctrl-full .width-handle{display:none}
 .ctrl-robot-video{border-radius:50%;
   -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 84%,transparent 100%) !important;
   mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 84%,transparent 100%) !important}
+
+/* v1.1.80: video robot ultra HD — aset 800x744 tajam,
+ * tampil besar tanpa blur (image-rendering auto, GPU). */
+.ctrl-robot-video{image-rendering:auto;transform:translateZ(0);backface-visibility:hidden}
