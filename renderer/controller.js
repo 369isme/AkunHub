@@ -19,14 +19,54 @@
  * — langkahnya berhenti sebagai PARTIAL + Buka Akun.
  * controllerRuns dideklarasikan di renderer.js (urutan muat). */
 
-const controllerState = { text: '', mode: 'semua', running: false, runId: '' };
+const controllerState = { text: '', mode: 'semua', running: false, runId: '', tab: 'pusat', convo: [], listening: false }; /* v1.1.67: tab Pengendali/Analitik/Riwayat/Pengaturan */
 let controllerCtx = null; /* {stopped, groupCtx} run yang berjalan */
+/* Suara pengendali (user 16:01-16:02): suara COWOK Bahasa
+ * Indonesia yang enak didengar, bisa dimatikan, tersimpan.
+ * Default ON tapi hanya bicara saat perintah diterima/selesai/
+ * gagal — tidak berisik. */
+const controllerVoice = {
+  on: (() => { try { return localStorage.getItem('akunhub-ctrl-voice') !== 'off'; } catch (e) { return true; } })(),
+  speaking: false, lastText: '', voiceName: '',
+};
+function controllerPickVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  const id = voices.filter((v) => /^id/i.test(v.lang || ''));
+  const male = /(ardi|male|laki|pria|david|daniel|george|ryan|brian)/i;
+  const pick = id.find((v) => male.test(v.name)) || id[0]
+    || voices.find((v) => male.test(v.name)) || voices[0] || null;
+  controllerVoice.voiceName = pick ? pick.name : '';
+  return pick;
+}
+function controllerSpeak(text) {
+  const clean = String(text || '').replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 280);
+  controllerVoice.lastText = clean;
+  if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) return false;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = 'id-ID'; u.pitch = 0.9; u.rate = 0.95; u.volume = 1;
+    const v = controllerPickVoice(); if (v) u.voice = v;
+    const page = document.querySelector('.ctrl-page');
+    u.onstart = () => { controllerVoice.speaking = true; if (page) page.classList.add('ctrl-speaking'); };
+    const done = () => { controllerVoice.speaking = false; const pg = document.querySelector('.ctrl-page'); if (pg) pg.classList.remove('ctrl-speaking'); };
+    u.onend = done; u.onerror = done;
+    window.speechSynthesis.speak(u);
+    return true;
+  } catch (e) { return false; }
+}
+function controllerSetVoice(on) {
+  controllerVoice.on = !!on;
+  try { localStorage.setItem('akunhub-ctrl-voice', on ? 'on' : 'off'); } catch (e) {}
+  if (!on && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+}
 
 const CONTROLLER_EXAMPLES = [
-  'Buatkan video pasar pagi, captionnya, lalu jadwalkan posting jam 19.00',
-  'Ringkas email hari ini dan simpan ke Catatan',
-  'Buat otomasi: tiap email baru masuk, ringkas pakai Gemini',
-  'Riset tren konten hari ini, buatkan caption dan tugas tindak lanjutnya',
+  'Buat ringkasan grup marketing',
+  'Jalankan render video onboarding',
+  'Kirim email laporan mingguan',
+  'Aktifkan otomasi n8n backup data',
 ];
 const CONTROLLER_STEP_LABEL = {
   queued: 'Siap jalan', running: 'Berjalan…', done: 'Selesai',
@@ -92,15 +132,14 @@ function controllerCardStats() {
   const emailAccounts = accounts.filter((a) => ['gmail', 'outlook', 'proton'].includes(a.serviceId)).length;
   const connected = (compatConfigs || []).filter((c) => c.status === 'connected').length;
   return {
-    group: ai.length + ' akun AI siap • ' + (groupSessions || []).length + ' sesi tersimpan',
+    group: ai.length + ' akun AI siap • ' + (groupSessions || []).length + ' sesi Group Room',
     agents: agents.length + ' AI agent • hub + perintah per agent',
-    render: renderRunning ? renderRunning + ' render berjalan • ' + (renderJobs || []).length + ' pekerjaan tercatat'
-      : (renderJobs || []).length + ' pekerjaan tercatat • tidak ada yang berjalan',
-    automation: autoActive + ' aktif dari ' + (automations || []).length + ' otomasi',
+    render: renderRunning ? 'Antrian: ' + renderRunning + ' proyek berjalan' : 'Tidak ada antrian • ' + (renderJobs || []).length + ' pekerjaan tercatat',
+    automation: autoActive + ' alur aktif dari ' + (automations || []).length + ' otomasi',
     quota: connected
       ? connected + ' endpoint API terhubung • sisa kuota tidak terbaca tanpa API key'
       : 'Tidak terbaca tanpa API key — cek di situs provider',
-    email: emailAccounts ? emailAccounts + ' akun email di AkunHub' : 'Belum ada akun email di AkunHub',
+    email: emailAccounts ? emailAccounts + ' akun email' + (typeof emailUnreadCount === 'function' && emailUnreadCount() ? ' • ' + emailUnreadCount() + ' belum dibaca' : ' • tidak ada belum dibaca') : 'Belum ada akun email di AkunHub',
     skill: (promptLibrary || []).length + ' prompt tersimpan • Pusat Skill belum terpasang',
   };
 }
@@ -112,11 +151,11 @@ function controllerNodeHTML(kind, icon, title, sub, page) {
 const CONTROLLER_ICONS = {
   group: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.6c2.4.1 4.4 1.5 5 4.4"/></svg>',
   agents: '<svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="11" rx="3.5"/><path d="M12 9V5.5"/><circle cx="12" cy="4" r="1.1"/><circle cx="9.3" cy="14" r="1.1"/><circle cx="14.7" cy="14" r="1.1"/></svg>',
-  render: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>',
+  render: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7v10l-5.5-3.5z"/><path d="M9 9.8v4.4L12.8 12z"/></svg>',
   automation: '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="12" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.3 7.3 15.7 11M8.3 16.7 15.7 13"/></svg>',
   quota: '<svg viewBox="0 0 24 24"><path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-5"/><path d="M3 20h18"/></svg>',
   email: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>',
-  skill: '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 6.6L20.5 11l-6.6 1.9L12 19.5l-1.9-6.6L3.5 11l6.6-1.4z"/></svg>',
+  skill: '<svg viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3.5 3.5 0 0 0-2 3.2A3.5 3.5 0 0 0 6 17a3 3 0 0 0 3 3z"/><path d="M15 4a3 3 0 0 1 3 3 3.5 3.5 0 0 1 2 3.2A3.5 3.5 0 0 1 18 17a3 3 0 0 1-3 3z"/><path d="M12 4v16"/></svg>',
 };
 
 /* ---------------- Halaman Pengendali ---------------- */
@@ -127,7 +166,7 @@ function controllerStepsHTML(run) {
   return run.steps.map((s, i) =>
     '<div class="ctrl-step st-' + esc(s.status) + '" data-ctrl-step="' + i + '">'
     + '<div class="ctrl-step-head"><b>' + esc(s.title) + '</b>'
-    + '<span class="ctrl-step-status">' + esc(CONTROLLER_STEP_LABEL[s.status] || s.status) + '</span></div>'
+    + '<span class="ctrl-step-status">• ' + esc(CONTROLLER_STEP_LABEL[s.status] || s.status) + (s.status === 'done' ? ' • 100%' : s.status === 'queued' ? ' • 0%' : '') + '</span></div>'
     + '<div class="ctrl-bar"><span></span></div>'
     + (s.desc ? '<p class="ctrl-step-desc">' + esc(s.desc) + '</p>' : '')
     + (s.note ? '<p class="ctrl-step-note">' + esc(s.note) + '</p>' : '')
@@ -144,6 +183,117 @@ function controllerPlanPreviewHTML(text) {
     + plan.map((s, i) => '<span class="ctrl-plan-chip">' + (i + 1) + '. ' + esc(s.title) + '</span>').join('')
     + '</div>';
 }
+function controllerRobotSVG() {
+  /* Robot berhelm + headphone, mata cyan, senyum — SVG ringan
+   * gaya mockup user 15:59 (bukan aset foto). */
+  return '<svg class="ctrl-robot-svg" viewBox="0 0 240 210" aria-hidden="true">'
+    + '<defs><linearGradient id="ctrlHelm" x1="0" y1="0" x2="1" y2="1">'
+    + '<stop offset="0" stop-color="#e9d5ff"/><stop offset=".45" stop-color="#a78bfa"/><stop offset="1" stop-color="#312e81"/></linearGradient>'
+    + '<linearGradient id="ctrlFace" x1="0" y1="0" x2="0" y2="1">'
+    + '<stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#07051c"/></linearGradient></defs>'
+    + '<path d="M52 196c8-26 34-38 68-38s60 12 68 38z" fill="#171236" stroke="#67e8f9" stroke-width="2"/>'
+    + '<path d="M84 172h72" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".8"/>'
+    + '<rect x="34" y="82" width="26" height="58" rx="13" fill="url(#ctrlHelm)" stroke="#67e8f9" stroke-width="2"/>'
+    + '<rect x="180" y="82" width="26" height="58" rx="13" fill="url(#ctrlHelm)" stroke="#67e8f9" stroke-width="2"/>'
+    + '<rect x="42" y="96" width="10" height="30" rx="5" fill="#22d3ee" opacity=".85"/>'
+    + '<rect x="188" y="96" width="10" height="30" rx="5" fill="#22d3ee" opacity=".85"/>'
+    + '<path d="M48 108C48 52 80 22 120 22s72 30 72 86c0 34-24 54-72 54S48 142 48 108z" fill="url(#ctrlHelm)" stroke="#a5f3fc" stroke-width="2.5"/>'
+    + '<path d="M88 34h64l-8 14H96z" fill="#0b0826" stroke="#22d3ee" stroke-width="2"/>'
+    + '<circle cx="120" cy="41" r="4" fill="#22d3ee"/>'
+    + '<path d="M64 112c0-38 24-62 56-62s56 24 56 62c0 30-22 44-56 44s-56-14-56-44z" fill="url(#ctrlFace)" stroke="#67e8f9" stroke-width="2"/>'
+    + '<g class="ctrl-eyes"><circle cx="96" cy="106" r="11" fill="#164e63"/><circle cx="96" cy="106" r="6.5" fill="#22d3ee"/>'
+    + '<circle cx="144" cy="106" r="11" fill="#164e63"/><circle cx="144" cy="106" r="6.5" fill="#22d3ee"/></g>'
+    + '<path class="ctrl-mouth" d="M104 132c8 8 24 8 32 0" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/>'
+    + '<path d="M70 74c6-16 18-28 34-34" fill="none" stroke="#e9d5ff" stroke-width="4" stroke-linecap="round" opacity=".75"/>'
+    + '</svg>';
+}
+function controllerHeaderHTML() {
+  const unread = (notifications || []).filter((n) => !n.read).length;
+  const tabs = [['pusat', 'Pengendali Pusat'], ['analitik', 'Analitik'], ['riwayat', 'Riwayat'], ['pengaturan', 'Pengaturan']];
+  return '<header class="ctrl-topbar">'
+    + '<button type="button" class="ctrl-brand" data-ctrl-act="goto" data-page="dashboard" title="Ke Dashboard">'
+    + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7z"/><path d="M12 7.5 16 9.8v4.4L12 16.5 8 14.2V9.8z"/></svg><b>AkunHub</b></button>'
+    + '<nav class="ctrl-tabs" aria-label="Tab Pengendali">' + tabs.map(([id, label]) =>
+      '<button type="button" class="ctrl-tab' + (controllerState.tab === id ? ' active' : '') + '" data-ctrl-act="tab" data-tab="' + id + '">' + label + '</button>').join('') + '</nav>'
+    + '<div class="ctrl-top-right"><button type="button" class="ctrl-voice-btn' + (controllerVoice.on ? ' on' : '') + '" data-ctrl-act="voice" title="Suara pengendali ' + (controllerVoice.on ? 'nyala' : 'mati') + '">' + (controllerVoice.on ? '🔊 Suara' : '🔇 Suara') + '</button><span class="ctrl-top-meta">' + accounts.length + ' akun tersimpan</span>'
+    + '<button type="button" class="ctrl-bell" data-ctrl-act="goto" data-page="notifications" title="Notifikasi" aria-label="Notifikasi">'
+    + '<svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>'
+    + (unread ? '<span class="ctrl-bell-badge">' + unread + '</span>' : '') + '</button>'
+    + '<button type="button" class="ctrl-avatar" data-ctrl-act="tab" data-tab="pengaturan" title="Pengaturan">A</button></div></header>';
+}
+function controllerAnalitikHTML() {
+  const { ai, agents } = groupParticipants();
+  if (typeof automationEnsureDefaults === 'function') automationEnsureDefaults();
+  const runs = controllerRuns || [];
+  const byStatus = (st) => runs.filter((r) => r.status === st).length;
+  const renderRun = (renderJobs || []).filter((j) => ['mengirim', 'terkirim', 'menunggu'].includes(j.status)).length;
+  const autoActive = (automations || []).filter((a) => a.enabled).length;
+  const emailUnread = typeof emailUnreadCount === 'function' ? emailUnreadCount() : 0;
+  const rows = [
+    ['Akun AI siap Group Room', ai.length, Math.max(ai.length, 1)],
+    ['AI agent', agents.length, Math.max(agents.length, 1)],
+    ['Sesi Group Room tersimpan', (groupSessions || []).length, Math.max((groupSessions || []).length, 20)],
+    ['Otomasi aktif', autoActive, Math.max((automations || []).length, 1)],
+    ['Render berjalan', renderRun, Math.max((renderJobs || []).length, 1)],
+    ['Email belum dibaca', emailUnread, Math.max(emailUnread, 10)],
+    ['Prompt tersimpan', (promptLibrary || []).length, Math.max((promptLibrary || []).length, 10)],
+    ['Tugas belum selesai', (tugasList || []).filter((x) => !x.done).length, Math.max((tugasList || []).length, 1)],
+  ];
+  return '<section class="ctrl-panel"><h3>Analitik — angka nyata dari AkunHub kamu</h3>'
+    + '<p class="ctrl-panel-sub">Dihitung langsung dari data tersimpan. Kuota provider tidak ditampilkan sebagai angka karena tidak terbaca tanpa API key — setting-nya di Providers/Endpoint.</p>'
+    + '<div class="ctrl-stat-grid">'
+    + [['Total akun', accounts.length], ['Tugas pengendali', runs.length], ['Selesai (SUCCESS)', byStatus('SUCCESS')],
+       ['Sebagian (PARTIAL)', byStatus('PARTIAL')], ['Gagal (FAILED)', byStatus('FAILED')], ['Catatan', (catatanList || []).length]]
+      .map(([k, v]) => '<div class="ctrl-stat"><b>' + v + '</b><span>' + k + '</span></div>').join('')
+    + '</div>'
+    + rows.map(([k, v, max]) => '<div class="ctrl-ana-row"><span>' + k + '</span><div class="ctrl-bar"><span style="width:'
+      + Math.round(Math.min(100, (v / max) * 100)) + '%"></span></div><b>' + v + '</b></div>').join('')
+    + '<div class="media-row-actions"><button type="button" class="prov-btn" data-ctrl-act="goto" data-page="usage">Buka Usage</button>'
+    + '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="quota">Buka Quota Tracker</button>'
+    + '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="providers">Setting API key di Providers</button></div></section>';
+}
+function controllerRiwayatHTML() {
+  const runs = controllerRuns || [];
+  const sessions = [...(groupSessions || [])].reverse().slice(0, 10);
+  return '<section class="ctrl-panel"><h3>Riwayat pengendali</h3>'
+    + '<p class="ctrl-panel-sub">Klik satu riwayat untuk membuka langkah + hasil akhirnya di tab Pengendali Pusat.</p>'
+    + (runs.length ? runs.map((r) =>
+      '<button type="button" class="ctrl-history-row" data-ctrl-act="open-run" data-id="' + esc(r.id) + '">'
+      + '<b>' + esc(r.command) + '</b><span>' + esc(r.status) + ' • ' + esc(fmtLast(r.time)) + ' • ' + (r.steps || []).length + ' langkah</span></button>').join('')
+      : '<p class="ctrl-empty">Belum ada riwayat pengendali. Jalankan satu perintah di tab Pengendali Pusat.</p>')
+    + '<h3 style="margin-top:18px">Sesi Group Room terakhir</h3>'
+    + (sessions.length ? sessions.map((g) =>
+      '<div class="ctrl-history-row static"><b>' + esc(g.text || '') + '</b><span>' + esc(g.status || '') + ' • ' + esc(fmtLast(g.time)) + '</span></div>').join('')
+      : '<p class="ctrl-empty">Belum ada sesi Group Room tersimpan.</p>')
+    + '<div class="media-row-actions"><button type="button" class="prov-btn" data-ctrl-act="goto" data-page="riwayat">Buka Riwayat Percakapan</button>'
+    + '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="log">Buka Console Log</button></div></section>';
+}
+function controllerPengaturanHTML() {
+  const row = (title, desc, controls) => '<div class="ctrl-set-row"><div><b>' + title + '</b><span>' + desc + '</span></div><div class="ctrl-set-ctl">' + controls + '</div></div>';
+  return '<section class="ctrl-panel"><h3>Pengaturan</h3>'
+    + '<p class="ctrl-panel-sub">Pengaturan yang sama dengan halaman Settings — diubah di sini langsung berlaku dan tersimpan.</p>'
+    + row('Tema', 'Gelap adalah bawaan; halaman Pengendali tetap navy di kedua tema.',
+      '<button type="button" class="prov-btn" data-ctrl-act="set-theme">' + (theme === 'dark' ? '☀ Terang' : '☾ Gelap') + '</button>')
+    + row('Baris kartu', 'Kartu per kolom ke bawah di Dashboard.',
+      '<button type="button" class="prov-btn" data-ctrl-act="set-rows" data-d="-1">−</button><b>' + rowsPerColumn + '</b><button type="button" class="prov-btn" data-ctrl-act="set-rows" data-d="1">+</button>')
+    + row('Zoom menu', 'Zoom semua halaman menu, 50–150%.',
+      '<button type="button" class="prov-btn" data-ctrl-act="set-zoom" data-d="-10">−</button><b>' + zoomLevel + '%</b><button type="button" class="prov-btn" data-ctrl-act="set-zoom" data-d="10">+</button>')
+    + row('Tab Tidur', 'Tab latar tidur setelah sekian menit tidak aktif; login tetap tersimpan.',
+      SLEEP_MINUTES_OPTIONS.map((m) => '<button type="button" class="prov-btn' + (tabSleepMinutes === m ? ' primary' : '') + '" data-ctrl-act="set-sleep" data-min="' + m + '">' + (m === 0 ? 'Mati' : m + ' mnt') + '</button>').join(''))
+    + row('Bahasa Providers', 'Bahasa layar Providers saja; Dashboard tetap Bahasa Indonesia.',
+      '<button type="button" class="prov-btn' + (providersLang === 'en' ? ' primary' : '') + '" data-ctrl-act="set-lang" data-lang="en">English</button>'
+      + '<button type="button" class="prov-btn' + (providersLang === 'id' ? ' primary' : '') + '" data-ctrl-act="set-lang" data-lang="id">Bahasa Indonesia</button>')
+    + row('Email Terpadu otomatis', 'Cek kotak masuk semua akun email tiap 5 menit + notifikasi email baru.',
+      '<button type="button" class="prov-btn' + (emailState.autoCheck ? ' primary' : '') + '" data-ctrl-act="set-email-auto">' + (emailState.autoCheck ? '● ON' : 'OFF') + '</button>')
+    + row('Suara pengendali', 'Robot bicara Bahasa Indonesia suara cowok saat perintah diterima, selesai, atau gagal. Mulutnya bergerak saat bicara.',
+      '<button type="button" class="prov-btn' + (controllerVoice.on ? ' primary' : '') + '" data-ctrl-act="voice">' + (controllerVoice.on ? '🔊 ON' : '🔇 OFF') + '</button>')
+    + row('Kuota / API key', 'Sisa kuota provider hanya terbaca dengan API key. Setting-nya di Providers dan Endpoint.',
+      '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="providers">Providers</button>'
+      + '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="endpoint">Endpoint</button>')
+    + row('Skill', 'Pusat Skill belum terpasang. Prompt tersimpan dikelola di Prompt Library.',
+      '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="prompts">Prompt Library</button>')
+    + '<div class="media-row-actions"><button type="button" class="prov-btn primary" data-ctrl-act="goto" data-page="settings">Buka Pengaturan lengkap</button></div></section>';
+}
 function renderControllerPage() {
   if (typeof groupPrewarm === 'function') groupPrewarm(groupParticipants().ai); /* v1.1.61 prewarm */
   const el = $('#page-pengendali');
@@ -152,33 +302,34 @@ function renderControllerPage() {
   const run = controllerCurrentRun();
   const today = new Date().toISOString().slice(0, 10);
   const doneToday = (controllerRuns || []).filter((r) => String(r.time || '').slice(0, 10) === today && r.status === 'SUCCESS').length;
-  const history = (controllerRuns || []).slice(0, 5);
-  el.innerHTML = '<div class="ctrl-page">'
-    + '<div class="ctrl-head"><div><h2>Pengendali Pusat</h2>'
-    + '<p>Pusat kendali AI — pantau, atur, dan jalankan semua dari satu tempat. Satu perintah, pengendali membagi kerjanya ke Group Room, Render, medsos/email, otomasi, Catatan/Tugas.</p></div>'
-    + '<span class="ctrl-live">' + (controllerState.running ? '● Sedang bekerja…' : '● Siap') + '</span></div>'
-    + '<section class="ctrl-stage" aria-label="Pengendali dan menu yang terhubung">'
+  const stepsDone = run ? (run.steps || []).filter((x) => x.status === 'done').length : 0;
+  const stepsTotal = run ? (run.steps || []).length : 0;
+  let body = '';
+  if (controllerState.tab === 'analitik') body = controllerAnalitikHTML();
+  else if (controllerState.tab === 'riwayat') body = controllerRiwayatHTML();
+  else if (controllerState.tab === 'pengaturan') body = controllerPengaturanHTML();
+  else body = '<section class="ctrl-stage" aria-label="Pengendali dan menu yang terhubung">'
     + '<svg class="ctrl-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
-    + '<line class="hot" x1="50" y1="40" x2="50" y2="12"/><line x1="43" y1="37" x2="17" y2="25"/>'
-    + '<line class="hot" x1="40" y1="50" x2="15" y2="51"/><line x1="43" y1="63" x2="17" y2="79"/>'
-    + '<line x1="57" y1="37" x2="83" y2="25"/><line class="hot" x1="60" y1="50" x2="85" y2="51"/>'
-    + '<line x1="57" y1="63" x2="83" y2="79"/>'
-    + '<line x1="17" y1="25" x2="30" y2="38"/><line x1="30" y1="38" x2="15" y2="51"/>'
-    + '<line x1="83" y1="25" x2="70" y2="38"/><line x1="70" y1="38" x2="85" y2="51"/>'
-    + '<line x1="30" y1="38" x2="38" y2="24"/><line x1="70" y1="38" x2="62" y2="24"/>'
-    + '<line x1="17" y1="79" x2="31" y2="66"/><line x1="83" y1="79" x2="69" y2="66"/>'
-    + '<circle cx="30" cy="38" r=".55"/><circle class="vio" cx="70" cy="38" r=".55"/>'
-    + '<circle cx="38" cy="24" r=".45"/><circle class="vio" cx="62" cy="24" r=".45"/>'
-    + '<circle class="vio" cx="31" cy="66" r=".5"/><circle cx="69" cy="66" r=".5"/>'
-    + '<circle cx="50" cy="26" r=".5"/><circle class="vio" cx="24" cy="51" r=".45"/>'
-    + '<circle cx="76" cy="51" r=".45"/></svg>'
+    + '<line class="hot" x1="50" y1="34" x2="50" y2="10"/><line x1="42" y1="36" x2="16" y2="24"/>'
+    + '<line class="hot" x1="38" y1="52" x2="14" y2="52"/><line x1="42" y1="68" x2="16" y2="82"/>'
+    + '<line x1="58" y1="36" x2="84" y2="24"/><line class="hot" x1="62" y1="52" x2="86" y2="52"/>'
+    + '<line x1="58" y1="68" x2="84" y2="82"/>'
+    + '<line x1="16" y1="24" x2="29" y2="38"/><line x1="29" y1="38" x2="14" y2="52"/>'
+    + '<line x1="84" y1="24" x2="71" y2="38"/><line x1="71" y1="38" x2="86" y2="52"/>'
+    + '<line x1="29" y1="38" x2="37" y2="22"/><line x1="71" y1="38" x2="63" y2="22"/>'
+    + '<line x1="16" y1="82" x2="30" y2="68"/><line x1="84" y1="82" x2="70" y2="68"/>'
+    + '<circle cx="29" cy="38" r=".55"/><circle class="vio" cx="71" cy="38" r=".55"/>'
+    + '<circle cx="37" cy="22" r=".45"/><circle class="vio" cx="63" cy="22" r=".45"/>'
+    + '<circle class="vio" cx="30" cy="68" r=".5"/><circle cx="70" cy="68" r=".5"/>'
+    + '<circle cx="50" cy="22" r=".5"/><circle class="vio" cx="24" cy="52" r=".45"/>'
+    + '<circle cx="76" cy="52" r=".45"/></svg>'
     + controllerNodeHTML('group', CONTROLLER_ICONS.group, 'Group Room', stats.group, 'group')
     + controllerNodeHTML('skill', CONTROLLER_ICONS.skill, 'Skill', stats.skill, 'prompts')
     + controllerNodeHTML('quota', CONTROLLER_ICONS.quota, 'Kuota', stats.quota, 'quota')
-    + controllerNodeHTML('email', CONTROLLER_ICONS.email, 'Email', stats.email, 'dashboard')
+    + controllerNodeHTML('email', CONTROLLER_ICONS.email, 'Email', stats.email, 'email')
     + '<div class="ctrl-center"><div class="ctrl-ring"><span class="ctrl-orbit o1" aria-hidden="true"></span><span class="ctrl-orbit o2" aria-hidden="true"></span>'
-    + '<span class="ctrl-robot"><img src="assets/robot-agent.png" alt="" />'
-    + '<span class="agent-blink" style="left:33.4%;top:54%"></span><span class="agent-blink" style="left:52.6%;top:54%"></span></span>'
+    + '<span class="ctrl-circuit" aria-hidden="true"></span>'
+    + '<span class="ctrl-robot">' + controllerRobotSVG() + '</span>'
     + '<b>AI Pengendali</b><span>' + (controllerState.running ? '— Bekerja —' : '— Siap &amp; Aktif —') + '</span>'
     + '</div></div>'
     + controllerNodeHTML('agents', CONTROLLER_ICONS.agents, 'AI Agent', stats.agents, 'agents')
@@ -187,7 +338,8 @@ function renderControllerPage() {
     + '</section>'
     + '<section class="ctrl-command"><h3>⚡ Kotak Perintah</h3><p>Tulis perintah untuk pengendali — posting, kirim email, dan beli tidak pernah otomatis.</p>'
     + '<div class="ctrl-command-row"><input type="text" id="ctrlInput" value="' + esc(controllerState.text) + '"'
-    + ' placeholder="Contoh: Buatkan video pasar pagi, captionnya, lalu jadwalkan posting jam 19.00" autocomplete="off" />'
+    + ' placeholder="Contoh: &quot;Buat ringkasan percakapan grup marketing minggu ini dan kirim ke email tim&quot;…" autocomplete="off" />'
+    + '<button type="button" class="ctrl-mic' + (controllerState.listening ? ' listening' : '') + '" data-ctrl-act="mic" title="Bicara ke pengendali (mikrofon bila tersedia)">' + (controllerState.listening ? '🔴 Mendengar…' : '🎤 Bicara') + '</button>'
     + '<select id="ctrlMode" title="Peserta Group Room" aria-label="Peserta Group Room">'
     + '<option value="semua"' + (controllerState.mode === 'semua' ? ' selected' : '') + '>Semua AI</option>'
     + '<option value="satu"' + (controllerState.mode === 'satu' ? ' selected' : '') + '>Satu AI + failover</option></select>'
@@ -213,15 +365,18 @@ function renderControllerPage() {
         + '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="tracker">Render Tracker</button>'
         + (run.approvalAccountId ? '<button type="button" class="prov-btn primary" data-ctrl-act="open-approval">Buka Akun (persetujuan)</button>' : '')
         + '</div></div>' : '')
-    + '</section>'
-    + (history.length > 1
-      ? '<section class="ctrl-history"><h3>Riwayat pengendali</h3>' + history.map((r) =>
-        '<button type="button" class="ctrl-history-row" data-ctrl-act="open-run" data-id="' + esc(r.id) + '">'
-        + '<b>' + esc(r.command) + '</b><span>' + esc(r.status) + ' • ' + esc(fmtLast(r.time)) + ' • ' + (r.steps || []).length + ' langkah</span></button>').join('') + '</section>'
-      : '')
-    + '<footer class="ctrl-footer"><span>Total tugas pengendali: ' + (controllerRuns || []).length
+    + '</section>';
+  el.innerHTML = '<div class="ctrl-page">'
+    + controllerHeaderHTML()
+    + '<div class="ctrl-head"><div><span class="ctrl-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
+    + '<h2>Pengendali Pusat</h2>'
+    + '<p>Pusat kendali AI — pantau, atur, dan jalankan otomatisasi dari satu tempat</p></div>'
+    + '<span class="ctrl-live">Pengendali: ' + (controllerState.running ? 'Sedang bekerja…' : 'Siap') + ' <i class="ctrl-dot"></i> ' + (controllerState.running ? 'Berjalan' : 'Online') + '</span></div>'
+    + body
+    + '<footer class="ctrl-footer"><span>Total tugas: ' + (controllerRuns || []).length
     + ' • Sedang berjalan: ' + (controllerState.running ? 1 : 0) + ' • Selesai hari ini: ' + doneToday + '</span>'
-    + '<span>Kuota provider tidak terbaca tanpa API key</span></footer>'
+    + '<span>Kuota: tidak terbaca tanpa API key</span>'
+    + '<span>Langkah selesai: ' + stepsDone + '/' + stepsTotal + '</span></footer>'
     + '</div>';
   bindCustomLogoFallbacks();
 }
@@ -264,8 +419,9 @@ async function controllerGroupStep(run, step, stepIdx) {
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
   const promptFor = (p, extra) => 'Kamu peserta Group Room AkunHub yang dikoordinasikan Pengendali Pusat. Peranmu: '
-    + groupRole(p) + '.\n\nPerintah user:\n' + run.command
-    + '\n\nKerjakan bagianmu sebaik mungkin dan jawab langsung hasilnya (bahan siap pakai untuk langkah berikutnya: render/caption/tugas).'
+    + groupRole(p) + '.\n\nPertanyaan/perintah user:\n' + run.command
+    + (controllerState.convo.length ? '\n\nKonteks percakapan sebelumnya:\n' + controllerState.convo.slice(-4).map((c) => 'User: ' + c.q + '\nPengendali: ' + String(c.a).slice(0, 400)).join('\n') : '')
+    + '\n\nJawab pertanyaan/perintah itu langsung dan tuntas dalam Bahasa Indonesia (pertanyaan apa pun dijawab nyata, bukan ditolak). Kerjakan bagianmu sebaik mungkin dan jawab hasilnya (bahan siap pakai untuk langkah berikutnya: render/caption/tugas).'
     + (extra ? '\n\n' + extra : '');
   const ctx = groupNewRun('pengendali');
   if (controllerCtx) controllerCtx.groupCtx = ctx;
@@ -463,6 +619,7 @@ async function controllerRun() {
   controllerCtx = { stopped: false, groupCtx: null };
   await controllerPersistRun(run);
   logEvent('Pengendali Pusat: ' + text.slice(0, 120) + ' (' + plan.length + ' langkah)');
+  controllerSpeak('Siap, perintah diterima. Saya kerjakan sekarang.');
   renderControllerPage();
   let groupText = '';
   const outputs = [];
@@ -517,6 +674,10 @@ async function controllerRun() {
     controllerState.running = false;
     controllerCtx = null;
     await controllerPersistRun(run);
+    controllerState.convo = [...controllerState.convo, { q: text, a: run.resultText || '' }].slice(-8);
+    controllerSpeak(run.status === 'SUCCESS' ? 'Selesai. ' + String(run.resultText || '').slice(0, 200)
+      : run.status === 'FAILED' ? 'Maaf, perintah gagal dikerjakan. Alasannya tampil di layar.'
+      : 'Selesai sebagian. ' + String(run.resultText || '').slice(0, 180));
     if (typeof notifyEvent === 'function') {
       notifyEvent('perintah',
         run.status === 'SUCCESS' ? 'Pengendali selesai' : run.status === 'FAILED' ? 'Pengendali gagal' : 'Pengendali sebagian',
@@ -544,6 +705,33 @@ document.addEventListener('click', async (e) => {
     else showHomePage(page);
     return;
   }
+  if (act === 'mic') {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('Mikrofon pengenalan suara tidak tersedia di perangkat ini — ketik pertanyaanmu, tetap dijawab + dibacakan.'); return; }
+    if (controllerState.listening) return;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    const rec = new SR();
+    rec.lang = 'id-ID'; rec.interimResults = false;
+    controllerState.listening = true; renderControllerPage();
+    rec.onresult = (ev) => {
+      const said = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+      controllerState.listening = false;
+      if (said) { controllerState.text = said; renderControllerPage(); controllerRun(); }
+      else renderControllerPage();
+    };
+    rec.onerror = () => { controllerState.listening = false; renderControllerPage(); toast('Mikrofon tidak menangkap suara — coba lagi atau ketik.'); };
+    rec.onend = () => { if (controllerState.listening) { controllerState.listening = false; renderControllerPage(); } };
+    try { rec.start(); } catch (e) { controllerState.listening = false; renderControllerPage(); }
+    return;
+  }
+  if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.'); renderControllerPage(); return; }
+  if (act === 'tab') { controllerState.tab = el.dataset.tab || 'pusat'; renderControllerPage(); return; }
+  if (act === 'set-theme') { await setTheme(theme === 'dark' ? 'light' : 'dark'); applyTheme(); renderControllerPage(); return; }
+  if (act === 'set-rows') { await setRows(rowsPerColumn + Number(el.dataset.d || 0)); renderControllerPage(); return; }
+  if (act === 'set-zoom') { setZoom(zoomLevel + Number(el.dataset.d || 0)); renderControllerPage(); return; }
+  if (act === 'set-sleep') { const m = Math.round(Number(el.dataset.min)); tabSleepMinutes = Number.isFinite(m) ? Math.min(120, Math.max(0, m)) : 5; await persist(); renderControllerPage(); return; }
+  if (act === 'set-lang') { providersLang = el.dataset.lang === 'id' ? 'id' : 'en'; applySidebarLabels(); await persist(); renderControllerPage(); return; }
+  if (act === 'set-email-auto') { emailState.autoCheck = !emailState.autoCheck; await persist(); if (typeof emailScheduleAuto === 'function') emailScheduleAuto(); renderControllerPage(); return; }
   if (act === 'example') {
     controllerState.text = el.dataset.text || '';
     renderControllerPage();
@@ -562,6 +750,7 @@ document.addEventListener('click', async (e) => {
   if (act === 'stop') { controllerStop(); return; }
   if (act === 'open-run') {
     controllerState.runId = el.dataset.id || '';
+    controllerState.tab = 'pusat';
     renderControllerPage();
     return;
   }
@@ -589,6 +778,7 @@ document.addEventListener('click', async (e) => {
 });
 document.addEventListener('input', (e) => {
   if (e.target.id !== 'ctrlInput') return;
+  if ('speechSynthesis' in window && window.speechSynthesis.speaking) window.speechSynthesis.cancel(); /* berhenti bicara saat user mengetik */
   controllerState.text = e.target.value;
   const box = document.getElementById('ctrlPlanPreview');
   if (box) box.innerHTML = controllerPlanPreviewHTML(controllerState.text);

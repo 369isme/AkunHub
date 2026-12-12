@@ -49,8 +49,11 @@ let helperResults = []; /* {name, ok, text, error, participant} */
 let helperLog = [];
 
 function mediaSvcOf(cat) {
+  if (!cat) return null;
   if (cat.serviceId) { const s = svcById(cat.serviceId); if (s) return s; }
-  return SERVICES.find((s) => s.name.toLowerCase() === cat.name.toLowerCase()) || null;
+  const name = String(cat.name || '').toLowerCase();
+  if (!name) return null;
+  return SERVICES.find((s) => s.name.toLowerCase() === name) || null;
 }
 function mediaLogoHTML(cat) {
   const svc = mediaSvcOf(cat);
@@ -380,10 +383,10 @@ function renderTrackerPage() {
   const el = $('#page-tracker');
   if (!el) return;
   const list = renderJobs.length ? renderJobs.map((job) => {
-    const cat = MEDIA_SERVICES.find((c) => c.name === job.serviceName) || { name: job.serviceName, slug: null, serviceId: job.serviceId };
+    const cat = MEDIA_SERVICES.find((c) => c.name === job.serviceName) || { name: job.serviceName || 'Render', slug: null, serviceId: job.serviceId };
     const vault = mediaVault.find((v) => v.id === job.vaultId);
     return '<div class="media-job"><div class="media-job-head"><span class="logo-tile">' + mediaLogoHTML(cat) + '</span>'
-      + '<div class="media-project-title"><b>' + esc(job.serviceName) + ' — ' + esc(job.accountName) + '</b>'
+      + '<div class="media-project-title"><b>' + esc(job.serviceName || 'Render') + ' — ' + esc(job.accountName || '') + '</b>'
       + '<span>Dikirim ' + esc(fmtLast(job.createdAt)) + (job.ratio ? ' · ' + esc(job.ratio) : '') + (job.duration ? ' · ' + esc(job.duration) : '') + (job.style ? ' · ' + esc(job.style) : '') + '</span></div>'
       + mediaJobStatusHTML(job) + '</div>'
       + '<div class="media-job-prompt">' + esc(job.prompt) + '</div>'
