@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.1.69';
+const APP_VERSION = '1.1.70';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -436,7 +436,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.69' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.70' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1126,6 +1126,15 @@ function createMainWindow() {
    * dimuat (anti-kilatan); renderer mengonfirmasi nilai yang sama
    * lewat applyZoom() setelah store termuat. */
   try { mainWindow.webContents.setZoomFactor(mainZoomFactor); } catch (err) { /* abaikan */ }
+  /* v1.1.70: variabel counter-zoom bar atas dipasang sejak
+   * dom-ready supaya bar tab tidak berkedip ikut zoom sebelum
+   * renderer menerapkan zoom tersimpan. */
+  mainWindow.webContents.on('dom-ready', () => {
+    const f = mainZoomFactor || 1;
+    mainWindow.webContents.executeJavaScript(
+      "document.documentElement.style.setProperty('--top-zoom', '" + String(0.7 / f) + "');"
+    ).catch(() => {});
+  });
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
   mainWindow.on('close', () => {
@@ -1524,7 +1533,9 @@ function applyBoundsToActive() {
    * tab strip + address bar ikut membesar/mengecil, jadi jarak atas
    * view harus diskalakan faktor yang sama supaya view tetap persis
    * di bawah address bar. */
-  const y = Math.round(viewerTop * mainZoomFactor);
+  /* v1.1.70: bar atas di-counter-zoom renderer, viewerTop sudah
+   * tinggi visual DIP apa adanya — tidak dikalikan zoom lagi. */
+  const y = Math.round(viewerTop);
   tab.view.setBounds({ x: 0, y, width: w, height: Math.max(0, h - y) });
 }
 
