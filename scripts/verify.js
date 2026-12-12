@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.74', JSON.parse(read('package.json')).version === '1.1.74');
-check('APP_VERSION di main.js = 1.1.74', /APP_VERSION = '1.1.74'/.test(main));
+check('versi package.json = 1.1.75', JSON.parse(read('package.json')).version === '1.1.75');
+check('APP_VERSION di main.js = 1.1.75', /APP_VERSION = '1.1.75'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.74: versi package.json + package-lock = 1.1.74', pkg.version === '1.1.74' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.74'; } catch (e) { return false; } })());
-check('v1.1.74: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.74';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.74'"));
-check('v1.1.74: status sidebar memakai versi 1.1.74 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.74 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.74 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.74<'));
+check('v1.1.75: versi package.json + package-lock = 1.1.75', pkg.version === '1.1.75' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.75'; } catch (e) { return false; } })());
+check('v1.1.75: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.75';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.75'"));
+check('v1.1.75: status sidebar memakai versi 1.1.75 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.75 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.75 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.75<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1292,8 +1292,10 @@ check('v1.1.73: sapaan A/B/C bergantian persis urutan + persisten + lanjutan rot
 check('v1.1.72: mode telepon AI bicara-jawab-dengar lagi', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerPhoneStart') && c.includes('controllerPhoneListen') && c.includes('data-ctrl-act="phone"') && c.includes('CONTROLLER_FOLLOWUPS') && c.includes('Mau saya carikan tren hari ini?') && css.includes('.ctrl-phone{'); })());
 check('v1.1.73: robot tertawa saat lucu + lincah loncat idle/senang', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerMaybeLaugh') && c.includes('ctrl-emo-laughing') && c.includes('— Tertawa —') && c.includes('function controllerJump') && css.includes('@keyframes ctrl-laugh-shake') && css.includes('@keyframes ctrl-jump') && css.includes('.ctrl-page.ctrl-jumping .ctrl-robot'); })());
 check('v1.1.73: README changelog English A/B/C greeting + laughing jumping robot', read('README.md').includes('**v1.1.73: A/B/C greetings, a laughing robot, and lively jumps.**'));
-check('v1.1.74: lengan menyambung bahu-siku-pergelangan + jari lentur + mulut senyum kecil', (function(){ const c = read('renderer/controller.js'); return c.includes('armG-') && c.includes('joint(232, 368, 34)') && css.includes('.ctrl-mouth{left:45.4%') && css.includes('border-bottom:4px solid #67e8f9'); })());
+check('v1.1.74: lengan menyambung bahu-siku-pergelangan + jari lentur + mulut senyum kecil', (function(){ const c = read('renderer/controller.js'); return c.includes('armG-') && c.includes('joint(248, 378, 32)') && css.includes('.ctrl-mouth{left:45.4%') && css.includes('border-bottom:4px solid #67e8f9'); })());
 check('v1.1.74: gerakan+ekspresi mengikuti isi ucapan (sapa/mikir/bingung/senang/tertawa/kaget/serius/menjelaskan)', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerEmotionForText') && c.includes('ctrl-gesture-chin') && c.includes('ctrl-gesture-shrug') && c.includes('ctrl-gesture-explain') && css.includes('@keyframes ctrl-explain-l') && css.includes('.ctrl-emo-surprised') && css.includes('.ctrl-emo-serious'); })());
 check('v1.1.74: README changelog English connected arms + human expressions', read('README.md').includes('**v1.1.74: connected robot arms, a small cyan smile, and human-like gestures that follow the words.**'));
+check('v1.1.75: lengan realistis menyatu badan (pauldron overlap torso, pivot bahu, tanpa translateY pose)', (function(){ const c = read('renderer/controller.js'); return c.includes('ctrl-pauldron') && c.includes('joint(248, 378, 32)') && css.includes('transform-origin:82.7% 90%') && css.includes('.ctrl-arm-l{left:-34%') && css.includes('overflow:visible'); })());
+check('v1.1.75: README changelog English realistic fused arms', read('README.md').includes('**v1.1.75: realistic robot arms fused to the body.**'));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
