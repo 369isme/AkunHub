@@ -76,6 +76,18 @@ function applyZoom() {
    * BUKAN bagian DOM — zoom-nya tetap lewat applyWebZoom(). */
   const hv = document.getElementById('homeView');
   if (hv) hv.dataset.zoom = String(zoomLevel);
+  /* v1.1.70: bar atas TIDAK ikut zoom, seperti Chrome (user 16:39
+   * "ketika di zoom kecil besar bagian atas gk keikut zoom").
+   * Zoom isi tetap zoom jendela utama (reflow penuh), tapi bar tab
+   * + address bar di-counter-zoom persis kebalikannya lewat
+   * variabel CSS --top-zoom (1/faktor) dan lebar kompensasi
+   * --top-width (faktor): ukuran visualnya tetap sama di 50-150%,
+   * tombol +/Menu/kontrol jendela tidak membesar/mengecil. */
+  /* Ukuran tetapnya = ukuran di screenshot user 16:41 (bar tab
+   * 48px pada zoom 70%, tinggi tab normal Chrome — tidak
+   * kekecilan, tidak kebesaran): basis 0,7 dari ukuran layout,
+   * di semua zoom. Lebar kompensasi menyesuaikan basis itu. */
+  document.documentElement.style.setProperty('--top-zoom', String(70 / zoomLevel));
   if (window.istana && window.istana.setWindowZoom) {
     window.istana.setWindowZoom({ factor: zoomLevel / 100 }).catch(() => {});
   }
@@ -93,10 +105,11 @@ function applyZoom() {
   ['#zoomOutBtn', '#zoomPillOut'].forEach((s) => { const b = $(s); if (b) b.disabled = zoomLevel <= ZOOM_MIN; });
   ['#zoomInBtn', '#zoomPillIn'].forEach((s) => { const b = $(s); if (b) b.disabled = zoomLevel >= ZOOM_MAX; });
   applyWebZoom();
-  /* v1.1.37: tinggi tab strip + address bar dalam px CSS bisa
-   * berubah karena layout reflow di zoom baru (media query) — ukur
-   * ulang supaya bounds view tab aktif tetap persis di bawah
-   * address bar (main menskalakan px CSS × faktor zoom). */
+  /* v1.1.70: bar atas di-counter-zoom, jadi tinggi visualnya =
+   * offsetHeight apa adanya (px DIP) di semua zoom — ukur ulang
+   * supaya bounds view tab aktif tetap persis di bawah address
+   * bar dan posisi viewer ikut. */
+  layoutViewer();
   measureViewerTop();
   /* v1.1.40: lebar kartu berubah karena zoom — pas-kan lagi huruf
    * nama panjang supaya tetap muat penuh 2 baris. */
@@ -618,11 +631,15 @@ function updateStats() {
 /* ---------------- Viewer tab (v1.1, seperti Chrome) ---------------- */
 function tabIdForAccount(svcId, accId) { return 'tab-' + svcId + '-' + accId; }
 
+/* v1.1.70: offsetHeight bar atas (counter-zoom) = tinggi visual
+ * DIP apa adanya; main TIDAK lagi mengalikan faktor zoom. */
 function measureViewerTop() {
   const strip = document.querySelector('#tabStrip');
   const bar = document.querySelector('#addressBar');
   const note = $('#viewerNote');
-  const top = (strip ? strip.offsetHeight : 40) + (bar ? bar.offsetHeight : 48) + (note ? note.offsetHeight : 0);
+  /* Basis ukuran bar atas 0,7 (screenshot user): tinggi visual
+   * DIP = offsetHeight layout x 0,7. */
+  const top = Math.round(((strip ? strip.offsetHeight : 53) + (bar ? bar.offsetHeight : 62) + (note ? note.offsetHeight : 0)) * 0.7);
   if (window.istana && window.istana.setBounds) window.istana.setBounds(top);
 }
 
@@ -816,7 +833,11 @@ function layoutViewer() {
   const strip = document.querySelector('#tabStrip');
   const v = $('#viewer');
   if (!strip || !v) return;
-  v.style.setProperty('--viewer-top', strip.offsetHeight + 'px');
+  /* v1.1.70: --viewer-top dalam px CSS jendela ter-zoom; tinggi
+   * visual strip = offsetHeight (counter-zoom), jadi px CSS-nya
+   * offsetHeight / faktor zoom supaya viewer mulai persis di
+   * bawah bar tab di semua zoom. */
+  v.style.setProperty('--viewer-top', (strip.offsetHeight * 70 / zoomLevel) + 'px');
   measureViewerTop();
 }
 
@@ -2171,7 +2192,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.69 — running',
+    'side.running': 'AkunHub v1.1.70 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2312,7 +2333,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.69 — berjalan',
+    'side.running': 'AkunHub v1.1.70 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',

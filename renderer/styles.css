@@ -268,7 +268,9 @@ footer{margin-top:26px;color:var(--muted2);font-size:13px;line-height:1.6;paddin
 /* Viewer */
 #viewer{position:fixed;left:0;right:0;bottom:0;top:var(--viewer-top,48px);display:flex;flex-direction:column;background:var(--bg);z-index:10}
 /* --- Tab strip seperti Chrome (v1.1) --- */
-#tabStrip{flex:0 0 auto;display:flex;align-items:flex-end;gap:4px;padding:8px 8px 0;background:var(--tabstrip-bg);border-bottom:1px solid var(--line);overflow:hidden;-webkit-app-region:drag}
+/* v1.1.70: bar atas tidak ikut zoom seperti Chrome — counter-zoom
+ * 1/faktor + lebar kompensasi faktor, ukuran visual tetap. */
+#tabStrip{flex:0 0 auto;display:flex;align-items:flex-end;gap:4px;padding:8px 8px 0;background:var(--tabstrip-bg);border-bottom:1px solid var(--line);overflow:hidden;-webkit-app-region:drag;zoom:var(--top-zoom,1);width:100%}
 #tabStrip .chrome-tab,#tabStrip .new-tab-btn,#tabStrip .home-menu-btn,#tabStrip .win-controls,#tabStrip .win-btn{-webkit-app-region:no-drag}
 body.maximized #tabStrip{padding-top:0;border-radius:0}
 #tabsRow{display:flex;align-items:flex-end;gap:4px;flex:0 1 auto;max-width:calc(100% - 240px);min-width:0;overflow-x:auto;scrollbar-width:thin}
@@ -306,7 +308,7 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .win-btn-close:hover{background:#e81123;color:#fff}
 .abtn-close:hover:not(:disabled){background:var(--danger-line);color:var(--danger-text)}
 /* --- Address bar seperti Chrome (v1.1) --- */
-#addressBar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bar);border-bottom:1px solid var(--line)}
+#addressBar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bar);border-bottom:1px solid var(--line);zoom:var(--top-zoom,1);width:100%}
 .abtn{width:36px;height:36px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;color:var(--text);font-size:17px}
 .abtn:hover:not(:disabled){background:var(--hover2)}
 .abtn:disabled{opacity:.75;cursor:default}
@@ -314,9 +316,10 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 #urlInput:focus{border-color:var(--teal)}
 #urlInput:disabled{opacity:.55}
 #addressBar .vbtn:disabled{opacity:.45;cursor:default}
+/* v1.1.70: address bar counter-zoom lebar visual tetap, tidak
+ * wrap di zoom besar (media query lama membaca viewport CSS
+ * ter-zoom sehingga bar jadi dua baris di 150%). */
 @media (max-width:900px){
-  #addressBar{flex-wrap:wrap}
-  #urlInput{flex-basis:100%;order:5}
   .chrome-tab{min-width:96px}
 }
 .viewer-bar{height:64px;flex:0 0 64px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--line)}
@@ -326,7 +329,7 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .vbtn{padding:9px 13px;border-radius:10px;background:var(--hover);border:1px solid var(--line2);font-size:14px;font-weight:600;white-space:nowrap}
 .vbtn:hover{background:var(--hover2)}
 .vbtn-close{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger-text)}
-.viewer-note{flex:0 0 auto;padding:6px 14px;background:var(--note-bg);color:var(--note-text);font-size:12.5px;border-bottom:1px solid var(--teal-dark)}
+.viewer-note{flex:0 0 auto;zoom:var(--top-zoom,1);width:100%;padding:6px 14px;background:var(--note-bg);color:var(--note-text);font-size:12.5px;border-bottom:1px solid var(--teal-dark)}
 /* Drawer */
 .scrim{position:fixed;inset:0;background:rgba(2,6,9,.66);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
 .scrim.show{opacity:1;pointer-events:auto}
