@@ -140,7 +140,14 @@ body{
   min-height:100vh;
 }
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
-.wrap{max-width:1060px;margin:0 auto;padding:20px 16px 48px}
+:root{--content-max:1060px}
+.wrap{max-width:var(--content-max);margin:0 auto;padding:20px 16px 48px}
+/* v1.1.65: pegangan tarik lebar konten (user 15:18-15:19) —
+ * tepi kiri+kanan area konten SEMUA menu, seret untuk
+ * melebarkan/menyempitkan, kartu mengisi lebar baru. */
+.width-handle{position:fixed;top:50%;transform:translateY(-50%);width:14px;height:120px;z-index:40;cursor:ew-resize;border-radius:999px;background:transparent;display:none;touch-action:none}
+.width-handle::after{content:"";position:absolute;inset:0;margin:auto;width:5px;height:72px;border-radius:999px;background:var(--line2);transition:background .15s,height .15s}
+.width-handle:hover::after,.width-handle.dragging::after{background:#2dd4bf;height:120px}
 .brand{display:flex;align-items:center;gap:14px;padding:6px 2px 2px}
 .mascot{width:64px;height:64px;flex:0 0 auto;filter:drop-shadow(0 6px 16px rgba(59,130,246,.35))}
 .mascot svg{width:100%;height:100%}
@@ -455,7 +462,7 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .side-label{font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--muted2);padding:12px 12px 5px}
 .side-status{padding:12px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);line-height:1.5}
 #homeContent{flex:1;min-width:0;height:100%;overflow-y:auto;overscroll-behavior:contain}
-.home-page{max-width:1060px;margin:0 auto;padding:20px 20px 48px}
+.home-page{max-width:var(--content-max);margin:0 auto;padding:20px 20px 48px}
 .prov-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:6px}
 .prov-head-text{flex:1;min-width:0}
 .prov-title{margin:0;font-size:22px;font-weight:800;color:var(--text);line-height:1.2}
@@ -566,7 +573,7 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
  * Hub selalu gelap seperti foto n8n — bukan var tema — supaya
  * diagram neon (ring bercahaya, garis ungu) tampil sama di tema
  * gelap maupun terang. Logo asli tidak pernah diubah warnanya. */
-.home-page#page-agent{max-width:1180px}
+.home-page#page-agent{max-width:calc(var(--content-max) + 120px)}
 /* v1.1.40: robot mini TANPA background kotak gelap (user 15:44
  * "background robotnya hilangin yg di depan connected") — gambar
  * robot kini transparan (latar gelapnya dihilangkan, robotnya
@@ -800,6 +807,11 @@ html[data-theme="light"] .group-name{color:var(--group-brand-light,var(--text))}
 .cmd-live-status{font-size:12px;font-weight:700;color:#2dd4bf}
 .cmd-live-text{white-space:pre-wrap;font-size:13px;line-height:1.55;margin-top:4px;max-height:180px;overflow:auto}
 .group-status.st-stopped{color:#f97316;border-color:#f97316}
+.group-readiness{margin:8px 0 0;font-size:12px;font-weight:600}
+.group-readiness.rd-ready{color:#22c55e}
+.group-readiness.rd-login,.group-readiness.rd-no-composer{color:#ef4444}
+.group-readiness.rd-checking{color:#f59e0b}
+.group-readiness.rd-unknown{color:var(--muted)}
 .group-task{color:var(--muted);font-size:12px}
 .group-error{color:#ef4444;font-size:12.5px;line-height:1.5}
 .group-result{white-space:pre-wrap;font-size:13px;line-height:1.55;border-top:1px solid var(--line);padding-top:10px;margin-top:10px;max-height:260px;overflow:auto}

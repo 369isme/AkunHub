@@ -178,6 +178,74 @@ async function setRows(n, save = true) {
   if (save) await persist();
 }
 
+/* --- Lebar konten bisa ditarik (v1.1.65, user 15:18-15:19) ---
+ * Dashboard terasa sempit di tengah: pegangan di tepi kiri+kanan
+ * area konten, seret untuk melebarkan/menyempitkan, berlaku
+ * SEMUA menu (satu variabel --content-max), tersimpan persisten.
+ * Klik dua kali pegangan = reset 1060px. */
+let contentWidth = 1060;
+const CONTENT_WIDTH_MIN = 640, CONTENT_WIDTH_MAX = 2400, CONTENT_WIDTH_DEFAULT = 1060;
+function clampContentWidth(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return CONTENT_WIDTH_DEFAULT;
+  return Math.min(CONTENT_WIDTH_MAX, Math.max(CONTENT_WIDTH_MIN, Math.round(v)));
+}
+function visibleContentEl() {
+  const dash = document.getElementById('dashboard');
+  if (dash && dash.style.display !== 'none' && dash.offsetParent !== null) return dash;
+  return [...document.querySelectorAll('.home-page')].find((s) => s.style.display !== 'none') || null;
+}
+function positionWidthHandles() {
+  const left = document.getElementById('widthHandleLeft');
+  const right = document.getElementById('widthHandleRight');
+  if (!left || !right) return;
+  const hv = document.getElementById('homeView');
+  const el = visibleContentEl();
+  if (!el || (hv && hv.style.display === 'none')) { left.style.display = 'none'; right.style.display = 'none'; return; }
+  const r = el.getBoundingClientRect();
+  left.style.display = 'block'; right.style.display = 'block';
+  left.style.left = Math.max(2, r.left - 16) + 'px';
+  right.style.left = Math.min(window.innerWidth - 16, r.right + 2) + 'px';
+}
+function applyContentWidth() {
+  document.documentElement.style.setProperty('--content-max', contentWidth + 'px');
+  requestAnimationFrame(() => { positionWidthHandles(); fitCardNames(); });
+}
+async function setContentWidth(n, save = true) {
+  contentWidth = clampContentWidth(n);
+  applyContentWidth();
+  if (save) await persist();
+}
+function initWidthHandles() {
+  for (const [id, dir] of [['widthHandleLeft', -1], ['widthHandleRight', 1]]) {
+    const h = document.getElementById(id);
+    if (!h || h.dataset.bound) continue;
+    h.dataset.bound = '1';
+    h.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const startX = e.clientX; const startW = contentWidth;
+      h.classList.add('dragging');
+      try { h.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
+      const move = (ev) => {
+        const hc = document.getElementById('homeContent');
+        const maxW = hc ? Math.max(CONTENT_WIDTH_MIN, hc.clientWidth - 24) : CONTENT_WIDTH_MAX;
+        contentWidth = Math.min(maxW, clampContentWidth(startW + dir * (ev.clientX - startX) * 2));
+        applyContentWidth();
+      };
+      const up = async () => {
+        h.classList.remove('dragging');
+        h.removeEventListener('pointermove', move);
+        h.removeEventListener('pointerup', up);
+        await persist();
+      };
+      h.addEventListener('pointermove', move);
+      h.addEventListener('pointerup', up);
+    });
+    h.addEventListener('dblclick', () => setContentWidth(CONTENT_WIDTH_DEFAULT));
+  }
+  window.addEventListener('resize', positionWidthHandles);
+}
+
 /* --- Baris persis seperti diatur user (v1.1.55) ---
  * Akar masalah "Baris 11 gak fungsi": effectiveRows() lama
  * menghitung dari total SEMUA akun (mis. 58) dibagi kolom yang
@@ -270,6 +338,7 @@ async function loadAccounts() {
          * bahasa layar Providers, combo, dan endpoint kompatibel. */
         if (Array.isArray(data.settings.disabledServices)) disabledServices = data.settings.disabledServices.filter((x) => typeof x === 'string');
         if (data.settings.providersLang === 'id' || data.settings.providersLang === 'en') providersLang = data.settings.providersLang;
+        if (data.settings.contentWidth != null) contentWidth = clampContentWidth(data.settings.contentWidth);
       }
       if (Array.isArray(data.combos)) combos = data.combos.filter((c) => c && c.id && c.name && Array.isArray(c.serviceIds));
       if (Array.isArray(data.compatConfigs)) compatConfigs = data.compatConfigs.filter((c) => c && c.id && c.name && c.baseUrl);
@@ -302,6 +371,7 @@ async function loadAccounts() {
       applyZoom();
       applyRows();
       applyTheme();
+      applyContentWidth();
       return;
     }
   } catch (e) { console.error('gagal memuat penyimpanan:', e); }
@@ -313,11 +383,12 @@ async function loadAccounts() {
   applyZoom();
   applyRows();
   applyTheme();
+  applyContentWidth();
   await persist();
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory, controllerRuns }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, contentWidth, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory, controllerRuns }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -427,7 +498,7 @@ function render() {
          * sesudah pemisah (/ . _ -) supaya nama handle panjang
          * membungkus efisien mengisi baris pertama, bukan mulai
          * baris baru lalu terpotong. */
-        /* v1.1.64: tulisan tombol kartu (user 07:44-07:50) — AI
+        /* v1.1.65: tulisan tombol kartu (user 07:44-07:50) — AI
          * "✦ Suruh AI", AI agent "✦ Suruh AI Agent", medsos &
          * marketplace/akun tetap BUKA. Warna teal + fungsi membuka
          * akun tidak berubah; hub AI agent tidak disentuh. */
@@ -2038,7 +2109,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.64 — running',
+    'side.running': 'AkunHub v1.1.65 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2179,7 +2250,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.64 — berjalan',
+    'side.running': 'AkunHub v1.1.65 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2485,6 +2556,7 @@ function showHomePage(page) {
   else if (page === 'settings') renderSettingsPage();
   else if (page === 'dashboard') render();
   showHome();
+  requestAnimationFrame(positionWidthHandles); /* v1.1.65 pegangan ikut tepi konten */
 }
 async function shutdownApp() {
   const c = await window.istana.confirm(t('shutdown.confirm'));
@@ -4197,6 +4269,7 @@ document.addEventListener('keydown', (e) => {
   const pathEl = $('#statPath');
   if (info.userDataPath) { pathEl.textContent = info.userDataPath; pathEl.title = info.userDataPath; }
   await loadAccounts();
+  initWidthHandles(); /* v1.1.65 */
   layoutHome();
   applySidebarLabels();
   applyMediaGroup();

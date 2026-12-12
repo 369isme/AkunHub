@@ -246,8 +246,20 @@ async function controllerGroupStep(run, step, stepIdx) {
     step.note = 'Belum ada akun AI di AkunHub — tambahkan akun AI di Dashboard, login di halaman resminya, lalu jalankan lagi.';
     return '';
   }
+  /* v1.1.65: cek kesiapan dulu — Pengendali hanya mengirim ke
+   * akun yang terbukti siap (kolom chat ketemu), sisanya
+   * dilaporkan alasannya, bukan dikirim lalu gagal semua. */
+  step.note = 'Mengecek kesiapan ' + ai.length + ' akun AI sebelum kirim…';
+  controllerRefreshSteps();
+  if (typeof groupCheckReadiness === 'function') await groupCheckReadiness(ai, true);
+  const gate = typeof groupReadyParticipants === 'function' ? groupReadyParticipants(ai) : { ready: ai, skipped: [] };
+  if (!gate.ready.length) {
+    step.status = 'failed';
+    step.note = 'Tidak ada akun AI yang siap: ' + gate.skipped.map((s) => s.p.name + ' (' + s.reason + ')').join('; ').slice(0, 400);
+    return '';
+  }
   const pref = ['muse', 'gemini', 'chatgpt', 'claude', 'deepseek'];
-  const ordered = [...ai].sort((a, b) => {
+  const ordered = [...gate.ready].sort((a, b) => {
     const ia = pref.indexOf(a.serviceId); const ib = pref.indexOf(b.serviceId);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
@@ -292,7 +304,7 @@ async function controllerGroupStep(run, step, stepIdx) {
     } else {
       /* Semua AI: dispatch seketika, gagal tidak menahan yang lain,
        * lalu gelombang failover ke peserta yang berhasil. */
-      step.note = 'Mengirim ke ' + ordered.length + ' akun AI bersamaan…';
+      step.note = 'Mengirim ke ' + ordered.length + ' akun AI SIAP bersamaan…' + (gate.skipped.length ? ' (' + gate.skipped.length + ' tidak siap tidak dikirimi)' : '');
       controllerRefreshSteps();
       const results = await groupPool(ordered, ordered.length, ctx, async (p) => {
         const r = await groupSendParticipant(p, promptFor(p), ctx);

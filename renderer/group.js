@@ -226,6 +226,9 @@ function groupCardHTML(p) {
     + '<div class="group-card-head"><span class="logo-tile">' + groupLogoHTML(p) + '</span><div><b class="group-name" style="' + groupBrandStyle(p) + '">' + esc(p.name) + '</b>'
     + '<span class="group-role">' + esc(p.kind === 'ai' ? (p.serviceName + ' • ' + groupRole(p)) : (p.sub || groupRole(p))) + '</span></div>'
     + '<span class="group-status st-' + esc(st.status) + '">' + esc(groupStatusLabel(st.status)) + '</span></div>'
+    + (function () { const rl = groupReadinessLabel(p); const r = groupReadiness.get(p.id);
+        return rl ? '<p class="group-readiness rd-' + rl.cls + '">' + esc(rl.text)
+          + (r && r.error && rl.cls !== 'ready' && rl.cls !== 'checking' ? ' — ' + esc(r.error) : '') + '</p>' : ''; })()
     + (st.task ? '<p class="group-task">' + esc(st.task) + '</p>' : '')
     + (st.error ? '<p class="group-error">' + esc(st.error) + '</p>' : '')
     + (st.result ? '<div class="group-result"><div class="group-result-head"><span class="logo-tile xs">' + groupLogoHTML(p) + '</span>' + groupNameHTML(p) + '</div><div class="group-result-body">' + esc(st.result) + '</div></div>' : '')
@@ -261,6 +264,69 @@ function groupPrewarm(participants) {
   groupPrewarmKey = key;
   window.istana.groupPrewarmTabs(list).catch(() => { groupPrewarmKey = ''; });
 }
+/* v1.1.65 CEK KESIAPAN sebelum kirim (user 15:14): tiap peserta
+ * web dicek nyata (tab hidup offscreen + kolom chat ketemu)
+ * SEBELUM kirim. Hasil per peserta tampil di kartu: Siap /
+ * Belum login / Kolom tidak ketemu. Kirim hanya ke yang Siap. */
+let groupReadiness = new Map(); /* participantId -> {status,error,at} */
+let groupReadinessInflight = null;
+function groupWebAccount(p) {
+  if (p.account) return p.account;
+  if (p.agentId && GROUP_AGENT_WEB[p.agentId]) {
+    const svc = SERVICES.find((s) => s.name.toLowerCase() === GROUP_AGENT_WEB[p.agentId].toLowerCase());
+    return svc ? accounts.find((a) => a.serviceId === svc.id) || null : null;
+  }
+  return null;
+}
+function groupReadinessLabel(p) {
+  if (!groupWebAccount(p)) return null;
+  const r = groupReadiness.get(p.id);
+  if (!r) return { cls: 'unknown', text: 'Kesiapan: belum dicek' };
+  if (r.status === 'checking') return { cls: 'checking', text: 'Kesiapan: mengecek…' };
+  if (r.status === 'ready') return { cls: 'ready', text: 'Kesiapan: Siap ✓' };
+  if (r.status === 'login') return { cls: 'login', text: 'Kesiapan: Belum login' };
+  return { cls: 'no-composer', text: 'Kesiapan: Kolom tidak ketemu' };
+}
+async function groupCheckReadiness(participants, force) {
+  const web = (participants || []).filter((p) => groupWebAccount(p));
+  if (!web.length || !window.istana || !window.istana.groupCheckReadiness) return groupReadiness;
+  const todo = force ? web : web.filter((p) => {
+    const r = groupReadiness.get(p.id);
+    return !r || (r.status !== 'ready' && Date.now() - (r.at || 0) > 60000);
+  });
+  if (!todo.length) return groupReadiness;
+  if (groupReadinessInflight) { await groupReadinessInflight.catch(() => {}); return groupCheckReadiness(participants, force); }
+  for (const p of todo) groupReadiness.set(p.id, { status: 'checking', error: '', at: Date.now() });
+  if (homePage === 'group' && !groupRunning) renderGroupPage();
+  groupReadinessInflight = window.istana.groupCheckReadiness(todo.map((p) => {
+    const acc = groupWebAccount(p); const svc = svcById(acc.serviceId);
+    return { serviceId: svc.id, accountId: acc.id, name: acc.name, serviceName: svc.name, url: accountUrl(acc), proxy: effectiveProxyOf(acc) };
+  })).then((res) => {
+    const byKey = new Map(((res && res.results) || []).map((r) => [r.serviceId + ':' + r.accountId, r]));
+    for (const p of todo) {
+      const acc = groupWebAccount(p);
+      const r = byKey.get(acc.serviceId + ':' + acc.id);
+      groupReadiness.set(p.id, r
+        ? { status: r.ready ? 'ready' : (r.status || 'no-composer'), error: r.error || '', at: Date.now() }
+        : { status: 'no-composer', error: 'Cek kesiapan tidak menjawab.', at: Date.now() });
+    }
+  }).catch((e) => {
+    for (const p of todo) groupReadiness.set(p.id, { status: 'no-composer', error: String(e.message || e), at: Date.now() });
+  }).finally(() => { groupReadinessInflight = null; });
+  await groupReadinessInflight;
+  if (homePage === 'group' && !groupRunning) renderGroupPage();
+  return groupReadiness;
+}
+function groupReadyParticipants(participants) {
+  const ready = []; const skipped = [];
+  for (const p of participants || []) {
+    if (!groupWebAccount(p)) { ready.push(p); continue; }
+    const r = groupReadiness.get(p.id);
+    if (r && r.status === 'ready') ready.push(p);
+    else skipped.push({ p, reason: (r && r.error) || 'Belum terbukti siap (cek kesiapan dulu).' });
+  }
+  return { ready, skipped };
+}
 function renderGroupPage() {
   const el = $('#page-group');
   if (!el) return;
@@ -271,6 +337,14 @@ function renderGroupPage() {
   const { ai, agents, support } = groupParticipants();
   const selected = groupSelected();
   groupPrewarm(selected); /* v1.1.61: panaskan tab peserta sebelum kirim */
+  /* v1.1.65: cek kesiapan otomatis saat peserta dipilih. */
+  if (!groupRunning) groupCheckReadiness(selected).catch(() => {});
+  const readyInfo = groupReadyParticipants(selected);
+  const webSelected = selected.filter((p) => groupWebAccount(p));
+  const readinessSummary = webSelected.length
+    ? 'Kesiapan: ' + readyInfo.ready.filter((p) => groupWebAccount(p)).length + ' Siap dari ' + webSelected.length + ' peserta web'
+      + (readyInfo.skipped.length ? ' • ' + readyInfo.skipped.length + ' tidak siap (tidak dikirimi)' : '')
+    : '';
   const modes = GROUP_MODES.map(([id, label, desc]) => '<button type="button" class="group-mode' + (groupMode === id ? ' on' : '') + '" data-group-act="mode" data-mode="' + id + '"><b>' + esc(label) + '</b><span>' + esc(desc) + '</span></button>').join('');
   let personal = '';
   if (groupMode === 'personal') {
@@ -293,7 +367,9 @@ function renderGroupPage() {
      * dipencet — run lama yang macet tidak boleh mengunci.
      * Kirim baru otomatis membatalkan run lama (groupRun). */
     + '<button type="button" class="prov-btn primary" data-group-act="run">' + (groupRunning ? 'Kirim ulang ke ' : 'Kirim ke ') + selected.length + ' peserta' + (groupRunning ? ' (batalkan run lama)' : '') + '</button>'
+    + '<button type="button" class="prov-btn" data-group-act="check-ready">Cek Kesiapan</button>'
     + '<button type="button" class="prov-btn danger" data-group-act="stop" ' + (groupRunning ? '' : 'disabled') + '>Stop</button>'
+    + (readinessSummary ? '<span class="group-hint" id="groupReadinessSummary">' + esc(readinessSummary) + '</span>' : '')
     + '<button type="button" class="prov-btn" data-group-act="clear">Clear</button>'
     + '<span class="group-hint" id="groupProgress">' + esc(groupProgressText()) + '</span></div>'
     + '<div class="group-compose-row"><span>Folder proyek agent CLI:</span><span class="prov-code">' + esc(groupCliFolder || '(belum dipilih)') + '</span>'
@@ -384,7 +460,7 @@ async function groupSendWeb(p, text, ctx) {
   groupSet(p, { status: 'sending', error: '' }, ctx);
   const sent = await Promise.race([
     window.istana.groupSendToAccount({ serviceId: svc.id, accountId: acc.id, name: acc.name, serviceName: svc.name, url: accountUrl(acc), proxy: effectiveProxyOf(acc), text, runId: ctx ? ctx.id : '' }),
-    groupSleep(30000).then(() => ({ ok: false, error: 'Timeout fase kirim 30 detik — halaman akun tidak merespons. Buka Akun untuk memeriksa login/halaman chat, lalu kirim ulang.' })),
+    groupSleep(90000).then(() => ({ ok: false, error: 'Timeout fase kirim 90 detik — halaman akun tidak merespons. Buka Akun untuk memeriksa halaman chat, lalu kirim ulang.' })),
   ]);
   if (ctx && ctx.stopped) throw groupStoppedError();
   if (!sent || !sent.ok) {
@@ -477,8 +553,12 @@ async function groupSendParticipant(p, text, ctx) {
      * diam — belum login / kolom tidak ditemukan / timeout /
      * tidak terverifikasi, detail aslinya tetap ditampilkan. */
     const raw = String(e.message || e);
-    const reason = /login/i.test(raw) ? 'Belum login di akun ini. '
-      : /kolom chat tidak ditemukan/i.test(raw) ? 'Kolom chat tidak ditemukan. '
+    /* v1.1.65: urutan penting — teks timeout lama mengandung
+     * kata "login" dan salah divonis "Belum login" (bukti user
+     * 15:13). Vonis login hanya dari bukti halaman login. */
+    const reason = /timeout fase kirim/i.test(raw) ? 'Timeout fase kirim. '
+      : /kolom chat tidak (ditemukan|ketemu)/i.test(raw) ? 'Kolom chat tidak ketemu. '
+      : /halaman login|belum login/i.test(raw) ? 'Belum login di akun ini. '
       : /timeout|tidak ada balasan/i.test(raw) ? 'Timeout menunggu balasan. '
       : /tidak terverifikasi/i.test(raw) ? 'Pengiriman tidak terverifikasi. '
       : /tidak berhasil masuk/i.test(raw) ? 'Teks tidak masuk ke kolom chat. ' : '';
@@ -515,8 +595,24 @@ async function groupFinalizeRun(ctx) {
   if (homePage === 'group') renderGroupPage();
 }
 async function groupRun(task, sessionId) {
-  const participants = groupSelected();
-  if (!task || !participants.length) { toast('Tulis tugas dan pilih peserta dulu.'); return; }
+  const selectedAll = groupSelected();
+  if (!task || !selectedAll.length) { toast('Tulis tugas dan pilih peserta dulu.'); return; }
+  /* v1.1.65 CEK DULU SEBELUM KIRIM (user 15:14): peserta web
+   * dibuktikan siap (kolom chat ketemu di tab offscreen);
+   * yang tidak siap ditandai alasannya dan TIDAK dikirimi —
+   * tidak ada lagi kirim massal lalu gagal semua. */
+  groupSay('Mengecek kesiapan ' + selectedAll.filter((p) => groupWebAccount(p)).length + ' peserta web sebelum kirim…');
+  await groupCheckReadiness(selectedAll, true);
+  const { ready: participants, skipped } = groupReadyParticipants(selectedAll);
+  for (const s of skipped) {
+    groupRunState.set(s.p.id, { status: 'failed', error: 'Tidak dikirimi — tidak siap: ' + s.reason, result: '', task: '' });
+    groupSay(s.p.name + ' tidak siap (' + s.reason + ') — tidak dikirimi.');
+  }
+  if (!participants.length) {
+    toast('Tidak ada peserta yang siap — lihat alasan kesiapan di tiap kartu.');
+    renderGroupPage();
+    return;
+  }
   /* Run baru menggantikan run lama yang masih winding-down:
    * batalkan + tandai superseded supaya hasilnya tidak menimpa. */
   if (groupActiveRun) {
@@ -535,9 +631,9 @@ async function groupRun(task, sessionId) {
   groupActiveRun = ctx;
   groupRunning = true; groupLog = [];
   const session = { id: sessionId || ('group-' + Date.now()), text: task, mode: groupMode, source: sessionId ? 'bridge-antigravity' : 'user', time: new Date().toISOString(), status: 'jalan', results: [] };
-  ctx.session = session; ctx.participants = participants; ctx.task = task;
+  ctx.session = session; ctx.participants = selectedAll; ctx.task = task;
   for (const p of participants) groupRunState.set(p.id, { status: 'sending', error: '', result: '', task: '' });
-  groupSay('Orchestrator mengirim ke ' + participants.length + ' peserta (' + GROUP_MODES.find((m) => m[0] === groupMode)[1] + ') — semua berangkat bersamaan seketika, tanpa antre gelombang.');
+  groupSay('Orchestrator mengirim ke ' + participants.length + ' peserta SIAP (' + GROUP_MODES.find((m) => m[0] === groupMode)[1] + ') — semua berangkat bersamaan seketika, tanpa antre gelombang.' + (skipped.length ? ' ' + skipped.length + ' tidak siap tidak dikirimi.' : ''));
   renderGroupPage();
   const replies = new Map();
   const rounds = groupAutoRelay ? groupRounds : 1;
@@ -587,6 +683,13 @@ document.addEventListener('click', async (e) => {
   const participants = groupSelected();
   const findP = () => [...groupParticipants().ai, ...groupParticipants().agents, ...groupParticipants().support].find((p) => p.id === el.dataset.id);
   if (act === 'mode') { groupMode = el.dataset.mode; renderGroupPage(); }
+  else if (act === 'check-ready') {
+    toast('Mengecek kesiapan peserta…');
+    await groupCheckReadiness(groupSelected(), true);
+    const info = groupReadyParticipants(groupSelected());
+    toast('Kesiapan: ' + info.ready.filter((p) => groupWebAccount(p)).length + ' Siap, ' + info.skipped.length + ' tidak siap.');
+    renderGroupPage();
+  }
   else if (act === 'run') {
     groupTarget = $('#groupTarget') ? $('#groupTarget').value : 'all';
     groupAutoRelay = $('#groupRelay') ? $('#groupRelay').checked : true;
@@ -618,6 +721,14 @@ document.addEventListener('click', async (e) => {
     const p = findP();
     const task = $('#groupInput') ? $('#groupInput').value.trim() : '';
     if (!p || !task) { toast('Tulis tugasnya dulu di kotak instruksi.'); return; }
+    await groupCheckReadiness([p], true);
+    const gate = groupReadyParticipants([p]);
+    if (gate.skipped.length) {
+      groupSet(p, { status: 'failed', error: 'Tidak dikirimi — tidak siap: ' + gate.skipped[0].reason });
+      toast(p.name + ' tidak siap: ' + gate.skipped[0].reason);
+      renderGroupPage();
+      return;
+    }
     await groupSendParticipant(p, task, groupNewRun('single'));
   } else if (act === 'open') {
     const p = findP();
