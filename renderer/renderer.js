@@ -427,12 +427,19 @@ function render() {
          * sesudah pemisah (/ . _ -) supaya nama handle panjang
          * membungkus efisien mengisi baris pertama, bukan mulai
          * baris baru lalu terpotong. */
+        /* v1.1.64: tulisan tombol kartu (user 07:44-07:50) — AI
+         * "✦ Suruh AI", AI agent "✦ Suruh AI Agent", medsos &
+         * marketplace/akun tetap BUKA. Warna teal + fungsi membuka
+         * akun tidak berubah; hub AI agent tidak disentuh. */
+        const openLabel = svc.tab === 'ai'
+          ? ((window.AGENT_IDS || []).includes(svc.id) ? '✦ Suruh AI Agent' : '✦ Suruh AI')
+          : 'BUKA';
         return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '">' + '<div class="card-top"><span class="logo-tile sm">' + window.logoForService(svc) + '</span>'
           + '<span title="' + esc(a.name) + '" class="card-name">' + esc(a.name).replace(/([/._-])/g, '$1<wbr>') + '</span>'
           + '<button class="star' + (a.fav ? ' on' : '') + '" data-fav="' + a.id + '" aria-label="Favorit">' + starSVG(a.fav) + '</button></div>'
           + pillRow + proxyRow + noteRow + lastRow
           + '<div class="card-actions">'
-          + '<button class="open-btn" data-open="' + a.id + '">BUKA</button>'
+          + '<button class="open-btn" data-open="' + a.id + '">' + openLabel + '</button>'
           + '<button class="dots-btn" data-menu="' + a.id + '" aria-label="Menu akun">•••</button>'
           + '</div></article>';
       }).join('') + '</div>';
@@ -2031,7 +2038,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.63 — running',
+    'side.running': 'AkunHub v1.1.64 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2172,7 +2179,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.63 — berjalan',
+    'side.running': 'AkunHub v1.1.64 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
