@@ -99,6 +99,8 @@ contextBridge.exposeInMainWorld('istana', {
   groupCheckReadiness: (list) => ipcRenderer.invoke('group:check-readiness', list),
   /* v1.1.58: Menu Perintah universal — baca halaman akun (email/medsos/marketplace). */
   commandReadAccount: (payload) => ipcRenderer.invoke('command:read-account', payload),
+  /* v1.1.66: Email Terpadu — cek kotak masuk semua akun email. */
+  emailCheckAccounts: (list) => ipcRenderer.invoke('email:check-accounts', list),
   bridgeStatus: () => ipcRenderer.invoke('bridge:status'),
   bridgeToken: () => ipcRenderer.invoke('bridge:token'),
   bridgeRegenerateToken: () => ipcRenderer.invoke('bridge:regenerate-token'),

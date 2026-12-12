@@ -76,8 +76,10 @@ const groupHelpers = require('./group.js');
 const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
+/* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
+const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.1.65';
+const APP_VERSION = '1.1.66';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -434,7 +436,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.65' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.66' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -764,7 +766,7 @@ function saveStore(data) {
   if (Array.isArray(data.notifications)) notifications = data.notifications;
   clean.notifications = notifications.slice(0, 300).map((n) => ({
     id: str(n && n.id, 80),
-    kind: ['render', 'group', 'tugas', 'update', 'proxy', 'vault', 'info', 'otomasi', 'perintah'].includes(n && n.kind) ? n.kind : 'info',
+    kind: ['render', 'group', 'tugas', 'update', 'proxy', 'vault', 'info', 'otomasi', 'perintah', 'email'].includes(n && n.kind) ? n.kind : 'info',
     title: str(n && n.title, 300),
     body: str(n && n.body, 2000),
     page: str(n && n.page, 40),
@@ -838,6 +840,46 @@ function saveStore(data) {
       via: str(s && s.via, 300),
     })),
   })).filter((r) => r.id && r.command);
+  /* v1.1.66: Email Terpadu — cache pesan gabungan + status per
+   * akun + tanda sudah dilihat lokal + saklar cek otomatis.
+   * Hanya field aman; isi pesan penuh TIDAK disimpan, hanya
+   * baris daftar (pengirim/subjek/cuplikan/waktu). */
+  let emailState = null;
+  try { const prev = prevStore; if (prev && prev.emailState && typeof prev.emailState === 'object') emailState = prev.emailState; } catch (err) { /* abaikan */ }
+  if (data.emailState && typeof data.emailState === 'object') emailState = data.emailState;
+  emailState = emailState || {};
+  const emailStatus = {};
+  if (emailState.accountStatus && typeof emailState.accountStatus === 'object') {
+    for (const [k, v] of Object.entries(emailState.accountStatus).slice(0, 200)) {
+      if (!v || typeof v !== 'object') continue;
+      emailStatus[String(k).slice(0, 80)] = {
+        status: ['ready', 'login', 'no-inbox', 'checking', 'unknown'].includes(v.status) ? v.status : 'unknown',
+        error: str(v.error, 500),
+        checkedAt: str(v.checkedAt, 40),
+        unread: Math.max(0, Math.min(9999, Math.round(Number(v.unread) || 0))),
+        total: Math.max(0, Math.min(9999, Math.round(Number(v.total) || 0))),
+      };
+    }
+  }
+  clean.emailState = {
+    messages: (Array.isArray(emailState.messages) ? emailState.messages : []).slice(0, 600).map((m) => ({
+      id: str(m && m.id, 400),
+      accountId: str(m && m.accountId, 80),
+      serviceId: str(m && m.serviceId, 80),
+      sender: str(m && m.sender, 160),
+      subject: str(m && m.subject, 300),
+      snippet: str(m && m.snippet, 300),
+      timeText: str(m && m.timeText, 80),
+      timeMs: Math.max(0, Math.round(Number(m && m.timeMs) || 0)),
+      unread: !!(m && m.unread),
+      href: /^https:\/\//i.test(String((m && m.href) || '')) ? str(m.href, 500) : '',
+      seq: Math.max(0, Math.round(Number(m && m.seq) || 0)),
+    })).filter((m) => m.id && m.accountId && (m.sender || m.subject)),
+    accountStatus: emailStatus,
+    seen: (Array.isArray(emailState.seen) ? emailState.seen : []).slice(0, 2000).map((x) => str(x, 400)).filter(Boolean),
+    autoCheck: emailState.autoCheck !== false,
+    lastCheckAt: str(emailState.lastCheckAt, 40),
+  };
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.
@@ -2766,6 +2808,75 @@ ipcMain.handle('command:read-account', async (_event, payload) => {
     }
     return { ok: true, tabId: ensured.tabId, title: last.title, url: last.url, rows: last.rows, bodyText: last.bodyText };
   });
+});
+/* v1.1.66 Email Terpadu (user 15:47: email 30+, semua pesan
+ * masuk dalam 1 ruang, tidak buka satu-satu): tiap akun email
+ * dicek NYATA dari sesi loginnya sendiri — tab sliver 1px
+ * viewport nyata (v1.1.65), panen baris kotak masuk terbaru.
+ * Status per akun jujur: ready (Siap) / login (Belum login,
+ * bukti halaman login) / no-inbox (Kotak masuk tidak ketemu).
+ * Pool 8 akun bersamaan supaya 30+ akun tetap ringan; sesudah
+ * cek tab latar dilepas lagi (hemat RAM), sesi tetap login. */
+async function emailCheckOne(item) {
+  const tabId = tabIdFor(String(item.serviceId || ''), String(item.accountId || ''));
+  return groupWithTabLock(tabId, async () => {
+    const isActive = tabId === activeTabId;
+    const ensured = await ensureGroupTab({ ...item, prewarm: true, forceUrl: !isActive })
+      .catch((e) => ({ ok: false, error: e.message }));
+    if (!ensured.ok) return { ok: false, status: 'no-inbox', error: ensured.error || 'Tab akun gagal dibuka.', messages: [] };
+    const tab = ensured.tab;
+    const kind = emailHelpers.kindFor(item.serviceName || item.serviceId, item.url);
+    const script = emailHelpers.inboxScript(kind);
+    await waitTabLoaded(tab, 10000);
+    const deadline = Date.now() + 15000;
+    let last = null;
+    while (Date.now() < deadline) {
+      tab.lastActiveAt = Date.now();
+      tab.busyUntil = Date.now() + 180000;
+      try { last = await groupEval(tab, script, Math.min(3000, deadline - Date.now())); } catch (err) { last = null; }
+      if (last && last.loginPage) break;
+      if (last && (last.messages || []).length) break;
+      if (last && last.inboxFound && Date.now() > deadline - 9000) break; /* kotak masuk kosong tapi nyata */
+      await groupSleepMs(500);
+    }
+    /* Lepas lagi tab latar sesudah cek (kecuali tab aktif user). */
+    if (tab.tabId !== activeTabId) { tab.busyUntil = 0; setTabThrottling(tab, true); detachGroupView(tab); }
+    enforceLiveTabCap();
+    if (last && last.loginPage) {
+      return { ok: false, status: 'login', tabId: ensured.tabId, messages: [],
+        error: 'Belum login — halaman login terdeteksi. Buka Akun dan login dulu.' };
+    }
+    if (last && last.inboxFound) {
+      const now = Date.now();
+      const messages = (last.messages || []).map((m) => ({
+        ...m,
+        timeMs: emailHelpers.parseEmailTime(m.timeText, now),
+      }));
+      return { ok: true, status: 'ready', tabId: ensured.tabId, messages,
+        unread: messages.filter((m) => m.unread).length, total: messages.length };
+    }
+    const d = last && last.diag;
+    return { ok: false, status: 'no-inbox', tabId: ensured.tabId, messages: [],
+      error: 'Kotak masuk tidak ketemu di halaman ini (sudah ditunggu termuat).'
+        + (d ? ' Diagnostik: baris kandidat ' + d.rowCandidates + ', viewport ' + d.innerWidth + 'x' + d.innerHeight + ' ' + d.visibility + '.' : '')
+        + ' Buka Akun untuk memeriksa login/halaman email, lalu Perbarui.' };
+  });
+}
+ipcMain.handle('email:check-accounts', async (_event, list) => {
+  const items = (Array.isArray(list) ? list : []).slice(0, 120);
+  const results = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next; next += 1;
+      const item = items[i] || {};
+      results[i] = await emailCheckOne(item)
+        .then((r) => ({ serviceId: item.serviceId, accountId: item.accountId, ...r }))
+        .catch((e) => ({ serviceId: item.serviceId, accountId: item.accountId, ok: false, status: 'no-inbox', error: e.message, messages: [] }));
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(8, items.length) }, () => worker()));
+  return { ok: true, results, ready: results.filter((r) => r && r.status === 'ready').length, total: items.length };
 });
 ipcMain.handle('bridge:status', () => ({ ok: true, running: !!(bridge && bridge.running()), port: 47821, url: 'http://127.0.0.1:47821', agent: 'Antigravity', error: bridgeStartError }));
 ipcMain.handle('bridge:token', () => bridgeToken ? { ok: true, token: bridgeToken } : { ok: false, error: 'Token bridge belum dibuat.' });
