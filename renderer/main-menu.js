@@ -106,13 +106,19 @@ function globalSearchEntries() {
       title: r.title || r.command, sub: r.status + ' • ' + fmtLast(r.time) + (r.via ? ' • via ' + r.via : ''),
       body: [r.title, r.command, r.text, r.note].join(' ') });
   }
+  /* v1.1.61: pencarian global menemukan riwayat Pengendali. */
+  for (const r of (typeof controllerRuns !== 'undefined' ? controllerRuns : [])) {
+    out.push({ kind: 'Pengendali', id: r.id, svc: null,
+      title: r.command, sub: r.status + ' • ' + fmtLast(r.time) + ' • ' + (r.steps || []).length + ' langkah',
+      body: [r.command, r.resultText].join(' ') });
+  }
   for (const c of combos) {
     const names = (c.serviceIds || []).map((id) => { const s = svcById(id); return s ? s.name : id; });
     out.push({ kind: 'Combo', id: c.id, svc: null, title: c.name, sub: names.join(', '), body: [c.name, names.join(' ')].join(' ') });
   }
   return out;
 }
-const GLOBAL_SEARCH_KINDS = ['Akun', 'Layanan', 'Prompt', 'Catatan', 'Tugas', 'Proyek Studio', 'Media Vault', 'Riwayat', 'Laporan Riset', 'Otomasi', 'Hasil Perintah', 'Combo'];
+const GLOBAL_SEARCH_KINDS = ['Akun', 'Layanan', 'Pengendali', 'Prompt', 'Catatan', 'Tugas', 'Proyek Studio', 'Media Vault', 'Riwayat', 'Laporan Riset', 'Otomasi', 'Hasil Perintah', 'Combo'];
 function globalSearchResultsHTML() {
   const q = globalSearchQuery.trim().toLowerCase();
   const all = globalSearchEntries();
@@ -193,6 +199,9 @@ async function openSearchResult(kind, id) {
     showAgentHub('n8n'); return;
   } else if (kind === 'Hasil Perintah') {
     if (typeof commandOpenResult === 'function') { commandOpenResult(id); return; }
+  } else if (kind === 'Pengendali') {
+    if (typeof controllerState !== 'undefined') controllerState.runId = id;
+    showHomePage('pengendali'); return;
   } else if (kind === 'Combo') {
     showHomePage('combos'); return;
   }

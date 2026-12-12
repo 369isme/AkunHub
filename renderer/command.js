@@ -343,7 +343,7 @@ async function commandReadAndAnswer(info, acc, text, readKind, readUrl) {
     + rowsText.slice(0, 6000) + '\n\n'
     + 'Jawab perintah user HANYA berdasarkan isi di atas. Sebutkan pengirim/harga/nama persis seperti tertulis bila ada. '
     + 'Kalau isinya tidak cukup untuk menjawab, katakan apa adanya bagian mana yang tidak terbaca. Bahasa Indonesia, ringkas dan jelas.';
-  const ai = await commandAskAi(prompt, null, info.key);
+  const ai = await commandAskAi(prompt, null, 'agent:n8n');
   if (ai.ok) {
     return {
       status: 'SUCCESS', via: acc.name + ' + ' + ai.participant.name,

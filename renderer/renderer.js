@@ -292,6 +292,8 @@ async function loadAccounts() {
       /* v1.1.58: otomasi + hasil menu perintah. */
       if (Array.isArray(data.automations)) automations = data.automations;
       if (Array.isArray(data.commandHistory)) commandHistory = data.commandHistory;
+      /* v1.1.61: riwayat Pengendali Pusat. */
+      if (Array.isArray(data.controllerRuns)) controllerRuns = data.controllerRuns;
       /* v1.1.17: layanan tambahan ikut dimuat dan digabung ke katalog. */
       if (Array.isArray(data.customServices)) {
         customServices = data.customServices.filter((s) => s && s.id && s.name && /^https:\/\//i.test(s.url || ''));
@@ -315,7 +317,7 @@ async function loadAccounts() {
 }
 
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory }); }
+  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory, controllerRuns }); }
   catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
 }
 
@@ -2014,6 +2016,7 @@ let activityHistory = []; /* bantuan render/terjemahan/riset utk Riwayat (v1.1.4
 let notifications = []; /* notifikasi kejadian nyata (v1.1.47) */
 let automations = []; /* daftar otomasi n8n (v1.1.58) — diisi command.js */
 let commandHistory = []; /* hasil Menu Perintah universal (v1.1.58) */
+let controllerRuns = []; /* riwayat Pengendali Pusat (v1.1.61) */
 let provTestResults = {}; /* nama provider -> {ok, status, ms, error} */
 let provTestingSection = null;
 let APP_LOG = []; /* log sesi ini saja (in-memory) */
@@ -2026,14 +2029,14 @@ const I18N = {
   en: {
     'nav.main': 'MAIN MENU', 'nav.servicesGroup': 'SERVICES',
     'nav.dashboard': 'Dashboard', 'nav.search': 'Global Search', 'nav.favorites': 'Favorites', 'nav.notifications': 'Notifications', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
-    'nav.agents': 'AI Agent',
+    'nav.agents': 'AI Agent', 'nav.pengendali': 'Central Controller',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Usage',
     'nav.quota': 'Quota Tracker', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.gratis': 'Free', 'nav.berbayar': 'Paid',
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.60 — running',
+    'side.running': 'AkunHub v1.1.61 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2167,14 +2170,14 @@ const I18N = {
   id: {
     'nav.main': 'MENU UTAMA', 'nav.servicesGroup': 'LAYANAN',
     'nav.dashboard': 'Beranda', 'nav.search': 'Pencarian Global', 'nav.favorites': 'Favorit', 'nav.notifications': 'Notifikasi', 'nav.endpoint': 'Endpoint', 'nav.providers': 'Providers',
-    'nav.agents': 'AI Agent',
+    'nav.agents': 'AI Agent', 'nav.pengendali': 'Pengendali',
     'nav.proxyPools': 'Proxy Pools', 'nav.combos': 'Combos', 'nav.usage': 'Penggunaan',
     'nav.quota': 'Pelacak Kuota', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.gratis': 'Gratis', 'nav.berbayar': 'Berbayar',
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.60 — berjalan',
+    'side.running': 'AkunHub v1.1.61 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2415,7 +2418,7 @@ function showHome() {
 function applySidebarLabels() {
   const map = {
     dashboard: 'nav.dashboard', search: 'nav.search', favorites: 'nav.favorites', notifications: 'nav.notifications', endpoint: 'nav.endpoint', providers: 'nav.providers',
-    agents: 'nav.agents',
+    agents: 'nav.agents', pengendali: 'nav.pengendali',
     'proxy-pools': 'nav.proxyPools', combos: 'nav.combos', usage: 'nav.usage',
     quota: 'nav.quota', group: 'nav.group', render: 'nav.render', studio: 'nav.studio', vault: 'nav.vault', tracker: 'nav.tracker', gratis: 'nav.gratis', berbayar: 'nav.berbayar',
     prompts: 'nav.prompts', catatan: 'nav.catatan', tugas: 'nav.tugas', riwayat: 'nav.riwayat', ringkasan: 'nav.ringkasan', terjemahan: 'nav.terjemahan', riset: 'nav.riset',
@@ -2448,7 +2451,8 @@ function showHomePage(page) {
   const dash = $('#dashboard');
   if (dash) dash.style.display = page === 'dashboard' ? '' : 'none';
   document.querySelectorAll('.home-page').forEach((s) => { s.style.display = s.id === 'page-' + page ? '' : 'none'; });
-  if (page === 'search') renderSearchPage();
+  if (page === 'pengendali') renderControllerPage();
+  else if (page === 'search') renderSearchPage();
   else if (page === 'favorites') renderFavoritesPage();
   else if (page === 'notifications') renderNotificationsPage();
   else if (page === 'providers') renderProvidersPage();
