@@ -1833,3 +1833,54 @@ body.ctrl-full .width-handle{display:none}
 @keyframes ctrl-shrug-r{0%,100%{transform:rotate(30deg) scale(-.9,.9)}50%{transform:rotate(37deg) scale(-.9,.9)}}
 .ctrl-page.ctrl-gesture-chin .ctrl-arm-r{opacity:1;animation:none;transform:rotate(-16deg) scale(-.84,.84)}
 .ctrl-page.ctrl-gesture-chin .ctrl-arm-l{opacity:0 !important}
+
+/* ===== Pengendali v1.1.76: lengan nyatu badan + kedip lembut =====
+ * User 20:03: masih kacau, tangan harus nyatu dengan badan
+ * robotnya, mata ketika kedip malah ada hitamnya.
+ * Lengan digeser keluar menjauhi wajah, pangkal deltoid
+ * menimpa bahu torso; kedip = mata cyan menyipit jadi garis
+ * cyan tipis, bukan blok hitam. */
+.ctrl-arm{top:-2%;width:56%}
+.ctrl-arm-l{left:-37%;transform-origin:82.7% 90%}
+.ctrl-arm-r{right:-37%;transform-origin:17.3% 90%}
+/* Kedip lembut: kelopak seukuran mata, feathered, sisa garis
+ * cyan menyala di tepi bawah = mata tertutup, bukan hitam. */
+.ctrl-lid{top:47.8%;width:12.5%;height:12.5%;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 42%,rgba(9,7,38,.94) 38%,rgba(9,7,38,.55) 62%,rgba(9,7,38,0) 78%);
+  border-bottom:3px solid rgba(103,232,249,.95);
+  box-shadow:0 3px 10px rgba(34,211,238,.8);transform:scaleY(.92)}
+.ctrl-lid.lid-l{left:31.2%}
+.ctrl-lid.lid-r{left:56.3%}
+.ctrl-eyes{transition:opacity .07s linear}
+.ctrl-page.ctrl-emo-laughing .ctrl-eyes{opacity:.9}
+.ctrl-page.ctrl-emo-laughing .ctrl-lid{transform:scaleY(.6);transform-origin:50% 0}
+/* v1.1.76 iterasi visual: lengan lebih keluar dari wajah,
+ * pangkal fade menyatu ke torso (tanpa potongan rata),
+ * kelopak semi-transparan menyipit (mata redup + garis cyan). */
+.ctrl-arm{width:54%;-webkit-mask-image:linear-gradient(to bottom,#000 82%,transparent 99%);
+  mask-image:linear-gradient(to bottom,#000 82%,transparent 99%)}
+.ctrl-arm-l{left:-40%}
+.ctrl-arm-r{right:-40%}
+.ctrl-lid{height:10.5%;top:49%;
+  background:radial-gradient(ellipse at 50% 40%,rgba(9,7,38,.52) 30%,rgba(9,7,38,.28) 58%,rgba(9,7,38,0) 76%)}
+/* v1.1.76 iterasi 2: pangkal masuk torso, garis kedip tepat
+ * di tengah mata (menyipit), bukan di bawah mata. */
+.ctrl-arm-l{left:-38.5%}
+.ctrl-arm-r{right:-38.5%}
+.ctrl-lid{top:45.2%;height:7.5%;border-bottom-width:4px;
+  background:radial-gradient(ellipse at 50% 30%,rgba(9,7,38,.72) 25%,rgba(9,7,38,.4) 55%,rgba(9,7,38,0) 76%)}
+/* v1.1.76 iterasi 3: tangan naik condong keluar menjauhi wajah */
+.ctrl-arm-l{left:-38%}
+.ctrl-arm-r{right:-38%}
+@keyframes ctrl-wave{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(-13deg)}}
+@keyframes ctrl-wave-r{0%,100%{transform:rotate(8deg) scale(-1,1)}50%{transform:rotate(13deg) scale(-1,1)}}
+/* v1.1.76 iterasi 4: lengan terangkat di SAMPING kepala seperti
+ * gambar acuan, tidak menyilang wajah. Akar masalah lama:
+ * transform-origin lengan kanan 17.3% padahal bahu SVG di
+ * 82.7% — scale(-1,1) melempar pangkal ke tengah wajah.
+ * Sekarang pivot kedua lengan tepat di bahu SVG (82.7% 90%),
+ * bahu mendarat di sisi torso (18% / 82% lebar robot),
+ * lengan naik ke luar, pangkal deltoid menimpa torso. */
+.ctrl-arm{top:-2%;width:54%}
+.ctrl-arm-l{left:-26.7%;transform-origin:82.7% 90%}
+.ctrl-arm-r{right:8.7%;transform-origin:82.7% 90%}

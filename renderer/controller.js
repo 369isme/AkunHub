@@ -376,12 +376,12 @@ function controllerRobotSVG() {
    * Mata tetap berkedip lewat overlay kelopak gelap di posisi
    * mata; mulut bergerak lewat glow senyum saat bicara. */
   const arm = (side) => {
-    /* v1.1.75 lengan realistis menyatu badan (user 19:35):
-     * pauldron bahu besar menempel/overlap torso, pivot rotasi
-     * CSS tepat di sendi bahu (248,378) supaya semua pose
-     * berputar di bahu dan tidak pernah lepas dari badan.
-     * Shading metal berlapis: gradien silinder gelap-specular-
-     * gelap, garis panel, rivet, sirkuit cyan, sendi berlapis. */
+    /* v1.1.76 lengan+badan satu kesatuan (user 20:03 masih
+     * kacau): TIDAK ada pauldron roda / sendi bahu tempelan.
+     * Pangkal lengan melebar jadi deltoid armour sewarna torso
+     * (indigo gelap + trim cyan) yang masuk menimpa bahu badan
+     * tanpa garis tepi di sisi dalam, jadi terlihat tumbuh dari
+     * badan. Pivot rotasi CSS tepat di pangkal (248,378). */
     const g = 'armG-' + side;
     const finger = (d, dots) => '<path d="' + d + '" fill="none" stroke="#131a4a" stroke-width="21" stroke-linecap="round"/>'
       + '<path d="' + d + '" fill="none" stroke="url(#' + g + ')" stroke-width="16.5" stroke-linecap="round"/>'
@@ -399,9 +399,9 @@ function controllerRobotSVG() {
     return '<svg class="ctrl-arm ctrl-arm-' + side + '" viewBox="0 0 300 420" aria-hidden="true">'
       + '<defs>'
       + '<linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0">'
-      + '<stop offset="0" stop-color="#1b1660"/><stop offset=".22" stop-color="#4f63c8"/>'
-      + '<stop offset=".42" stop-color="#dbeafe"/><stop offset=".55" stop-color="#93b8f8"/>'
-      + '<stop offset=".78" stop-color="#3730a3"/><stop offset="1" stop-color="#141038"/></linearGradient>'
+      + '<stop offset="0" stop-color="#120e42"/><stop offset=".24" stop-color="#3730a3"/>'
+      + '<stop offset=".44" stop-color="#a5b4fc"/><stop offset=".58" stop-color="#6366f1"/>'
+      + '<stop offset=".8" stop-color="#241d6e"/><stop offset="1" stop-color="#0d0a30"/></linearGradient>'
       + '<radialGradient id="' + g + 'j" cx=".35" cy=".3" r=".9">'
       + '<stop offset="0" stop-color="#e0f2fe"/><stop offset=".35" stop-color="#818cf8"/>'
       + '<stop offset=".72" stop-color="#312e81"/><stop offset="1" stop-color="#0b1030"/></radialGradient>'
@@ -409,7 +409,7 @@ function controllerRobotSVG() {
       + '<stop offset="0" stop-color="#c7d2fe"/><stop offset=".3" stop-color="#6366f1"/>'
       + '<stop offset=".62" stop-color="#2e2a7a"/><stop offset="1" stop-color="#100c38"/></linearGradient></defs>'
       /* lengan atas: bahu (248,378) -> siku (158,282), berotot */
-      + '<path d="M284 348 Q232 300 196 252 L124 300 Q168 362 212 408 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.4" stroke-linejoin="round"/>'
+      + '<path d="M300 420 L300 336 Q248 296 198 250 L122 302 Q176 378 226 420 Z" fill="url(#' + g + ')"/>'
       /* lengan bawah: siku (158,282) -> pergelangan (104,138) */
       + '<path d="M192 262 Q158 190 130 118 L76 138 Q104 214 128 298 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.4" stroke-linejoin="round"/>'
       /* specular + bayangan silinder tiap segmen */
@@ -435,16 +435,12 @@ function controllerRobotSVG() {
       + finger('M102 42 Q100 20 98 2', [[101, 29], [99, 14]])
       + finger('M118 50 Q124 28 130 12', [[121, 36], [126, 23]])
       + finger('M126 92 Q144 80 154 60', [[139, 79]])
-      /* pauldron bahu: armour besar menempel torso, digambar
-       * di atas pangkal lengan supaya menyatu dengan badan */
-      + '<path class="ctrl-pauldron" d="M206 378 Q210 330 254 322 Q302 318 316 356 Q324 392 298 408 L228 408 Q206 400 206 378 Z" fill="url(#' + g + 'p)" stroke="#a5f3fc" stroke-width="2.8" stroke-linejoin="round"/>'
-      + '<path d="M216 366 Q224 338 256 332 Q294 330 306 354" fill="none" stroke="#f0f9ff" stroke-width="6" stroke-linecap="round" opacity=".55"/>'
-      + '<path d="M210 390 Q256 376 314 384" fill="none" stroke="#22d3ee" stroke-width="2.8" opacity=".85"/>'
-      + '<path d="M236 330 Q232 366 238 402 M284 330 Q290 364 286 400" fill="none" stroke="#1e1b4b" stroke-width="3" opacity=".6"/>'
-      + '<path d="M222 346 h26 v16 h-14" fill="none" stroke="#67e8f9" stroke-width="2.4" opacity=".8"/>'
-      + rivets([[222, 344], [298, 346], [230, 398], [292, 396]])
-      /* sendi berlapis di atas: bahu (pivot), siku, pergelangan */
-      + joint(248, 378, 32) + joint(158, 282, 31) + joint(104, 138, 24)
+      /* deltoid: pangkal lengan menyatu torso, tanpa roda;
+       * trim cyan hanya di tepi luar, sisi dalam tanpa garis */
+      + '<path class="ctrl-deltoid" d="M300 420 L300 354 Q260 332 228 346 Q203 357 207 388 Q211 410 240 420 Z" fill="url(#' + g + 'p)"/>'
+      + '<path d="M300 356 Q260 334 230 348" fill="none" stroke="#67e8f9" stroke-width="3" stroke-linecap="round" opacity=".9"/>'
+      + '<path d="M214 386 Q252 372 300 380" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".7"/>'
+      + joint(158, 282, 27) + joint(104, 138, 21)
       + '</svg>';
   };
   return '<span class="ctrl-robot-imgwrap">' + arm('l') + arm('r')
