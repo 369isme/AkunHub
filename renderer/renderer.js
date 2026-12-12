@@ -319,11 +319,47 @@ function fmtLast(iso) {
 }
 
 /* ---------------- Penyimpanan ---------------- */
+/* v1.1.69: kartu KOSONG dihilangkan (user 16:30 "yg tertulis kosong
+ * hilangin"). Bekas slot dobel bertanda KOSONG tanpa label email asli
+ * dihapus dari daftar SEKALI saat data dimuat, lalu tersimpan bersih.
+ * Kartu terisi (label email unik) TIDAK PERNAH dihapus; id akun tidak
+ * diubah, jadi partisi/sesi login kartu terisi utuh. Partisi slot
+ * kosong tidak disentuh/dihapus dari disk. */
+function isEmptySlotAccount(a) {
+  if (!a || typeof a !== 'object') return false;
+  const email = String(a.email || '').trim();
+  const hasRealLabel = email !== '' && !/^kosong$/i.test(email);
+  if (hasRealLabel) return false;
+  const marker = /(^|[^A-Za-z])KOSONG([^A-Za-z]|$)/i;
+  return marker.test(String(a.name || '')) || marker.test(email);
+}
+function migrateRemoveEmptySlots(list) {
+  const before = Array.isArray(list) ? list : [];
+  const kept = before.filter((a) => !isEmptySlotAccount(a));
+  const removed = before.length - kept.length;
+  if (removed > 0) {
+    /* Penomoran tampil dirapikan per layanan+suffix ("19 Muse AI"
+     * sesudah slot kosong hilang jadi urut 1..N). Hanya nama pola
+     * "<angka> <suffix>" yang dirapikan; nama bebas tidak diubah,
+     * id/partisi tidak disentuh. */
+    const counters = {};
+    for (const a of kept) {
+      const m = /^\s*\d+\s+(.+?)\s*$/.exec(String(a.name || ''));
+      if (!m) continue;
+      const key = String(a.serviceId || '') + '|' + m[1];
+      counters[key] = (counters[key] || 0) + 1;
+      a.name = counters[key] + ' ' + m[1];
+    }
+  }
+  return { accounts: kept, removed };
+}
 async function loadAccounts() {
   try {
     const data = await window.istana.loadStore();
     if (data && Array.isArray(data.accounts) && data.accounts.length > 0) {
-      accounts = data.accounts;
+      const migration = migrateRemoveEmptySlots(data.accounts);
+      accounts = migration.accounts;
+      window.__emptySlotsRemoved = migration.removed;
       if (data.settings) {
         zoomLevel = clampZoom(data.settings.zoom);
         if (data.settings.rowsPerColumn != null) rowsPerColumn = clampRows(data.settings.rowsPerColumn);
@@ -382,6 +418,10 @@ async function loadAccounts() {
       applyRows();
       applyTheme();
       applyContentWidth();
+      if (window.__emptySlotsRemoved > 0) {
+        await persist();
+        logEvent('Kartu KOSONG dihilangkan: ' + window.__emptySlotsRemoved + ' slot kosong dihapus dari daftar, kartu terisi utuh.');
+      }
       return;
     }
   } catch (e) { console.error('gagal memuat penyimpanan:', e); }
@@ -1824,6 +1864,7 @@ $('#modalOk').addEventListener('click', async () => {
     if (openTab) await closeTab(openTab.tabId);
     toast('Akun dihapus dari ' + svc.name);
   } else if (modalCtx.mode === 'add') {
+    if (isEmptySlotAccount({ name: $('#fName').value, email: $('#fEmail').value })) { toast('Kartu KOSONG tidak dibuat — isi label email akunnya dulu.'); return; }
     const list = accounts.filter((a) => a.serviceId === svc.id);
     if (list.length >= MAX) { toast(svc.name + ' sudah penuh (' + MAX + ' akun)'); closeModal(); return; }
     const urlVal = $('#fUrl').value.trim();
@@ -1853,6 +1894,7 @@ $('#modalOk').addEventListener('click', async () => {
     // menghilangkan / menukar sesi login akun itu. Jangan sentuh .id.
     const oldName = modalCtx.account.name;
     const newName = $('#fName').value.trim() || oldName;
+    if (isEmptySlotAccount({ name: newName, email: $('#fEmail').value })) { toast('Kartu KOSONG tidak disimpan — isi label email akunnya dulu.'); return; }
     const proxy = proxyFromForm();
     if (!proxy) return;
     modalCtx.account.name = newName;
@@ -2129,7 +2171,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.68 — running',
+    'side.running': 'AkunHub v1.1.69 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2270,7 +2312,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.68 — berjalan',
+    'side.running': 'AkunHub v1.1.69 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
