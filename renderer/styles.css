@@ -1728,3 +1728,87 @@ body.ctrl-full .width-handle{display:none}
   .ctrl-page.ctrl-emo-laughing .ctrl-mouth,.ctrl-page.ctrl-jumping .ctrl-robot,.ctrl-emo-mark{animation:none !important}
   .ctrl-arm{transition:none}
 }
+
+/* ===== Pengendali v1.1.74: tangan robot diperbaiki total =====
+ * User 17:48 "kacau": lengan lama kapsul terputus-putus,
+ * tangan kotak jari kaku, mulut oval hitam besar. Lengan baru
+ * satu kesatuan bahu-siku-pergelangan-tangan seperti gambar
+ * acuan (berotot robot, sendi lingkaran cyan, jari lentur
+ * bersegmen), posisi lebih rapat ke robot supaya tidak
+ * menutupi kartu berlebihan. Mulut = senyum cyan kecil;
+ * tertawa = senyum lebih lebar, tetap wajar. */
+.ctrl-arm{top:-13%;width:50%}
+.ctrl-arm-l{left:-35%;transform-origin:83% 92%;transform:rotate(34deg) translateY(40px) scale(.86)}
+.ctrl-arm-r{right:-35%;transform-origin:17% 92%;transform:rotate(-34deg) translateY(40px) scale(-.86,.86)}
+.ctrl-page.ctrl-arms-up .ctrl-arm-l{transform:rotate(0deg) translateY(0) scale(1);animation:ctrl-wave 1.15s ease-in-out infinite}
+.ctrl-page.ctrl-arms-up .ctrl-arm-r{transform:rotate(0deg) translateY(0) scale(-1,1);animation:ctrl-wave-r 1.15s ease-in-out infinite}
+@keyframes ctrl-wave{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-5deg)}}
+@keyframes ctrl-wave-r{0%,100%{transform:rotate(0deg) scale(-1,1)}50%{transform:rotate(5deg) scale(-1,1)}}
+/* Mulut senyum cyan kecil (bukan oval hitam) */
+.ctrl-mouth{left:45.4%;top:61.8%;width:9.2%;height:4.6%;opacity:0;background:none;
+  border-bottom:4px solid #67e8f9;border-radius:50%;
+  box-shadow:0 4px 12px rgba(103,232,249,.85);transform-origin:50% 100%}
+.ctrl-page.ctrl-speaking .ctrl-mouth{opacity:1;animation:ctrl-talk .24s ease-in-out infinite alternate}
+@keyframes ctrl-talk{from{transform:scaleY(.55) scaleX(.94)}to{transform:scaleY(1.2) scaleX(1.04)}}
+.ctrl-page.ctrl-emo-laughing .ctrl-mouth{opacity:1;border-bottom-width:5px;animation:ctrl-laugh-mouth .3s ease-in-out infinite alternate}
+@keyframes ctrl-laugh-mouth{from{transform:scaleY(.9) scaleX(1.18)}to{transform:scaleY(1.55) scaleX(1.3)}}
+@media (prefers-reduced-motion:reduce){
+  .ctrl-page.ctrl-speaking .ctrl-mouth{animation:none;opacity:1;transform:scaleY(.9)}
+}
+/* v1.1.74 lengan lebih berotot + bahu menyambung torso */
+.ctrl-arm{top:-6%;width:56%}
+.ctrl-arm-l{left:-40%}
+.ctrl-arm-r{right:-40%}
+/* Gerakan mengikuti isi ucapan (user 17:49) */
+.ctrl-page.ctrl-gesture-wave .ctrl-arm,.ctrl-page.ctrl-gesture-celebrate .ctrl-arm,
+.ctrl-page.ctrl-gesture-explain .ctrl-arm,.ctrl-page.ctrl-gesture-shrug .ctrl-arm{opacity:1}
+.ctrl-page.ctrl-gesture-wave .ctrl-arm-l,.ctrl-page.ctrl-gesture-celebrate .ctrl-arm-l{transform:rotate(0deg);animation:ctrl-wave 1.15s ease-in-out infinite}
+.ctrl-page.ctrl-gesture-wave .ctrl-arm-r,.ctrl-page.ctrl-gesture-celebrate .ctrl-arm-r{transform:rotate(0deg) scale(-1,1);animation:ctrl-wave-r 1.15s ease-in-out infinite}
+@keyframes ctrl-explain-l{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(-30deg) translateY(-6px)}}
+@keyframes ctrl-explain-r{0%,100%{transform:rotate(30deg) scale(-1,1) translateY(-6px)}50%{transform:rotate(16deg) scale(-1,1)}}
+.ctrl-page.ctrl-gesture-explain .ctrl-arm-l{animation:ctrl-explain-l 1.5s ease-in-out infinite}
+.ctrl-page.ctrl-gesture-explain .ctrl-arm-r{animation:ctrl-explain-r 1.5s ease-in-out infinite}
+@keyframes ctrl-shrug-l{0%,100%{transform:rotate(-44deg)}50%{transform:rotate(-50deg) translateY(-8px)}}
+@keyframes ctrl-shrug-r{0%,100%{transform:rotate(44deg) scale(-1,1)}50%{transform:rotate(50deg) scale(-1,1) translateY(-8px)}}
+.ctrl-page.ctrl-gesture-shrug .ctrl-arm-l{animation:ctrl-shrug-l 1.6s ease-in-out infinite}
+.ctrl-page.ctrl-gesture-shrug .ctrl-arm-r{animation:ctrl-shrug-r 1.6s ease-in-out infinite}
+/* Mikir: tangan kanan ke dagu, kiri turun */
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-r{opacity:1;transform:rotate(-54deg) scale(-1,1) translateY(10px)}
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-l{opacity:0}
+/* Ekspresi manusia: kaget + serius (user 17:49) */
+@keyframes ctrl-surprised-jolt{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-16px) scale(1.03)}60%{transform:translateY(2px)}100%{transform:translateY(0)}}
+.ctrl-page.ctrl-emo-surprised .ctrl-robot-imgwrap{animation:ctrl-surprised-jolt .7s ease-out}
+.ctrl-page.ctrl-emo-surprised .ctrl-brows{opacity:1}
+.ctrl-page.ctrl-emo-surprised .brow-l{transform:rotate(-8deg) translateY(-9px)}
+.ctrl-page.ctrl-emo-surprised .brow-r{transform:rotate(8deg) translateY(-9px)}
+.ctrl-page.ctrl-emo-surprised .ctrl-mouth{opacity:1;width:5.5%;left:47.2%;height:5.5%;top:62.5%;
+  border:4px solid #67e8f9;border-radius:50%;animation:none}
+.ctrl-page.ctrl-emo-surprised .ctrl-emo-mark{opacity:1;color:#fde68a;animation:ctrl-emo-pop 1s ease-in-out infinite}
+.ctrl-page.ctrl-emo-serious .ctrl-brows{opacity:1}
+.ctrl-page.ctrl-emo-serious .brow-l{transform:rotate(24deg) translateY(3px)}
+.ctrl-page.ctrl-emo-serious .brow-r{transform:rotate(-24deg) translateY(3px)}
+.ctrl-page.ctrl-emo-serious .ctrl-mouth{opacity:1;border-bottom-width:4px;transform:scaleY(.25) scaleX(1.05);animation:none}
+.ctrl-page.ctrl-emo-serious .ctrl-emo-mark{opacity:1;color:#fca5a5;font-size:30px;animation:ctrl-emo-pop 1.8s ease-in-out infinite}
+.ctrl-page.ctrl-emo-thinking .ctrl-brow.brow-l{transform:rotate(20deg)}
+.ctrl-page.ctrl-emo-thinking .ctrl-brow.brow-r{transform:rotate(-6deg) translateY(-5px)}
+@media (prefers-reduced-motion:reduce){
+  .ctrl-page.ctrl-gesture-explain .ctrl-arm,.ctrl-page.ctrl-gesture-shrug .ctrl-arm,
+  .ctrl-page.ctrl-emo-surprised .ctrl-robot-imgwrap{animation:none !important}
+}
+/* v1.1.74 pose diperhalus dari frame visual: dagu benar-benar
+ * ke dagu, angkat bahu tidak menutupi kartu, alis lebih tipis */
+.ctrl-brow{height:1.8%}
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-r{opacity:1;transform:rotate(56deg) scale(-1,1) translateY(6px)}
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-l{opacity:0 !important}
+@keyframes ctrl-shrug-l{0%,100%{transform:rotate(-30deg) scale(.9)}50%{transform:rotate(-36deg) scale(.9) translateY(-8px)}}
+@keyframes ctrl-shrug-r{0%,100%{transform:rotate(30deg) scale(-.9,.9)}50%{transform:rotate(36deg) scale(-.9,.9) translateY(-8px)}}
+.ctrl-page.ctrl-emo-surprised .ctrl-mouth{width:4.6%;left:47.7%;height:4.4%;top:64.6%;border-width:3.5px}
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-r{animation:none;transform:rotate(-58deg) scale(-1,1)}
+@keyframes ctrl-explain-l{0%,100%{transform:rotate(-34deg) scale(.92)}50%{transform:rotate(-48deg) scale(.92) translateY(-6px)}}
+@keyframes ctrl-explain-r{0%,100%{transform:rotate(48deg) scale(-.92,.92) translateY(-6px)}50%{transform:rotate(34deg) scale(-.92,.92)}}
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-r{transform:rotate(-44deg) scale(-.78,.78)}
+@keyframes ctrl-explain-l{0%,100%{transform:rotate(-24deg) scale(.84)}50%{transform:rotate(-38deg) scale(.84) translateY(-6px)}}
+@keyframes ctrl-explain-r{0%,100%{transform:rotate(38deg) scale(-.84,.84) translateY(-6px)}50%{transform:rotate(24deg) scale(-.84,.84)}}
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-r{transform:rotate(-30deg) scale(-.72,.72) translateY(26px)}
+/* Mikir: tangan di pelipis kanan (pose mikir manusia) */
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-r{transform:rotate(-20deg) scale(-.82,.82) translateY(20px)}

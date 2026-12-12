@@ -63,17 +63,31 @@ const controllerLife = { emoTimer: null, armTimer: null, lifeTimer: null };
 function controllerApplyLife() {
   const page = document.querySelector('.ctrl-page');
   if (!page) return;
-  page.classList.remove('ctrl-emo-idle', 'ctrl-emo-thinking', 'ctrl-emo-confused', 'ctrl-emo-happy', 'ctrl-emo-laughing');
+  page.classList.remove('ctrl-emo-idle', 'ctrl-emo-thinking', 'ctrl-emo-confused', 'ctrl-emo-happy', 'ctrl-emo-laughing', 'ctrl-emo-surprised', 'ctrl-emo-serious');
   page.classList.add('ctrl-emo-' + controllerState.emotion);
   page.classList.toggle('ctrl-arms-up', !!controllerState.armsUp);
+  /* v1.1.74 gerakan mengikuti isi ucapan (user 17:49): tangan
+   * tidak statis terangkat terus — sapa melambai, mikir tangan
+   * ke dagu, bingung angkat bahu, senang/tertawa/kaget angkat
+   * tangan, menjelaskan gerak tangan bergantian saat bicara. */
+  const gesture = controllerState.emotion === 'thinking' ? 'chin'
+    : controllerState.emotion === 'confused' ? 'shrug'
+    : controllerState.emotion === 'happy' || controllerState.emotion === 'laughing' || controllerState.emotion === 'surprised' ? 'celebrate'
+    : controllerState.armsUp ? 'wave'
+    : (typeof controllerVoice !== 'undefined' && controllerVoice.speaking) ? 'explain' : 'rest';
+  controllerState.gesture = gesture;
+  page.classList.remove('ctrl-gesture-rest', 'ctrl-gesture-wave', 'ctrl-gesture-chin', 'ctrl-gesture-shrug', 'ctrl-gesture-celebrate', 'ctrl-gesture-explain');
+  page.classList.add('ctrl-gesture-' + gesture);
   page.classList.toggle('ctrl-jumping', !!controllerState.jumping);
   const mark = page.querySelector('.ctrl-emo-mark');
-  if (mark) mark.textContent = controllerState.emotion === 'thinking' ? '…' : controllerState.emotion === 'confused' ? '?' : controllerState.emotion === 'happy' ? '✦' : controllerState.emotion === 'laughing' ? '😂' : '';
+  if (mark) mark.textContent = controllerState.emotion === 'thinking' ? '…' : controllerState.emotion === 'confused' ? '?' : controllerState.emotion === 'happy' ? '✦' : controllerState.emotion === 'laughing' ? '😂' : controllerState.emotion === 'surprised' ? '!' : controllerState.emotion === 'serious' ? '◆' : '';
   const label = page.querySelector('.ctrl-emo-label');
   if (label) label.textContent = controllerState.emotion === 'thinking' ? '— Berpikir —'
     : controllerState.emotion === 'confused' ? '— Bingung —'
     : controllerState.emotion === 'happy' ? '— Senang —'
     : controllerState.emotion === 'laughing' ? '— Tertawa —'
+    : controllerState.emotion === 'surprised' ? '— Kaget —'
+    : controllerState.emotion === 'serious' ? '— Serius —'
     : (controllerState.running ? '— Bekerja —' : '— Siap & Aktif —');
 }
 function controllerSetEmotion(emo, holdMs) {
@@ -171,6 +185,20 @@ function controllerSetSpeaking(on) {
   controllerVoice.speaking = !!on;
   const page = document.querySelector('.ctrl-page');
   if (page) page.classList.toggle('ctrl-speaking', !!on);
+  controllerApplyLife(); /* gerak tangan menjelaskan saat bicara */
+}
+/* v1.1.74 ekspresi mengikuti isi ucapan seperti manusia
+ * (user 17:49): lucu tertawa, wow kaget, penting serius,
+ * berhasil senang, ragu bingung, analisis mikir. */
+function controllerEmotionForText(text) {
+  const t = String(text || '');
+  if (controllerLooksFunny(t)) return 'laughing';
+  if (/(wow|wah+|astaga|kaget|luar biasa|hebat sekali|tidak menyangka)/i.test(t)) return 'surprised';
+  if (/(serius|penting|hati-hati|peringatan|gagal|error|bermasalah)/i.test(t)) return 'serious';
+  if (/(berhasil|sukses|selamat|mantap|bagus sekali|siap & aktif|semua sistem hijau)/i.test(t)) return 'happy';
+  if (/(bingung|tidak tahu|kurang jelas|maksudnya|ragu)/i.test(t)) return 'confused';
+  if (/(pikir|mikir|pertimbangkan|analisis|renungkan)/i.test(t)) return 'thinking';
+  return '';
 }
 function controllerPickVoice() {
   if (!('speechSynthesis' in window)) return null;
@@ -189,6 +217,9 @@ function controllerSpeak(text, onDone) {
   const clean = String(text || '').replace(/^\[[^\]]+\]\s*/gm, '')
     .replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
   controllerVoice.lastText = clean;
+  const emo = controllerEmotionForText(clean);
+  if (emo === 'laughing') controllerMaybeLaugh(clean);
+  else if (emo) { controllerSetEmotion(emo, 4200); if (emo === 'happy' || emo === 'surprised') controllerRaiseArms(3400); }
   if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) { if (onDone) setTimeout(onDone, 0); return false; }
   try {
     window.speechSynthesis.cancel();
@@ -344,7 +375,43 @@ function controllerRobotSVG() {
    * headphone, mata cyan bercahaya, senyum cyan, sirkuit helm).
    * Mata tetap berkedip lewat overlay kelopak gelap di posisi
    * mata; mulut bergerak lewat glow senyum saat bicara. */
-  const arm = (side) => '<svg class="ctrl-arm ctrl-arm-l" viewBox="0 0 200 340" aria-hidden="true"><defs><linearGradient id="armG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a5b4fc"/><stop offset=".55" stop-color="#4757a8"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs><g class="arm-upper"><rect x="118" y="196" width="52" height="118" rx="24" fill="url(#armG)" stroke="#67e8f9" stroke-width="2.5"/><path d="M132 224h24M132 252h24M132 280h18" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".8"/><circle cx="144" cy="314" r="17" fill="#11113a" stroke="#22d3ee" stroke-width="3"/><circle cx="144" cy="314" r="6" fill="#67e8f9"/></g><g class="arm-fore"><rect x="72" y="92" width="48" height="122" rx="22" fill="url(#armG)" stroke="#67e8f9" stroke-width="2.5"/><path d="M86 122h20M86 150h20M86 178h14" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".8"/><circle cx="96" cy="214" r="16" fill="#11113a" stroke="#22d3ee" stroke-width="3"/><circle cx="96" cy="214" r="5.5" fill="#67e8f9"/><g class="arm-hand"><rect x="58" y="48" width="66" height="54" rx="18" fill="url(#armG)" stroke="#a5f3fc" stroke-width="2.5"/><path d="M66 50V22M84 48V14M102 48V16M118 52V26M62 72 38 58" stroke="#a5b4fc" stroke-width="11" stroke-linecap="round"/><path d="M66 50V22M84 48V14M102 48V16M118 52V26M62 72 38 58" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" opacity=".75"/><circle cx="91" cy="76" r="9" fill="none" stroke="#22d3ee" stroke-width="2.5"/></g></g></svg>'.replace('ctrl-arm-l', 'ctrl-arm-' + side);
+  const arm = (side) => {
+    const g = 'armG-' + side;
+    const finger = (d, dots) => '<path d="' + d + '" fill="none" stroke="#1e2a5e" stroke-width="19" stroke-linecap="round"/>'
+      + '<path d="' + d + '" fill="none" stroke="url(#' + g + ')" stroke-width="15.5" stroke-linecap="round"/>'
+      + '<path d="' + d + '" fill="none" stroke="#a5f3fc" stroke-width="3" stroke-linecap="round" opacity=".55"/>'
+      + dots.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="3.4" fill="#0b1030" stroke="#22d3ee" stroke-width="1.8"/>').join('');
+    const joint = (cx, cy, r) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#141038" stroke="#22d3ee" stroke-width="3"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.52).toFixed(1) + '" fill="none" stroke="#67e8f9" stroke-width="2.4"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.26).toFixed(1) + '" fill="#a5f3fc"/>';
+    return '<svg class="ctrl-arm ctrl-arm-' + side + '" viewBox="0 0 280 400" aria-hidden="true">'
+      + '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="1">'
+      + '<stop offset="0" stop-color="#dbeafe"/><stop offset=".38" stop-color="#93b8f8"/>'
+      + '<stop offset=".72" stop-color="#4f63c8"/><stop offset="1" stop-color="#23206b"/></linearGradient></defs>'
+      /* upper arm: shoulder (232,368) -> elbow (168,272), tapered, bulging */
+      + '<path d="M266 344 Q228 292 198 250 L138 294 Q172 348 198 392 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.6" stroke-linejoin="round"/>'
+      /* forearm: elbow (168,272) -> wrist (108,128), tapered, bulging */
+      + '<path d="M200 256 Q168 182 134 114 L80 134 Q112 208 136 288 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.6" stroke-linejoin="round"/>'
+      /* armour panel lines following each segment */
+      + '<path d="M238 342 Q212 300 186 268" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".75"/>'
+      + '<path d="M222 356 Q198 318 176 288" fill="none" stroke="#1e1b4b" stroke-width="3" stroke-linecap="round" opacity=".55"/>'
+      + '<path d="M172 256 Q148 192 122 134" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".75"/>'
+      + '<path d="M156 264 Q134 202 110 146" fill="none" stroke="#1e1b4b" stroke-width="3" stroke-linecap="round" opacity=".55"/>'
+      + '<path d="M196 316 l-22 14 M182 292 l-20 12" stroke="#a5f3fc" stroke-width="3.4" stroke-linecap="round" opacity=".8"/>'
+      + '<path d="M146 214 l-24 10 M134 178 l-22 9" stroke="#a5f3fc" stroke-width="3.4" stroke-linecap="round" opacity=".8"/>'
+      /* palm: rounded, wrist flows into it */
+      + '<path d="M64 116 Q52 76 62 54 Q70 38 92 38 Q116 38 124 56 Q132 82 124 112 Q116 132 94 132 Q72 132 64 116 Z" fill="url(#' + g + ')" stroke="#a5f3fc" stroke-width="2.6" stroke-linejoin="round"/>'
+      + '<path d="M76 104 Q74 78 84 62 L104 62 Q112 80 108 102 Q92 112 76 104 Z" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".8"/>'
+      /* fingers: curved, segmented, rooted inside the palm */
+      + finger('M68 52 Q52 34 40 16', [[58, 40], [48, 27]])
+      + finger('M84 44 Q74 24 66 6', [[79, 31], [71, 17]])
+      + finger('M100 44 Q98 22 96 4', [[99, 30], [97, 16]])
+      + finger('M114 50 Q118 30 122 14', [[116, 36], [120, 24]])
+      + finger('M122 88 Q138 76 146 58', [[134, 76]])
+      /* joints on top: shoulder, elbow, wrist — one connected limb */
+      + joint(232, 368, 34) + joint(168, 272, 30) + joint(108, 128, 23)
+      + '</svg>';
+  };
   return '<span class="ctrl-robot-imgwrap">' + arm('l') + arm('r')
     + '<img class="ctrl-robot-img" src="assets/controller-robot.png" alt="" />'
     + '<span class="ctrl-brows" aria-hidden="true"><i class="ctrl-brow brow-l"></i><i class="ctrl-brow brow-r"></i></span>'
