@@ -62,8 +62,11 @@ const crypto = require('node:crypto');
 
 const ADAPTERS = {
   muse: {
-    inputs: ['[contenteditable="true"]', 'div[role="textbox"]', 'textarea', '[contenteditable=""]'],
-    send: ['button[aria-label*="Send" i]', 'button[aria-label*="Kirim" i]', 'button[type="submit"]'],
+    /* v1.1.61: composer Muse diprioritaskan dari placeholder/
+     * label pesan — selector contenteditable generik saja bisa
+     * memilih editor lain di halaman (diagnosa macet Mengirim). */
+    inputs: ['textarea[placeholder*="Message" i]', 'textarea[placeholder*="pesan" i]', 'div[role="textbox"][aria-label*="Message" i]', '[contenteditable="true"][data-placeholder]', '[contenteditable="true"]', 'div[role="textbox"]', 'textarea', '[contenteditable=""]'],
+    send: ['button[aria-label*="Send message" i]', 'button[aria-label*="Kirim pesan" i]', 'button[aria-label*="Send" i]', 'button[aria-label*="Kirim" i]', 'button[type="submit"]'],
     replies: ['[data-message-author-role="assistant"]', 'main [class*="assistant"]', 'main article', 'main [class*="message"]'],
     users: ['[data-message-author-role="user"]', 'main [class*="user"]'],
   },
@@ -177,11 +180,13 @@ function pageRuntime(cfg) {
    * textarea/contenteditable/button di halaman. Pindai penuh
    * (composerCandidates) hanya cadangan bila jalur cepat kosong. */
   function fastComposer() {
+    var found = [];
     for (var i = 0; i < cfg.inputs.length; i += 1) {
       var els = [];
       try { els = Array.from(document.querySelectorAll(cfg.inputs[i])); } catch (err) { els = []; }
       for (var j = 0; j < els.length; j += 1) {
         var e = els[j];
+        if (found.some(function (f) { return f.box === e; })) continue;
         var type = String(e.getAttribute && e.getAttribute('type') || '').toLowerCase();
         if (['hidden', 'password', 'search', 'email', 'url', 'tel', 'number', 'checkbox', 'radio', 'file'].includes(type)) continue;
         if (disabled(e) || e.readOnly) continue;
@@ -189,8 +194,13 @@ function pageRuntime(cfg) {
         var label = labelOf(e);
         if (BAD_INPUT.test(label) && !CHAT_WORD.test(label.replace(BAD_INPUT, ''))) continue;
         var ce = e.isContentEditable || e.getAttribute('contenteditable') === 'true' || e.getAttribute('contenteditable') === '';
-        return { box: e, kind: ce ? 'contenteditable' : (e.tagName || '').toLowerCase(), count: 1, fast: true };
+        found.push({ box: e, kind: ce ? 'contenteditable' : (e.tagName || '').toLowerCase(), count: 1, fast: true, selIdx: i });
       }
+      /* Selector paling spesifik yang menghasilkan tepat satu
+       * kandidat langsung dipakai; banyak kandidat = biar skor
+       * composerCandidates yang memilih (jangan asal pertama). */
+      if (found.length === 1) return found[0];
+      if (found.length > 1) return null;
     }
     return null;
   }
@@ -279,7 +289,14 @@ function pageRuntime(cfg) {
         if (norm(els[j].innerText || els[j].textContent || '').includes(needle)) return true;
       }
     }
-    return false;
+    /* v1.1.61 cadangan: pesan user tampil sebagai blok teks di
+     * main (DOM Muse tidak memakai atribut ChatGPT). */
+    var blocks = [];
+    try { blocks = Array.from(document.querySelectorAll('main p, main li, main article, main [role="article"], main div')); } catch (err) { blocks = []; }
+    return blocks.some(function (e) {
+      if (e.closest && e.closest('header,nav,aside,form')) return false;
+      return norm(e.innerText || e.textContent || '').includes(needle);
+    });
   }
   /* v1.1.60: indikator generating jalur cepat — selector sempit,
    * bukan memindai semua button + textContent-nya. */
@@ -313,7 +330,26 @@ function pageRuntime(cfg) {
       }
       if (els.length) return { count: els.length, text: '' };
     }
-    return { count: 0, text: '' };
+    /* v1.1.61 cadangan panen: blok teks terakhir di main yang
+     * bukan prompt user sendiri. Selector sempit saja membuat
+     * balasan Muse asli tidak pernah terlihat (kartu macet
+     * Menunggu) bila DOM-nya tidak memakai kelas assistant. */
+    var needle = norm(window.__akunhubPrompt || cfg.text || '').slice(0, 80);
+    var blocks = [];
+    try { blocks = Array.from(document.querySelectorAll('main p, main li, main article, main [role="article"], main div')); } catch (err) { blocks = []; }
+    for (var k = blocks.length - 1; k >= 0; k -= 1) {
+      var e = blocks[k];
+      if (e.hidden || (e.getAttribute && e.getAttribute('aria-hidden') === 'true')) continue;
+      if (e.closest && e.closest('header,nav,aside,form')) continue;
+      /* Blok daun saja: div pembungkus seluruh chat berisi
+       * prompt+balasan sekaligus, bukan balasan itu sendiri. */
+      if (e.children && e.children.length > 3) continue;
+      var t = norm(e.innerText || e.textContent || '');
+      if (!t || t.length < 2 || t.length >= 30000) continue;
+      if (needle && t.includes(needle)) continue;
+      return { count: blocks.length, text: t };
+    }
+    return { count: blocks.length, text: '' };
   }
   function diagLight() {
     var passwords = 0;
@@ -387,13 +423,27 @@ function pageRuntime(cfg) {
       return { ok: entered(), kind: f.kind, diag: entered() ? null : diagLight() };
     },
     clickSend: function () {
-      /* Jalur cepat: selector kirim adapter langsung. */
+      /* Jalur cepat: selector kirim adapter, tapi WAJIB dekat
+       * composer (leluhur bersama <=8 tingkat / form sama) —
+       * button[type=submit] jauh bisa tombol lain (diagnosa
+       * macet Mengirim di Muse asli). */
+      var box0 = findComposer().box;
+      function nearBox(b) {
+        if (!box0) return true;
+        var n = box0; var depth = 0;
+        while (n && depth < 8) {
+          if (n.contains && n.contains(b)) return true;
+          n = n.parentElement; depth += 1;
+        }
+        return false;
+      }
       for (var i = 0; i < cfg.send.length; i += 1) {
         var els = [];
         try { els = Array.from(document.querySelectorAll(cfg.send[i])); } catch (err) { els = []; }
         for (var j = 0; j < els.length; j += 1) {
           var b = els[j];
           if (disabled(b) || b.hidden || (b.getAttribute && b.getAttribute('aria-hidden') === 'true')) continue;
+          if (!nearBox(b)) continue;
           var label = norm([b.getAttribute && b.getAttribute('aria-label'), b.title, norm(b.textContent).slice(0, 40)].join(' '));
           if (SEND_BAD.test(label) && !SEND_WORD.test(label)) continue;
           try { b.focus(); } catch (err) { /* abaikan */ }
@@ -442,6 +492,7 @@ function pageRuntime(cfg) {
      * membaca cache tiap 300ms: parsial tampil <=1 detik
      * sesudah AI mulai menulis, tanpa pindai DOM besar 35x. */
     watch: function () {
+      if (cfg.text) window.__akunhubPrompt = cfg.text;
       try { if (window.__akunhubObs) window.__akunhubObs.disconnect(); } catch (err) { /* abaikan */ }
       if (window.__akunhubObsTimer) { clearInterval(window.__akunhubObsTimer); window.__akunhubObsTimer = null; }
       var pending = false;
@@ -479,7 +530,7 @@ function fillScript(text, adapterName) { return pageScript(adapterName, 'fill', 
 function clickSendScript(adapterName) { return pageScript(adapterName, 'clickSend'); }
 function stateScript(text, adapterName) { return pageScript(adapterName, 'state', text); }
 function harvestScript(adapterName) { return pageScript(adapterName, 'harvest'); }
-function watchScript(adapterName) { return pageScript(adapterName, 'watch'); }
+function watchScript(adapterName, text) { return pageScript(adapterName, 'watch', text); }
 function unwatchScript(adapterName) { return pageScript(adapterName, 'unwatch'); }
 function diagScript(adapterName) { return pageScript(adapterName, 'diagFull'); }
 /* Kompatibilitas: kirim sekali jalan tanpa orkestrasi main.

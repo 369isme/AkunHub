@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.60';
+const APP_VERSION = '1.1.61';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -434,7 +434,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.60' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.61' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -816,6 +816,28 @@ function saveStore(data) {
     accountId: str(r && r.accountId, 80),
     agentId: str(r && r.agentId, 80),
   })).filter((r) => r.id && (r.title || r.command));
+  /* v1.1.61: riwayat Pengendali Pusat (perintah + langkah +
+   * hasil). Tanpa sanitizer ini riwayatnya hilang tiap tutup. */
+  let controllerRuns = [];
+  try { const prev = prevStore; if (prev && Array.isArray(prev.controllerRuns)) controllerRuns = prev.controllerRuns; } catch (err) { /* abaikan */ }
+  if (Array.isArray(data.controllerRuns)) controllerRuns = data.controllerRuns;
+  clean.controllerRuns = controllerRuns.slice(0, 30).map((r) => ({
+    id: str(r && r.id, 80),
+    time: str(r && r.time, 40),
+    command: str(r && r.command, 4000),
+    status: ['SUCCESS', 'PARTIAL', 'FAILED', 'UNKNOWN'].includes(r && r.status) ? r.status : 'UNKNOWN',
+    resultText: str(r && r.resultText, 30000),
+    approvalAccountId: str(r && r.approvalAccountId, 80),
+    steps: (Array.isArray(r && r.steps) ? r.steps : []).slice(0, 12).map((s) => ({
+      kind: ['group', 'render', 'social', 'email', 'automation', 'task', 'note', 'approval'].includes(s && s.kind) ? s.kind : 'group',
+      title: str(s && s.title, 300),
+      desc: str(s && s.desc, 500),
+      status: ['queued', 'running', 'done', 'partial', 'failed', 'stopped'].includes(s && s.status) ? s.status : 'queued',
+      note: str(s && s.note, 1000),
+      text: str(s && s.text, 20000),
+      via: str(s && s.via, 300),
+    })),
+  })).filter((r) => r.id && r.command);
   fs.mkdirSync(path.dirname(storePath()), { recursive: true });
   /* Enkripsi pakai safeStorage OS kalau tersedia (DPAPI Windows) —
    * file accounts.json di disk tidak lagi bisa dibaca langsung.
@@ -2323,7 +2345,7 @@ function waitTabLoaded(tab, timeoutMs) {
     wc.once('did-fail-load', onFail);
   });
 }
-async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl }) {
+async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl, prewarm }) {
   if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
   let target;
   try { target = new URL(url); } catch (err) { return { ok: false, error: 'URL layanan tidak valid.' }; }
@@ -2358,7 +2380,7 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
      * Yang baru navigasi ditunggu maks 8 detik lalu lanjut probe
      * composer (SPA sering siap sebelum did-finish-load; dulu
      * menunggu 20-25 detik penuh ikut menumpuk status Mengirim). */
-    if (navigated || !wasLoaded) await waitTabLoaded(tab, 8000);
+    if (!prewarm && (navigated || !wasLoaded)) await waitTabLoaded(tab, 8000); /* v1.1.61 prewarm: muat di latar, jangan ditunggu */
     tab.busyUntil = Date.now() + 180000; /* v1.1.49: jangan ditidurkan selagi kirim/panen/render */
     return { ok: true, tabId, tab, reused: wasLoaded && !navigated };
   }
@@ -2371,7 +2393,7 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
   setTabThrottling(tab, false); /* v1.1.60 */
   tab.view.setBounds({ x: 0, y: Math.round(viewerTop * mainZoomFactor), width: 1200, height: 800 });
   tab.view.webContents.loadURL(target.toString());
-  await waitTabLoaded(tab, 8000); /* v1.1.60: lanjut probe, jangan tunggu penuh */
+  if (!prewarm) await waitTabLoaded(tab, 8000); /* v1.1.61 prewarm: jangan ditunggu */
   /* v1.1.50 Group Room SATU TAB (disetujui user): peserta bekerja
    * di latar TANPA tab terlihat di strip — tidak ada event
    * tab-opened. Kemajuan terlihat di kartu Group Room; tab akun
@@ -2425,7 +2447,12 @@ function groupWithTabLock(tabId, fn) {
   return run;
 }
 async function groupEval(tab, script) {
-  return tab.view.webContents.executeJavaScript(script, true);
+  /* v1.1.61: executeJavaScript ke halaman macet tidak boleh
+   * menggantung fase kirim selamanya (kartu Mengirim diam). */
+  return Promise.race([
+    tab.view.webContents.executeJavaScript(script, true),
+    groupSleepMs(6000).then(() => { throw new Error('Timeout membaca halaman akun (6 detik).'); }),
+  ]);
 }
 async function waitForComposer(tab, adapter, targetUrl, timeoutMs, runId) {
   const deadline = Date.now() + (timeoutMs || 30000);
@@ -2474,6 +2501,15 @@ async function verifySent(tab, adapter, text, baselineCount, timeoutMs, runId) {
   }
   return { sent: false, state: last };
 }
+/* v1.1.61 prewarm peserta: semua tab peserta dimuat bersamaan
+ * di latar saat Group Room/Pengendali dibuka — kirim sesudahnya
+ * memakai tab hangat (reuse seketika), bukan 35 tab dingin
+ * bersamaan yang membuat fase Mengirim macet. */
+ipcMain.handle('group:prewarm-tabs', async (_event, list) => {
+  const items = (Array.isArray(list) ? list : []).slice(0, 80);
+  const results = await Promise.all(items.map((item) => ensureGroupTab({ ...(item || {}), prewarm: true }).catch((e) => ({ ok: false, error: e.message }))));
+  return { ok: true, warmed: results.filter((r) => r && r.ok).length, total: items.length };
+});
 ipcMain.handle('group:send-to-account', async (_event, payload) => {
   const tabId = tabIdFor(String(payload && payload.serviceId || ''), String(payload && payload.accountId || ''));
   return groupWithTabLock(tabId, () => groupSendToAccount(payload || {}));
@@ -2490,7 +2526,7 @@ async function groupSendToAccount(payload) {
   try {
     /* v1.1.60 batas kirim PENDEK: tab reuse 9dtk, tab dingin 14dtk
      * untuk composer (dulu 30dtk) — gagal jujur cepat. */
-    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), ensured.reused ? 9000 : 14000, runId);
+    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), ensured.reused ? 6000 : 10000, runId);
     if (groupRunCancelled(runId)) return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
     if (!probe || !probe.hasComposer) {
       const d = await groupEval(tab, groupHelpers.diagScript(adapter)).catch(() => probe && probe.diag);
@@ -2518,7 +2554,7 @@ async function groupSendToAccount(payload) {
     /* Klik tombol kirim: polling sampai tombol aktif (framework
      * mendaftarkan input dulu), lalu verifikasi terkirim. */
     let clicked = null;
-    const clickDeadline = Date.now() + 3000; /* v1.1.60 */
+    const clickDeadline = Date.now() + 1500; /* v1.1.61 fase pendek */
     while (Date.now() < clickDeadline && !clicked) {
       if (groupRunCancelled(runId)) return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
       const c = await groupEval(tab, groupHelpers.clickSendScript(adapter)).catch(() => null);
@@ -2526,7 +2562,7 @@ async function groupSendToAccount(payload) {
       else await groupSleepMs(200);
     }
     let verdict = clicked
-      ? await verifySent(tab, adapter, text, baselineCount, 3000, runId)
+      ? await verifySent(tab, adapter, text, baselineCount, 2000, runId)
       : { sent: false, state: null };
     if (!verdict.sent) {
       /* Cadangan: Enter TERPERCAYA (sendInputEvent), bukan
@@ -2536,13 +2572,13 @@ async function groupSendToAccount(payload) {
       wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
       wc.sendInputEvent({ type: 'char', keyCode: 'Return' });
       wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
-      verdict = await verifySent(tab, adapter, text, baselineCount, 3000, runId);
+      verdict = await verifySent(tab, adapter, text, baselineCount, 2000, runId);
     }
     if (!verdict.sent && !clicked) {
       /* Enter belum menggerakkan apa-apa: coba tombol sekali lagi
        * (mungkin baru aktif sekarang), lalu verifikasi lagi. */
       const c = await groupEval(tab, groupHelpers.clickSendScript(adapter)).catch(() => null);
-      if (c && c.ok) verdict = await verifySent(tab, adapter, text, baselineCount, 2000, runId);
+      if (c && c.ok) verdict = await verifySent(tab, adapter, text, baselineCount, 1500, runId);
     }
     if (!verdict.sent && (verdict.cancelled || groupRunCancelled(runId))) {
       return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
@@ -2553,7 +2589,7 @@ async function groupSendToAccount(payload) {
     }
     /* v1.1.60: pasang MutationObserver SEGERA sesudah terkirim —
      * token pertama balasan langsung ter-cache di halaman. */
-    await groupEval(tab, groupHelpers.watchScript(adapter)).catch(() => null);
+    await groupEval(tab, groupHelpers.watchScript(adapter, text)).catch(() => null);
     return {
       ok: true, tabId: ensured.tabId, sent: true, reused: !!ensured.reused,
       note: 'Kolom chat diisi, terkirim, dan terverifikasi di halaman akun.',
