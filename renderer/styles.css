@@ -1499,3 +1499,66 @@ body.ctrl-full .width-handle{display:none}
 .ctrl-lid.lid-r{left:58.2%}
 .ctrl-lid.lid-l{left:28.4%}
 .ctrl-lid.lid-r{left:54.4%}
+
+/* ===== Pengendali v1.1.71: sisi robot persis mockup + kedip/mulut nyata =====
+ * User 16:57: "masih belum sama bagian samping kiri dan kanan
+ * robot; robotnya udah sama tapi gak kedip; buat berkedip dan
+ * ngomong ketika bersuara; perintah lewat ngetik juga balas
+ * pake suara." Kartu samping diposisikan absolut mengikuti
+ * proporsi foto: Skill/AI Agent tinggi+menjorok ke lingkar,
+ * Kuota/Render keluar di tengah, Email/Otomasi menjorok di
+ * bawah, semua dekat lingkar dengan konstelasi rapat. */
+@media (min-width:1181px){
+  .ctrl-stage{display:block;position:relative;height:668px;margin-top:-58px}
+  .ctrl-center{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:1}
+  .ctrl-ring{width:576px;height:576px}
+  .ctrl-robot{width:396px;margin-top:-70px;margin-bottom:-32px}
+  .ctrl-node{position:absolute;z-index:2;width:332px;padding:17px 20px;margin:0}
+  .ctrl-node-group{left:50%;top:0;transform:translateX(-50%);width:384px}
+  .ctrl-node-group:hover{transform:translateX(-50%) translateY(-1px)}
+  .ctrl-node-skill{left:10.5%;top:21%}
+  .ctrl-node-quota{left:3.2%;top:48.5%}
+  .ctrl-node-email{left:6.8%;top:76%}
+  .ctrl-node-agents{right:10.5%;top:21%}
+  .ctrl-node-render{right:3.2%;top:48.5%}
+  .ctrl-node-automation{right:6.8%;top:76%}
+  .ctrl-node-text b{font-size:20.5px}
+  .ctrl-node-text span{font-size:14.5px}
+  .ctrl-wires{inset:0}
+}
+@media (min-width:1181px) and (max-width:1500px){
+  .ctrl-stage{height:600px}
+  .ctrl-ring{width:500px;height:500px}
+  .ctrl-robot{width:344px}
+  .ctrl-node{width:296px;padding:15px 17px}
+  .ctrl-node-group{width:344px}
+  .ctrl-node-skill{left:6%}.ctrl-node-agents{right:6%}
+  .ctrl-node-quota{left:1.5%}.ctrl-node-render{right:1.5%}
+  .ctrl-node-email{left:4%}.ctrl-node-automation{right:4%}
+}
+/* Kedip JS: kelopak hanya tampil saat .ctrl-blinking (240ms),
+ * transisi cepat; tidak lagi mengandalkan animasi CSS jarang. */
+.ctrl-eyes{animation:none;opacity:0;transition:opacity .045s linear}
+.ctrl-page.ctrl-blinking .ctrl-eyes{opacity:1}
+.ctrl-lid{top:43.5%;width:18.5%;height:21%;
+  background:radial-gradient(ellipse at 50% 50%,#03021a 72%,rgba(3,2,26,0) 84%)}
+.ctrl-lid.lid-l{left:28.2%}
+.ctrl-lid.lid-r{left:53.3%}
+/* Mulut ngomong: oval gelap berbibir cyan di posisi senyum
+ * aset (tengah ~66%), membuka-menutup saat bersuara. */
+.ctrl-mouth{left:44.5%;top:64.8%;width:11%;height:5.2%;opacity:0;
+  background:radial-gradient(ellipse at 50% 42%,#02020f 58%,rgba(34,211,238,.9) 82%,rgba(34,211,238,0) 100%);
+  box-shadow:0 0 14px rgba(34,211,238,.75);transform-origin:50% 50%}
+.ctrl-page.ctrl-speaking .ctrl-mouth{opacity:1;animation:ctrl-talk .24s ease-in-out infinite alternate}
+@keyframes ctrl-talk{from{transform:scaleY(.35) scaleX(.92)}to{transform:scaleY(1.65) scaleX(1.05)}}
+@media (prefers-reduced-motion:reduce){
+  .ctrl-page.ctrl-speaking .ctrl-mouth{animation:none;opacity:1;transform:scaleY(.9)}
+}
+/* v1.1.71 kedip: kelopak + mulut DI ATAS gambar robot (img z-index:1) */
+.ctrl-eyes{z-index:3}
+.ctrl-mouth{z-index:3}
+/* v1.1.71 kedip: kelopak seukuran mata (bukan lingkaran hitam besar) */
+.ctrl-lid{top:46.2%;width:13.5%;height:15.5%;
+  background:radial-gradient(ellipse at 50% 50%,#03021a 62%,rgba(3,2,26,0) 80%)}
+.ctrl-lid.lid-l{left:30.7%}
+.ctrl-lid.lid-r{left:55.8%}

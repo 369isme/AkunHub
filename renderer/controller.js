@@ -27,8 +27,37 @@ let controllerCtx = null; /* {stopped, groupCtx} run yang berjalan */
  * gagal — tidak berisik. */
 const controllerVoice = {
   on: (() => { try { return localStorage.getItem('akunhub-ctrl-voice') !== 'off'; } catch (e) { return true; } })(),
-  speaking: false, lastText: '', voiceName: '',
+  speaking: false, lastText: '', voiceName: '', timer: null, blinkTimer: null, blinkCount: 0,
 };
+/* v1.1.71: kedip digerakkan JS (user 16:57 "gak kedip dia") —
+ * kelopak gelap menutup mata aset robot 300ms tiap ~3 detik,
+ * sesekali kedip ganda. CSS opacity saja terlalu singkat/
+ * jarang sehingga mudah terlewat di ukuran asli. */
+function controllerBlinkOnce(double) {
+  const page = document.querySelector('.ctrl-page');
+  if (!page) return;
+  page.classList.add('ctrl-blinking');
+  controllerVoice.blinkCount += 1;
+  setTimeout(() => {
+    page.classList.remove('ctrl-blinking');
+    if (double) setTimeout(() => controllerBlinkOnce(false), 170);
+  }, 300);
+}
+function controllerStartBlink() {
+  if (controllerVoice.blinkTimer) return;
+  const tick = () => {
+    controllerVoice.blinkTimer = setTimeout(() => {
+      controllerBlinkOnce(Math.random() < 0.22);
+      tick();
+    }, 2600 + Math.random() * 1400);
+  };
+  tick();
+}
+function controllerSetSpeaking(on) {
+  controllerVoice.speaking = !!on;
+  const page = document.querySelector('.ctrl-page');
+  if (page) page.classList.toggle('ctrl-speaking', !!on);
+}
 function controllerPickVoice() {
   if (!('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices() || [];
@@ -40,7 +69,11 @@ function controllerPickVoice() {
   return pick;
 }
 function controllerSpeak(text) {
-  const clean = String(text || '').replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 280);
+  /* Balasan suara untuk perintah KETIK maupun bicara (user
+   * 16:57): tidak menunggu user ngomong dulu. Kepala balasan
+   * "[Nama AI]" dan markdown dibuang supaya enak didengar. */
+  const clean = String(text || '').replace(/^\[[^\]]+\]\s*/gm, '')
+    .replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
   controllerVoice.lastText = clean;
   if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) return false;
   try {
@@ -48,18 +81,25 @@ function controllerSpeak(text) {
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = 'id-ID'; u.pitch = 0.9; u.rate = 0.95; u.volume = 1;
     const v = controllerPickVoice(); if (v) u.voice = v;
-    const page = document.querySelector('.ctrl-page');
-    u.onstart = () => { controllerVoice.speaking = true; if (page) page.classList.add('ctrl-speaking'); };
-    const done = () => { controllerVoice.speaking = false; const pg = document.querySelector('.ctrl-page'); if (pg) pg.classList.remove('ctrl-speaking'); };
+    /* Mulut bergerak sejak suara antre (bukan menunggu onstart
+     * yang di sebagian Windows tidak pernah datang), berhenti
+     * di onend/onerror atau batas waktu perkiraan durasi. */
+    controllerSetSpeaking(true);
+    if (controllerVoice.timer) clearTimeout(controllerVoice.timer);
+    controllerVoice.timer = setTimeout(() => controllerSetSpeaking(false),
+      Math.min(60000, 2500 + clean.length * 95));
+    const done = () => { if (controllerVoice.timer) clearTimeout(controllerVoice.timer); controllerSetSpeaking(false); };
+    u.onstart = () => controllerSetSpeaking(true);
+    u.onboundary = () => controllerSetSpeaking(true);
     u.onend = done; u.onerror = done;
     window.speechSynthesis.speak(u);
     return true;
-  } catch (e) { return false; }
+  } catch (e) { controllerSetSpeaking(false); return false; }
 }
 function controllerSetVoice(on) {
   controllerVoice.on = !!on;
   try { localStorage.setItem('akunhub-ctrl-voice', on ? 'on' : 'off'); } catch (e) {}
-  if (!on && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (!on) { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); controllerSetSpeaking(false); }
 }
 
 const CONTROLLER_EXAMPLE_ICONS = ['✦', '▶', '✉', '⬡'];
@@ -344,7 +384,17 @@ function renderControllerPage() {
     + '<circle cx="37" cy="22" r=".45"/><circle class="vio" cx="63" cy="22" r=".45"/>'
     + '<circle class="vio" cx="30" cy="68" r=".5"/><circle cx="70" cy="68" r=".5"/>'
     + '<circle cx="50" cy="22" r=".5"/><circle class="vio" cx="24" cy="52" r=".45"/>'
-    + '<circle cx="76" cy="52" r=".45"/></svg>'
+    + '<circle cx="76" cy="52" r=".45"/>'
+    + '<line x1="29" y1="38" x2="22" y2="30"/><line x1="22" y1="30" x2="16" y2="24"/>'
+    + '<line x1="71" y1="38" x2="78" y2="30"/><line x1="78" y1="30" x2="84" y2="24"/>'
+    + '<line x1="24" y1="52" x2="29" y2="62"/><line x1="29" y1="62" x2="30" y2="68"/>'
+    + '<line x1="76" y1="52" x2="71" y2="62"/><line x1="71" y1="62" x2="70" y2="68"/>'
+    + '<line x1="37" y1="22" x2="43" y2="30"/><line x1="63" y1="22" x2="57" y2="30"/>'
+    + '<line x1="30" y1="68" x2="40" y2="76"/><line x1="70" y1="68" x2="60" y2="76"/>'
+    + '<circle cx="22" cy="30" r=".4"/><circle class="vio" cx="78" cy="30" r=".4"/>'
+    + '<circle class="vio" cx="29" cy="62" r=".4"/><circle cx="71" cy="62" r=".4"/>'
+    + '<circle cx="43" cy="30" r=".35"/><circle class="vio" cx="57" cy="30" r=".35"/>'
+    + '<circle cx="40" cy="76" r=".4"/><circle class="vio" cx="60" cy="76" r=".4"/></svg>'
     + controllerNodeHTML('group', CONTROLLER_ICONS.group, 'Group Room', stats.group, 'group')
     + controllerNodeHTML('skill', CONTROLLER_ICONS.skill, 'Skill', stats.skill, 'prompts')
     + controllerNodeHTML('quota', CONTROLLER_ICONS.quota, 'Kuota', stats.quota, 'quota')
@@ -388,7 +438,7 @@ function renderControllerPage() {
         + (run.approvalAccountId ? '<button type="button" class="prov-btn primary" data-ctrl-act="open-approval">Buka Akun (persetujuan)</button>' : '')
         + '</div></div>' : '')
     + '</section>';
-  el.innerHTML = '<div class="ctrl-page">'
+  el.innerHTML = '<div class="ctrl-page' + (controllerVoice.speaking ? ' ctrl-speaking' : '') + '">'
     + controllerHeaderHTML()
     + '<div class="ctrl-head"><div><span class="ctrl-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
     + '<h2>Pengendali Pusat</h2>'
@@ -401,6 +451,7 @@ function renderControllerPage() {
     + '<span>Langkah selesai: ' + stepsDone + '/' + stepsTotal + '</span></footer>'
     + '</div>';
   bindCustomLogoFallbacks();
+  controllerStartBlink();
 }
 function controllerRefreshSteps() {
   const box = document.getElementById('ctrlSteps');
@@ -697,15 +748,16 @@ async function controllerRun() {
     controllerCtx = null;
     await controllerPersistRun(run);
     controllerState.convo = [...controllerState.convo, { q: text, a: run.resultText || '' }].slice(-8);
-    controllerSpeak(run.status === 'SUCCESS' ? 'Selesai. ' + String(run.resultText || '').slice(0, 200)
+    const speakFinal = () => controllerSpeak(run.status === 'SUCCESS' ? 'Selesai. ' + String(run.resultText || '').slice(0, 200)
       : run.status === 'FAILED' ? 'Maaf, perintah gagal dikerjakan. Alasannya tampil di layar.'
-      : 'Selesai sebagian. ' + String(run.resultText || '').slice(0, 180));
+      : 'Selesai sebagian. ' + String(run.resultText || '').slice(0, 400));
     if (typeof notifyEvent === 'function') {
       notifyEvent('perintah',
         run.status === 'SUCCESS' ? 'Pengendali selesai' : run.status === 'FAILED' ? 'Pengendali gagal' : 'Pengendali sebagian',
         text.slice(0, 160), 'pengendali');
     }
     if (homePage === 'pengendali') renderControllerPage();
+    speakFinal(); /* perintah ketik pun dibalas suara + mulut bergerak */
   }
   return run;
 }
