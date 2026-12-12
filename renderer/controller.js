@@ -1,5 +1,5 @@
 'use strict';
-/* Pengendali Pusat (v1.1.61) — mockup disetujui user
+/* Pengendali Pusat (v1.1.62 visual mockup; fungsi v1.1.61) — mockup disetujui user
  * 2026-12-12 06:50: lingkar pengendali di tengah, kartu
  * Group Room / AI Agent / Render Video / Otomasi n8n / Kuota /
  * Email / Skill terhubung di sekelilingnya, kotak perintah di
@@ -159,17 +159,27 @@ function renderControllerPage() {
     + '<span class="ctrl-live">' + (controllerState.running ? '● Sedang bekerja…' : '● Siap') + '</span></div>'
     + '<section class="ctrl-stage" aria-label="Pengendali dan menu yang terhubung">'
     + '<svg class="ctrl-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
-    + '<line x1="50" y1="42" x2="50" y2="12"/><line x1="42" y1="38" x2="16" y2="26"/><line x1="40" y1="50" x2="14" y2="52"/>'
-    + '<line x1="42" y1="62" x2="16" y2="78"/><line x1="58" y1="38" x2="84" y2="26"/><line x1="60" y1="50" x2="86" y2="52"/>'
-    + '<line x1="58" y1="62" x2="84" y2="78"/></svg>'
+    + '<line class="hot" x1="50" y1="40" x2="50" y2="12"/><line x1="43" y1="37" x2="17" y2="25"/>'
+    + '<line class="hot" x1="40" y1="50" x2="15" y2="51"/><line x1="43" y1="63" x2="17" y2="79"/>'
+    + '<line x1="57" y1="37" x2="83" y2="25"/><line class="hot" x1="60" y1="50" x2="85" y2="51"/>'
+    + '<line x1="57" y1="63" x2="83" y2="79"/>'
+    + '<line x1="17" y1="25" x2="30" y2="38"/><line x1="30" y1="38" x2="15" y2="51"/>'
+    + '<line x1="83" y1="25" x2="70" y2="38"/><line x1="70" y1="38" x2="85" y2="51"/>'
+    + '<line x1="30" y1="38" x2="38" y2="24"/><line x1="70" y1="38" x2="62" y2="24"/>'
+    + '<line x1="17" y1="79" x2="31" y2="66"/><line x1="83" y1="79" x2="69" y2="66"/>'
+    + '<circle cx="30" cy="38" r=".55"/><circle class="vio" cx="70" cy="38" r=".55"/>'
+    + '<circle cx="38" cy="24" r=".45"/><circle class="vio" cx="62" cy="24" r=".45"/>'
+    + '<circle class="vio" cx="31" cy="66" r=".5"/><circle cx="69" cy="66" r=".5"/>'
+    + '<circle cx="50" cy="26" r=".5"/><circle class="vio" cx="24" cy="51" r=".45"/>'
+    + '<circle cx="76" cy="51" r=".45"/></svg>'
     + controllerNodeHTML('group', CONTROLLER_ICONS.group, 'Group Room', stats.group, 'group')
     + controllerNodeHTML('skill', CONTROLLER_ICONS.skill, 'Skill', stats.skill, 'prompts')
     + controllerNodeHTML('quota', CONTROLLER_ICONS.quota, 'Kuota', stats.quota, 'quota')
     + controllerNodeHTML('email', CONTROLLER_ICONS.email, 'Email', stats.email, 'dashboard')
-    + '<div class="ctrl-center"><div class="ctrl-ring">'
+    + '<div class="ctrl-center"><div class="ctrl-ring"><span class="ctrl-orbit o1" aria-hidden="true"></span><span class="ctrl-orbit o2" aria-hidden="true"></span>'
     + '<span class="ctrl-robot"><img src="assets/robot-agent.png" alt="" />'
     + '<span class="agent-blink" style="left:33.4%;top:54%"></span><span class="agent-blink" style="left:52.6%;top:54%"></span></span>'
-    + '<b>AI Pengendali</b><span>' + (controllerState.running ? '— Sedang bekerja —' : '— Siap &amp; Aktif —') + '</span>'
+    + '<b>AI Pengendali</b><span>' + (controllerState.running ? '— Bekerja —' : '— Siap &amp; Aktif —') + '</span>'
     + '</div></div>'
     + controllerNodeHTML('agents', CONTROLLER_ICONS.agents, 'AI Agent', stats.agents, 'agents')
     + controllerNodeHTML('render', CONTROLLER_ICONS.render, 'Render Video', stats.render, 'render')
