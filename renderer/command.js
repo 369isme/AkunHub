@@ -731,18 +731,20 @@ function commandInit() {
 async function commandOpenServicePanel(serviceId) {
   const svc = svcById(serviceId);
   if (!svc) return;
-  if (commandOpenServiceId === serviceId && homePage === 'dashboard'
+  /* v1.1.63: Dashboard tanpa Suruh AI — panel perintah layanan
+   * dibuka di halaman Providers (tetap di Gratis/Berbayar bila
+   * dipencet dari sana), tidak pernah di Dashboard. */
+  if (commandOpenServiceId === serviceId
+    && ['providers', 'gratis', 'berbayar'].includes(homePage)
     && commandState('svc:' + serviceId).open) {
     commandState('svc:' + serviceId).open = false;
     commandOpenServiceId = '';
-    render();
+    showHomePage(homePage);
     return;
   }
   commandOpenServiceId = serviceId;
   commandState('svc:' + serviceId).open = true;
-  state.tab = svc.tab;
-  document.querySelectorAll('#tabs .tab').forEach((el) => el.classList.toggle('active', el.dataset.tab === svc.tab));
-  showHomePage('dashboard');
+  showHomePage(['gratis', 'berbayar'].includes(homePage) ? homePage : 'providers');
   const panel = document.getElementById('cmd-panel-svc-' + serviceId);
   if (panel) {
     panel.scrollIntoView({ block: 'nearest' });

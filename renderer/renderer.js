@@ -436,12 +436,11 @@ function render() {
           + '<button class="dots-btn" data-menu="' + a.id + '" aria-label="Menu akun">•••</button>'
           + '</div></article>';
       }).join('') + '</div>';
-    /* v1.1.59: Menu Perintah SEMBUNYI — default hanya tombol
-     * pill kecil Suruh AI; bar+chip baru dirender saat dipencet
-     * (lazy — Dashboard tetap seketika, tidak memuat berat). */
-    const cmdPanel = (typeof commandPanelHTML === 'function')
-      ? commandPanelHTML('svc:' + svc.id) : '';
-    g.innerHTML = head + cmdPanel + body;
+    /* v1.1.63: Dashboard TANPA Suruh AI (user 07:41: "di
+     * tampilan ini sampe bawah gk perlu ada suruh AI") — pill +
+     * bar perintah dihapus dari semua grup layanan Dashboard.
+     * Menu perintah tetap di hub AI Agent, Providers, Pengendali. */
+    g.innerHTML = head + body;
     wrap.appendChild(g);
   });
   /* v1.1.30: layanan yang belum ada akun dikumpulkan jadi satu grid
@@ -459,13 +458,9 @@ function render() {
           + '<span class="empty-name">' + esc(svc.name) + '</span>'
           + '<span class="empty-count">0/' + MAX + '</span>'
           + (svc.id === 'n8n' ? '<button class="agent-tile-btn" data-agent-hub="n8n" title="Buka hub AI Agent n8n">' + miniRobotHTML() + '</button>' : '')
-          + (typeof commandPillButtonHTML === 'function' ? commandPillButtonHTML('data-cmd-open="' + svc.id + '"', svc.name, false, false, true) : '')
           + '<span class="empty-add" aria-hidden="true">+</span>'
           + '</div>';
-      }).join('') + '</div>'
-      + ((typeof commandPanelHTML === 'function' && typeof commandOpenServiceId !== 'undefined'
-          && emptyServices.some((s) => s.id === commandOpenServiceId))
-        ? commandPanelHTML('svc:' + commandOpenServiceId) : '');
+      }).join('') + '</div>';
     wrap.appendChild(sec);
   }
   $('#noResult').style.display = anyVisible ? 'none' : 'block';
@@ -2036,7 +2031,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.62 — running',
+    'side.running': 'AkunHub v1.1.63 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2177,7 +2172,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.62 — berjalan',
+    'side.running': 'AkunHub v1.1.63 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2634,10 +2629,16 @@ async function toggleProvider(p) {
 }
 
 /* ---------------- Halaman Providers ---------------- */
+/* v1.1.63: panel perintah Providers dibuka DI halaman Providers
+ * (bukan Dashboard lagi — Dashboard bersih tanpa Suruh AI). */
+function commandProviderPanelHTML() {
+  if (typeof commandPanelHTML !== 'function' || typeof commandOpenServiceId === 'undefined' || !commandOpenServiceId) return '';
+  return commandPanelHTML('svc:' + commandOpenServiceId);
+}
 function renderProvidersPage() {
   const el = $('#page-providers');
   if (!el) return;
-  let out = provHead('page.providers.title', 'page.providers.sub');
+  let out = provHead('page.providers.title', 'page.providers.sub') + commandProviderPanelHTML();
   for (const section of window.PRESET_SECTIONS) {
     const items = window.PRESET_PROVIDERS.filter((p) => p.section === section);
     if (!items.length) continue;
@@ -3190,7 +3191,7 @@ function renderGratisPage() {
   const el = $('#page-gratis');
   if (!el) return;
   const cards = (names) => window.PRESET_PROVIDERS.filter((p) => names.includes(p.name)).map((p) => providerCardHTML(p)).join('');
-  let out = provHead('page.gratis.title', 'page.gratis.sub');
+  let out = provHead('page.gratis.title', 'page.gratis.sub') + commandProviderPanelHTML();
   out += '<p class="prov-note">' + esc(t('gratis.note')) + '</p>';
   /* Provider Gratis — kartu yang sama seperti Providers (klik = buka). */
   out += '<div class="prov-section"><div class="prov-section-head"><h3 class="prov-section-title">' + esc(t('gratis.secProviders')) + ' <span>(4)</span></h3></div>'
@@ -3214,7 +3215,7 @@ function renderGratisPage() {
 function renderBerbayarPage() {
   const el = $('#page-berbayar');
   if (!el) return;
-  let out = provHead('page.berbayar.title', 'page.berbayar.sub');
+  let out = provHead('page.berbayar.title', 'page.berbayar.sub') + commandProviderPanelHTML();
   out += '<p class="prov-note">' + esc(t('berbayar.note')) + '</p>';
   const items = window.PRESET_PROVIDERS.filter((p) => p.section === 'API Key');
   out += '<table class="prov-table"><thead><tr><th>' + esc(t('berbayar.colProvider')) + '</th><th>' + esc(t('berbayar.colBase')) + '</th><th>' + esc(t('berbayar.colStatus')) + '</th><th></th></tr></thead><tbody>';
