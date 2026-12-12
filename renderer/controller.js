@@ -62,6 +62,7 @@ function controllerSetVoice(on) {
   if (!on && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
+const CONTROLLER_EXAMPLE_ICONS = ['✦', '▶', '✉', '⬡'];
 const CONTROLLER_EXAMPLES = [
   'Buat ringkasan grup marketing',
   'Jalankan render video onboarding',
@@ -132,15 +133,15 @@ function controllerCardStats() {
   const emailAccounts = accounts.filter((a) => ['gmail', 'outlook', 'proton'].includes(a.serviceId)).length;
   const connected = (compatConfigs || []).filter((c) => c.status === 'connected').length;
   return {
-    group: ai.length + ' akun AI siap • ' + (groupSessions || []).length + ' sesi Group Room',
-    agents: agents.length + ' AI agent • hub + perintah per agent',
-    render: renderRunning ? 'Antrian: ' + renderRunning + ' proyek berjalan' : 'Tidak ada antrian • ' + (renderJobs || []).length + ' pekerjaan tercatat',
-    automation: autoActive + ' alur aktif dari ' + (automations || []).length + ' otomasi',
+    group: ai.length + ' akun AI siap • ' + (groupSessions || []).length + ' sesi aktif',
+    agents: agents.length + ' agen online',
+    render: renderRunning ? 'Antrian: ' + renderRunning + ' proyek' : 'Antrian: 0 proyek',
+    automation: autoActive + ' alur berjalan',
     quota: connected
-      ? connected + ' endpoint API terhubung • sisa kuota tidak terbaca tanpa API key'
-      : 'Tidak terbaca tanpa API key — cek di situs provider',
-    email: emailAccounts ? emailAccounts + ' akun email' + (typeof emailUnreadCount === 'function' && emailUnreadCount() ? ' • ' + emailUnreadCount() + ' belum dibaca' : ' • tidak ada belum dibaca') : 'Belum ada akun email di AkunHub',
-    skill: (promptLibrary || []).length + ' prompt tersimpan • Pusat Skill belum terpasang',
+      ? connected + ' endpoint API terhubung'
+      : 'Tidak terbaca tanpa API key',
+    email: emailAccounts ? emailAccounts + ' akun • ' + (typeof emailUnreadCount === 'function' ? emailUnreadCount() : 0) + ' belum dibaca' : 'Belum ada akun email',
+    skill: (promptLibrary || []).length + ' prompt • Skill belum terpasang',
   };
 }
 function controllerNodeHTML(kind, icon, title, sub, page) {
@@ -184,27 +185,48 @@ function controllerPlanPreviewHTML(text) {
     + '</div>';
 }
 function controllerRobotSVG() {
-  /* Robot berhelm + headphone, mata cyan, senyum — SVG ringan
-   * gaya mockup user 15:59 (bukan aset foto). */
-  return '<svg class="ctrl-robot-svg" viewBox="0 0 240 210" aria-hidden="true">'
-    + '<defs><linearGradient id="ctrlHelm" x1="0" y1="0" x2="1" y2="1">'
-    + '<stop offset="0" stop-color="#e9d5ff"/><stop offset=".45" stop-color="#a78bfa"/><stop offset="1" stop-color="#312e81"/></linearGradient>'
-    + '<linearGradient id="ctrlFace" x1="0" y1="0" x2="0" y2="1">'
-    + '<stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#07051c"/></linearGradient></defs>'
-    + '<path d="M52 196c8-26 34-38 68-38s60 12 68 38z" fill="#171236" stroke="#67e8f9" stroke-width="2"/>'
-    + '<path d="M84 172h72" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".8"/>'
-    + '<rect x="34" y="82" width="26" height="58" rx="13" fill="url(#ctrlHelm)" stroke="#67e8f9" stroke-width="2"/>'
-    + '<rect x="180" y="82" width="26" height="58" rx="13" fill="url(#ctrlHelm)" stroke="#67e8f9" stroke-width="2"/>'
-    + '<rect x="42" y="96" width="10" height="30" rx="5" fill="#22d3ee" opacity=".85"/>'
-    + '<rect x="188" y="96" width="10" height="30" rx="5" fill="#22d3ee" opacity=".85"/>'
-    + '<path d="M48 108C48 52 80 22 120 22s72 30 72 86c0 34-24 54-72 54S48 142 48 108z" fill="url(#ctrlHelm)" stroke="#a5f3fc" stroke-width="2.5"/>'
-    + '<path d="M88 34h64l-8 14H96z" fill="#0b0826" stroke="#22d3ee" stroke-width="2"/>'
-    + '<circle cx="120" cy="41" r="4" fill="#22d3ee"/>'
-    + '<path d="M64 112c0-38 24-62 56-62s56 24 56 62c0 30-22 44-56 44s-56-14-56-44z" fill="url(#ctrlFace)" stroke="#67e8f9" stroke-width="2"/>'
-    + '<g class="ctrl-eyes"><circle cx="96" cy="106" r="11" fill="#164e63"/><circle cx="96" cy="106" r="6.5" fill="#22d3ee"/>'
-    + '<circle cx="144" cy="106" r="11" fill="#164e63"/><circle cx="144" cy="106" r="6.5" fill="#22d3ee"/></g>'
-    + '<path class="ctrl-mouth" d="M104 132c8 8 24 8 32 0" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/>'
-    + '<path d="M70 74c6-16 18-28 34-34" fill="none" stroke="#e9d5ff" stroke-width="4" stroke-linecap="round" opacity=".75"/>'
+  /* v1.1.68: wajah robot PERSIS mockup user 16:12 — aset lokal
+   * potongan robot dari mockup itu sendiri (helm putih-ungu,
+   * headphone, mata cyan bercahaya, senyum cyan, sirkuit helm).
+   * Mata tetap berkedip lewat overlay kelopak gelap di posisi
+   * mata; mulut bergerak lewat glow senyum saat bicara. */
+  return '<span class="ctrl-robot-imgwrap"><img class="ctrl-robot-img" src="assets/controller-robot.png" alt="" />'
+    + '<span class="ctrl-eyes" aria-hidden="true"><i class="ctrl-lid lid-l"></i><i class="ctrl-lid lid-r"></i></span>'
+    + '<i class="ctrl-mouth" aria-hidden="true"></i></span>';
+}
+function controllerRingSVG() {
+  /* Lingkar sirkuit berlapis seperti mockup: cincin ganda,
+   * segmen busur cyan/ungu, tick, jejak sirkuit + simpul. */
+  let ticks = '';
+  for (let i = 0; i < 72; i += 1) {
+    const a = (i * 5 * Math.PI) / 180;
+    const r1 = i % 6 === 0 ? 238 : 246;
+    ticks += '<line x1="' + (280 + r1 * Math.cos(a)).toFixed(1) + '" y1="' + (280 + r1 * Math.sin(a)).toFixed(1)
+      + '" x2="' + (280 + 254 * Math.cos(a)).toFixed(1) + '" y2="' + (280 + 254 * Math.sin(a)).toFixed(1)
+      + '" stroke="' + (i % 6 === 0 ? '#67e8f9' : '#6366f1') + '" stroke-width="' + (i % 6 === 0 ? 2.4 : 1.4) + '" opacity=".8"/>';
+  }
+  const arc = (r, dash, color, w, op, rot) => '<circle cx="280" cy="280" r="' + r + '" fill="none" stroke="' + color
+    + '" stroke-width="' + w + '" stroke-dasharray="' + dash + '" opacity="' + op
+    + '" transform="rotate(' + rot + ' 280 280)" stroke-linecap="round"/>';
+  return '<svg class="ctrl-ring-svg" viewBox="0 0 560 560" aria-hidden="true">'
+    + arc(272, '420 90 180 60 520 140', '#22d3ee', 5, .95, -30)
+    + arc(272, '200 700 260 548', '#a855f7', 5, .8, 120)
+    + arc(262, '90 26 340 40 120 30 700 60', '#818cf8', 2, .75, 10)
+    + ticks
+    + arc(232, '560 120 240 90 300 148', '#2dd4bf', 7, .9, 200)
+    + arc(232, '180 900 220 158', '#c084fc', 7, .75, 40)
+    + arc(220, '60 18 420 30 90 22 640 40', '#67e8f9', 1.8, .7, 0)
+    + arc(208, '300 80 140 60 500 80 200 110', '#6366f1', 3, .65, 75)
+    + '<g fill="none" stroke="#22d3ee" stroke-width="2" opacity=".75">'
+    + '<path d="M92 210h44l18 18h40"/><path d="M468 210h-44l-18 18h-40"/>'
+    + '<path d="M84 356h52l20-20h34"/><path d="M476 356h-52l-20-20h-34"/>'
+    + '<path d="M180 96l24 24v34"/><path d="M380 96l-24 24v34"/>'
+    + '<path d="M196 468l20-20h38"/><path d="M364 468l-20-20h-38"/></g>'
+    + '<g fill="#a5f3fc"><circle cx="92" cy="210" r="4"/><circle cx="468" cy="210" r="4"/>'
+    + '<circle cx="84" cy="356" r="4"/><circle cx="476" cy="356" r="4"/>'
+    + '<circle cx="180" cy="96" r="3.5"/><circle cx="380" cy="96" r="3.5"/></g>'
+    + '<g fill="#e9d5ff"><circle cx="280" cy="8" r="4"/><circle cx="280" cy="552" r="4"/>'
+    + '<circle cx="8" cy="280" r="4"/><circle cx="552" cy="280" r="4"/></g>'
     + '</svg>';
 }
 function controllerHeaderHTML() {
@@ -215,7 +237,7 @@ function controllerHeaderHTML() {
     + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7z"/><path d="M12 7.5 16 9.8v4.4L12 16.5 8 14.2V9.8z"/></svg><b>AkunHub</b></button>'
     + '<nav class="ctrl-tabs" aria-label="Tab Pengendali">' + tabs.map(([id, label]) =>
       '<button type="button" class="ctrl-tab' + (controllerState.tab === id ? ' active' : '') + '" data-ctrl-act="tab" data-tab="' + id + '">' + label + '</button>').join('') + '</nav>'
-    + '<div class="ctrl-top-right"><button type="button" class="ctrl-voice-btn' + (controllerVoice.on ? ' on' : '') + '" data-ctrl-act="voice" title="Suara pengendali ' + (controllerVoice.on ? 'nyala' : 'mati') + '">' + (controllerVoice.on ? '🔊 Suara' : '🔇 Suara') + '</button><span class="ctrl-top-meta">' + accounts.length + ' akun tersimpan</span>'
+    + '<div class="ctrl-top-right"><span class="ctrl-admin">Admin • AkunPro</span><button type="button" class="ctrl-voice-btn' + (controllerVoice.on ? ' on' : '') + '" data-ctrl-act="voice" title="Suara pengendali ' + (controllerVoice.on ? 'nyala' : 'mati') + '">' + (controllerVoice.on ? '🔊' : '🔇') + '</button>'
     + '<button type="button" class="ctrl-bell" data-ctrl-act="goto" data-page="notifications" title="Notifikasi" aria-label="Notifikasi">'
     + '<svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>'
     + (unread ? '<span class="ctrl-bell-badge">' + unread + '</span>' : '') + '</button>'
@@ -327,7 +349,7 @@ function renderControllerPage() {
     + controllerNodeHTML('skill', CONTROLLER_ICONS.skill, 'Skill', stats.skill, 'prompts')
     + controllerNodeHTML('quota', CONTROLLER_ICONS.quota, 'Kuota', stats.quota, 'quota')
     + controllerNodeHTML('email', CONTROLLER_ICONS.email, 'Email', stats.email, 'email')
-    + '<div class="ctrl-center"><div class="ctrl-ring"><span class="ctrl-orbit o1" aria-hidden="true"></span><span class="ctrl-orbit o2" aria-hidden="true"></span>'
+    + '<div class="ctrl-center"><div class="ctrl-ring">' + controllerRingSVG() + '<span class="ctrl-orbit o1" aria-hidden="true"></span><span class="ctrl-orbit o2" aria-hidden="true"></span>'
     + '<span class="ctrl-circuit" aria-hidden="true"></span>'
     + '<span class="ctrl-robot">' + controllerRobotSVG() + '</span>'
     + '<b>AI Pengendali</b><span>' + (controllerState.running ? '— Bekerja —' : '— Siap &amp; Aktif —') + '</span>'
@@ -347,8 +369,8 @@ function renderControllerPage() {
       ? '<button type="button" class="ctrl-run danger" data-ctrl-act="stop">Stop</button>'
       : '<button type="button" class="ctrl-run" data-ctrl-act="run">Jalankan →</button>')
     + '</div>'
-    + '<div class="ctrl-examples">' + CONTROLLER_EXAMPLES.map((ex) =>
-      '<button type="button" class="cmd-example" data-ctrl-act="example" data-text="' + esc(ex) + '">' + esc(ex) + '</button>').join('') + '</div>'
+    + '<div class="ctrl-examples">' + CONTROLLER_EXAMPLES.map((ex, i) =>
+      '<button type="button" class="cmd-example" data-ctrl-act="example" data-text="' + esc(ex) + '"><span aria-hidden="true">' + CONTROLLER_EXAMPLE_ICONS[i] + '</span> ' + esc(ex) + '</button>').join('') + '</div>'
     + '<div id="ctrlPlanPreview">' + controllerPlanPreviewHTML(controllerState.text) + '</div>'
     + '</section>'
     + '<section class="ctrl-tasks"><h3>Status Tugas Berjalan</h3>'

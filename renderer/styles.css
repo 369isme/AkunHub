@@ -1356,3 +1356,143 @@ html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}
 .ctrl-mic.listening{border-color:#f87171;color:#fecaca;box-shadow:0 0 16px rgba(248,113,113,.5)}
 .ctrl-ring::before{filter:drop-shadow(0 0 14px rgba(34,211,238,.95))}
 .ctrl-circuit{inset:-26px;opacity:.95}
+
+/* ===== Pengendali v1.1.68: SEMIRIP MUNGKIN mockup user 16:12 =====
+ * User: "beda jauh sama foto ini" + "semua harus mirip".
+ * Halaman memenuhi lebar (sidebar sembunyi khusus pengendali),
+ * header tab tengah + Admin kanan, judul kiri + Group Room
+ * sejajar, kartu bertingkat kiri/kanan, lingkar sirkuit SVG
+ * berlapis, wajah robot aset potongan mockup, kotak perintah
+ * lebar + 4 chip, status tugas, footer 3 kolom. */
+body.ctrl-full #mainSidebar{display:none}
+body.ctrl-full .width-handle{display:none}
+.home-page#page-pengendali{max-width:none;margin:0;padding:12px 14px 14px}
+.ctrl-page{gap:0;padding:0 34px 0;border-radius:18px;min-height:calc(100vh - 92px)}
+.ctrl-topbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  padding:16px 0 14px;border-bottom:1px solid #23235c}
+.ctrl-brand b{font-size:30px}
+.ctrl-brand svg{width:40px;height:40px}
+.ctrl-tabs{gap:10px;margin:0}
+.ctrl-tab{font-size:15px;padding:10px 22px;border-radius:10px;background:rgba(71,74,110,.55)}
+.ctrl-tab.active{background:rgba(13,60,72,.9)}
+.ctrl-top-right{justify-self:end;gap:14px}
+.ctrl-admin{color:#dbe4ff;font-size:15px;font-weight:600;white-space:nowrap}
+.ctrl-voice-btn{padding:6px 10px;font-size:14px}
+.ctrl-avatar{width:42px;height:42px;font-size:17px}
+.ctrl-head{padding:18px 0 0;align-items:flex-start}
+.ctrl-dots{margin-bottom:12px}
+.ctrl-head h2{font-size:42px}
+.ctrl-head p{font-size:16.5px;max-width:560px;color:#d5dbf5}
+.ctrl-live{font-size:13.5px;padding:8px 18px;border-radius:10px;background:rgba(8,20,32,.8)}
+.ctrl-stage{grid-template-columns:1fr 600px 1fr;gap:14px 10px;padding:0;margin-top:-64px;
+  grid-template-areas:". group ." "skill center agents" "quota center render" "email center automation"}
+.ctrl-node{width:330px;max-width:100%;padding:17px 20px;border-radius:14px;gap:16px;
+  background:linear-gradient(150deg,rgba(17,20,52,.92),rgba(8,10,34,.92))}
+.ctrl-node-ico{width:48px;height:48px}
+.ctrl-node-ico svg{width:42px;height:42px}
+.ctrl-node-text b{font-size:20px}
+.ctrl-node-text span{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl-node-group{width:360px;justify-self:center}
+.ctrl-node-skill,.ctrl-node-email{justify-self:end;margin-right:64px}
+.ctrl-node-quota{justify-self:start;margin-left:6px}
+.ctrl-node-agents,.ctrl-node-automation{justify-self:start;margin-left:64px}
+.ctrl-node-render{justify-self:end;margin-right:6px}
+.ctrl-center{margin:-8px 0}
+.ctrl-ring{width:560px;height:560px;max-width:94vw;background:radial-gradient(circle at 50% 42%,rgba(56,189,248,.16),transparent 52%),radial-gradient(circle,#100d33 0%,#090724 64%,#05041a 100%)}
+.ctrl-ring-svg{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);pointer-events:none;
+  filter:drop-shadow(0 0 10px rgba(34,211,238,.55))}
+.ctrl-orbit.o1{inset:-22px}.ctrl-orbit.o2{inset:44px}
+.ctrl-circuit{display:none}
+.ctrl-robot{width:372px;margin-top:-64px;margin-bottom:-30px}
+.ctrl-robot::before,.ctrl-robot::after{display:none}
+.ctrl-robot-imgwrap{position:relative;display:block}
+.ctrl-robot-img{width:100%;height:auto;display:block;
+  filter:drop-shadow(0 0 22px rgba(103,232,249,.45))}
+.ctrl-eyes{position:absolute;inset:0;animation:ctrl-blink 4.6s infinite;pointer-events:none}
+.ctrl-lid{position:absolute;top:46.5%;width:13.5%;height:15%;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 50%,#05031a 55%,rgba(5,3,26,.0) 78%)}
+.ctrl-lid.lid-l{left:25.6%}
+.ctrl-lid.lid-r{left:60.2%}
+@keyframes ctrl-blink{0%,91%,100%{opacity:0}94%,96%{opacity:1}}
+.ctrl-mouth{position:absolute;left:43%;top:66%;width:14%;height:6%;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 50%,rgba(34,211,238,.0) 30%,rgba(34,211,238,.55) 100%);
+  opacity:0;pointer-events:none}
+.ctrl-page.ctrl-speaking .ctrl-mouth{animation:ctrl-talk .28s ease-in-out infinite alternate}
+@keyframes ctrl-talk{from{opacity:.25;transform:scaleY(.6)}to{opacity:1;transform:scaleY(1.5)}}
+.ctrl-ring b{font-size:34px}
+.ctrl-ring>span{font-size:15px;letter-spacing:.1em;color:#e6e9ff;font-weight:600}
+.ctrl-command,.ctrl-tasks{width:min(1310px,100%);margin:6px auto 0;border-radius:14px;padding:18px 22px}
+.ctrl-command h3{font-size:21px}
+.ctrl-command p{font-size:15px;color:#d5dbf5}
+.ctrl-command-row{flex-wrap:nowrap}
+.ctrl-command-row input{flex:1 1 auto;padding:15px 17px;font-size:15.5px;border-radius:10px}
+.ctrl-run{padding:14px 44px;font-size:16.5px;border-radius:10px}
+.ctrl-examples{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+.ctrl-examples .cmd-example{font-size:13.5px;padding:9px 18px;border-radius:11px;white-space:nowrap}
+.ctrl-examples .cmd-example span{color:#67e8f9;margin-right:5px}
+.ctrl-tasks{margin-top:14px}
+.ctrl-tasks h3{font-size:21px}
+.ctrl-footer{width:min(1310px,100%);margin:14px auto 0;padding:14px 6px 16px;
+  display:grid;grid-template-columns:1fr auto auto;gap:10px 34px;font-size:14.5px;color:#d5dbf5}
+.ctrl-panel{width:min(1310px,100%);margin:18px auto 0}
+@media (max-width:1380px){
+  .ctrl-stage{grid-template-columns:1fr 500px 1fr}
+  .ctrl-ring{width:480px;height:480px}
+  .ctrl-robot{width:320px}
+  .ctrl-node{width:290px}
+  .ctrl-node-skill,.ctrl-node-email{margin-right:26px}
+  .ctrl-node-agents,.ctrl-node-automation{margin-left:26px}
+}
+@media (max-width:1180px){
+  .ctrl-stage{margin-top:0;grid-template-columns:1fr 1fr;
+    grid-template-areas:"group group" "center center" "skill agents" "quota render" "email automation"}
+  .ctrl-node{width:auto;margin:0;justify-self:stretch}
+  .ctrl-node-group{justify-self:center;width:min(360px,100%)}
+  .ctrl-topbar{grid-template-columns:1fr auto}
+  .ctrl-tabs{order:3;grid-column:1/-1;justify-content:flex-start;overflow-x:auto}
+  .ctrl-command-row{flex-wrap:wrap}
+  .ctrl-footer{grid-template-columns:1fr}
+}
+
+/* v1.1.68 iterasi berdampingan mockup: skala + kedekatan kartu */
+.ctrl-page{background:
+  radial-gradient(ellipse 46% 34% at 82% 2%,rgba(88,28,180,.30),transparent 70%),
+  radial-gradient(ellipse 40% 32% at 10% 26%,rgba(30,80,160,.16),transparent 70%),
+  radial-gradient(ellipse 44% 38% at 50% 32%,rgba(64,50,170,.26),transparent 72%),
+  linear-gradient(165deg,#080b24 0%,#05061a 48%,#03030e 100%)}
+.ctrl-brand b{font-size:34px}
+.ctrl-tab{font-size:16px;padding:11px 24px}
+.ctrl-head h2{font-size:46px}
+.ctrl-head p{font-size:17.5px}
+.ctrl-stage{grid-template-columns:1fr 650px 1fr;margin-top:-70px}
+.ctrl-ring{width:620px;height:620px}
+.ctrl-robot{width:424px;margin-top:-78px;margin-bottom:-36px}
+.ctrl-ring b{font-size:37px}
+.ctrl-node{width:362px;padding:19px 22px}
+.ctrl-node-text b{font-size:21.5px}
+.ctrl-node-text span{font-size:15px}
+.ctrl-node-group{width:392px}
+.ctrl-node-skill,.ctrl-node-email{margin-right:2px}
+.ctrl-node-quota{margin-left:96px}
+.ctrl-node-agents,.ctrl-node-automation{margin-left:2px}
+.ctrl-node-render{margin-right:96px}
+.ctrl-wires{opacity:1}
+.ctrl-wires line{stroke-width:.3;opacity:.75}
+.ctrl-command,.ctrl-tasks,.ctrl-footer{width:min(1270px,100%)}
+.ctrl-command h3,.ctrl-tasks h3{font-size:23px}
+.ctrl-command p{font-size:16px}
+@media (max-width:1380px){
+  .ctrl-stage{grid-template-columns:1fr 540px 1fr}
+  .ctrl-ring{width:520px;height:520px}
+  .ctrl-robot{width:356px}
+  .ctrl-node{width:310px}
+  .ctrl-node-quota{margin-left:40px}
+  .ctrl-node-render{margin-right:40px}
+}
+/* v1.1.68 kedip: kelopak tepat menutup mata aset robot */
+.ctrl-lid{top:44%;width:17.5%;height:20%;
+  background:radial-gradient(ellipse at 50% 50%,#04021a 68%,rgba(4,2,26,0) 82%)}
+.ctrl-lid.lid-l{left:23.6%}
+.ctrl-lid.lid-r{left:58.2%}
+.ctrl-lid.lid-l{left:28.4%}
+.ctrl-lid.lid-r{left:54.4%}
