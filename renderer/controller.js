@@ -19,7 +19,7 @@
  * — langkahnya berhenti sebagai PARTIAL + Buka Akun.
  * controllerRuns dideklarasikan di renderer.js (urutan muat). */
 
-const controllerState = { text: '', mode: 'semua', running: false, runId: '', tab: 'pusat', convo: [], listening: false, emotion: 'idle', armsUp: false, phone: false }; /* v1.1.72 emosi + tangan */ /* v1.1.67: tab Pengendali/Analitik/Riwayat/Pengaturan */
+const controllerState = { text: '', mode: 'semua', running: false, runId: '', tab: 'pusat', convo: [], listening: false, emotion: 'idle', armsUp: false, jumping: false, phone: false }; /* v1.1.72 emosi + tangan */ /* v1.1.67: tab Pengendali/Analitik/Riwayat/Pengaturan */
 let controllerCtx = null; /* {stopped, groupCtx} run yang berjalan */
 /* Suara pengendali (user 16:01-16:02): suara COWOK Bahasa
  * Indonesia yang enak didengar, bisa dimatikan, tersimpan.
@@ -63,15 +63,17 @@ const controllerLife = { emoTimer: null, armTimer: null, lifeTimer: null };
 function controllerApplyLife() {
   const page = document.querySelector('.ctrl-page');
   if (!page) return;
-  page.classList.remove('ctrl-emo-idle', 'ctrl-emo-thinking', 'ctrl-emo-confused', 'ctrl-emo-happy');
+  page.classList.remove('ctrl-emo-idle', 'ctrl-emo-thinking', 'ctrl-emo-confused', 'ctrl-emo-happy', 'ctrl-emo-laughing');
   page.classList.add('ctrl-emo-' + controllerState.emotion);
   page.classList.toggle('ctrl-arms-up', !!controllerState.armsUp);
+  page.classList.toggle('ctrl-jumping', !!controllerState.jumping);
   const mark = page.querySelector('.ctrl-emo-mark');
-  if (mark) mark.textContent = controllerState.emotion === 'thinking' ? '…' : controllerState.emotion === 'confused' ? '?' : controllerState.emotion === 'happy' ? '✦' : '';
+  if (mark) mark.textContent = controllerState.emotion === 'thinking' ? '…' : controllerState.emotion === 'confused' ? '?' : controllerState.emotion === 'happy' ? '✦' : controllerState.emotion === 'laughing' ? '😂' : '';
   const label = page.querySelector('.ctrl-emo-label');
   if (label) label.textContent = controllerState.emotion === 'thinking' ? '— Berpikir —'
     : controllerState.emotion === 'confused' ? '— Bingung —'
     : controllerState.emotion === 'happy' ? '— Senang —'
+    : controllerState.emotion === 'laughing' ? '— Tertawa —'
     : (controllerState.running ? '— Bekerja —' : '— Siap & Aktif —');
 }
 function controllerSetEmotion(emo, holdMs) {
@@ -89,6 +91,25 @@ function controllerRaiseArms(holdMs) {
   if (controllerLife.armTimer) clearTimeout(controllerLife.armTimer);
   controllerLife.armTimer = setTimeout(() => { controllerState.armsUp = false; controllerApplyLife(); }, holdMs || 3400);
 }
+/* v1.1.73 lincah (user 17:31): sesekali loncat kecil +
+ * goyang lincah saat idle/senang; ringan (transform saja). */
+function controllerJump(holdMs) {
+  controllerState.jumping = true;
+  controllerApplyLife();
+  if (controllerLife.jumpTimer) clearTimeout(controllerLife.jumpTimer);
+  controllerLife.jumpTimer = setTimeout(() => { controllerState.jumping = false; controllerApplyLife(); }, holdMs || 1500);
+}
+/* v1.1.73 tertawa (user 17:26): jawaban/percakapan lucu ->
+ * bahu goyang, mata menyipit senang, mulut tertawa. */
+function controllerLooksFunny(text) {
+  return /(lucu|haha+|wkwk+|ngakak|ketawa|tertawa|😂|🤣|😆)/i.test(String(text || ''));
+}
+function controllerMaybeLaugh(text) {
+  if (!controllerLooksFunny(text)) return false;
+  controllerSetEmotion('laughing', 4200);
+  controllerJump(1500);
+  return true;
+}
 function controllerStartLife() {
   controllerStartBlink();
   if (controllerLife.lifeTimer) return;
@@ -97,7 +118,7 @@ function controllerStartLife() {
       /* Sesekali hidup: hanya saat diam + halaman terlihat. */
       if (!controllerState.running && controllerState.emotion === 'idle' && !document.hidden && document.querySelector('.ctrl-page')) {
         controllerSetEmotion('happy', 3400);
-        controllerRaiseArms(3400);
+        if (Math.random() < 0.5) controllerJump(1500); else controllerRaiseArms(3400);
       }
       tick();
     }, 17000 + Math.random() * 9000);
@@ -108,14 +129,12 @@ function controllerStartLife() {
  * langsung menyapa suara + angkat tangan, sekali per buka
  * halaman. Tombol Suara OFF = tidak menyapa suara. */
 let controllerGreetTimer = null;
-/* Rotasi sapaan (user 17:21 minta ide sapaan lain): bergilir
- * tiap buka halaman, urutan tersimpan. */
+/* Sapaan A/B/C bergantian persis urutan tiap buka (user
+ * 17:28): A lalu B lalu C lalu A lagi, urutan persisten. */
 const CONTROLLER_GREETINGS = [
-  'Halo bro, selamat datang di Pengendali Pusat. Semua AI sudah siap, tinggal perintah, biar saya yang kerjakan.',
-  'Halo bro, semua AI siap. Mau kerja apa hari ini?',
-  'Siap bro, Group Room, Render, Email semua standby. Perintah apa?',
-  'Halo bro, butuh ide, gagasan, atau langsung eksekusi?',
-  'Semua sistem aktif bro. Tinggal perintah, saya yang bagi tugasnya.',
+  'Bro, pasukan AI sudah baris. Kita taklukkan apa hari ini?',
+  'Selamat datang kembali, Komandan. Semua sistem hijau.',
+  'Halo bro, ide liar apa yang mau kita wujudkan sekarang?',
 ];
 /* Sesudah sambutan robot nanya lanjutan (user 17:23), rotasi. */
 const CONTROLLER_FOLLOWUPS = [
@@ -135,11 +154,17 @@ function controllerGreetSoon() {
     controllerGreetTimer = null;
     if (typeof homePage !== 'undefined' && homePage !== 'pengendali') return;
     if (controllerState.running) return;
-    let idx = 0;
-    try { idx = Number(localStorage.getItem('akunhub-ctrl-greet') || 0) % CONTROLLER_GREETINGS.length; localStorage.setItem('akunhub-ctrl-greet', String(idx + 1)); } catch (e) { idx = 0; }
+    let idx = 0; let fidx = 0;
+    try {
+      idx = Number(localStorage.getItem('akunhub-ctrl-greet-abc') || 0) % CONTROLLER_GREETINGS.length;
+      localStorage.setItem('akunhub-ctrl-greet-abc', String(idx + 1));
+      fidx = Number(localStorage.getItem('akunhub-ctrl-follow') || 0) % CONTROLLER_FOLLOWUPS.length;
+      localStorage.setItem('akunhub-ctrl-follow', String(fidx + 1));
+    } catch (e) { idx = 0; fidx = 0; }
     controllerSetEmotion('happy', 3800);
     controllerRaiseArms(3800);
-    controllerSpeak(CONTROLLER_GREETINGS[idx] + ' ' + CONTROLLER_FOLLOWUPS[idx % CONTROLLER_FOLLOWUPS.length]);
+    controllerJump(1500);
+    controllerSpeak(CONTROLLER_GREETINGS[idx] + ' ' + CONTROLLER_FOLLOWUPS[fidx]);
   }, 700);
 }
 function controllerSetSpeaking(on) {
@@ -496,7 +521,7 @@ function renderControllerPage() {
     + '<div class="ctrl-center"><div class="ctrl-ring">' + controllerRingSVG() + '<span class="ctrl-orbit o1" aria-hidden="true"></span><span class="ctrl-orbit o2" aria-hidden="true"></span>'
     + '<span class="ctrl-circuit" aria-hidden="true"></span>'
     + '<span class="ctrl-robot">' + controllerRobotSVG() + '</span>'
-    + '<b>AI Pengendali</b><span class="ctrl-emo-label">' + (controllerState.emotion === 'thinking' ? '— Berpikir —' : controllerState.emotion === 'confused' ? '— Bingung —' : controllerState.emotion === 'happy' ? '— Senang —' : controllerState.running ? '— Bekerja —' : '— Siap &amp; Aktif —') + '</span>'
+    + '<b>AI Pengendali</b><span class="ctrl-emo-label">' + (controllerState.emotion === 'thinking' ? '— Berpikir —' : controllerState.emotion === 'confused' ? '— Bingung —' : controllerState.emotion === 'happy' ? '— Senang —' : controllerState.emotion === 'laughing' ? '— Tertawa —' : controllerState.running ? '— Bekerja —' : '— Siap &amp; Aktif —') + '</span>'
     + '</div></div>'
     + controllerNodeHTML('agents', CONTROLLER_ICONS.agents, 'AI Agent', stats.agents, 'agents')
     + controllerNodeHTML('render', CONTROLLER_ICONS.render, 'Render Video', stats.render, 'render')
@@ -534,7 +559,7 @@ function renderControllerPage() {
         + (run.approvalAccountId ? '<button type="button" class="prov-btn primary" data-ctrl-act="open-approval">Buka Akun (persetujuan)</button>' : '')
         + '</div></div>' : '')
     + '</section>';
-  el.innerHTML = '<div class="ctrl-page ctrl-emo-' + controllerState.emotion + (controllerVoice.speaking ? ' ctrl-speaking' : '') + (controllerState.armsUp ? ' ctrl-arms-up' : '') + (document.hidden ? ' ctrl-paused' : '') + '">'
+  el.innerHTML = '<div class="ctrl-page ctrl-emo-' + controllerState.emotion + (controllerVoice.speaking ? ' ctrl-speaking' : '') + (controllerState.armsUp ? ' ctrl-arms-up' : '') + (controllerState.jumping ? ' ctrl-jumping' : '') + (document.hidden ? ' ctrl-paused' : '') + '">'
     + controllerHeaderHTML()
     + '<div class="ctrl-head"><div><span class="ctrl-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
     + '<h2>Pengendali Pusat</h2>'
@@ -855,8 +880,10 @@ async function controllerRun() {
         run.status === 'SUCCESS' ? 'Pengendali selesai' : run.status === 'FAILED' ? 'Pengendali gagal' : 'Pengendali sebagian',
         text.slice(0, 160), 'pengendali');
     }
-    controllerSetEmotion(run.status === 'SUCCESS' ? 'happy' : 'confused', 6000);
-    if (run.status === 'SUCCESS') controllerRaiseArms(4200);
+    if (!controllerMaybeLaugh(text + ' ' + (run.resultText || ''))) {
+      controllerSetEmotion(run.status === 'SUCCESS' ? 'happy' : 'confused', 6000);
+      if (run.status === 'SUCCESS') { controllerRaiseArms(4200); controllerJump(1500); }
+    }
     if (homePage === 'pengendali') renderControllerPage();
     speakFinal(); /* perintah ketik pun dibalas suara + mulut bergerak */
   }

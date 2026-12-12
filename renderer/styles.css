@@ -1700,6 +1700,20 @@ body.ctrl-full .width-handle{display:none}
 .ctrl-page.ctrl-emo-happy .ctrl-robot-imgwrap{animation:ctrl-happy-bounce 1.15s ease-in-out infinite}
 .ctrl-page.ctrl-emo-happy .ctrl-cheeks{opacity:1}
 .ctrl-page.ctrl-emo-happy .ctrl-emo-mark{opacity:1;color:#5eead4;animation:ctrl-emo-pop 1.2s ease-in-out infinite}
+/* v1.1.73 tertawa + lincah loncat (user 17:26/17:31):
+ * bahu goyang, mata menyipit senang (kelopak separuh),
+ * mulut tertawa membuka, pipi + tanda 😂; loncat kecil
+ * lincah di .ctrl-robot supaya tidak bentrok animasi emosi. */
+@keyframes ctrl-laugh-shake{0%,100%{transform:translateY(0) rotate(-1.6deg)}25%{transform:translateY(-7px) rotate(1.6deg)}50%{transform:translateY(1px) rotate(-2.2deg)}75%{transform:translateY(-6px) rotate(2deg)}}
+@keyframes ctrl-laugh-mouth{from{transform:scaleY(.7) scaleX(1.15)}to{transform:scaleY(1.9) scaleX(1.25)}}
+@keyframes ctrl-jump{0%,100%{transform:translateY(0) rotate(0deg)}22%{transform:translateY(-26px) rotate(-2.4deg)}45%{transform:translateY(0) rotate(1.6deg)}68%{transform:translateY(-15px) rotate(2.2deg)}86%{transform:translateY(0) rotate(-1deg)}}
+.ctrl-page.ctrl-emo-laughing .ctrl-robot-imgwrap{animation:ctrl-laugh-shake .42s ease-in-out infinite}
+.ctrl-page.ctrl-emo-laughing .ctrl-eyes{opacity:.82}
+.ctrl-page.ctrl-emo-laughing .ctrl-lid{transform:scaleY(.55);transform-origin:50% 0}
+.ctrl-page.ctrl-emo-laughing .ctrl-mouth{opacity:1;animation:ctrl-laugh-mouth .3s ease-in-out infinite alternate}
+.ctrl-page.ctrl-emo-laughing .ctrl-cheeks{opacity:1}
+.ctrl-page.ctrl-emo-laughing .ctrl-emo-mark{opacity:1;font-size:38px;animation:ctrl-emo-pop .9s ease-in-out infinite}
+.ctrl-page.ctrl-jumping .ctrl-robot{animation:ctrl-jump 1.5s cubic-bezier(.34,1.3,.5,1)}
 /* Berhenti saat tidak terlihat / reduced-motion: tetap ringan */
 .ctrl-page.ctrl-paused *,.ctrl-page.ctrl-paused::before,.ctrl-page.ctrl-paused::after{animation-play-state:paused !important}
 @media (prefers-reduced-motion:reduce){
@@ -1710,6 +1724,7 @@ body.ctrl-full .width-handle{display:none}
   .ctrl-agent-bot,.ctrl-auto-ico,.ctrl-node-quota .quota-needle,
   .ctrl-robot-imgwrap,.ctrl-robot-img,.ctrl-page.ctrl-arms-up .ctrl-arm,
   .ctrl-page.ctrl-emo-thinking .ctrl-robot-imgwrap,.ctrl-page.ctrl-emo-confused .ctrl-robot-imgwrap,
-  .ctrl-page.ctrl-emo-happy .ctrl-robot-imgwrap,.ctrl-emo-mark{animation:none !important}
+  .ctrl-page.ctrl-emo-happy .ctrl-robot-imgwrap,.ctrl-page.ctrl-emo-laughing .ctrl-robot-imgwrap,
+  .ctrl-page.ctrl-emo-laughing .ctrl-mouth,.ctrl-page.ctrl-jumping .ctrl-robot,.ctrl-emo-mark{animation:none !important}
   .ctrl-arm{transition:none}
 }
