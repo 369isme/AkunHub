@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.1.68';
+const APP_VERSION = '1.1.69';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -436,7 +436,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.68' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.69' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -536,7 +536,16 @@ function saveStore(data) {
   // Pertahanan berlapis: buang field kredensial apa pun sebelum disimpan.
   const clean = {
     version: 1,
-    accounts: (data.accounts || []).map((a) => {
+    /* v1.1.69: kartu KOSONG tanpa label email asli tidak pernah
+     * disimpan lagi (backstop migrasi renderer). Kartu berlabel
+     * email unik selalu dipertahankan; partisi tidak disentuh. */
+    accounts: (data.accounts || []).filter((a) => {
+      if (!a || typeof a !== 'object') return false;
+      const email = String(a.email || '').trim();
+      if (email !== '' && !/^kosong$/i.test(email)) return true;
+      const marker = /(^|[^A-Za-z])KOSONG([^A-Za-z]|$)/i;
+      return !(marker.test(String(a.name || '')) || marker.test(email));
+    }).map((a) => {
       const out = {};
       for (const [k, v] of Object.entries(a)) {
         if (FORBIDDEN_KEYS.includes(k.toLowerCase())) continue;
