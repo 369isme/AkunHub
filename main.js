@@ -77,7 +77,7 @@ const cliTools = require('./cli-tools.js');
 /* v1.1.41: Video & Media (Render Video/Studio/Media Vault/Render Tracker). */
 const mediaHelpers = require('./media.js');
 
-const APP_VERSION = '1.1.64';
+const APP_VERSION = '1.1.65';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -434,7 +434,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.64' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.65' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1483,6 +1483,10 @@ function hideAllViews() {
   if (!mainWindow) return;
   for (const tab of views.values()) {
     if (!tab.view) continue;
+    /* v1.1.65: peserta latar yang sedang bekerja terpasang
+     * offscreen (attachGroupViewOffscreen) — jangan dilepas di
+     * tengah kirim/panen, viewport-nya harus tetap nyata. */
+    if (tab.hidden && tab.busyUntil && tab.busyUntil > Date.now()) continue;
     try {
       mainWindow.contentView.removeChildView(tab.view);
     } catch (err) {
@@ -2345,6 +2349,31 @@ function waitTabLoaded(tab, timeoutMs) {
     wc.once('did-fail-load', onFail);
   });
 }
+/* v1.1.65 (bukti user 15:13: 37 peserta semua Gagal padahal
+ * login): tab peserta dulu TIDAK terpasang di jendela sama
+ * sekali (view lepas, viewport 0x0, visibility hidden) — SPA
+ * muse.ai tidak merender kolom chat di viewport 0 / halaman
+ * tersembunyi, probe composer tidak pernah ketemu sampai
+ * timeout, padahal akun yang sama dibuka manual login normal.
+ * Sekarang peserta terpasang dengan ukuran nyata 1200x800
+ * menyisakan sliver 1px di tepi kiri jendela (terukur di
+ * Electron: offscreen penuh tetap 0x0 hidden, sliver 1px =
+ * viewport 1200x800 + visibility visible): layout nyata,
+ * tidak menutupi UI, strip tetap satu tab room. Dilepas lagi
+ * saat release-tabs / tidur. */
+function attachGroupViewOffscreen(tab) {
+  if (!mainWindow || !tab || !tab.view) return;
+  try {
+    mainWindow.contentView.addChildView(tab.view);
+    tab.view.setBounds({ x: -1199, y: 0, width: 1200, height: 800 }); /* sliver 1px: terukur viewport 1200x800 + visible; offscreen penuh = 0x0 hidden */
+    tab.groupOffscreen = true;
+  } catch (err) { /* abaikan */ }
+}
+function detachGroupView(tab) {
+  if (!mainWindow || !tab || !tab.view || !tab.groupOffscreen) return;
+  try { mainWindow.contentView.removeChildView(tab.view); } catch (err) { /* sudah lepas */ }
+  tab.groupOffscreen = false;
+}
 async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl, prewarm }) {
   if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
   let target;
@@ -2357,6 +2386,7 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
     await applyProxy(tab.partition, proxy);
     if (tab.sleeping || !tab.view) await wakeTab(tabId);
     setTabThrottling(tab, false); /* v1.1.60: bekerja = tanpa throttle */
+    if (tab.tabId !== activeTabId) attachGroupViewOffscreen(tab); /* v1.1.65 viewport nyata */
     const wasLoaded = !!(tab.view && !tab.view.webContents.isLoading());
     tab.lastActiveAt = Date.now();
     /* v1.1.46: tab lama bisa sedang di halaman lain (riset FB/GitHub
@@ -2391,7 +2421,7 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
   views.set(tabId, tab);
   createViewForTab(tab);
   setTabThrottling(tab, false); /* v1.1.60 */
-  tab.view.setBounds({ x: 0, y: Math.round(viewerTop * mainZoomFactor), width: 1200, height: 800 });
+  attachGroupViewOffscreen(tab); /* v1.1.65: terpasang offscreen 1200x800, bukan lepas 0x0 */
   tab.view.webContents.loadURL(target.toString());
   if (!prewarm) await waitTabLoaded(tab, 8000); /* v1.1.61 prewarm: jangan ditunggu */
   /* v1.1.50 Group Room SATU TAB (disetujui user): peserta bekerja
@@ -2433,7 +2463,8 @@ ipcMain.handle('group:release-tabs', (_event, list) => {
     const tab = views.get(tabIdFor(String(item.serviceId || ''), String(item.accountId || '')));
     if (tab) {
       tab.busyUntil = 0;
-      if (tab.tabId !== activeTabId) setTabThrottling(tab, true); /* v1.1.60 hemat lagi */
+      tab.groupReady = false;
+      if (tab.tabId !== activeTabId) { setTabThrottling(tab, true); detachGroupView(tab); } /* v1.1.60/65 hemat lagi */
       if (tab.view) tab.view.webContents.executeJavaScript(groupHelpers.unwatchScript('generic'), true).catch(() => {});
     }
   }
@@ -2446,12 +2477,15 @@ function groupWithTabLock(tabId, fn) {
   groupSendLocks.set(tabId, run.catch(() => {}));
   return run;
 }
-async function groupEval(tab, script) {
+async function groupEval(tab, script, timeoutMs) {
   /* v1.1.61: executeJavaScript ke halaman macet tidak boleh
-   * menggantung fase kirim selamanya (kartu Mengirim diam). */
+   * menggantung fase kirim selamanya (kartu Mengirim diam).
+   * v1.1.65: batas per panggilan mengikuti sisa deadline fase,
+   * supaya satu probe macet tidak menelan seluruh anggaran. */
+  const limit = Math.max(800, Math.min(timeoutMs || 6000, 6000));
   return Promise.race([
     tab.view.webContents.executeJavaScript(script, true),
-    groupSleepMs(6000).then(() => { throw new Error('Timeout membaca halaman akun (6 detik).'); }),
+    groupSleepMs(limit).then(() => { throw new Error('Timeout membaca halaman akun (' + Math.round(limit / 1000) + ' detik).'); }),
   ]);
 }
 async function waitForComposer(tab, adapter, targetUrl, timeoutMs, runId) {
@@ -2462,12 +2496,12 @@ async function waitForComposer(tab, adapter, targetUrl, timeoutMs, runId) {
   while (Date.now() < deadline) {
     if (groupRunCancelled(runId)) return last;
     tab.lastActiveAt = Date.now();
-    try { last = await groupEval(tab, groupHelpers.probeScript(adapter)); } catch (err) { last = null; }
-    if (last && last.hasComposer) return last;
-    /* Halaman login tidak akan memunculkan composer: gagal cepat
-     * sesudah ~2,5 detik kepastian, bukan menunggu 30 detik dan
-     * menahan peserta lain (v1.1.57). */
-    if (last && last.diag && last.diag.passwordFields > 0) {
+    try { last = await groupEval(tab, groupHelpers.probeScript(adapter), Math.min(3000, deadline - Date.now())); } catch (err) { last = null; }
+    if (last && last.hasComposer) { tab.groupReady = true; return last; }
+    /* v1.1.65: gagal cepat HANYA bila bukti halaman login asli
+     * (password + URL/judul login). Composer belum ketemu di
+     * halaman login-normal bukan vonis belum login. */
+    if (last && last.diag && last.diag.loginPage) {
       if (!loginSince) loginSince = Date.now();
       else if (Date.now() - loginSince > 1500) return last;
     } else loginSince = 0;
@@ -2505,10 +2539,43 @@ async function verifySent(tab, adapter, text, baselineCount, timeoutMs, runId) {
  * di latar saat Group Room/Pengendali dibuka — kirim sesudahnya
  * memakai tab hangat (reuse seketika), bukan 35 tab dingin
  * bersamaan yang membuat fase Mengirim macet. */
+/* v1.1.65 CEK KESIAPAN (user 15:14: "sebelum ku kirim kau cek
+ * dulu bisa enggaknya, jadi biar gk kerja berkali2 tuk hal yg
+ * sama"): tiap peserta dicek NYATA sebelum kirim — tab hidup
+ * offscreen, halaman termuat, kolom chat ketemu. Hasil per
+ * peserta: ready (Siap) / login (Belum login, bukti halaman
+ * login) / no-composer (Kolom tidak ketemu). Kirim hanya ke
+ * yang Siap; tidak ada lagi kirim massal lalu gagal semua. */
+async function groupCheckOne(item, timeoutMs) {
+  const ensured = await ensureGroupTab({ ...(item || {}), prewarm: true }).catch((e) => ({ ok: false, error: e.message }));
+  if (!ensured.ok) return { ok: false, status: 'no-composer', ready: false, error: ensured.error || 'Tab akun gagal dibuka.' };
+  const tab = ensured.tab;
+  const adapter = groupHelpers.adapterFor(item.serviceName || item.serviceId);
+  await waitTabLoaded(tab, 10000);
+  const probe = await waitForComposer(tab, adapter, String(item.url || ''), timeoutMs || 20000, '');
+  if (probe && probe.hasComposer) {
+    tab.groupReady = true;
+    return { ok: true, status: 'ready', ready: true, tabId: ensured.tabId };
+  }
+  const d = await groupEval(tab, groupHelpers.diagScript(adapter), 3000).catch(() => probe && probe.diag);
+  if (d && d.loginPage) return { ok: false, status: 'login', ready: false, tabId: ensured.tabId, diag: d || null,
+    error: 'Belum login — halaman login terdeteksi. Buka Akun dan login dulu.' };
+  return { ok: false, status: 'no-composer', ready: false, tabId: ensured.tabId, diag: d || null,
+    error: 'Kolom chat tidak ketemu di halaman ini (sudah ditunggu termuat). ' + groupHelpers.diagText(d) };
+}
+ipcMain.handle('group:check-readiness', async (_event, list) => {
+  const items = (Array.isArray(list) ? list : []).slice(0, 80);
+  const results = await Promise.all(items.map((item) => groupCheckOne(item || {}, 20000)
+    .then((r) => ({ serviceId: item.serviceId, accountId: item.accountId, ...r }))
+    .catch((e) => ({ serviceId: item.serviceId, accountId: item.accountId, ok: false, status: 'no-composer', ready: false, error: e.message }))));
+  return { ok: true, results, ready: results.filter((r) => r.ready).length, total: items.length };
+});
 ipcMain.handle('group:prewarm-tabs', async (_event, list) => {
   const items = (Array.isArray(list) ? list : []).slice(0, 80);
-  const results = await Promise.all(items.map((item) => ensureGroupTab({ ...(item || {}), prewarm: true }).catch((e) => ({ ok: false, error: e.message }))));
-  return { ok: true, warmed: results.filter((r) => r && r.ok).length, total: items.length };
+  /* v1.1.65: prewarm sekalian membuktikan composer siap di
+   * latar (bukan sekadar loadURL lalu ditinggal dingin). */
+  const results = await Promise.all(items.map((item) => groupCheckOne(item || {}, 25000).catch((e) => ({ ok: false, error: e.message }))));
+  return { ok: true, warmed: results.filter((r) => r && r.ok).length, ready: results.filter((r) => r && r.ready).length, total: items.length };
 });
 ipcMain.handle('group:send-to-account', async (_event, payload) => {
   const tabId = tabIdFor(String(payload && payload.serviceId || ''), String(payload && payload.accountId || ''));
@@ -2524,13 +2591,17 @@ async function groupSendToAccount(payload) {
   const tab = ensured.tab;
   const adapter = groupHelpers.adapterFor(payload.serviceName || payload.serviceId);
   try {
-    /* v1.1.60 batas kirim PENDEK: tab reuse 9dtk, tab dingin 14dtk
-     * untuk composer (dulu 30dtk) — gagal jujur cepat. */
-    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), ensured.reused ? 6000 : 10000, runId);
+    /* v1.1.65: SPA akun asli (37 tab bersamaan) butuh waktu
+     * merender composer sesudah load — tab yang sudah terbukti
+     * siap (cek kesiapan/prewarm) langsung jalan, yang belum
+     * ditunggu sampai 25 detik. Anggaran total fase kirim di
+     * renderer 90 detik, bukan race 30 detik yang memvonis
+     * semua peserta gagal padahal main masih bekerja. */
+    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), tab.groupReady ? 8000 : 25000, runId);
     if (groupRunCancelled(runId)) return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
     if (!probe || !probe.hasComposer) {
       const d = await groupEval(tab, groupHelpers.diagScript(adapter)).catch(() => probe && probe.diag);
-      const loginHint = d && d.passwordFields ? ' Halaman ini tampaknya halaman login — login dulu di tab akun itu.' : ' Pastikan sudah login dan halaman chat terbuka.';
+      const loginHint = d && d.loginPage ? ' Halaman ini halaman login — login dulu di tab akun itu.' : ' Halaman bukan halaman login; kolom chatnya yang tidak ketemu (UI berubah / belum selesai termuat).';
       return { ok: false, tabId: ensured.tabId, error: 'Kolom chat tidak ditemukan setelah menunggu halaman termuat.' + loginHint + ' Lalu pakai Buka Akun + Simpan Hasil manual. ' + groupHelpers.diagText(d), diag: d || null };
     }
     const baseline = await groupEval(tab, groupHelpers.harvestScript(adapter)).catch(() => ({ count: 0, text: '', texts: [] }));
@@ -2539,6 +2610,7 @@ async function groupSendToAccount(payload) {
     /* Isi teks: fokus + insertText terpercaya dulu (memicu framework
      * seperti ketikan asli), strategi DOM cadangan bila belum masuk. */
     await groupEval(tab, groupHelpers.focusScript(adapter)).catch(() => null);
+    try { tab.view.webContents.focus(); } catch (err) { /* abaikan */ }
     try { await tab.view.webContents.insertText(text); } catch (err) { /* cadangan di bawah */ }
     await groupSleepMs(80);
     let state = await groupEval(tab, groupHelpers.stateScript(text, adapter)).catch(() => null);

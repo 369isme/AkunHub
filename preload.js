@@ -96,6 +96,7 @@ contextBridge.exposeInMainWorld('istana', {
   groupCancel: (runId) => ipcRenderer.invoke('group:cancel', runId),
   groupReleaseTabs: (list) => ipcRenderer.invoke('group:release-tabs', list),
   groupPrewarmTabs: (list) => ipcRenderer.invoke('group:prewarm-tabs', list),
+  groupCheckReadiness: (list) => ipcRenderer.invoke('group:check-readiness', list),
   /* v1.1.58: Menu Perintah universal — baca halaman akun (email/medsos/marketplace). */
   commandReadAccount: (payload) => ipcRenderer.invoke('command:read-account', payload),
   bridgeStatus: () => ipcRenderer.invoke('bridge:status'),

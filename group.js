@@ -65,7 +65,7 @@ const ADAPTERS = {
     /* v1.1.61: composer Muse diprioritaskan dari placeholder/
      * label pesan — selector contenteditable generik saja bisa
      * memilih editor lain di halaman (diagnosa macet Mengirim). */
-    inputs: ['textarea[placeholder*="Message" i]', 'textarea[placeholder*="pesan" i]', 'div[role="textbox"][aria-label*="Message" i]', '[contenteditable="true"][data-placeholder]', '[contenteditable="true"]', 'div[role="textbox"]', 'textarea', '[contenteditable=""]'],
+    inputs: ['textarea[placeholder*="Message" i]', 'textarea[placeholder*="pesan" i]', 'textarea[placeholder*="Muse" i]', '[contenteditable="true"][aria-placeholder*="Message" i]', '[contenteditable="true"][data-placeholder*="Message" i]', 'div[role="textbox"][aria-label*="Message" i]', '[data-testid*="composer" i] textarea', '[data-testid*="composer" i] [contenteditable="true"]', '[contenteditable="true"][data-placeholder]', '[contenteditable="true"]', 'div[role="textbox"]', 'textarea', '[contenteditable=""]'],
     send: ['button[aria-label*="Send message" i]', 'button[aria-label*="Kirim pesan" i]', 'button[aria-label*="Send" i]', 'button[aria-label*="Kirim" i]', 'button[type="submit"]'],
     replies: ['[data-message-author-role="assistant"]', 'main [class*="assistant"]', 'main article', 'main [class*="message"]'],
     users: ['[data-message-author-role="user"]', 'main [class*="user"]'],
@@ -351,11 +351,22 @@ function pageRuntime(cfg) {
     }
     return { count: blocks.length, text: '' };
   }
+  function loginEvidence(passwords) {
+    /* v1.1.65: vonis "belum login" hanya dari bukti halaman
+     * login asli (kolom password + URL/judul login), bukan dari
+     * composer yang belum ketemu di halaman yang sudah login. */
+    var u = String(location.href || '').toLowerCase();
+    var t = norm(document.title).toLowerCase();
+    return passwords > 0 && /(login|sign[-_ ]?in|masuk|auth|oauth)/.test(u + ' ' + t);
+  }
   function diagLight() {
     var passwords = 0;
     try { passwords = document.querySelectorAll('input[type="password"]').length; } catch (err) { passwords = 0; }
     return { url: String(location.href || '').slice(0, 200), title: norm(document.title).slice(0, 120),
-      readyState: document.readyState, composerCount: 0, sendCount: 0, sendEnabled: 0, replyCount: 0, passwordFields: passwords };
+      readyState: document.readyState, composerCount: 0, sendCount: 0, sendEnabled: 0, replyCount: 0,
+      passwordFields: passwords, loginPage: loginEvidence(passwords),
+      innerWidth: window.innerWidth || 0, innerHeight: window.innerHeight || 0,
+      visibility: document.visibilityState || '' };
   }
   function diag(found) {
     var cands = composerCandidates();
@@ -371,6 +382,9 @@ function pageRuntime(cfg) {
       sendEnabled: sends.filter(function (s) { return !s.disabled; }).length,
       replyCount: replyTexts().length,
       passwordFields: passwords,
+      loginPage: loginEvidence(passwords),
+      innerWidth: window.innerWidth || 0, innerHeight: window.innerHeight || 0,
+      visibility: document.visibilityState || '',
     };
   }
   function selectAllIn(box) {
@@ -570,7 +584,8 @@ function diagText(d) {
     + ', kolom chat kandidat ' + (d.composerCount || 0)
     + ', tombol kirim ' + (d.sendCount || 0) + ' (' + (d.sendEnabled || 0) + ' aktif)'
     + ', balasan lama ' + (d.replyCount || 0)
-    + (d.passwordFields ? ', ada kolom password (kemungkinan halaman login)' : '') + '.';
+    + (d.loginPage ? ', bukti halaman login' : '')
+    + (d.innerWidth != null ? ', viewport ' + d.innerWidth + 'x' + (d.innerHeight || 0) + ' ' + (d.visibility || '') : '') + '.';
 }
 function tokenOk(given, expected) {
   if (!given || !expected) return false;
