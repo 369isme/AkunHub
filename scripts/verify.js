@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.70', JSON.parse(read('package.json')).version === '1.1.70');
-check('APP_VERSION di main.js = 1.1.70', /APP_VERSION = '1.1.70'/.test(main));
+check('versi package.json = 1.1.71', JSON.parse(read('package.json')).version === '1.1.71');
+check('APP_VERSION di main.js = 1.1.71', /APP_VERSION = '1.1.71'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.70: versi package.json + package-lock = 1.1.70', pkg.version === '1.1.70' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.70'; } catch (e) { return false; } })());
-check('v1.1.70: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.70';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.70'"));
-check('v1.1.70: status sidebar memakai versi 1.1.70 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.70 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.70 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.70<'));
+check('v1.1.71: versi package.json + package-lock = 1.1.71', pkg.version === '1.1.71' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.71'; } catch (e) { return false; } })());
+check('v1.1.71: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.71';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.71'"));
+check('v1.1.71: status sidebar memakai versi 1.1.71 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.71 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.71 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.71<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1267,6 +1267,13 @@ check('v1.1.70: viewer mulai persis di bawah bar tab di semua zoom (--viewer-top
 check('v1.1.70: main bounds view tidak lagi mengalikan zoom (viewerTop = DIP visual)', main.includes('const y = Math.round(viewerTop);') && !main.includes('viewerTop * mainZoomFactor'));
 check('v1.1.70: main pasang variabel counter-zoom sejak dom-ready (anti-kedip)', main.includes("webContents.on('dom-ready'") && main.includes("--top-zoom"));
 check('v1.1.70: README changelog English top bar no longer zooms', read('README.md').includes('**v1.1.70: the top bar no longer zooms'));
+
+/* --- 44. Sisi robot persis mockup + kedip/mulut/suara nyata (v1.1.71, user 16:57) --- */
+check('v1.1.71: kartu samping absolut proporsi mockup (Skill/Agent menjorok, Kuota/Render keluar, Email/Otomasi bawah)', css.includes('.ctrl-node-skill{left:10.5%;top:21%}') && css.includes('.ctrl-node-quota{left:3.2%;top:48.5%}') && css.includes('.ctrl-node-email{left:6.8%;top:76%}') && css.includes('.ctrl-node-agents{right:10.5%;top:21%}') && css.includes('.ctrl-node-render{right:3.2%;top:48.5%}') && css.includes('.ctrl-node-automation{right:6.8%;top:76%}'));
+check('v1.1.71: kedip digerakkan JS 300ms berkala + kedip ganda (bukan animasi CSS jarang)', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerBlinkOnce') && c.includes('function controllerStartBlink') && c.includes('ctrl-blinking') && c.includes('300') && css.includes('.ctrl-eyes{z-index:3}') && css.includes('.ctrl-page.ctrl-blinking .ctrl-eyes{opacity:1}'); })());
+check('v1.1.71: mulut bergerak sejak suara antre + kelas bicara awet sesudah rerender', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerSetSpeaking') && c.includes('controllerSetSpeaking(true);') && c.includes("controllerVoice.speaking ? ' ctrl-speaking'") && css.includes('.ctrl-page.ctrl-speaking .ctrl-mouth{opacity:1'); })());
+check('v1.1.71: perintah KETIK dibalas suara cowok (speakFinal sesudah rerender) + default aktif', (function(){ const c = read('renderer/controller.js'); return c.includes('speakFinal();') && c.includes('perintah ketik pun dibalas suara') && c.includes("localStorage.getItem('akunhub-ctrl-voice') !== 'off'") && c.includes('function controllerPickVoice'); })());
+check('v1.1.71: README changelog English controller sides + blink + talk', read('README.md').includes('**v1.1.71: controller sides like the mockup, robot really blinks and talks.**'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
