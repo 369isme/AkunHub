@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.69', JSON.parse(read('package.json')).version === '1.1.69');
-check('APP_VERSION di main.js = 1.1.69', /APP_VERSION = '1.1.69'/.test(main));
+check('versi package.json = 1.1.70', JSON.parse(read('package.json')).version === '1.1.70');
+check('APP_VERSION di main.js = 1.1.70', /APP_VERSION = '1.1.70'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.69: versi package.json + package-lock = 1.1.69', pkg.version === '1.1.69' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.69'; } catch (e) { return false; } })());
-check('v1.1.69: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.69';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.69'"));
-check('v1.1.69: status sidebar memakai versi 1.1.69 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.69 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.69 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.69<'));
+check('v1.1.70: versi package.json + package-lock = 1.1.70', pkg.version === '1.1.70' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.70'; } catch (e) { return false; } })());
+check('v1.1.70: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.70';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.70'"));
+check('v1.1.70: status sidebar memakai versi 1.1.70 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.70 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.70 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.70<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -889,7 +889,7 @@ check('v1.1.37: README punya entri changelog v1.1.37 (English)', read('README.md
 check('zoom v1.1.37: applyZoom pakai setWindowZoom (setZoomFactor jendela utama), BUKAN CSS zoom', (function(){ const m = renderer.match(/function applyZoom\(\) \{([\s\S]*?)\n\}/); return !!m && m[1].includes('setWindowZoom({ factor: zoomLevel / 100 })') && !m[1].includes('style.zoom') && !renderer.includes('hv.style.zoom') && !renderer.includes('.style.zoom ='); })());
 check('zoom v1.1.37: main punya IPC window:set-zoom + mainWindow.webContents.setZoomFactor', main.includes("ipcMain.handle('window:set-zoom'") && main.includes('mainWindow.webContents.setZoomFactor(f)') && main.includes('let mainZoomFactor = 1'));
 check('zoom v1.1.37: preload expose setWindowZoom ke window:set-zoom', read('preload.js').includes('setWindowZoom') && read('preload.js').includes("'window:set-zoom'"));
-check('zoom v1.1.37: bounds view tab diskalakan faktor zoom (viewerTop px CSS x mainZoomFactor)', main.includes('Math.round(viewerTop * mainZoomFactor)'));
+check('zoom v1.1.70: bounds view tab = viewerTop DIP visual apa adanya (bar atas counter-zoom, bukan dikali zoom)', main.includes('const y = Math.round(viewerTop);'));
 check('zoom v1.1.37: zoom tersimpan diterapkan sejak jendela dibuat (anti-kilatan)', main.includes('mainWindow.webContents.setZoomFactor(mainZoomFactor)') && main.includes('prev.settings.zoom'));
 check('zoom v1.1.36: --zoom-cols + dataset.zoom tetap dijaga di applyZoom', renderer.includes("g.style.setProperty('--zoom-cols', String(zoomColumns(zoomLevel)))") && renderer.includes('hv.dataset.zoom = String(zoomLevel)'));
 check('zoom v1.1.36: Ctrl+wheel di dokumen (semua halaman menu) memanggil setZoom', renderer.includes("document.addEventListener('wheel'") && renderer.includes('setZoom(zoomLevel + (e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP))') && renderer.includes('if (!e.ctrlKey && !e.metaKey) return;'));
@@ -1259,6 +1259,14 @@ check('v1.1.69: kartu berlabel email asli tidak pernah dihapus (hasRealLabel)', 
 check('v1.1.69: cegah kartu kosong baru di form tambah/edit', (renderer.match(/Kartu KOSONG tidak/g) || []).length >= 2);
 check('v1.1.69: main saveStore backstop strip KOSONG tanpa label', main.includes('backstop migrasi renderer') && main.includes('marker.test(String(a.name'));
 check('v1.1.69: README changelog English KOSONG cards removed', read('README.md').includes('**v1.1.69: KOSONG (empty) cards removed.**'));
+
+/* --- 43. Bar atas tidak ikut zoom (v1.1.70, user 16:39) --- */
+check('v1.1.70: renderer counter-zoom bar atas basis 0,7 ukuran screenshot user 48px@70% (--top-zoom 70/zoom + --top-width zoom/70)', renderer.includes("setProperty('--top-zoom', String(70 / zoomLevel))"));
+check('v1.1.70: CSS tabStrip + addressBar + viewer-note counter-zoom lebar 100% (kotak sendiri tidak ter-zoom)', (css.match(/zoom:var\(--top-zoom,1\);width:100%/g) || []).length >= 3);
+check('v1.1.70: viewer mulai persis di bawah bar tab di semua zoom (--viewer-top dibagi faktor)', renderer.includes("(strip.offsetHeight * 70 / zoomLevel) + 'px'"));
+check('v1.1.70: main bounds view tidak lagi mengalikan zoom (viewerTop = DIP visual)', main.includes('const y = Math.round(viewerTop);') && !main.includes('viewerTop * mainZoomFactor'));
+check('v1.1.70: main pasang variabel counter-zoom sejak dom-ready (anti-kedip)', main.includes("webContents.on('dom-ready'") && main.includes("--top-zoom"));
+check('v1.1.70: README changelog English top bar no longer zooms', read('README.md').includes('**v1.1.70: the top bar no longer zooms'));
 
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
