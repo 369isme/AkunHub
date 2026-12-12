@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.72', JSON.parse(read('package.json')).version === '1.1.72');
-check('APP_VERSION di main.js = 1.1.72', /APP_VERSION = '1.1.72'/.test(main));
+check('versi package.json = 1.1.73', JSON.parse(read('package.json')).version === '1.1.73');
+check('APP_VERSION di main.js = 1.1.73', /APP_VERSION = '1.1.73'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.72: versi package.json + package-lock = 1.1.72', pkg.version === '1.1.72' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.72'; } catch (e) { return false; } })());
-check('v1.1.72: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.72';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.72'"));
-check('v1.1.72: status sidebar memakai versi 1.1.72 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.72 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.72 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.72<'));
+check('v1.1.73: versi package.json + package-lock = 1.1.73', pkg.version === '1.1.73' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.73'; } catch (e) { return false; } })());
+check('v1.1.73: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.73';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.73'"));
+check('v1.1.73: status sidebar memakai versi 1.1.73 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.73 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.73 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.73<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1287,8 +1287,10 @@ check('v1.1.72: audit semua layanan adapter Suno/ElevenLabs/Dola/Manus/n8n + tom
 check('v1.1.72: README changelog English controller alive + harvesting fixed', read('README.md').includes('**v1.1.72: the whole controller is alive'));
 
 check('v1.1.72: retry cerdas chat-all 3x + failover 2x, gagal permanen tidak di-retry', (function(){ const r = read('renderer/group.js'); const c = read('renderer/controller.js'); return r.includes('groupSendWithRetry(p, prompt, ctx, 3)') && r.includes('function groupRetryable') && r.includes('Percobaan ulang') && c.includes('groupSendWithRetry(p, promptFor(p), ctx, 2)'); })());
-check('v1.1.72: sapaan suara rotasi 4 kalimat sekali per buka pengendali + tangan menyapa', (function(){ const c = read('renderer/controller.js'); return c.includes('Halo bro, semua AI siap. Mau kerja apa hari ini?') && c.includes('Semua sistem aktif bro.') && c.includes('CONTROLLER_GREETINGS') && renderer.includes("prevPage !== 'pengendali'"); })());
+check('v1.1.73: sapaan A/B/C bergantian persis urutan + persisten + lanjutan rotasi', (function(){ const c = read('renderer/controller.js'); const a=c.indexOf('Bro, pasukan AI sudah baris. Kita taklukkan apa hari ini?'); const b=c.indexOf('Selamat datang kembali, Komandan. Semua sistem hijau.'); const d=c.indexOf('Halo bro, ide liar apa yang mau kita wujudkan sekarang?'); return a>-1 && b>a && d>b && c.includes('akunhub-ctrl-greet-abc') && c.includes('CONTROLLER_FOLLOWUPS') && renderer.includes("prevPage !== 'pengendali'"); })());
 
-check('v1.1.72: mode telepon AI bicara-jawab-dengar lagi + sambutan utama baru', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerPhoneStart') && c.includes('controllerPhoneListen') && c.includes('data-ctrl-act="phone"') && c.includes('selamat datang di Pengendali Pusat') && c.includes('CONTROLLER_FOLLOWUPS') && c.includes('Mau saya carikan tren hari ini?') && css.includes('.ctrl-phone{'); })());
+check('v1.1.72: mode telepon AI bicara-jawab-dengar lagi', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerPhoneStart') && c.includes('controllerPhoneListen') && c.includes('data-ctrl-act="phone"') && c.includes('CONTROLLER_FOLLOWUPS') && c.includes('Mau saya carikan tren hari ini?') && css.includes('.ctrl-phone{'); })());
+check('v1.1.73: robot tertawa saat lucu + lincah loncat idle/senang', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerMaybeLaugh') && c.includes('ctrl-emo-laughing') && c.includes('— Tertawa —') && c.includes('function controllerJump') && css.includes('@keyframes ctrl-laugh-shake') && css.includes('@keyframes ctrl-jump') && css.includes('.ctrl-page.ctrl-jumping .ctrl-robot'); })());
+check('v1.1.73: README changelog English A/B/C greeting + laughing jumping robot', read('README.md').includes('**v1.1.73: A/B/C greetings, a laughing robot, and lively jumps.**'));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
