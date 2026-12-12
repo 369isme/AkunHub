@@ -376,40 +376,75 @@ function controllerRobotSVG() {
    * Mata tetap berkedip lewat overlay kelopak gelap di posisi
    * mata; mulut bergerak lewat glow senyum saat bicara. */
   const arm = (side) => {
+    /* v1.1.75 lengan realistis menyatu badan (user 19:35):
+     * pauldron bahu besar menempel/overlap torso, pivot rotasi
+     * CSS tepat di sendi bahu (248,378) supaya semua pose
+     * berputar di bahu dan tidak pernah lepas dari badan.
+     * Shading metal berlapis: gradien silinder gelap-specular-
+     * gelap, garis panel, rivet, sirkuit cyan, sendi berlapis. */
     const g = 'armG-' + side;
-    const finger = (d, dots) => '<path d="' + d + '" fill="none" stroke="#1e2a5e" stroke-width="19" stroke-linecap="round"/>'
-      + '<path d="' + d + '" fill="none" stroke="url(#' + g + ')" stroke-width="15.5" stroke-linecap="round"/>'
-      + '<path d="' + d + '" fill="none" stroke="#a5f3fc" stroke-width="3" stroke-linecap="round" opacity=".55"/>'
-      + dots.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="3.4" fill="#0b1030" stroke="#22d3ee" stroke-width="1.8"/>').join('');
-    const joint = (cx, cy, r) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#141038" stroke="#22d3ee" stroke-width="3"/>'
-      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.52).toFixed(1) + '" fill="none" stroke="#67e8f9" stroke-width="2.4"/>'
-      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.26).toFixed(1) + '" fill="#a5f3fc"/>';
-    return '<svg class="ctrl-arm ctrl-arm-' + side + '" viewBox="0 0 280 400" aria-hidden="true">'
-      + '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="1">'
-      + '<stop offset="0" stop-color="#dbeafe"/><stop offset=".38" stop-color="#93b8f8"/>'
-      + '<stop offset=".72" stop-color="#4f63c8"/><stop offset="1" stop-color="#23206b"/></linearGradient></defs>'
-      /* upper arm: shoulder (232,368) -> elbow (168,272), tapered, bulging */
-      + '<path d="M266 344 Q228 292 198 250 L138 294 Q172 348 198 392 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.6" stroke-linejoin="round"/>'
-      /* forearm: elbow (168,272) -> wrist (108,128), tapered, bulging */
-      + '<path d="M200 256 Q168 182 134 114 L80 134 Q112 208 136 288 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.6" stroke-linejoin="round"/>'
-      /* armour panel lines following each segment */
-      + '<path d="M238 342 Q212 300 186 268" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".75"/>'
-      + '<path d="M222 356 Q198 318 176 288" fill="none" stroke="#1e1b4b" stroke-width="3" stroke-linecap="round" opacity=".55"/>'
-      + '<path d="M172 256 Q148 192 122 134" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".75"/>'
-      + '<path d="M156 264 Q134 202 110 146" fill="none" stroke="#1e1b4b" stroke-width="3" stroke-linecap="round" opacity=".55"/>'
-      + '<path d="M196 316 l-22 14 M182 292 l-20 12" stroke="#a5f3fc" stroke-width="3.4" stroke-linecap="round" opacity=".8"/>'
-      + '<path d="M146 214 l-24 10 M134 178 l-22 9" stroke="#a5f3fc" stroke-width="3.4" stroke-linecap="round" opacity=".8"/>'
-      /* palm: rounded, wrist flows into it */
-      + '<path d="M64 116 Q52 76 62 54 Q70 38 92 38 Q116 38 124 56 Q132 82 124 112 Q116 132 94 132 Q72 132 64 116 Z" fill="url(#' + g + ')" stroke="#a5f3fc" stroke-width="2.6" stroke-linejoin="round"/>'
-      + '<path d="M76 104 Q74 78 84 62 L104 62 Q112 80 108 102 Q92 112 76 104 Z" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".8"/>'
-      /* fingers: curved, segmented, rooted inside the palm */
-      + finger('M68 52 Q52 34 40 16', [[58, 40], [48, 27]])
-      + finger('M84 44 Q74 24 66 6', [[79, 31], [71, 17]])
-      + finger('M100 44 Q98 22 96 4', [[99, 30], [97, 16]])
-      + finger('M114 50 Q118 30 122 14', [[116, 36], [120, 24]])
-      + finger('M122 88 Q138 76 146 58', [[134, 76]])
-      /* joints on top: shoulder, elbow, wrist — one connected limb */
-      + joint(232, 368, 34) + joint(168, 272, 30) + joint(108, 128, 23)
+    const finger = (d, dots) => '<path d="' + d + '" fill="none" stroke="#131a4a" stroke-width="21" stroke-linecap="round"/>'
+      + '<path d="' + d + '" fill="none" stroke="url(#' + g + ')" stroke-width="16.5" stroke-linecap="round"/>'
+      + '<path d="' + d + '" fill="none" stroke="#e0f2fe" stroke-width="4.5" stroke-linecap="round" opacity=".65"/>'
+      + dots.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="4.6" fill="#0b1030" stroke="#22d3ee" stroke-width="2"/>'
+        + '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="1.7" fill="#a5f3fc"/>').join('');
+    const joint = (cx, cy, r) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="url(#' + g + 'j)" stroke="#67e8f9" stroke-width="2.6"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.74).toFixed(1) + '" fill="none" stroke="#1e1b4b" stroke-width="3" opacity=".7"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.56).toFixed(1) + '" fill="#141038" stroke="#22d3ee" stroke-width="2.4"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.3).toFixed(1) + '" fill="none" stroke="#67e8f9" stroke-width="2.2"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.15).toFixed(1) + '" fill="#cffafe"/>'
+      + [0, 60, 120, 180, 240, 300].map((a) => { const rad = a * Math.PI / 180;
+          return '<circle cx="' + (cx + r * 0.86 * Math.cos(rad)).toFixed(1) + '" cy="' + (cy + r * 0.86 * Math.sin(rad)).toFixed(1) + '" r="2.2" fill="#a5f3fc" opacity=".9"/>'; }).join('');
+    const rivets = (pts) => pts.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.4" fill="#0b1030" stroke="#a5f3fc" stroke-width="1.2"/>').join('');
+    return '<svg class="ctrl-arm ctrl-arm-' + side + '" viewBox="0 0 300 420" aria-hidden="true">'
+      + '<defs>'
+      + '<linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0">'
+      + '<stop offset="0" stop-color="#1b1660"/><stop offset=".22" stop-color="#4f63c8"/>'
+      + '<stop offset=".42" stop-color="#dbeafe"/><stop offset=".55" stop-color="#93b8f8"/>'
+      + '<stop offset=".78" stop-color="#3730a3"/><stop offset="1" stop-color="#141038"/></linearGradient>'
+      + '<radialGradient id="' + g + 'j" cx=".35" cy=".3" r=".9">'
+      + '<stop offset="0" stop-color="#e0f2fe"/><stop offset=".35" stop-color="#818cf8"/>'
+      + '<stop offset=".72" stop-color="#312e81"/><stop offset="1" stop-color="#0b1030"/></radialGradient>'
+      + '<linearGradient id="' + g + 'p" x1="0" y1="0" x2="1" y2="1">'
+      + '<stop offset="0" stop-color="#c7d2fe"/><stop offset=".3" stop-color="#6366f1"/>'
+      + '<stop offset=".62" stop-color="#2e2a7a"/><stop offset="1" stop-color="#100c38"/></linearGradient></defs>'
+      /* lengan atas: bahu (248,378) -> siku (158,282), berotot */
+      + '<path d="M284 348 Q232 300 196 252 L124 300 Q168 362 212 408 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.4" stroke-linejoin="round"/>'
+      /* lengan bawah: siku (158,282) -> pergelangan (104,138) */
+      + '<path d="M192 262 Q158 190 130 118 L76 138 Q104 214 128 298 Z" fill="url(#' + g + ')" stroke="#67e8f9" stroke-width="2.4" stroke-linejoin="round"/>'
+      /* specular + bayangan silinder tiap segmen */
+      + '<path d="M252 348 Q214 304 184 266" fill="none" stroke="#f0f9ff" stroke-width="9" stroke-linecap="round" opacity=".5"/>'
+      + '<path d="M164 268 Q136 200 114 140" fill="none" stroke="#f0f9ff" stroke-width="8" stroke-linecap="round" opacity=".5"/>'
+      + '<path d="M214 392 Q180 344 150 306" fill="none" stroke="#0b1030" stroke-width="10" stroke-linecap="round" opacity=".45"/>'
+      + '<path d="M122 284 Q100 216 84 152" fill="none" stroke="#0b1030" stroke-width="9" stroke-linecap="round" opacity=".45"/>'
+      /* garis panel melintang + sirkuit + ventilasi */
+      + '<path d="M228 310 Q196 336 168 356 M204 282 Q174 306 148 324" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".8"/>'
+      + '<path d="M162 208 Q136 222 112 232 M146 166 Q122 178 100 186" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".8"/>'
+      + '<path d="M238 366 l-26 16 M222 340 l-24 14 M206 316 l-22 12" stroke="#a5f3fc" stroke-width="3.6" stroke-linecap="round" opacity=".85"/>'
+      + '<path d="M148 232 l-28 10 M136 196 l-26 9 M126 162 l-24 8" stroke="#a5f3fc" stroke-width="3.6" stroke-linecap="round" opacity=".85"/>'
+      + '<path d="M196 352 h26 v18 h-14 M140 244 h22 v16 h-12" fill="none" stroke="#22d3ee" stroke-width="2.2" opacity=".75"/>'
+      + rivets([[236, 330], [214, 304], [186, 356], [166, 328], [150, 222], [132, 182], [116, 246], [100, 204]])
+      /* telapak membulat berpanel + inti cahaya */
+      + '<path d="M62 122 Q48 78 60 52 Q70 32 96 32 Q122 32 130 54 Q138 84 128 118 Q118 140 95 140 Q72 140 62 122 Z" fill="url(#' + g + ')" stroke="#a5f3fc" stroke-width="2.6" stroke-linejoin="round"/>'
+      + '<path d="M74 108 Q70 76 84 56 L108 56 Q118 78 112 106 Q94 118 74 108 Z" fill="none" stroke="#22d3ee" stroke-width="2.6" opacity=".85"/>'
+      + '<circle cx="95" cy="86" r="11" fill="#0b1030" stroke="#22d3ee" stroke-width="2.4"/>'
+      + '<circle cx="95" cy="86" r="5" fill="#67e8f9"><animate attributeName="opacity" values="1;.45;1" dur="2.2s" repeatCount="indefinite"/></circle>'
+      /* jari lentur bersegmen, berakar di telapak */
+      + finger('M66 54 Q48 36 36 16', [[56, 42], [45, 28]])
+      + finger('M84 44 Q74 22 66 4', [[79, 31], [71, 16]])
+      + finger('M102 42 Q100 20 98 2', [[101, 29], [99, 14]])
+      + finger('M118 50 Q124 28 130 12', [[121, 36], [126, 23]])
+      + finger('M126 92 Q144 80 154 60', [[139, 79]])
+      /* pauldron bahu: armour besar menempel torso, digambar
+       * di atas pangkal lengan supaya menyatu dengan badan */
+      + '<path class="ctrl-pauldron" d="M206 378 Q210 330 254 322 Q302 318 316 356 Q324 392 298 408 L228 408 Q206 400 206 378 Z" fill="url(#' + g + 'p)" stroke="#a5f3fc" stroke-width="2.8" stroke-linejoin="round"/>'
+      + '<path d="M216 366 Q224 338 256 332 Q294 330 306 354" fill="none" stroke="#f0f9ff" stroke-width="6" stroke-linecap="round" opacity=".55"/>'
+      + '<path d="M210 390 Q256 376 314 384" fill="none" stroke="#22d3ee" stroke-width="2.8" opacity=".85"/>'
+      + '<path d="M236 330 Q232 366 238 402 M284 330 Q290 364 286 400" fill="none" stroke="#1e1b4b" stroke-width="3" opacity=".6"/>'
+      + '<path d="M222 346 h26 v16 h-14" fill="none" stroke="#67e8f9" stroke-width="2.4" opacity=".8"/>'
+      + rivets([[222, 344], [298, 346], [230, 398], [292, 396]])
+      /* sendi berlapis di atas: bahu (pivot), siku, pergelangan */
+      + joint(248, 378, 32) + joint(158, 282, 31) + joint(104, 138, 24)
       + '</svg>';
   };
   return '<span class="ctrl-robot-imgwrap">' + arm('l') + arm('r')

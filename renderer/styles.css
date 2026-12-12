@@ -1812,3 +1812,24 @@ body.ctrl-full .width-handle{display:none}
 .ctrl-page.ctrl-gesture-chin .ctrl-arm-r{transform:rotate(-30deg) scale(-.72,.72) translateY(26px)}
 /* Mikir: tangan di pelipis kanan (pose mikir manusia) */
 .ctrl-page.ctrl-gesture-chin .ctrl-arm-r{transform:rotate(-20deg) scale(-.82,.82) translateY(20px)}
+
+/* ===== Pengendali v1.1.75: lengan realistis menyatu badan =====
+ * User 19:35 lengan tidak menyatu badan + buat sangat realistis.
+ * Bahu (pauldron) overlap torso; transform-origin tepat di
+ * sendi bahu SVG (248/300=82.7%, 378/420=90%) dan TIDAK ada
+ * translateY di pose mana pun, jadi bahu tidak pernah lepas
+ * dari badan saat naik/mikir/bingung/menjelaskan/turun. */
+.ctrl-arm{top:-4%;width:58%;overflow:visible;
+  filter:drop-shadow(0 6px 22px rgba(34,211,238,.45)) drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+.ctrl-arm-l{left:-34%;transform-origin:82.7% 90%;transform:rotate(36deg) scale(.9)}
+.ctrl-arm-r{right:-34%;transform-origin:17.3% 90%;transform:rotate(-36deg) scale(-.9,.9)}
+.ctrl-page.ctrl-arms-up .ctrl-arm-l,.ctrl-page.ctrl-gesture-wave .ctrl-arm-l,
+.ctrl-page.ctrl-gesture-celebrate .ctrl-arm-l{transform:rotate(0deg) scale(1);animation:ctrl-wave 1.15s ease-in-out infinite}
+.ctrl-page.ctrl-arms-up .ctrl-arm-r,.ctrl-page.ctrl-gesture-wave .ctrl-arm-r,
+.ctrl-page.ctrl-gesture-celebrate .ctrl-arm-r{transform:rotate(0deg) scale(-1,1);animation:ctrl-wave-r 1.15s ease-in-out infinite}
+@keyframes ctrl-explain-l{0%,100%{transform:rotate(-24deg) scale(.84)}50%{transform:rotate(-38deg) scale(.84)}}
+@keyframes ctrl-explain-r{0%,100%{transform:rotate(38deg) scale(-.84,.84)}50%{transform:rotate(24deg) scale(-.84,.84)}}
+@keyframes ctrl-shrug-l{0%,100%{transform:rotate(-30deg) scale(.9)}50%{transform:rotate(-37deg) scale(.9)}}
+@keyframes ctrl-shrug-r{0%,100%{transform:rotate(30deg) scale(-.9,.9)}50%{transform:rotate(37deg) scale(-.9,.9)}}
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-r{opacity:1;animation:none;transform:rotate(-16deg) scale(-.84,.84)}
+.ctrl-page.ctrl-gesture-chin .ctrl-arm-l{opacity:0 !important}
