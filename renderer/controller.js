@@ -220,8 +220,9 @@ function controllerPickVoice() {
   if (!('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices() || [];
   const id = voices.filter((v) => /^id/i.test(v.lang || ''));
-  const male = /(ardi|male|laki|pria|david|daniel|george|ryan|brian)/i;
-  const pick = id.find((v) => male.test(v.name)) || id[0]
+  const male = /(andika|ardi|male|laki|pria|david|daniel|george|ryan|brian)/i;
+  const female = /(gadis|siti|damayanti|female|wanita|perempuan|zira|aria|sara)/i;
+  const pick = id.find((v) => male.test(v.name) && !female.test(v.name)) || id.find((v) => !female.test(v.name)) || id[0]
     || voices.find((v) => male.test(v.name)) || voices[0] || null;
   controllerVoice.voiceName = pick ? pick.name : '';
   return pick;
@@ -240,7 +241,10 @@ function controllerSpeak(text, onDone) {
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
-    u.lang = 'id-ID'; u.pitch = 0.9; u.rate = 0.95; u.volume = 1;
+    /* v1.1.81 suara disamakan video user: cowok Indonesia
+   * ~148 Hz energik (audio video dianalisis) -> pitch 0.85
+   * rate 1.02, suara cowok Andika/Ardi diutamakan. */
+    u.lang = 'id-ID'; u.pitch = 0.85; u.rate = 1.02; u.volume = 1;
     const v = controllerPickVoice(); if (v) u.voice = v;
     /* Mulut bergerak sejak suara antre (bukan menunggu onstart
      * yang di sebagian Windows tidak pernah datang), berhenti
