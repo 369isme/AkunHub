@@ -112,13 +112,21 @@ function globalSearchEntries() {
       title: r.command, sub: r.status + ' • ' + fmtLast(r.time) + ' • ' + (r.steps || []).length + ' langkah',
       body: [r.command, r.resultText].join(' ') });
   }
+  /* v1.1.66: pencarian global menemukan pesan Email Terpadu. */
+  for (const m of (typeof emailState !== 'undefined' ? emailState.messages || [] : [])) {
+    const acc = accounts.find((a) => a.id === m.accountId);
+    out.push({ kind: 'Email', id: m.accountId + '::' + m.id, svc: svcById(m.serviceId),
+      title: (m.subject || '(tanpa subjek)'),
+      sub: (m.sender || '') + (acc ? ' • ' + acc.name : '') + (m.timeText ? ' • ' + m.timeText : ''),
+      body: [m.sender, m.subject, m.snippet, acc ? acc.name : ''].join(' ') });
+  }
   for (const c of combos) {
     const names = (c.serviceIds || []).map((id) => { const s = svcById(id); return s ? s.name : id; });
     out.push({ kind: 'Combo', id: c.id, svc: null, title: c.name, sub: names.join(', '), body: [c.name, names.join(' ')].join(' ') });
   }
   return out;
 }
-const GLOBAL_SEARCH_KINDS = ['Akun', 'Layanan', 'Pengendali', 'Prompt', 'Catatan', 'Tugas', 'Proyek Studio', 'Media Vault', 'Riwayat', 'Laporan Riset', 'Otomasi', 'Hasil Perintah', 'Combo'];
+const GLOBAL_SEARCH_KINDS = ['Akun', 'Layanan', 'Email', 'Pengendali', 'Prompt', 'Catatan', 'Tugas', 'Proyek Studio', 'Media Vault', 'Riwayat', 'Laporan Riset', 'Otomasi', 'Hasil Perintah', 'Combo'];
 function globalSearchResultsHTML() {
   const q = globalSearchQuery.trim().toLowerCase();
   const all = globalSearchEntries();
@@ -202,6 +210,8 @@ async function openSearchResult(kind, id) {
   } else if (kind === 'Pengendali') {
     if (typeof controllerState !== 'undefined') controllerState.runId = id;
     showHomePage('pengendali'); return;
+  } else if (kind === 'Email') {
+    showHomePage('email'); return;
   } else if (kind === 'Combo') {
     showHomePage('combos'); return;
   }
@@ -311,7 +321,7 @@ function checkTugasNotifications() {
 }
 const NOTIF_KIND_LABEL = {
   render: 'Render', group: 'Group Room', tugas: 'Tugas', update: 'Pembaruan',
-  proxy: 'Proxy', vault: 'Media Vault', info: 'Info', otomasi: 'Otomasi', perintah: 'Menu Perintah',
+  proxy: 'Proxy', vault: 'Media Vault', info: 'Info', otomasi: 'Otomasi', perintah: 'Menu Perintah', email: 'Email Terpadu',
 };
 function renderNotificationsPage() {
   const el = $('#page-notifications');

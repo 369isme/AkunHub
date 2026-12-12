@@ -59,7 +59,7 @@
    * (user 07:05) — neon vivid di tema gelap, tetap terbaca. */
   --ico-dashboard:#5cff9d; --ico-pengendali:#3ee6ff; --ico-group:#ff7bff; --ico-agents:#ff7ac2;
   --ico-render:#ff7a7a; --ico-search:#4cc9ff; --ico-favorites:#ffe14d;
-  --ico-notifications:#ffa94d; --ico-endpoint:#3ee6ff; --ico-providers:#c4a1ff;
+  --ico-notifications:#ffa94d; --ico-email:#ff5c8a; --ico-endpoint:#3ee6ff; --ico-providers:#c4a1ff;
   --ico-gratis:#5cff9d; --ico-berbayar:#ffd24d; --ico-proxy:#3ff5d2;
   --ico-combos:#ffa94d; --ico-usage:#4dffb8; --ico-quota:#7ab8ff;
   --ico-studio:#ffe14d; --ico-vault:#3ff5d2; --ico-tracker:#a8ccff;
@@ -109,7 +109,7 @@ html[data-theme="light"]{
   /* v1.1.61 tema terang: jenuh kuat, kontras cukup di putih. */
   --ico-dashboard:#00a63f; --ico-pengendali:#0090b8; --ico-group:#c400d6; --ico-agents:#e6007e;
   --ico-render:#e60023; --ico-search:#0080d6; --ico-favorites:#d99400;
-  --ico-notifications:#f25c00; --ico-endpoint:#0090b8; --ico-providers:#7c00e6;
+  --ico-notifications:#f25c00; --ico-email:#d6004f; --ico-endpoint:#0090b8; --ico-providers:#7c00e6;
   --ico-gratis:#00a63f; --ico-berbayar:#e68a00; --ico-proxy:#00a88f;
   --ico-combos:#f25c00; --ico-usage:#00a86b; --ico-quota:#0057e6;
   --ico-studio:#d99400; --ico-vault:#00a88f; --ico-tracker:#0066ff;
@@ -929,6 +929,7 @@ html[data-theme="light"] .group-name{color:var(--group-brand-light,var(--text))}
 .side-item[data-page="search"] svg{color:var(--ico-search)}
 .side-item[data-page="favorites"] svg{color:var(--ico-favorites)}
 .side-item[data-page="notifications"] svg{color:var(--ico-notifications)}
+.side-item[data-page="email"] svg{color:var(--ico-email)}
 .side-item[data-page="endpoint"] svg{color:var(--ico-endpoint)}
 .side-item[data-page="providers"] svg{color:var(--ico-providers)}
 .side-item[data-page="gratis"] svg{color:var(--ico-gratis)}
@@ -1253,3 +1254,38 @@ html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}
   .ctrl-robot{width:176px}
   .ctrl-command-row input{flex-basis:100%}
 }
+
+/* --- Email Terpadu (v1.1.66): satu ruang semua akun email --- */
+.email-dash-panel{padding:14px 16px}
+.email-dash-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.email-dash-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--line2);color:var(--ico-email)}
+.email-dash-ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.email-dash-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.email-dash-text b{font-size:16px;color:var(--text)}
+.email-dash-text span{font-size:12.5px;color:var(--muted)}
+.email-dash-badge{margin-left:0}
+.email-toolbar{align-items:center;flex-wrap:wrap;gap:12px}
+.email-auto{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.email-search{flex:1;min-width:180px}
+.email-search input{width:100%;padding:8px 12px;border-radius:9px;border:1px solid var(--line2);background:var(--surface);color:var(--text);font-size:13px}
+.email-acc-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.email-acc-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);color:var(--text);cursor:pointer;font-size:12.5px}
+.email-acc-chip:hover{background:var(--hover)}
+.email-acc-chip.active{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.email-acc-name{font-weight:700}
+.email-acc-status{font-weight:600;color:var(--muted)}
+.email-acc-chip.st-ready .email-acc-status{color:#22c55e}
+.email-acc-chip.st-login .email-acc-status,.email-acc-chip.st-no-inbox .email-acc-status{color:#ef4444}
+.email-acc-chip.st-checking .email-acc-status{color:#f59e0b}
+.email-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.email-msg{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--line2);background:var(--card);color:var(--text);cursor:pointer}
+.email-msg:hover{background:var(--hover)}
+.email-msg.unread{border-color:var(--teal)}
+.email-msg-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.email-msg-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.email-msg-top b{font-size:14px}
+.email-msg-acc{font-size:11.5px;font-weight:700;color:var(--muted);border:1px solid var(--line2);border-radius:999px;padding:1px 8px}
+.email-msg-time{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+.email-msg-subject{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.email-msg.unread .email-msg-subject{color:var(--text)}
+.email-msg-snippet{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
