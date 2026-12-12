@@ -94,8 +94,47 @@ const ADAPTERS = {
     replies: ['main [class*="assistant"]', 'main [class*="message"]', 'main article'],
     users: ['main [class*="user"]'],
   },
+  flow: {
+    /* v1.1.72 (bukti user 17:14: Flow kandidat 0): prompt box
+     * Flow bukan textarea biasa — contenteditable varian
+     * plaintext-only / role textbox / placeholder create. */
+    inputs: ['[contenteditable="plaintext-only"]', '[aria-label*="prompt" i]', '[data-placeholder*="create" i]', '[placeholder*="create" i]', '[placeholder*="describe" i]', 'div[role="textbox"]', '[contenteditable="true"]', '[contenteditable]:not([contenteditable="false"])', 'textarea', 'input[type="text"]'],
+    send: ['button[aria-label*="Generate" i]', 'button[aria-label*="Create" i]', 'button[aria-label*="Send" i]', 'button[aria-label*="Kirim" i]', 'button[type="submit"]'],
+    replies: ['main [class*="message"]', 'main article', 'main [class*="response"]'],
+    users: ['main [class*="user"]'],
+  },
+  suno: {
+    inputs: ['textarea[placeholder*="song" i]', 'textarea[placeholder*="music" i]', '[contenteditable="plaintext-only"]', 'div[role="textbox"]', '[contenteditable="true"]', 'textarea'],
+    send: ['button[aria-label*="Create" i]', 'button[aria-label*="Generate" i]', 'button[type="submit"]'],
+    replies: ['main [class*="song"]', 'main article', 'main [class*="message"]'],
+    users: ['main [class*="user"]'],
+  },
+  elevenlabs: {
+    inputs: ['textarea[placeholder*="text" i]', 'textarea[placeholder*="speech" i]', '[contenteditable="plaintext-only"]', 'div[role="textbox"]', '[contenteditable="true"]', 'textarea'],
+    send: ['button[aria-label*="Generate" i]', 'button[aria-label*="Create" i]', 'button[type="submit"]'],
+    replies: ['main article', 'main [class*="message"]'],
+    users: ['main [class*="user"]'],
+  },
+  dola: {
+    inputs: ['textarea[placeholder*="message" i]', '[contenteditable="plaintext-only"]', 'div[role="textbox"]', '[contenteditable="true"]', 'textarea'],
+    send: ['button[aria-label*="Send" i]', 'button[aria-label*="Kirim" i]', 'button[type="submit"]'],
+    replies: ['main [class*="assistant"]', 'main article', 'main [class*="message"]'],
+    users: ['main [class*="user"]'],
+  },
+  manus: {
+    inputs: ['textarea[placeholder*="task" i]', 'textarea[placeholder*="message" i]', '[contenteditable="plaintext-only"]', 'div[role="textbox"]', '[contenteditable="true"]', 'textarea'],
+    send: ['button[aria-label*="Send" i]', 'button[aria-label*="Kirim" i]', 'button[type="submit"]'],
+    replies: ['main [class*="assistant"]', 'main article', 'main [class*="message"]'],
+    users: ['main [class*="user"]'],
+  },
+  n8n: {
+    inputs: ['textarea[placeholder*="prompt" i]', '[contenteditable="plaintext-only"]', 'div[role="textbox"]', '[contenteditable="true"]', 'textarea'],
+    send: ['button[aria-label*="Send" i]', 'button[aria-label*="Execute" i]', 'button[type="submit"]'],
+    replies: ['main article', 'main [class*="message"]'],
+    users: ['main [class*="user"]'],
+  },
   generic: {
-    inputs: ['textarea', '[contenteditable="true"]', 'div[role="textbox"]', '[contenteditable=""]', 'input[type="text"]'],
+    inputs: ['textarea', '[contenteditable="true"]', '[contenteditable="plaintext-only"]', 'div[role="textbox"]', '[contenteditable=""]', '[contenteditable]:not([contenteditable="false"])', 'input[type="text"]'],
     send: ['button[aria-label*="Send" i]', 'button[aria-label*="Kirim" i]', 'button[type="submit"]'],
     replies: ['[data-message-author-role="assistant"]', 'main [class*="assistant"]', 'main article', 'main [class*="message"]'],
     users: ['[data-message-author-role="user"]', 'main [class*="user"]'],
@@ -108,6 +147,12 @@ function adapterFor(serviceName) {
   if (n.includes('gemini')) return 'gemini';
   if (n.includes('claude') || n.includes('anthropic')) return 'claude';
   if (n.includes('deepseek')) return 'deepseek';
+  if (n === 'flow' || n.includes('google flow') || n.includes('flow ai')) return 'flow';
+  if (n.includes('suno')) return 'suno';
+  if (n.includes('elevenlabs') || n.includes('eleven labs')) return 'elevenlabs';
+  if (n.includes('dola')) return 'dola';
+  if (n.includes('manus')) return 'manus';
+  if (n.includes('n8n')) return 'n8n';
   return 'generic';
 }
 
@@ -140,10 +185,10 @@ function pageRuntime(cfg) {
     return !!(e.disabled || (e.getAttribute && (e.getAttribute('aria-disabled') === 'true' || e.getAttribute('disabled') !== null)));
   }
   var BAD_INPUT = /search|cari|filter|email|e-mail|password|kata sandi|username|nama pengguna|login|masuk|otp|kode verifikasi|phone|telepon/i;
-  var CHAT_WORD = /message|chat|prompt|tulis|ketik|ask|tanya|pesan|describe|jelaskan|reply|balas|type|input|gemini|claude|deepseek|muse/i;
-  function composerCandidates() {
+  var CHAT_WORD = /message|chat|prompt|tulis|ketik|ask|tanya|pesan|describe|jelaskan|reply|balas|type|input|create|generate|song|music|voice|speech|task|gemini|claude|deepseek|muse/i;
+  function composerCandidates(ignoreHidden) {
     var seen = new Set(); var out = [];
-    var sels = cfg.inputs.concat(['textarea', '[contenteditable="true"]', '[contenteditable=""]', '[role="textbox"]', 'input[type="text"]']);
+    var sels = cfg.inputs.concat(['textarea', '[contenteditable="true"]', '[contenteditable="plaintext-only"]', '[contenteditable=""]', '[contenteditable]:not([contenteditable="false"])', '[role="textbox"]', '[data-placeholder]', 'input[type="text"]']);
     sels.forEach(function (sel, selIdx) {
       var els = [];
       try { els = Array.from(document.querySelectorAll(sel)); } catch (err) { els = []; }
@@ -153,10 +198,10 @@ function pageRuntime(cfg) {
         var type = String(e.getAttribute && e.getAttribute('type') || '').toLowerCase();
         if (['hidden', 'password', 'search', 'email', 'url', 'tel', 'number', 'checkbox', 'radio', 'file'].includes(type)) return;
         if (disabled(e) || e.readOnly) return;
-        if (styleHidden(e)) return;
+        if (!ignoreHidden && styleHidden(e)) return;
         var label = labelOf(e);
         if (BAD_INPUT.test(label) && !CHAT_WORD.test(label.replace(BAD_INPUT, ''))) return;
-        var ce = e.isContentEditable || e.getAttribute('contenteditable') === 'true' || e.getAttribute('contenteditable') === '';
+        var ce = e.isContentEditable || ['true', '', 'plaintext-only'].includes(e.getAttribute('contenteditable'));
         if (tag !== 'textarea' && tag !== 'input' && !ce && e.getAttribute('role') !== 'textbox') return;
         var r = rectOf(e);
         var score = 0;
@@ -193,7 +238,7 @@ function pageRuntime(cfg) {
         if (e.getAttribute && (e.getAttribute('aria-hidden') === 'true' || e.hidden)) continue;
         var label = labelOf(e);
         if (BAD_INPUT.test(label) && !CHAT_WORD.test(label.replace(BAD_INPUT, ''))) continue;
-        var ce = e.isContentEditable || e.getAttribute('contenteditable') === 'true' || e.getAttribute('contenteditable') === '';
+        var ce = e.isContentEditable || ['true', '', 'plaintext-only'].includes(e.getAttribute('contenteditable'));
         found.push({ box: e, kind: ce ? 'contenteditable' : (e.tagName || '').toLowerCase(), count: 1, fast: true, selIdx: i });
       }
       /* Selector paling spesifik yang menghasilkan tepat satu
@@ -208,6 +253,10 @@ function pageRuntime(cfg) {
     var fast = fastComposer();
     if (fast) return fast;
     var cands = composerCandidates();
+    /* v1.1.72: Flow kandidat 0 — kolom bisa di bawah leluhur
+     * aria-hidden/visibility hidden di tab sliver; coba lagi
+     * tanpa filter hidden sebelum menyerah. */
+    if (!cands.length) cands = composerCandidates(true);
     return { box: cands.length ? cands[0].el : null, kind: cands.length ? cands[0].kind : '', count: cands.length };
   }
   function composerText(box) {
@@ -215,7 +264,7 @@ function pageRuntime(cfg) {
     if (box.tagName === 'TEXTAREA' || box.tagName === 'INPUT') return String(box.value || '');
     return String(box.innerText || box.textContent || '');
   }
-  var SEND_WORD = /(^|\s)(send|kirim|submit)(\s|$)|send message|kirim pesan|↑|➤|➔/i;
+  var SEND_WORD = /(^|\s)(send|kirim|submit|generate|create|execute)(\s|$)|send message|kirim pesan|↑|➤|➔/i;
   var SEND_BAD = /cancel|batal|stop|berhenti|hentikan|attach|lampir|upload|unggah|mic|microphone|voice|suara|model|menu|plus|tambah|search|cari|login|sign in|masuk|upgrade|subscribe|langganan/i;
   function sendCandidates(box) {
     var seen = new Set(); var out = [];
@@ -319,37 +368,51 @@ function pageRuntime(cfg) {
   }
   /* Balasan TERAKHIR saja (streaming selalu di elemen terakhir):
    * innerText satu elemen, bukan semua riwayat chat. */
+  function mainTail() {
+    var m = document.querySelector('main') || document.body;
+    var t = norm(m ? (m.innerText || m.textContent || '') : '');
+    return t.slice(-24000);
+  }
   function replyLast() {
-    for (var i = 0; i < cfg.replies.length; i += 1) {
-      var els = [];
-      try { els = Array.from(document.querySelectorAll(cfg.replies[i])); } catch (err) { els = []; }
-      for (var j = els.length - 1; j >= 0; j -= 1) {
-        if (els[j].hidden || (els[j].getAttribute && els[j].getAttribute('aria-hidden') === 'true')) continue;
-        var t = norm(els[j].innerText || els[j].textContent || '');
-        if (t && t.length < 30000) return { count: els.length, text: t };
-      }
-      if (els.length) return { count: els.length, text: '' };
-    }
-    /* v1.1.61 cadangan panen: blok teks terakhir di main yang
-     * bukan prompt user sendiri. Selector sempit saja membuat
-     * balasan Muse asli tidak pernah terlihat (kartu macet
-     * Menunggu) bila DOM-nya tidak memakai kelas assistant. */
+    /* v1.1.72 (bukti user 17:15: Siap + Menulis lalu timeout
+     * 120 detik, 1-12 Muse): selector pertama yang cocok bisa
+     * elemen balasan LAMA, sedangkan streaming baru ada di
+     * elemen lain — panen lama mengembalikan teks lama terus
+     * sehingga tidak pernah "baru". Sekarang semua kandidat
+     * (selector balasan + blok daun main) dikumpulkan dan yang
+     * TERAKHIR menurut urutan dokumen yang menang; mainTail
+     * ikut dikembalikan untuk diff baseline di renderer. */
     var needle = norm(window.__akunhubPrompt || cfg.text || '').slice(0, 80);
+    var cands = []; var seenEl = new Set();
+    function consider(e, leafOnly) {
+      if (!e || seenEl.has(e)) return; seenEl.add(e);
+      if (e.hidden || (e.getAttribute && e.getAttribute('aria-hidden') === 'true')) return;
+      if (e.closest && e.closest('header,nav,aside,form')) return;
+      if (leafOnly && e.children && e.children.length > 3) return;
+      /* Blok berisi kolom chat/tombol adalah UI, bukan balasan
+       * (smoke v1.1.72: panen mengambil teks tombol "Send"). */
+      if (e.querySelector && e.querySelector('textarea,input,[contenteditable],button,[role="button"]')) return;
+      var t = norm(e.innerText || e.textContent || '');
+      if (!t || t.length < 2 || t.length >= 30000) return;
+      if (needle && t.includes(needle) && t.length < needle.length + 120) return;
+      cands.push({ el: e, text: t });
+    }
+    cfg.replies.forEach(function (sel) {
+      var els = [];
+      try { els = Array.from(document.querySelectorAll(sel)); } catch (err) { els = []; }
+      els.forEach(function (e) { consider(e, false); });
+    });
     var blocks = [];
     try { blocks = Array.from(document.querySelectorAll('main p, main li, main article, main [role="article"], main div')); } catch (err) { blocks = []; }
-    for (var k = blocks.length - 1; k >= 0; k -= 1) {
-      var e = blocks[k];
-      if (e.hidden || (e.getAttribute && e.getAttribute('aria-hidden') === 'true')) continue;
-      if (e.closest && e.closest('header,nav,aside,form')) continue;
-      /* Blok daun saja: div pembungkus seluruh chat berisi
-       * prompt+balasan sekaligus, bukan balasan itu sendiri. */
-      if (e.children && e.children.length > 3) continue;
-      var t = norm(e.innerText || e.textContent || '');
-      if (!t || t.length < 2 || t.length >= 30000) continue;
-      if (needle && t.includes(needle)) continue;
-      return { count: blocks.length, text: t };
-    }
-    return { count: blocks.length, text: '' };
+    blocks.forEach(function (e) { consider(e, true); });
+    cands.sort(function (a, b) {
+      var pos = a.el.compareDocumentPosition ? a.el.compareDocumentPosition(b.el) : 0;
+      if (pos & 4) return -1; /* b sesudah a */
+      if (pos & 2) return 1;
+      return a.text.length - b.text.length;
+    });
+    var last = cands.length ? cands[cands.length - 1] : null;
+    return { count: cands.length, text: last ? last.text : '', mainTail: mainTail() };
   }
   function loginEvidence(passwords) {
     /* v1.1.65: vonis "belum login" hanya dari bukti halaman
@@ -445,7 +508,7 @@ function pageRuntime(cfg) {
       function nearBox(b) {
         if (!box0) return true;
         var n = box0; var depth = 0;
-        while (n && depth < 8) {
+        while (n && depth < 12) {
           if (n.contains && n.contains(b)) return true;
           n = n.parentElement; depth += 1;
         }
@@ -484,7 +547,7 @@ function pageRuntime(cfg) {
         generating: generatingFast(),
         userEcho: userEcho(cfg.text || ''),
         replyCount: last.count,
-        texts: last.text ? [last.text] : [],
+        texts: last.text ? [last.text] : [], mainTail: last.mainTail || '',
         diag: null,
       };
     },
@@ -493,11 +556,11 @@ function pageRuntime(cfg) {
        * cache, nol pindai DOM. Cadangan: balasan terakhir saja. */
       var cache = window.__akunhubReply;
       if (cache && Date.now() - cache.at < 2000) {
-        return { count: cache.count, text: cache.text, texts: cache.text ? [cache.text] : [],
+        return { count: cache.count, text: cache.text, texts: cache.text ? [cache.text] : [], mainTail: cache.mainTail || '',
           generating: cache.generating, observed: true, diag: null };
       }
       var last = replyLast();
-      return { count: last.count, text: last.text, texts: last.text ? [last.text] : [],
+      return { count: last.count, text: last.text, texts: last.text ? [last.text] : [], mainTail: last.mainTail || '',
         generating: generatingFast(), observed: false, diag: null };
     },
     /* v1.1.60: observer di halaman — tiap perubahan DOM (token
@@ -513,7 +576,7 @@ function pageRuntime(cfg) {
       function update() {
         pending = false;
         var last = replyLast();
-        window.__akunhubReply = { count: last.count, text: last.text, generating: generatingFast(), at: Date.now() };
+        window.__akunhubReply = { count: last.count, text: last.text, mainTail: last.mainTail || '', generating: generatingFast(), at: Date.now() };
       }
       function schedule() { if (!pending) { pending = true; setTimeout(update, 120); } }
       update();

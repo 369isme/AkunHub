@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.1.71';
+const APP_VERSION = '1.1.72';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -436,7 +436,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.71' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.72' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2585,14 +2585,14 @@ async function waitForComposer(tab, adapter, targetUrl, timeoutMs, runId) {
   }
   return last;
 }
-async function verifySent(tab, adapter, text, baselineCount, timeoutMs, runId) {
+async function verifySent(tab, adapter, text, baselineCount, timeoutMs, runId, baselineMain) {
   const deadline = Date.now() + (timeoutMs || 8000);
   let last = null;
   while (Date.now() < deadline) {
     if (groupRunCancelled(runId)) return { sent: false, cancelled: true, state: last };
     tab.lastActiveAt = Date.now();
     try { last = await groupEval(tab, groupHelpers.stateScript(text, adapter)); } catch (err) { last = null; }
-    if (last && (!last.composerHasText || last.generating || last.userEcho || last.replyCount > baselineCount)) return { sent: true, state: last };
+    if (last && (!last.composerHasText || last.generating || last.userEcho || last.replyCount > baselineCount || (baselineMain && String(last.mainTail || '').length > baselineMain.length + 30))) return { sent: true, state: last };
     await groupSleepMs(200);
   }
   return { sent: false, state: last };
@@ -2614,7 +2614,15 @@ async function groupCheckOne(item, timeoutMs) {
   const tab = ensured.tab;
   const adapter = groupHelpers.adapterFor(item.serviceName || item.serviceId);
   await waitTabLoaded(tab, 10000);
-  const probe = await waitForComposer(tab, adapter, String(item.url || ''), timeoutMs || 20000, '');
+  let probe = await waitForComposer(tab, adapter, String(item.url || ''), timeoutMs || 20000, '');
+  if ((!probe || !probe.hasComposer) && !(probe && probe.diag && probe.diag.loginPage)) {
+    /* v1.1.72 (38 Muse kolom tidak ketemu): halaman varian
+     * lambat — refresh lembut SEKALI lalu probe ulang, jujur
+     * bila memang halaman login. */
+    try { tab.view.webContents.reload(); } catch (err) { /* abaikan */ }
+    await waitTabLoaded(tab, 10000);
+    probe = await waitForComposer(tab, adapter, String(item.url || ''), 15000, '');
+  }
   if (probe && probe.hasComposer) {
     tab.groupReady = true;
     return { ok: true, status: 'ready', ready: true, tabId: ensured.tabId };
@@ -2659,15 +2667,22 @@ async function groupSendToAccount(payload) {
      * ditunggu sampai 25 detik. Anggaran total fase kirim di
      * renderer 90 detik, bukan race 30 detik yang memvonis
      * semua peserta gagal padahal main masih bekerja. */
-    const probe = await waitForComposer(tab, adapter, String(payload.url || ''), tab.groupReady ? 8000 : 25000, runId);
+    let probe = await waitForComposer(tab, adapter, String(payload.url || ''), tab.groupReady ? 8000 : 25000, runId);
+    if ((!probe || !probe.hasComposer) && !(probe && probe.diag && probe.diag.loginPage) && !groupRunCancelled(runId)) {
+      try { tab.view.webContents.reload(); } catch (err) { /* abaikan */ }
+      await waitTabLoaded(tab, 10000);
+      probe = await waitForComposer(tab, adapter, String(payload.url || ''), 15000, runId);
+    }
     if (groupRunCancelled(runId)) return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
     if (!probe || !probe.hasComposer) {
       const d = await groupEval(tab, groupHelpers.diagScript(adapter)).catch(() => probe && probe.diag);
       const loginHint = d && d.loginPage ? ' Halaman ini halaman login — login dulu di tab akun itu.' : ' Halaman bukan halaman login; kolom chatnya yang tidak ketemu (UI berubah / belum selesai termuat).';
       return { ok: false, tabId: ensured.tabId, error: 'Kolom chat tidak ditemukan setelah menunggu halaman termuat.' + loginHint + ' Lalu pakai Buka Akun + Simpan Hasil manual. ' + groupHelpers.diagText(d), diag: d || null };
     }
+    await groupEval(tab, groupHelpers.unwatchScript(adapter)).catch(() => null); /* cache run lama jangan jadi baseline */
     const baseline = await groupEval(tab, groupHelpers.harvestScript(adapter)).catch(() => ({ count: 0, text: '', texts: [] }));
     const baselineTexts = baseline && baseline.text ? [baseline.text] : [];
+    const baselineMain = (baseline && baseline.mainTail) || ''; /* v1.1.72 diff panen */
     const baselineCount = (baseline && baseline.count) || 0;
     /* Isi teks: fokus + insertText terpercaya dulu (memicu framework
      * seperti ketikan asli), strategi DOM cadangan bila belum masuk. */
@@ -2696,7 +2711,7 @@ async function groupSendToAccount(payload) {
       else await groupSleepMs(200);
     }
     let verdict = clicked
-      ? await verifySent(tab, adapter, text, baselineCount, 2000, runId)
+      ? await verifySent(tab, adapter, text, baselineCount, 2000, runId, baselineMain)
       : { sent: false, state: null };
     if (!verdict.sent) {
       /* Cadangan: Enter TERPERCAYA (sendInputEvent), bukan
@@ -2706,13 +2721,13 @@ async function groupSendToAccount(payload) {
       wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
       wc.sendInputEvent({ type: 'char', keyCode: 'Return' });
       wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
-      verdict = await verifySent(tab, adapter, text, baselineCount, 2000, runId);
+      verdict = await verifySent(tab, adapter, text, baselineCount, 2000, runId, baselineMain);
     }
     if (!verdict.sent && !clicked) {
       /* Enter belum menggerakkan apa-apa: coba tombol sekali lagi
        * (mungkin baru aktif sekarang), lalu verifikasi lagi. */
       const c = await groupEval(tab, groupHelpers.clickSendScript(adapter)).catch(() => null);
-      if (c && c.ok) verdict = await verifySent(tab, adapter, text, baselineCount, 1500, runId);
+      if (c && c.ok) verdict = await verifySent(tab, adapter, text, baselineCount, 1500, runId, baselineMain);
     }
     if (!verdict.sent && (verdict.cancelled || groupRunCancelled(runId))) {
       return { ok: false, tabId: ensured.tabId, cancelled: true, error: 'Dihentikan user.' };
@@ -2729,7 +2744,7 @@ async function groupSendToAccount(payload) {
       note: 'Kolom chat diisi, terkirim, dan terverifikasi di halaman akun.',
       baselineCount,
       baselineText: baselineTexts.length ? baselineTexts[baselineTexts.length - 1] : '',
-      baselineTexts,
+      baselineTexts, baselineMain,
       diag: (verdict.state && verdict.state.diag) || probe.diag,
     };
   } catch (err) { return { ok: false, tabId: ensured.tabId, error: err.message }; }
@@ -2743,7 +2758,7 @@ ipcMain.handle('group:harvest-account', async (_event, payload) => {
   const adapter = groupHelpers.adapterFor(payload.serviceName || payload.serviceId);
   try {
     const r = await tab.view.webContents.executeJavaScript(groupHelpers.harvestScript(adapter), true);
-    return { ok: true, count: r ? r.count || 0 : 0, text: r ? r.text || '' : '', texts: (r && r.texts) || [], generating: !!(r && r.generating), diag: (r && r.diag) || null };
+    return { ok: true, count: r ? r.count || 0 : 0, text: r ? r.text || '' : '', texts: (r && r.texts) || [], mainTail: (r && r.mainTail) || '', generating: !!(r && r.generating), diag: (r && r.diag) || null };
   } catch (err) { return { ok: false, error: err.message }; }
 });
 /* v1.1.58: Menu Perintah universal — baca halaman akun asli
