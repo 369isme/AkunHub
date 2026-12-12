@@ -472,7 +472,8 @@ async function groupSendWeb(p, text, ctx) {
   const baselineCount = sent.baselineCount != null ? sent.baselineCount : baselineTexts.length;
   const needle = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const startedAt = Date.now();
-  const deadline = startedAt + 120000;
+  let deadline = startedAt + 120000; /* v1.1.72 memanjang bila teks bertambah */
+  const baselineMain = String(sent.baselineMain || '');
   let last = '';
   let stablePolls = 0;
   let writingShown = false;
@@ -488,7 +489,22 @@ async function groupSendWeb(p, text, ctx) {
     if (ctx && ctx.stopped) throw groupStoppedError();
     const h = await window.istana.groupHarvestAccount({ serviceId: svc.id, accountId: acc.id, serviceName: svc.name }).catch(() => null);
     if (!h || !h.ok) continue;
-    const freshText = String(h.text || '');
+    let freshText = String(h.text || '');
+    /* v1.1.72 diff teks main: balasan streaming yang tidak
+     * tertangkap selector tetap terlihat sebagai teks BARU
+     * sesudah baseline sebelum kirim. */
+    const mainNow = String(h.mainTail || '');
+    if ((!freshText || baselineTexts.includes(freshText)) && baselineMain && mainNow.length > baselineMain.length + 2) {
+      let added = mainNow.startsWith(baselineMain.slice(0, 400)) ? mainNow.slice(baselineMain.length) : '';
+      if (!added) {
+        const anchor = baselineMain.slice(-160);
+        const ai = anchor ? mainNow.lastIndexOf(anchor) : -1;
+        if (ai >= 0) added = mainNow.slice(ai + anchor.length);
+      }
+      added = added.replace(/\s+/g, ' ').trim();
+      if (needle && added.includes(needle)) added = added.split(needle).join(' ').replace(/\s+/g, ' ').trim();
+      if (added.length > 2) freshText = added.slice(-12000);
+    }
     const isNew = freshText && (h.count > baselineCount || !baselineTexts.includes(freshText)) && !(needle && freshText.includes(needle));
     if (!isNew) {
       stablePolls = 0;
@@ -499,13 +515,16 @@ async function groupSendWeb(p, text, ctx) {
       last = freshText;
       stablePolls = 0;
       writingShown = true;
+      /* Teks bertambah = AI masih menulis: jangan timeout. */
+      deadline = Math.max(deadline, Math.min(startedAt + 600000, Date.now() + 90000));
       groupSetPartial(p, freshText, ctx);
       continue;
     }
-    if (!h.generating) {
-      stablePolls += 1;
-      if (stablePolls >= 2) return freshText;
-    } else stablePolls = 0;
+    stablePolls += 1;
+    /* Stabil 2 polling + tidak generating = selesai. Stabil
+     * 5 polling walau flag generating macet (tombol Stop palsu
+     * di DOM Muse) juga selesai — teksnya sudah utuh. */
+    if ((!h.generating && stablePolls >= 2) || stablePolls >= 5) return freshText;
   }
   if (last) return last;
   throw new Error('Tidak ada balasan baru yang bisa dipanen dalam 120 detik. Buka akun untuk memeriksa, tekan Kirim Otomatis untuk coba lagi, atau Simpan Hasil manual.');
@@ -565,6 +584,33 @@ async function groupSendParticipant(p, text, ctx) {
     groupSet(p, { status: 'failed', error: reason + raw }, run);
     return { ok: false, error: reason + raw };
   }
+}
+/* v1.1.72 RETRY CERDAS chat-all (user 17:18 "dikhususkan
+ * ketika chat all harus bisa sampai berhasil"): peserta gagal
+ * dicoba lagi sampai 3x dengan strategi berubah — percobaan 2
+ * cek kesiapan ulang (probe/reload lembut) lalu kirim lagi,
+ * percobaan 3 prompt dipadatkan. Gagal permanen (belum login,
+ * belum ada akun, tidak ada jalur otomatis) TIDAK di-retry.
+ * Status kartu jujur menampilkan percobaan ke berapa. */
+function groupRetryable(error) {
+  return !/belum login|halaman login|belum ada akun|tidak punya jalur|folder proyek|dihentikan/i.test(String(error || ''));
+}
+async function groupSendWithRetry(p, prompt, ctx, maxAttempts) {
+  const max = Math.max(1, maxAttempts || 3);
+  let r = null;
+  for (let attempt = 1; attempt <= max; attempt += 1) {
+    if (ctx && ctx.stopped) return { ok: false, stopped: true, error: 'Dihentikan user.' };
+    const text = attempt >= 3
+      ? String(prompt).slice(0, 900) + '\n\nJawab langsung dan ringkas.'
+      : prompt;
+    r = await groupSendParticipant(p, text, ctx);
+    if (r.ok || r.stopped || attempt === max || !groupRetryable(r.error)) return r;
+    groupSay(p.name + ' gagal (' + r.error + ') — percobaan ulang ' + (attempt + 1) + '/' + max + '…');
+    groupSet(p, { status: 'sending', error: 'Percobaan ulang ' + (attempt + 1) + '/' + max + ' — ' + r.error }, ctx);
+    await groupSleep(1500 * attempt);
+    if (groupWebAccount(p)) await groupCheckReadiness([p], true).catch(() => {});
+  }
+  return r;
 }
 /* Finalisasi sesi sekali saja per run: Stop memanggil ini seketika
  * (hasil parsial tersimpan, tombol bebas), penyelesaian alami run
@@ -652,7 +698,7 @@ async function groupRun(task, sessionId) {
       const prompt = round === 1
         ? 'Kamu peserta Group Room AkunHub. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nKerjakan bagianmu sebaik mungkin. Jawab langsung hasilnya.'
         : 'Kamu peserta Group Room AkunHub, ronde ' + round + '. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nHasil peserta lain ronde sebelumnya:\n' + digest + '\n\nTanggapi, perbaiki kelemahan, dan sempurnakan hasil akhir. Jangan ulangi mentah-mentah.';
-      const r = await groupSendParticipant(p, prompt, ctx);
+      const r = await groupSendWithRetry(p, prompt, ctx, 3);
       if (r.ok && !r.support) replies.set(p.name, r.text);
       return { p, r };
     });
@@ -666,7 +712,7 @@ async function groupRun(task, sessionId) {
       for (const a of assignments) groupSay(a.failed.name + ' gagal (' + a.error + ') — failover: bagian kerjanya dialihkan ke ' + a.reserve.name + '.');
       if (failures.length > assignments.length) groupSay((failures.length - assignments.length) + ' peserta gagal lain tidak ada cadangan tersisa.');
       await groupPool(assignments, assignments.length, ctx, async (a) => {
-        const fr = await groupSendParticipant(a.reserve, 'Failover Group Room: peserta ' + a.failed.name + ' gagal/tidak merespons. Ambil alih bagian kerjanya.\n\nTugas user:\n' + task + '\n\nPeran yang diambil alih: ' + groupRole(a.failed), ctx);
+        const fr = await groupSendWithRetry(a.reserve, 'Failover Group Room: peserta ' + a.failed.name + ' gagal/tidak merespons. Ambil alih bagian kerjanya.\n\nTugas user:\n' + task + '\n\nPeran yang diambil alih: ' + groupRole(a.failed), ctx, 2);
         if (fr.ok && !fr.support) replies.set(a.reserve.name, fr.text);
         return fr;
       });

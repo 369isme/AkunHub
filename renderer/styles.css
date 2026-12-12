@@ -1357,6 +1357,10 @@ html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}
   font-size:13px;border-radius:11px;padding:12px 16px;cursor:pointer;white-space:nowrap}
 .ctrl-mic:hover{border-color:#a78bfa}
 .ctrl-mic.listening{border-color:#f87171;color:#fecaca;box-shadow:0 0 16px rgba(248,113,113,.5)}
+.ctrl-phone{flex:0 0 auto;border:1px solid #14532d;background:rgba(5,46,22,.85);color:#bbf7d0;font:inherit;font-weight:800;border-radius:999px;padding:10px 16px;cursor:pointer;white-space:nowrap}
+.ctrl-phone:hover{border-color:#22c55e}
+.ctrl-phone.on{border-color:#f87171;color:#fecaca;background:rgba(69,10,10,.85);box-shadow:0 0 16px rgba(248,113,113,.5)}
+.ctrl-phone-status{margin:10px 0 0;color:#86efac;font-weight:700;font-size:13px}
 .ctrl-ring::before{filter:drop-shadow(0 0 14px rgba(34,211,238,.95))}
 .ctrl-circuit{inset:-26px;opacity:.95}
 
@@ -1511,6 +1515,7 @@ body.ctrl-full .width-handle{display:none}
 @media (min-width:1181px){
   .ctrl-stage{display:block;position:relative;height:668px;margin-top:-58px}
   .ctrl-center{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:1}
+  .ctrl-arms-up .ctrl-center{z-index:3} /* tangan menyapa di atas kartu */
   .ctrl-ring{width:576px;height:576px}
   .ctrl-robot{width:396px;margin-top:-70px;margin-bottom:-32px}
   .ctrl-node{position:absolute;z-index:2;width:332px;padding:17px 20px;margin:0}
@@ -1562,3 +1567,149 @@ body.ctrl-full .width-handle{display:none}
   background:radial-gradient(ellipse at 50% 50%,#03021a 62%,rgba(3,2,26,0) 80%)}
 .ctrl-lid.lid-l{left:30.7%}
 .ctrl-lid.lid-r{left:55.8%}
+
+/* ===== Pengendali v1.1.72: SEMUA AKTIF BERGERAK (user 17:03-17:11) =====
+ * Latar ruang dimensi berputar + setrum berjalan, lingkar
+ * belakang robot aktif, kanan-kiri aktif, pinggiran kartu
+ * cahaya berjalan, ikon robot AI Agent persis mockup dan
+ * bergerak, robot bertangan sesekali terangkat, emotion
+ * mikir/bingung/senang, mata berkedip, mulut bicara.
+ * Transform/opacity saja; berhenti saat halaman tidak
+ * terlihat (.ctrl-paused) dan prefers-reduced-motion. */
+@property --ctrl-a{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes ctrl-border-run{to{--ctrl-a:360deg}}
+@keyframes ctrl-nebula{from{transform:translate3d(-2%,-1%,0) scale(1.04) rotate(0deg)}to{transform:translate3d(2%,1.5%,0) scale(1.1) rotate(2deg)}}
+@keyframes ctrl-twinkle{0%,100%{opacity:.28}50%{opacity:.85}}
+@keyframes ctrl-portal{to{transform:rotate(360deg)}}
+@keyframes ctrl-portal-rev{to{transform:rotate(-360deg)}}
+@keyframes ctrl-electric{to{stroke-dashoffset:-140}}
+@keyframes ctrl-wire-flow{to{stroke-dashoffset:-24}}
+@keyframes ctrl-node-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes ctrl-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes ctrl-breathe{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-6px) rotate(.4deg)}}
+@keyframes ctrl-wave{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-7deg)}}
+@keyframes ctrl-wave-r{0%,100%{transform:rotate(0deg)}50%{transform:rotate(7deg)}}
+@keyframes ctrl-think-bob{0%,100%{transform:rotate(-3.2deg) translateY(2px)}50%{transform:rotate(-1.4deg) translateY(-2px)}}
+@keyframes ctrl-confused-wobble{0%,100%{transform:rotate(3.4deg)}25%{transform:rotate(1.2deg) translateX(-3px)}75%{transform:rotate(4.6deg) translateX(3px)}}
+@keyframes ctrl-happy-bounce{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-13px) scale(1.015)}65%{transform:translateY(-4px)}}
+@keyframes ctrl-emo-pop{0%{transform:scale(.4) translateY(8px);opacity:0}35%{transform:scale(1.25) translateY(0);opacity:1}100%{transform:scale(1) translateY(-6px);opacity:.95}}
+@keyframes ctrl-antenna{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes ctrl-bot-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+@keyframes ctrl-needle{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(26deg)}}
+@keyframes ctrl-spin-slow{to{transform:rotate(360deg)}}
+@keyframes ctrl-glow-pulse{0%,100%{filter:drop-shadow(0 0 14px rgba(103,232,249,.45))}50%{filter:drop-shadow(0 0 30px rgba(168,85,247,.75))}}
+/* Latar dimensi: nebula bergerak + bintang berkelip */
+.ctrl-page::after{content:"";position:absolute;inset:-6%;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 42% 30% at 84% 6%,rgba(168,85,247,.34),transparent 70%),
+    radial-gradient(ellipse 36% 28% at 12% 34%,rgba(34,211,238,.18),transparent 70%),
+    radial-gradient(ellipse 48% 36% at 50% 30%,rgba(99,102,241,.30),transparent 72%),
+    radial-gradient(ellipse 30% 24% at 92% 66%,rgba(217,70,239,.20),transparent 70%);
+  animation:ctrl-nebula 26s ease-in-out infinite alternate}
+.ctrl-page::before{animation:ctrl-twinkle 5.5s ease-in-out infinite}
+/* Portal berputar di belakang robot */
+.ctrl-stage::before{content:"";position:absolute;left:50%;top:52%;width:760px;height:760px;max-width:96vw;aspect-ratio:1;
+  transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:.75;
+  background:conic-gradient(from 0deg,transparent 0deg,rgba(34,211,238,.30) 26deg,transparent 62deg,transparent 120deg,rgba(168,85,247,.32) 158deg,transparent 196deg,transparent 250deg,rgba(45,212,191,.28) 286deg,transparent 324deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent 58%,#000 72%,transparent 88%);
+  mask:radial-gradient(farthest-side,transparent 58%,#000 72%,transparent 88%);
+  animation:ctrl-portal 44s linear infinite}
+.ctrl-stage::after{content:"";position:absolute;left:50%;top:52%;width:660px;height:660px;max-width:90vw;aspect-ratio:1;
+  transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:.6;
+  background:repeating-conic-gradient(from 8deg,rgba(103,232,249,.5) 0deg 1.2deg,transparent 1.2deg 11deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  animation:ctrl-portal-rev 70s linear infinite}
+/* Lingkar sirkuit: grup berputar beda arah + setrum berjalan */
+.ctrl-ring-svg .ring-spin-a{transform-origin:280px 280px;animation:ctrl-portal 52s linear infinite}
+.ctrl-ring-svg .ring-spin-b{transform-origin:280px 280px;animation:ctrl-portal-rev 88s linear infinite}
+.ctrl-ring-svg .ring-spin-c{transform-origin:280px 280px;animation:ctrl-portal-rev 38s linear infinite}
+.ctrl-ring-svg .ring-electric path{stroke-dasharray:9 7;animation:ctrl-electric 2.6s linear infinite}
+.ctrl-ring-svg .ring-nodes circle{animation:ctrl-node-pulse 2.2s ease-in-out infinite}
+.ctrl-ring::before{animation:ctrl-portal 30s linear infinite}
+.ctrl-ring::after{animation:ctrl-portal-rev 46s linear infinite}
+.ctrl-orbit.o1{animation-duration:26s}
+.ctrl-orbit.o2{animation-duration:34s}
+/* Konstelasi kanan-kiri: cahaya mengalir di garis + titik berdenyut */
+.ctrl-wires line{stroke-dasharray:1.6 1.1;animation:ctrl-wire-flow 3.2s linear infinite}
+.ctrl-wires line.hot{stroke-dasharray:2.2 1;animation-duration:1.9s}
+.ctrl-wires circle{transform-box:fill-box;transform-origin:center;animation:ctrl-node-pulse 2.4s ease-in-out infinite}
+/* Kartu: pinggiran cahaya berjalan + melayang halus */
+.ctrl-node{animation:ctrl-float 6.5s ease-in-out infinite}
+.ctrl-node-skill,.ctrl-node-render{animation-delay:-1.6s}
+.ctrl-node-quota,.ctrl-node-automation{animation-delay:-3.1s}
+.ctrl-node-email,.ctrl-node-agents{animation-delay:-4.4s}
+.ctrl-node-group{animation-delay:-2.3s}
+.ctrl-node::after{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.6px;pointer-events:none;
+  background:conic-gradient(from var(--ctrl-a),transparent 0deg,transparent 250deg,rgba(34,211,238,.95) 300deg,rgba(192,132,252,.95) 330deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  animation:ctrl-border-run 4.6s linear infinite}
+.ctrl-node-skill::after,.ctrl-node-render::after{animation-delay:-1.2s}
+.ctrl-node-quota::after,.ctrl-node-automation::after{animation-delay:-2.4s}
+.ctrl-node-email::after,.ctrl-node-agents::after{animation-delay:-3.5s}
+.ctrl-node-group::after{animation-delay:-.6s}
+/* Kartu kanan tidak terlalu lebar, ikon besar seperti mockup */
+@media (min-width:1181px){
+  .ctrl-node-agents,.ctrl-node-render,.ctrl-node-automation{width:308px}
+  .ctrl-node-skill,.ctrl-node-quota,.ctrl-node-email{width:308px}
+  .ctrl-node-agents{right:11.5%}
+  .ctrl-node-render{right:4.6%}
+  .ctrl-node-automation{right:8.2%}
+  .ctrl-node-skill{left:11.5%}
+  .ctrl-node-quota{left:4.6%}
+  .ctrl-node-email{left:8.2%}
+}
+.ctrl-node-ico svg{animation:ctrl-glow-pulse 4.2s ease-in-out infinite}
+.ctrl-agent-bot{animation:ctrl-bot-bob 2.6s ease-in-out infinite}
+.ctrl-agent-bot .bot-antenna{fill:currentColor;animation:ctrl-antenna 1.5s ease-in-out infinite}
+.ctrl-agent-bot .bot-eye{fill:currentColor}
+.ctrl-node-quota .quota-needle{transform-origin:12px 14px;animation:ctrl-needle 3.4s ease-in-out infinite}
+.ctrl-auto-ico{transform-origin:12px 12px;animation:ctrl-spin-slow 14s linear infinite}
+/* Robot: bernapas, tangan sesekali terangkat, emotion */
+.ctrl-robot-imgwrap{animation:ctrl-breathe 5.2s ease-in-out infinite;transform-origin:50% 78%}
+.ctrl-robot-img{animation:ctrl-glow-pulse 5s ease-in-out infinite}
+.ctrl-arm{position:absolute;top:-34%;width:58%;height:auto;z-index:2;pointer-events:none;opacity:0;
+  filter:drop-shadow(0 0 18px rgba(103,232,249,.55));
+  transition:opacity .55s ease,transform .8s cubic-bezier(.34,1.4,.5,1)}
+.ctrl-arm-l{left:-40%;transform-origin:82% 92%;transform:rotate(38deg) translateY(46px) scale(.82)}
+.ctrl-arm-r{right:-40%;transform-origin:18% 92%;transform:rotate(-38deg) translateY(46px) scale(-.82,.82)}
+.ctrl-page.ctrl-arms-up .ctrl-arm{opacity:1}
+.ctrl-page.ctrl-arms-up .ctrl-arm-l{transform:rotate(0deg) translateY(0) scale(1);animation:ctrl-wave 1.15s ease-in-out infinite}
+.ctrl-page.ctrl-arms-up .ctrl-arm-r{transform:rotate(0deg) translateY(0) scale(-1,1);animation:ctrl-wave-r 1.15s ease-in-out infinite}
+.ctrl-brows{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .3s ease}
+.ctrl-brow{position:absolute;top:39.5%;width:12%;height:2.6%;border-radius:999px;background:#67e8f9;
+  box-shadow:0 0 12px rgba(103,232,249,.9)}
+.ctrl-brow.brow-l{left:31.5%;transform:rotate(14deg)}
+.ctrl-brow.brow-r{left:56.5%;transform:rotate(-14deg)}
+.ctrl-cheeks{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .3s ease}
+.ctrl-cheeks i{position:absolute;top:60%;width:11%;height:6%;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(244,114,182,.75),transparent 72%)}
+.ctrl-cheeks i:first-child{left:24%}
+.ctrl-cheeks i:last-child{right:24%}
+.ctrl-emo-mark{position:absolute;right:4%;top:6%;z-index:4;font-size:44px;font-weight:900;color:#67e8f9;
+  text-shadow:0 0 18px rgba(34,211,238,.95);opacity:0;pointer-events:none}
+.ctrl-page.ctrl-emo-thinking .ctrl-robot-imgwrap{animation:ctrl-think-bob 2.8s ease-in-out infinite}
+.ctrl-page.ctrl-emo-thinking .ctrl-brows{opacity:1}
+.ctrl-page.ctrl-emo-thinking .ctrl-emo-mark{opacity:1;animation:ctrl-emo-pop 1.6s ease-in-out infinite}
+.ctrl-page.ctrl-emo-confused .ctrl-robot-imgwrap{animation:ctrl-confused-wobble 1.5s ease-in-out infinite}
+.ctrl-page.ctrl-emo-confused .ctrl-brows{opacity:1}
+.ctrl-page.ctrl-emo-confused .brow-l{transform:rotate(-18deg) translateY(-4px)}
+.ctrl-page.ctrl-emo-confused .brow-r{transform:rotate(10deg) translateY(3px)}
+.ctrl-page.ctrl-emo-confused .ctrl-emo-mark{opacity:1;color:#fbbf24;text-shadow:0 0 18px rgba(251,191,36,.95);animation:ctrl-emo-pop 1.3s ease-in-out infinite}
+.ctrl-page.ctrl-emo-happy .ctrl-robot-imgwrap{animation:ctrl-happy-bounce 1.15s ease-in-out infinite}
+.ctrl-page.ctrl-emo-happy .ctrl-cheeks{opacity:1}
+.ctrl-page.ctrl-emo-happy .ctrl-emo-mark{opacity:1;color:#5eead4;animation:ctrl-emo-pop 1.2s ease-in-out infinite}
+/* Berhenti saat tidak terlihat / reduced-motion: tetap ringan */
+.ctrl-page.ctrl-paused *,.ctrl-page.ctrl-paused::before,.ctrl-page.ctrl-paused::after{animation-play-state:paused !important}
+@media (prefers-reduced-motion:reduce){
+  .ctrl-page::before,.ctrl-page::after,.ctrl-stage::before,.ctrl-stage::after,
+  .ctrl-ring-svg .ring-spin-a,.ctrl-ring-svg .ring-spin-b,.ctrl-ring-svg .ring-spin-c,
+  .ctrl-ring-svg .ring-electric path,.ctrl-ring::before,.ctrl-ring::after,
+  .ctrl-wires line,.ctrl-wires circle,.ctrl-node,.ctrl-node::after,.ctrl-node-ico svg,
+  .ctrl-agent-bot,.ctrl-auto-ico,.ctrl-node-quota .quota-needle,
+  .ctrl-robot-imgwrap,.ctrl-robot-img,.ctrl-page.ctrl-arms-up .ctrl-arm,
+  .ctrl-page.ctrl-emo-thinking .ctrl-robot-imgwrap,.ctrl-page.ctrl-emo-confused .ctrl-robot-imgwrap,
+  .ctrl-page.ctrl-emo-happy .ctrl-robot-imgwrap,.ctrl-emo-mark{animation:none !important}
+  .ctrl-arm{transition:none}
+}

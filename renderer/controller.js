@@ -19,7 +19,7 @@
  * — langkahnya berhenti sebagai PARTIAL + Buka Akun.
  * controllerRuns dideklarasikan di renderer.js (urutan muat). */
 
-const controllerState = { text: '', mode: 'semua', running: false, runId: '', tab: 'pusat', convo: [], listening: false }; /* v1.1.67: tab Pengendali/Analitik/Riwayat/Pengaturan */
+const controllerState = { text: '', mode: 'semua', running: false, runId: '', tab: 'pusat', convo: [], listening: false, emotion: 'idle', armsUp: false, phone: false }; /* v1.1.72 emosi + tangan */ /* v1.1.67: tab Pengendali/Analitik/Riwayat/Pengaturan */
 let controllerCtx = null; /* {stopped, groupCtx} run yang berjalan */
 /* Suara pengendali (user 16:01-16:02): suara COWOK Bahasa
  * Indonesia yang enak didengar, bisa dimatikan, tersimpan.
@@ -53,6 +53,95 @@ function controllerStartBlink() {
   };
   tick();
 }
+/* v1.1.72 EMOTION seperti orang (user 17:08): mikir gaya
+ * mikir, bingung gaya bingung, senang angkat tangan. Emosi
+ * mengikuti keadaan nyata: jalan = mikir, gagal/sebagian =
+ * bingung, sukses = senang, dengar mic = mikir. Tangan
+ * biasanya tidak tampil (tampilan biasa), sesekali terangkat
+ * bergerak seperti gambar user, lalu turun lagi. */
+const controllerLife = { emoTimer: null, armTimer: null, lifeTimer: null };
+function controllerApplyLife() {
+  const page = document.querySelector('.ctrl-page');
+  if (!page) return;
+  page.classList.remove('ctrl-emo-idle', 'ctrl-emo-thinking', 'ctrl-emo-confused', 'ctrl-emo-happy');
+  page.classList.add('ctrl-emo-' + controllerState.emotion);
+  page.classList.toggle('ctrl-arms-up', !!controllerState.armsUp);
+  const mark = page.querySelector('.ctrl-emo-mark');
+  if (mark) mark.textContent = controllerState.emotion === 'thinking' ? '…' : controllerState.emotion === 'confused' ? '?' : controllerState.emotion === 'happy' ? '✦' : '';
+  const label = page.querySelector('.ctrl-emo-label');
+  if (label) label.textContent = controllerState.emotion === 'thinking' ? '— Berpikir —'
+    : controllerState.emotion === 'confused' ? '— Bingung —'
+    : controllerState.emotion === 'happy' ? '— Senang —'
+    : (controllerState.running ? '— Bekerja —' : '— Siap & Aktif —');
+}
+function controllerSetEmotion(emo, holdMs) {
+  controllerState.emotion = emo;
+  controllerApplyLife();
+  if (controllerLife.emoTimer) clearTimeout(controllerLife.emoTimer);
+  if (holdMs) controllerLife.emoTimer = setTimeout(() => {
+    controllerState.emotion = controllerState.running ? 'thinking' : 'idle';
+    controllerApplyLife();
+  }, holdMs);
+}
+function controllerRaiseArms(holdMs) {
+  controllerState.armsUp = true;
+  controllerApplyLife();
+  if (controllerLife.armTimer) clearTimeout(controllerLife.armTimer);
+  controllerLife.armTimer = setTimeout(() => { controllerState.armsUp = false; controllerApplyLife(); }, holdMs || 3400);
+}
+function controllerStartLife() {
+  controllerStartBlink();
+  if (controllerLife.lifeTimer) return;
+  const tick = () => {
+    controllerLife.lifeTimer = setTimeout(() => {
+      /* Sesekali hidup: hanya saat diam + halaman terlihat. */
+      if (!controllerState.running && controllerState.emotion === 'idle' && !document.hidden && document.querySelector('.ctrl-page')) {
+        controllerSetEmotion('happy', 3400);
+        controllerRaiseArms(3400);
+      }
+      tick();
+    }, 17000 + Math.random() * 9000);
+  };
+  tick();
+}
+/* v1.1.72 SAPAAN (user 17:20): buka Central Controller robot
+ * langsung menyapa suara + angkat tangan, sekali per buka
+ * halaman. Tombol Suara OFF = tidak menyapa suara. */
+let controllerGreetTimer = null;
+/* Rotasi sapaan (user 17:21 minta ide sapaan lain): bergilir
+ * tiap buka halaman, urutan tersimpan. */
+const CONTROLLER_GREETINGS = [
+  'Halo bro, selamat datang di Pengendali Pusat. Semua AI sudah siap, tinggal perintah, biar saya yang kerjakan.',
+  'Halo bro, semua AI siap. Mau kerja apa hari ini?',
+  'Siap bro, Group Room, Render, Email semua standby. Perintah apa?',
+  'Halo bro, butuh ide, gagasan, atau langsung eksekusi?',
+  'Semua sistem aktif bro. Tinggal perintah, saya yang bagi tugasnya.',
+];
+/* Sesudah sambutan robot nanya lanjutan (user 17:23), rotasi. */
+const CONTROLLER_FOLLOWUPS = [
+  'Atau lu butuh ide, gagasan?',
+  'Mau bikin konten, render video, atau cek email dulu?',
+  'Ada tugas yang mau dibagi ke semua AI?',
+  'Mau saya carikan tren hari ini?',
+  'Mau saya bacakan email baru yang masuk?',
+  'Ada video yang mau di-render hari ini?',
+  'Mau semua AI mikir bareng buat satu tugas?',
+  'Butuh caption buat posting hari ini?',
+  'Lanjut proyek kemarin, bro?',
+];
+function controllerGreetSoon() {
+  if (controllerGreetTimer) clearTimeout(controllerGreetTimer);
+  controllerGreetTimer = setTimeout(() => {
+    controllerGreetTimer = null;
+    if (typeof homePage !== 'undefined' && homePage !== 'pengendali') return;
+    if (controllerState.running) return;
+    let idx = 0;
+    try { idx = Number(localStorage.getItem('akunhub-ctrl-greet') || 0) % CONTROLLER_GREETINGS.length; localStorage.setItem('akunhub-ctrl-greet', String(idx + 1)); } catch (e) { idx = 0; }
+    controllerSetEmotion('happy', 3800);
+    controllerRaiseArms(3800);
+    controllerSpeak(CONTROLLER_GREETINGS[idx] + ' ' + CONTROLLER_FOLLOWUPS[idx % CONTROLLER_FOLLOWUPS.length]);
+  }, 700);
+}
 function controllerSetSpeaking(on) {
   controllerVoice.speaking = !!on;
   const page = document.querySelector('.ctrl-page');
@@ -68,14 +157,14 @@ function controllerPickVoice() {
   controllerVoice.voiceName = pick ? pick.name : '';
   return pick;
 }
-function controllerSpeak(text) {
+function controllerSpeak(text, onDone) {
   /* Balasan suara untuk perintah KETIK maupun bicara (user
    * 16:57): tidak menunggu user ngomong dulu. Kepala balasan
    * "[Nama AI]" dan markdown dibuang supaya enak didengar. */
   const clean = String(text || '').replace(/^\[[^\]]+\]\s*/gm, '')
     .replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
   controllerVoice.lastText = clean;
-  if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) return false;
+  if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) { if (onDone) setTimeout(onDone, 0); return false; }
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
@@ -86,15 +175,15 @@ function controllerSpeak(text) {
      * di onend/onerror atau batas waktu perkiraan durasi. */
     controllerSetSpeaking(true);
     if (controllerVoice.timer) clearTimeout(controllerVoice.timer);
-    controllerVoice.timer = setTimeout(() => controllerSetSpeaking(false),
-      Math.min(60000, 2500 + clean.length * 95));
-    const done = () => { if (controllerVoice.timer) clearTimeout(controllerVoice.timer); controllerSetSpeaking(false); };
+    let finished = false;
+    const done = () => { if (finished) return; finished = true; if (controllerVoice.timer) clearTimeout(controllerVoice.timer); controllerSetSpeaking(false); if (onDone) onDone(); };
+    controllerVoice.timer = setTimeout(done, Math.min(60000, 2500 + clean.length * 95));
     u.onstart = () => controllerSetSpeaking(true);
     u.onboundary = () => controllerSetSpeaking(true);
     u.onend = done; u.onerror = done;
     window.speechSynthesis.speak(u);
     return true;
-  } catch (e) { controllerSetSpeaking(false); return false; }
+  } catch (e) { controllerSetSpeaking(false); if (onDone) setTimeout(onDone, 0); return false; }
 }
 function controllerSetVoice(on) {
   controllerVoice.on = !!on;
@@ -191,10 +280,10 @@ function controllerNodeHTML(kind, icon, title, sub, page) {
 }
 const CONTROLLER_ICONS = {
   group: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.6c2.4.1 4.4 1.5 5 4.4"/></svg>',
-  agents: '<svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="11" rx="3.5"/><path d="M12 9V5.5"/><circle cx="12" cy="4" r="1.1"/><circle cx="9.3" cy="14" r="1.1"/><circle cx="14.7" cy="14" r="1.1"/></svg>',
+  agents: '<svg class="ctrl-agent-bot" viewBox="0 0 24 24"><path d="M12 6.2V3.6"/><circle class="bot-antenna" cx="12" cy="2.6" r="1.25"/><rect x="4.6" y="6.2" width="14.8" height="10.6" rx="4.6"/><path d="M4.6 10.2H2.8M21.2 10.2h-1.8"/><circle class="bot-eye" cx="9.2" cy="11.4" r="1.25"/><circle class="bot-eye" cx="14.8" cy="11.4" r="1.25"/><path d="M9.8 14.6c.7.6 3.7.6 4.4 0"/><path d="M8.2 16.8v2.4M15.8 16.8v2.4M6.4 21.4h11.2M9.4 19.2h5.2"/></svg>',
   render: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7v10l-5.5-3.5z"/><path d="M9 9.8v4.4L12.8 12z"/></svg>',
-  automation: '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="12" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.3 7.3 15.7 11M8.3 16.7 15.7 13"/></svg>',
-  quota: '<svg viewBox="0 0 24 24"><path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-5"/><path d="M3 20h18"/></svg>',
+  automation: '<svg class="ctrl-auto-ico" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="12" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.3 7.3 15.7 11M8.3 16.7 15.7 13"/></svg>',
+  quota: '<svg viewBox="0 0 24 24"><path d="M4 14a8 8 0 1 1 16 0"/><path class="quota-needle" d="M12 14l4-5"/><circle cx="12" cy="14" r="1.2"/><path d="M3 20h18"/></svg>',
   email: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>',
   skill: '<svg viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3.5 3.5 0 0 0-2 3.2A3.5 3.5 0 0 0 6 17a3 3 0 0 0 3 3z"/><path d="M15 4a3 3 0 0 1 3 3 3.5 3.5 0 0 1 2 3.2A3.5 3.5 0 0 1 18 17a3 3 0 0 1-3 3z"/><path d="M12 4v16"/></svg>',
 };
@@ -230,9 +319,14 @@ function controllerRobotSVG() {
    * headphone, mata cyan bercahaya, senyum cyan, sirkuit helm).
    * Mata tetap berkedip lewat overlay kelopak gelap di posisi
    * mata; mulut bergerak lewat glow senyum saat bicara. */
-  return '<span class="ctrl-robot-imgwrap"><img class="ctrl-robot-img" src="assets/controller-robot.png" alt="" />'
+  const arm = (side) => '<svg class="ctrl-arm ctrl-arm-l" viewBox="0 0 200 340" aria-hidden="true"><defs><linearGradient id="armG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a5b4fc"/><stop offset=".55" stop-color="#4757a8"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs><g class="arm-upper"><rect x="118" y="196" width="52" height="118" rx="24" fill="url(#armG)" stroke="#67e8f9" stroke-width="2.5"/><path d="M132 224h24M132 252h24M132 280h18" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".8"/><circle cx="144" cy="314" r="17" fill="#11113a" stroke="#22d3ee" stroke-width="3"/><circle cx="144" cy="314" r="6" fill="#67e8f9"/></g><g class="arm-fore"><rect x="72" y="92" width="48" height="122" rx="22" fill="url(#armG)" stroke="#67e8f9" stroke-width="2.5"/><path d="M86 122h20M86 150h20M86 178h14" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".8"/><circle cx="96" cy="214" r="16" fill="#11113a" stroke="#22d3ee" stroke-width="3"/><circle cx="96" cy="214" r="5.5" fill="#67e8f9"/><g class="arm-hand"><rect x="58" y="48" width="66" height="54" rx="18" fill="url(#armG)" stroke="#a5f3fc" stroke-width="2.5"/><path d="M66 50V22M84 48V14M102 48V16M118 52V26M62 72 38 58" stroke="#a5b4fc" stroke-width="11" stroke-linecap="round"/><path d="M66 50V22M84 48V14M102 48V16M118 52V26M62 72 38 58" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" opacity=".75"/><circle cx="91" cy="76" r="9" fill="none" stroke="#22d3ee" stroke-width="2.5"/></g></g></svg>'.replace('ctrl-arm-l', 'ctrl-arm-' + side);
+  return '<span class="ctrl-robot-imgwrap">' + arm('l') + arm('r')
+    + '<img class="ctrl-robot-img" src="assets/controller-robot.png" alt="" />'
+    + '<span class="ctrl-brows" aria-hidden="true"><i class="ctrl-brow brow-l"></i><i class="ctrl-brow brow-r"></i></span>'
     + '<span class="ctrl-eyes" aria-hidden="true"><i class="ctrl-lid lid-l"></i><i class="ctrl-lid lid-r"></i></span>'
-    + '<i class="ctrl-mouth" aria-hidden="true"></i></span>';
+    + '<i class="ctrl-mouth" aria-hidden="true"></i>'
+    + '<span class="ctrl-cheeks" aria-hidden="true"><i></i><i></i></span>'
+    + '<span class="ctrl-emo-mark" aria-hidden="true"></span></span>';
 }
 function controllerRingSVG() {
   /* Lingkar sirkuit berlapis seperti mockup: cincin ganda,
@@ -249,20 +343,20 @@ function controllerRingSVG() {
     + '" stroke-width="' + w + '" stroke-dasharray="' + dash + '" opacity="' + op
     + '" transform="rotate(' + rot + ' 280 280)" stroke-linecap="round"/>';
   return '<svg class="ctrl-ring-svg" viewBox="0 0 560 560" aria-hidden="true">'
-    + arc(272, '420 90 180 60 520 140', '#22d3ee', 5, .95, -30)
+    + '<g class="ring-spin-a">' + arc(272, '420 90 180 60 520 140', '#22d3ee', 5, .95, -30)
     + arc(272, '200 700 260 548', '#a855f7', 5, .8, 120)
-    + arc(262, '90 26 340 40 120 30 700 60', '#818cf8', 2, .75, 10)
-    + ticks
-    + arc(232, '560 120 240 90 300 148', '#2dd4bf', 7, .9, 200)
+    + arc(262, '90 26 340 40 120 30 700 60', '#818cf8', 2, .75, 10) + '</g>'
+    + '<g class="ring-spin-b">' + ticks + '</g>'
+    + '<g class="ring-spin-c">' + arc(232, '560 120 240 90 300 148', '#2dd4bf', 7, .9, 200)
     + arc(232, '180 900 220 158', '#c084fc', 7, .75, 40)
     + arc(220, '60 18 420 30 90 22 640 40', '#67e8f9', 1.8, .7, 0)
-    + arc(208, '300 80 140 60 500 80 200 110', '#6366f1', 3, .65, 75)
-    + '<g fill="none" stroke="#22d3ee" stroke-width="2" opacity=".75">'
+    + arc(208, '300 80 140 60 500 80 200 110', '#6366f1', 3, .65, 75) + '</g>'
+    + '<g class="ring-electric" fill="none" stroke="#22d3ee" stroke-width="2" opacity=".75">'
     + '<path d="M92 210h44l18 18h40"/><path d="M468 210h-44l-18 18h-40"/>'
     + '<path d="M84 356h52l20-20h34"/><path d="M476 356h-52l-20-20h-34"/>'
     + '<path d="M180 96l24 24v34"/><path d="M380 96l-24 24v34"/>'
     + '<path d="M196 468l20-20h38"/><path d="M364 468l-20-20h-38"/></g>'
-    + '<g fill="#a5f3fc"><circle cx="92" cy="210" r="4"/><circle cx="468" cy="210" r="4"/>'
+    + '<g class="ring-nodes" fill="#a5f3fc"><circle cx="92" cy="210" r="4"/><circle cx="468" cy="210" r="4"/>'
     + '<circle cx="84" cy="356" r="4"/><circle cx="476" cy="356" r="4"/>'
     + '<circle cx="180" cy="96" r="3.5"/><circle cx="380" cy="96" r="3.5"/></g>'
     + '<g fill="#e9d5ff"><circle cx="280" cy="8" r="4"/><circle cx="280" cy="552" r="4"/>'
@@ -402,7 +496,7 @@ function renderControllerPage() {
     + '<div class="ctrl-center"><div class="ctrl-ring">' + controllerRingSVG() + '<span class="ctrl-orbit o1" aria-hidden="true"></span><span class="ctrl-orbit o2" aria-hidden="true"></span>'
     + '<span class="ctrl-circuit" aria-hidden="true"></span>'
     + '<span class="ctrl-robot">' + controllerRobotSVG() + '</span>'
-    + '<b>AI Pengendali</b><span>' + (controllerState.running ? '— Bekerja —' : '— Siap &amp; Aktif —') + '</span>'
+    + '<b>AI Pengendali</b><span class="ctrl-emo-label">' + (controllerState.emotion === 'thinking' ? '— Berpikir —' : controllerState.emotion === 'confused' ? '— Bingung —' : controllerState.emotion === 'happy' ? '— Senang —' : controllerState.running ? '— Bekerja —' : '— Siap &amp; Aktif —') + '</span>'
     + '</div></div>'
     + controllerNodeHTML('agents', CONTROLLER_ICONS.agents, 'AI Agent', stats.agents, 'agents')
     + controllerNodeHTML('render', CONTROLLER_ICONS.render, 'Render Video', stats.render, 'render')
@@ -412,6 +506,7 @@ function renderControllerPage() {
     + '<div class="ctrl-command-row"><input type="text" id="ctrlInput" value="' + esc(controllerState.text) + '"'
     + ' placeholder="Contoh: &quot;Buat ringkasan percakapan grup marketing minggu ini dan kirim ke email tim&quot;…" autocomplete="off" />'
     + '<button type="button" class="ctrl-mic' + (controllerState.listening ? ' listening' : '') + '" data-ctrl-act="mic" title="Bicara ke pengendali (mikrofon bila tersedia)">' + (controllerState.listening ? '🔴 Mendengar…' : '🎤 Bicara') + '</button>'
+    + '<button type="button" class="ctrl-phone' + (controllerState.phone ? ' on' : '') + '" data-ctrl-act="phone" title="Mode telepon: bicara, AI menjawab suara, lanjut tanpa klik">' + (controllerState.phone ? '🔴 Tutup Telepon' : '📞 Telepon') + '</button>'
     + '<select id="ctrlMode" title="Peserta Group Room" aria-label="Peserta Group Room">'
     + '<option value="semua"' + (controllerState.mode === 'semua' ? ' selected' : '') + '>Semua AI</option>'
     + '<option value="satu"' + (controllerState.mode === 'satu' ? ' selected' : '') + '>Satu AI + failover</option></select>'
@@ -419,6 +514,7 @@ function renderControllerPage() {
       ? '<button type="button" class="ctrl-run danger" data-ctrl-act="stop">Stop</button>'
       : '<button type="button" class="ctrl-run" data-ctrl-act="run">Jalankan →</button>')
     + '</div>'
+    + (controllerState.phone ? '<p class="ctrl-phone-status">📞 Mode telepon aktif — bicara saja, jawaban dari akun AI kamu dibacakan, lalu saya dengarkan lagi. Bilang "berhenti" atau tekan Tutup Telepon untuk selesai.</p>' : '')
     + '<div class="ctrl-examples">' + CONTROLLER_EXAMPLES.map((ex, i) =>
       '<button type="button" class="cmd-example" data-ctrl-act="example" data-text="' + esc(ex) + '"><span aria-hidden="true">' + CONTROLLER_EXAMPLE_ICONS[i] + '</span> ' + esc(ex) + '</button>').join('') + '</div>'
     + '<div id="ctrlPlanPreview">' + controllerPlanPreviewHTML(controllerState.text) + '</div>'
@@ -438,7 +534,7 @@ function renderControllerPage() {
         + (run.approvalAccountId ? '<button type="button" class="prov-btn primary" data-ctrl-act="open-approval">Buka Akun (persetujuan)</button>' : '')
         + '</div></div>' : '')
     + '</section>';
-  el.innerHTML = '<div class="ctrl-page' + (controllerVoice.speaking ? ' ctrl-speaking' : '') + '">'
+  el.innerHTML = '<div class="ctrl-page ctrl-emo-' + controllerState.emotion + (controllerVoice.speaking ? ' ctrl-speaking' : '') + (controllerState.armsUp ? ' ctrl-arms-up' : '') + (document.hidden ? ' ctrl-paused' : '') + '">'
     + controllerHeaderHTML()
     + '<div class="ctrl-head"><div><span class="ctrl-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
     + '<h2>Pengendali Pusat</h2>'
@@ -451,7 +547,8 @@ function renderControllerPage() {
     + '<span>Langkah selesai: ' + stepsDone + '/' + stepsTotal + '</span></footer>'
     + '</div>';
   bindCustomLogoFallbacks();
-  controllerStartBlink();
+  controllerStartLife();
+  controllerApplyLife();
 }
 function controllerRefreshSteps() {
   const box = document.getElementById('ctrlSteps');
@@ -524,7 +621,7 @@ async function controllerGroupStep(run, step, stepIdx) {
         tried.push(p.name);
         step.note = 'Mengirim ke ' + p.name + (tried.length > 1 ? ' (failover dari ' + tried[tried.length - 2] + ')' : '') + '…';
         controllerRefreshSteps();
-        const r = await groupSendParticipant(p, promptFor(p), ctx);
+        const r = await groupSendWithRetry(p, promptFor(p), ctx, 2);
         sessionResults.push({ participantId: p.id, name: p.name, status: r.ok ? 'done' : 'failed', result: r.ok ? r.text : '', error: r.ok ? '' : r.error, time: new Date().toISOString() });
         if (r.ok) { replies.set(p.name, r.text); break; }
         if (r.stopped) break;
@@ -536,7 +633,7 @@ async function controllerGroupStep(run, step, stepIdx) {
       step.note = 'Mengirim ke ' + ordered.length + ' akun AI SIAP bersamaan…' + (gate.skipped.length ? ' (' + gate.skipped.length + ' tidak siap tidak dikirimi)' : '');
       controllerRefreshSteps();
       const results = await groupPool(ordered, ordered.length, ctx, async (p) => {
-        const r = await groupSendParticipant(p, promptFor(p), ctx);
+        const r = await groupSendWithRetry(p, promptFor(p), ctx, 2);
         if (r.ok) replies.set(p.name, r.text);
         sessionResults.push({ participantId: p.id, name: p.name, status: r.ok ? 'done' : (r.stopped ? 'stopped' : 'failed'), result: r.ok ? r.text : '', error: r.ok ? '' : r.error, time: new Date().toISOString() });
         return { p, r };
@@ -549,8 +646,8 @@ async function controllerGroupStep(run, step, stepIdx) {
         step.note = failoverNote;
         controllerRefreshSteps();
         await groupPool(assignments, assignments.length, ctx, async (a) => {
-          const fr = await groupSendParticipant(a.reserve,
-            promptFor(a.reserve, 'Failover Pengendali: peserta ' + a.failed.name + ' gagal/tidak merespons. Ambil alih bagian kerjanya (' + groupRole(a.failed) + ').'), ctx);
+          const fr = await groupSendWithRetry(a.reserve,
+            promptFor(a.reserve, 'Failover Pengendali: peserta ' + a.failed.name + ' gagal/tidak merespons. Ambil alih bagian kerjanya (' + groupRole(a.failed) + ').'), ctx, 2);
           if (fr.ok) replies.set(a.reserve.name + ' (failover ' + a.failed.name + ')', fr.text);
           return fr;
         });
@@ -688,6 +785,7 @@ async function controllerRun() {
     steps: plan.map((s) => ({ ...s, status: 'queued', note: '', text: '', via: '', partial: '' })),
   };
   controllerState.running = true;
+  controllerSetEmotion('thinking');
   controllerState.runId = run.id;
   controllerCtx = { stopped: false, groupCtx: null };
   await controllerPersistRun(run);
@@ -748,14 +846,17 @@ async function controllerRun() {
     controllerCtx = null;
     await controllerPersistRun(run);
     controllerState.convo = [...controllerState.convo, { q: text, a: run.resultText || '' }].slice(-8);
-    const speakFinal = () => controllerSpeak(run.status === 'SUCCESS' ? 'Selesai. ' + String(run.resultText || '').slice(0, 200)
+    const speakFinal = () => controllerSpeak(run.status === 'SUCCESS' ? (controllerState.phone ? String(run.resultText || '').slice(0, 650) : 'Selesai. ' + String(run.resultText || '').slice(0, 200))
       : run.status === 'FAILED' ? 'Maaf, perintah gagal dikerjakan. Alasannya tampil di layar.'
-      : 'Selesai sebagian. ' + String(run.resultText || '').slice(0, 400));
+      : 'Selesai sebagian. ' + String(run.resultText || '').slice(0, 400),
+      () => { controllerVoice.speechDoneAt = Date.now(); });
     if (typeof notifyEvent === 'function') {
       notifyEvent('perintah',
         run.status === 'SUCCESS' ? 'Pengendali selesai' : run.status === 'FAILED' ? 'Pengendali gagal' : 'Pengendali sebagian',
         text.slice(0, 160), 'pengendali');
     }
+    controllerSetEmotion(run.status === 'SUCCESS' ? 'happy' : 'confused', 6000);
+    if (run.status === 'SUCCESS') controllerRaiseArms(4200);
     if (homePage === 'pengendali') renderControllerPage();
     speakFinal(); /* perintah ketik pun dibalas suara + mulut bergerak */
   }
@@ -764,8 +865,102 @@ async function controllerRun() {
 function controllerStop() {
   if (!controllerCtx) return;
   controllerCtx.stopped = true;
+  controllerSetEmotion('confused', 5000);
   if (controllerCtx.groupCtx) groupCancelRun(controllerCtx.groupCtx);
   toast('Pengendali dihentikan — langkah yang sudah selesai tetap tersimpan.');
+}
+
+/* v1.1.72 MODE TELEPON (user 17:22 "kaitkan ke AI biar bisa
+ * ngomong kayak telepon di Muse"): bicara -> jawaban dari
+ * akun AI user dibacakan suara cowok -> dengar lagi, tanpa
+ * klik, konteks percakapan berlanjut (convo), berhenti kapan
+ * saja (tombol / bilang "berhenti"). Satu AI + failover
+ * supaya jawaban cepat; gerbang persetujuan tetap berlaku. */
+let controllerPhoneRec = null;
+let controllerPhoneSilence = 0;
+function controllerPhoneStop(silent) {
+  controllerState.phone = false;
+  controllerState.listening = false;
+  if (controllerPhoneRec) { try { controllerPhoneRec.abort(); } catch (e) {} controllerPhoneRec = null; }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  controllerSetSpeaking(false);
+  controllerSetEmotion('idle');
+  if (!silent) toast('Mode telepon ditutup.');
+  if (homePage === 'pengendali') renderControllerPage();
+}
+function controllerPhoneListen() {
+  if (!controllerState.phone) return;
+  if (homePage !== 'pengendali') { controllerPhoneStop(true); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { controllerPhoneStop(true); toast('Pengenalan suara tidak tersedia di perangkat ini — mode telepon butuh mikrofon + SpeechRecognition.'); return; }
+  const rec = new SR();
+  controllerPhoneRec = rec;
+  rec.lang = 'id-ID'; rec.interimResults = false;
+  controllerState.listening = true; controllerSetEmotion('thinking');
+  if (homePage === 'pengendali') renderControllerPage();
+  let handled = false;
+  rec.onresult = async (ev) => {
+    if (handled) return; handled = true;
+    const said = ev.results && ev.results[0] && ev.results[0][0] ? String(ev.results[0][0].transcript || '').trim() : '';
+    controllerState.listening = false; controllerPhoneRec = null;
+    if (!controllerState.phone) return;
+    if (!said) { controllerPhoneListen(); return; }
+    controllerPhoneSilence = 0;
+    if (/^(berhenti|stop|selesai|tutup telepon|udah|udahan)\b/i.test(said)) {
+      controllerSpeak('Siap bro, telepon ditutup. Sampai jumpa.', () => controllerPhoneStop(true));
+      controllerState.phone = false;
+      if (homePage === 'pengendali') renderControllerPage();
+      return;
+    }
+    controllerState.text = said;
+    controllerState.mode = 'satu'; /* telepon: satu AI + failover, cepat */
+    if (homePage === 'pengendali') renderControllerPage();
+    controllerVoice.speechDoneAt = 0;
+    await controllerRun();
+    /* Tunggu bacaan jawaban selesai, lalu dengar lagi. */
+    const waitSpeech = () => {
+      if (!controllerState.phone) return;
+      if (controllerVoice.speechDoneAt || !controllerVoice.speaking) { controllerPhoneListen(); return; }
+      setTimeout(waitSpeech, 400);
+    };
+    setTimeout(waitSpeech, 600);
+  };
+  rec.onerror = (ev) => {
+    if (handled) return; handled = true;
+    controllerState.listening = false; controllerPhoneRec = null;
+    if (!controllerState.phone) return;
+    const err = ev && ev.error ? String(ev.error) : '';
+    if (err === 'not-allowed' || err === 'service-not-allowed') {
+      controllerPhoneStop(true);
+      toast('Izin mikrofon ditolak — izinkan mikrofon untuk AkunHub, lalu coba lagi.');
+      return;
+    }
+    controllerPhoneSilence += 1;
+    if (controllerPhoneSilence >= 6) {
+      controllerSpeak('Saya tidak mendengar suara. Telepon saya tutup dulu ya bro.', () => controllerPhoneStop(true));
+      controllerState.phone = false;
+      return;
+    }
+    setTimeout(controllerPhoneListen, 500);
+  };
+  rec.onend = () => {
+    if (handled || !controllerState.phone) return;
+    handled = true;
+    controllerState.listening = false; controllerPhoneRec = null;
+    setTimeout(controllerPhoneListen, 400);
+  };
+  try { rec.start(); } catch (e) { setTimeout(controllerPhoneListen, 800); }
+}
+function controllerPhoneStart() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('Mode telepon butuh pengenalan suara — tidak tersedia di perangkat ini. Ketik saja, tetap dijawab + dibacakan.'); return; }
+  if (!controllerVoice.on) controllerSetVoice(true);
+  controllerState.phone = true;
+  controllerPhoneSilence = 0;
+  controllerSetEmotion('happy', 3800);
+  controllerRaiseArms(3800);
+  if (homePage === 'pengendali') renderControllerPage();
+  controllerSpeak('Mode telepon aktif bro. Bicara saja, saya dengarkan.', () => controllerPhoneListen());
 }
 
 /* ---------------- Kejadian halaman pengendali ---------------- */
@@ -786,7 +981,7 @@ document.addEventListener('click', async (e) => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     const rec = new SR();
     rec.lang = 'id-ID'; rec.interimResults = false;
-    controllerState.listening = true; renderControllerPage();
+    controllerState.listening = true; controllerSetEmotion('thinking'); renderControllerPage();
     rec.onresult = (ev) => {
       const said = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
       controllerState.listening = false;
@@ -798,6 +993,7 @@ document.addEventListener('click', async (e) => {
     try { rec.start(); } catch (e) { controllerState.listening = false; renderControllerPage(); }
     return;
   }
+  if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
   if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.'); renderControllerPage(); return; }
   if (act === 'tab') { controllerState.tab = el.dataset.tab || 'pusat'; renderControllerPage(); return; }
   if (act === 'set-theme') { await setTheme(theme === 'dark' ? 'light' : 'dark'); applyTheme(); renderControllerPage(); return; }
@@ -849,6 +1045,10 @@ document.addEventListener('click', async (e) => {
     if (acc) await openAccount(acc);
     else toast('Akun persetujuan itu sudah tidak ada.');
   }
+});
+document.addEventListener('visibilitychange', () => {
+  const page = document.querySelector('.ctrl-page');
+  if (page) page.classList.toggle('ctrl-paused', document.hidden); /* animasi berhenti saat tidak terlihat: ringan */
 });
 document.addEventListener('input', (e) => {
   if (e.target.id !== 'ctrlInput') return;
