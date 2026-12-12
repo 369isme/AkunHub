@@ -386,24 +386,14 @@ function controllerPlanPreviewHTML(text) {
     + '</div>';
 }
 function controllerRobotSVG() {
-  /* v1.1.78: TANPA lengan SVG tempelan (user 20:47: kacau
-   * semua, perbaiki sampai rapi). Dua aset gambar utuh:
-   * pose diam (kepala biasa) dan pose tangan naik (robot
-   * bertangan menyatu dari gambar user, tepi fade menyatu
-   * latar). Kepala kedua aset sejajar, jadi transisi
-   * crossfade + gerak halus terlihat satu gambar utuh.
-   * Ekspresi mata warna/kedip/mulut/alis/asap tetap overlay. */
-  return '<span class="ctrl-robot-imgwrap">'
-    + '<img class="ctrl-robot-img ctrl-pose-idle" src="assets/controller-robot.png" alt="" />'
-    + '<img class="ctrl-robot-arms" src="assets/controller-robot-arms.webp" alt="" aria-hidden="true" />'
-    + '<span class="ctrl-brows" aria-hidden="true"><i class="ctrl-brow brow-l"></i><i class="ctrl-brow brow-r"></i></span>'
-    + '<span class="ctrl-eye-glow" aria-hidden="true"><i class="glow-l"></i><i class="glow-r"></i></span>'
-    + '<span class="ctrl-eyes" aria-hidden="true"><i class="ctrl-lid lid-l"></i><i class="ctrl-lid lid-r"></i></span>'
-    + '<span class="ctrl-steam steam-l" aria-hidden="true"><i></i><i></i><i></i></span>'
-    + '<span class="ctrl-steam steam-r" aria-hidden="true"><i></i><i></i><i></i></span>'
-    + '<i class="ctrl-mouth" aria-hidden="true"></i>'
-    + '<span class="ctrl-cheeks" aria-hidden="true"><i></i><i></i></span>'
-    + '<span class="ctrl-emo-mark" aria-hidden="true"></span></span>';
+  /* v1.1.79: video buatan user persis (21:02: sama persis
+   * kayak itu, cahaya yg keluar juga samain, jangan
+   * ditambah2in jangan dikurangin). Robot + lingkar +
+   * cahaya + tulisan dari video user sendiri, loop mulus,
+   * muted (suara robot dari TTS tetap), TANPA overlay
+   * mata/mulut/label tambahan di atas video. */
+  return '<video class="ctrl-robot-video" src="assets/controller-robot.mp4"'
+    + ' autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>';
 }
 function controllerRingSVG() {
   /* Lingkar sirkuit berlapis seperti mockup: cincin ganda,
@@ -570,10 +560,8 @@ function renderControllerPage() {
     + controllerNodeHTML('skill', CONTROLLER_ICONS.skill, 'Skill', stats.skill, 'prompts')
     + controllerNodeHTML('quota', CONTROLLER_ICONS.quota, 'Kuota', stats.quota, 'quota')
     + controllerNodeHTML('email', CONTROLLER_ICONS.email, 'Email', stats.email, 'email')
-    + '<div class="ctrl-center"><div class="ctrl-ring">' + controllerRingSVG() + '<span class="ctrl-orbit o1" aria-hidden="true"></span><span class="ctrl-orbit o2" aria-hidden="true"></span>'
-    + '<span class="ctrl-circuit" aria-hidden="true"></span>'
+    + '<div class="ctrl-center"><div class="ctrl-ring ctrl-ring-video">'
     + '<span class="ctrl-robot">' + controllerRobotSVG() + '</span>'
-    + '<b>AI Pengendali</b><span class="ctrl-emo-label">' + (controllerState.emotion === 'thinking' ? '— Berpikir —' : controllerState.emotion === 'confused' ? '— Bingung —' : controllerState.emotion === 'happy' ? '— Senang —' : controllerState.emotion === 'laughing' ? '— Tertawa —' : controllerState.running ? '— Bekerja —' : '— Siap &amp; Aktif —') + '</span>'
     + '</div></div>'
     + controllerNodeHTML('agents', CONTROLLER_ICONS.agents, 'AI Agent', stats.agents, 'agents')
     + controllerNodeHTML('render', CONTROLLER_ICONS.render, 'Render Video', stats.render, 'render')
@@ -624,6 +612,8 @@ function renderControllerPage() {
     + '<span>Langkah selesai: ' + stepsDone + '/' + stepsTotal + '</span></footer>'
     + '</div>';
   bindCustomLogoFallbacks();
+  const robotVideo = el.querySelector('.ctrl-robot-video');
+  if (robotVideo) { robotVideo.muted = true; if (!document.hidden) robotVideo.play().catch(() => {}); }
   controllerStartLife();
   controllerApplyLife();
 }
@@ -1135,6 +1125,8 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('visibilitychange', () => {
   const page = document.querySelector('.ctrl-page');
   if (page) page.classList.toggle('ctrl-paused', document.hidden); /* animasi berhenti saat tidak terlihat: ringan */
+  const robotVideo = document.querySelector('.ctrl-robot-video');
+  if (robotVideo) { if (document.hidden) robotVideo.pause(); else robotVideo.play().catch(() => {}); }
 });
 document.addEventListener('input', (e) => {
   if (e.target.id !== 'ctrlInput') return;

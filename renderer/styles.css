@@ -2128,3 +2128,17 @@ body.ctrl-full .width-handle{display:none}
   .ctrl-page.ctrl-gesture-idea .ctrl-robot-arms,.ctrl-page.ctrl-gesture-fist .ctrl-robot-arms{animation:none !important}
 }
 .ctrl-page.ctrl-blinking .ctrl-eyes{opacity:1 !important}
+
+/* v1.1.79: robot = video buatan user persis, cahaya sama,
+ * tidak ditambah tidak dikurangi. Tanpa glow/overlay baru;
+ * tepi video difade tipis menyatu latar halaman. */
+.ctrl-ring-video{background:none !important;box-shadow:none !important;display:flex;align-items:center;justify-content:center}
+.ctrl-ring-video .ctrl-robot{width:100%;margin:0}
+.ctrl-robot-video{display:block;width:100%;height:auto;
+  -webkit-mask-image:radial-gradient(ellipse 72% 72% at 50% 50%,#000 78%,transparent 99%);
+  mask-image:radial-gradient(ellipse 72% 72% at 50% 50%,#000 78%,transparent 99%)}
+.ctrl-stage::before,.ctrl-stage::after{display:none !important}
+.ctrl-ring-video{border-radius:50%;overflow:hidden}
+.ctrl-robot-video{border-radius:50%;
+  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 84%,transparent 100%) !important;
+  mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 84%,transparent 100%) !important}
