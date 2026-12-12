@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.63', JSON.parse(read('package.json')).version === '1.1.63');
-check('APP_VERSION di main.js = 1.1.63', /APP_VERSION = '1.1.63'/.test(main));
+check('versi package.json = 1.1.64', JSON.parse(read('package.json')).version === '1.1.64');
+check('APP_VERSION di main.js = 1.1.64', /APP_VERSION = '1.1.64'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.63: versi package.json + package-lock = 1.1.63', pkg.version === '1.1.63' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.63'; } catch (e) { return false; } })());
-check('v1.1.63: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.63';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.63'"));
-check('v1.1.63: status sidebar memakai versi 1.1.63 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.63 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.63 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.63<'));
+check('v1.1.64: versi package.json + package-lock = 1.1.64', pkg.version === '1.1.64' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.64'; } catch (e) { return false; } })());
+check('v1.1.64: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.64';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.64'"));
+check('v1.1.64: status sidebar memakai versi 1.1.64 (bukan hardcode v1.1.55)', renderer.includes("'side.running': 'AkunHub v1.1.64 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.64 — berjalan'") && !renderer.includes("'side.running': 'AkunHub v1.1.55") && read('renderer/index.html').includes('id="sideVer">v1.1.64<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1174,6 +1174,8 @@ check('command v1.1.60 revisi: wajah robot TIDAK lagi jadi pemicu menu perintah 
 check('command v1.1.60 revisi: pencet pill muncul, klik lagi tenggelam (toggle per key + fokus input)', (function(){ const c = read('renderer/command.js'); return c.includes('function commandTogglePanel') && c.includes('st.open = !st.open') && c.includes("closest('[data-cmd-toggle]')") && c.includes('commandTogglePanel(pillBtn.dataset.cmdToggle)'); })());
 check('command v1.1.63: tempat menu perintah — 21 hub + Providers + Pengendali; Dashboard & Render tanpa Suruh AI', (function(){ const m = read('renderer/media.js'); const dash = renderer.slice(renderer.indexOf('function render()'), renderer.indexOf('function updateStats')); return renderer.includes("commandPanelHTML('agent:' + a.id)") && renderer.includes('data-cmd-provider=') && !dash.includes('commandPanelHTML') && !dash.includes('commandPillButtonHTML') && !m.includes('data-cmd-render'); })());
 check('v1.1.63: README changelog English Dashboard tanpa Suruh AI', read('README.md').includes('**v1.1.63: Dashboard without Suruh AI.**'));
+check('v1.1.64: tombol kartu AI Suruh AI, AI agent Suruh AI Agent, medsos/marketplace tetap BUKA (user 07:44-07:50)', renderer.includes("svc.tab === 'ai'") && renderer.includes('✦ Suruh AI Agent') && renderer.includes('✦ Suruh AI') && renderer.includes(": 'BUKA';") && renderer.includes('openLabel'));
+check('v1.1.64: README changelog English label tombol kartu', read('README.md').includes('**v1.1.64: Card button labels.**'));
 check('command v1.1.60 revisi: tidak ada tombol teks Perintah lama (cmd-open-btn hilang), pill-nya Suruh AI', !renderer.includes('cmd-open-btn') && !read('renderer/styles.css').includes('.cmd-open-btn') && !renderer.includes('⌘ Perintah</button>'));
 check('command v1.1.60 revisi: pill kecil ramping + animasi ringan CSS + prefers-reduced-motion', (function(){ const css = read('renderer/styles.css'); return css.includes('.cmd-pill-btn{') && css.includes('.cmd-pill-btn.sm{') && css.includes('.cmd-pill-ico{') && css.includes('@keyframes cmd-sink-in') && css.includes('prefers-reduced-motion') && css.includes('.cmd-bar.cmd-hidden'); })());
 check('command v1.1.60 revisi: fungsi tetap — contoh kategori, pilihan akun/agen, Jalankan, hasil, gerbang persetujuan', (function(){ const c = read('renderer/command.js'); return c.includes('cmd-collapse') && c.includes('data-cmd-field="agentId"') && c.includes('data-cmd-field="accountId"') && c.includes('▶ Jalankan') && c.includes('commandResultHTML(result)') && c.includes('tidak pernah otomatis'); })());
