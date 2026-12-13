@@ -2607,3 +2607,25 @@ body.ctrl-full .width-handle{display:none}
 .ctrl-page.ctrl-pusat{width:100%;max-width:none;height:auto;aspect-ratio:16/9;margin:0}
 .ctrl-pusat .ctrl-bg .ctrl-robot-video,.ctrl-pusat .ctrl-bg .ctrl-robot-idle{object-fit:cover}
 #homeContent:has(>.home-page#page-pengendali>.ctrl-pusat){overflow-y:auto}
+
+/* v1.1.89 (user 10:56: gulir ke bawah hilang, scrollbar
+ * aneh di kiri). Penyebab: tinggi #homeView tidak terkunci,
+ * jadi #homeContent height:100% mengikuti isi, konten
+ * meluber ke body dan yang bergulir body (scrollbar putih
+ * bawaan), bukan area konten. Perbaikan berlaku SEMUA
+ * menu: jendela dikunci setinggi layar, tab strip tetap di
+ * atas, sidebar + area konten mengisi sisa tinggi, dan
+ * HANYA area konten (dan sidebar) yang bergulir vertikal
+ * dengan scrollbar normal di KANAN, tipis gelap mengikuti
+ * tema. Pengendali tetap full lebar robot alami + gulir. */
+html,body{height:100%}
+body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+#tabStrip{flex:0 0 auto}
+#homeView{flex:1 1 auto;min-height:0;height:auto}
+#mainSidebar{height:auto;min-height:0}
+#homeContent{height:auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
+#mainSidebar,#homeContent,.drawer,.menu,.group-checks,.group-log,.group-result,.prov-log{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+#mainSidebar::-webkit-scrollbar,#homeContent::-webkit-scrollbar,.drawer::-webkit-scrollbar,.menu::-webkit-scrollbar{width:10px;height:10px}
+#mainSidebar::-webkit-scrollbar-track,#homeContent::-webkit-scrollbar-track,.drawer::-webkit-scrollbar-track,.menu::-webkit-scrollbar-track{background:transparent}
+#mainSidebar::-webkit-scrollbar-thumb,#homeContent::-webkit-scrollbar-thumb,.drawer::-webkit-scrollbar-thumb,.menu::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px;border:2px solid var(--bg)}
+#mainSidebar::-webkit-scrollbar-thumb:hover,#homeContent::-webkit-scrollbar-thumb:hover{background:var(--teal-dark)}
