@@ -732,8 +732,8 @@ function controllerRobotSVG() {
   return '<span class="ctrl-robot-stack">'
     + '<video class="ctrl-robot-video" src="assets/controller-robot.mp4" poster="assets/controller-robot-idle.png"'
     + ' muted loop playsinline preload="metadata" aria-hidden="true"></video>'
-    + '<img class="ctrl-robot-idle show" src="assets/controller-robot-idle.png" alt="" aria-hidden="true" /></span>'
-    + '<span class="ctrl-robot-title"><b>AI Pengendali v2.1</b><span>— Siap &amp; Aktif —</span></span>';
+    + '<img class="ctrl-robot-idle show" src="assets/controller-robot-idle.png" alt="" aria-hidden="true" />'
+    + '<span class="ctrl-robot-title"><b>AI Pengendali</b><span>— Siap &amp; Aktif —</span></span></span>';
 }
 function controllerRingSVG() {
   /* Lingkar sirkuit berlapis seperti mockup: cincin ganda,

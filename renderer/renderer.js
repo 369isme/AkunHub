@@ -87,7 +87,7 @@ function applyZoom() {
    * 48px pada zoom 70%, tinggi tab normal Chrome — tidak
    * kekecilan, tidak kebesaran): basis 0,7 dari ukuran layout,
    * di semua zoom. Lebar kompensasi menyesuaikan basis itu. */
-  document.documentElement.style.setProperty('--top-zoom', String(70 / zoomLevel));
+  document.documentElement.style.setProperty('--top-zoom', String(78 / zoomLevel));
   if (window.istana && window.istana.setWindowZoom) {
     window.istana.setWindowZoom({ factor: zoomLevel / 100 }).catch(() => {});
   }
@@ -837,7 +837,7 @@ function layoutViewer() {
    * visual strip = offsetHeight (counter-zoom), jadi px CSS-nya
    * offsetHeight / faktor zoom supaya viewer mulai persis di
    * bawah bar tab di semua zoom. */
-  v.style.setProperty('--viewer-top', (strip.offsetHeight * 70 / zoomLevel) + 'px');
+  v.style.setProperty('--viewer-top', (strip.offsetHeight * 78 / zoomLevel) + 'px');
   measureViewerTop();
 }
 
@@ -2192,7 +2192,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.82 — running',
+    'side.running': 'AkunHub v1.1.83 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2333,7 +2333,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.82 — berjalan',
+    'side.running': 'AkunHub v1.1.83 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
