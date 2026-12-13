@@ -2397,3 +2397,142 @@ body.ctrl-full .width-handle{display:none}
   -webkit-mask-image:radial-gradient(ellipse 64% 70% at 50% 50%,#000 70%,transparent 98%) !important;
   mask-image:radial-gradient(ellipse 64% 70% at 50% 50%,#000 70%,transparent 98%) !important}
 @media (min-width:1181px){.ctrl-robot-stack{width:min(468px,92vw)}}
+
+/* v1.1.85 latar frame penuh (user 09:35-09:37: sekitar
+ * robot kayak video ditempel, harus nyatu kayak video).
+ * Panel Pengendali = satu frame video user utuh sebagai
+ * latar panggung (1920x1080, upscale tajam+terang,
+ * tulisan/header/judul bawaan dihapus dari aset).
+ * Kartu, Kotak Perintah, Status, footer asli HTML
+ * menimpa PERSIS posisi di video (persen dari frame
+ * 1280x720) dan menutupi bawaan video. Tidak ada crop
+ * tempelan di sekitar robot; robot+lingkar+tangan+cahaya
+ * menyatu latar karena memang satu frame. Tulisan tajam
+ * tanpa versi di antara tangan. Angka asli, kartu klik. */
+.ctrl-page.ctrl-pusat{position:relative;container-type:inline-size;
+  width:min(1320px,100%,calc((100vh - 104px)*16/9));max-width:1320px;
+  aspect-ratio:16/9;margin:0 auto;padding:0;overflow:hidden;
+  border-radius:16px;background:#04050d;min-height:0}
+.ctrl-page.ctrl-pusat::before{display:none}
+.ctrl-pusat .ctrl-bg{position:absolute;inset:0;z-index:0;display:block}
+.ctrl-pusat .ctrl-bg .ctrl-robot-video,.ctrl-pusat .ctrl-bg .ctrl-robot-idle{
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;
+  object-fit:cover;border-radius:0;transform:none;
+  -webkit-mask-image:none !important;mask-image:none !important}
+.ctrl-pusat .ctrl-bg .ctrl-robot-idle{opacity:0;transition:opacity .25s ease;pointer-events:none}
+.ctrl-pusat .ctrl-bg .ctrl-robot-idle.show{opacity:1}
+.ctrl-pusat>*{position:relative;z-index:1}
+.ctrl-pusat .ctrl-topbar{position:absolute;left:4.3%;right:4.3%;top:1.2%;height:7.2%;
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  padding:0 14px;border-radius:12px;border-bottom:1px solid rgba(99,102,241,.35);
+  background:linear-gradient(180deg,rgba(9,11,38,.86),rgba(7,9,30,.78));
+  backdrop-filter:blur(7px)}
+.ctrl-pusat .ctrl-brand b{font-size:23px;font-size:1.75cqw}
+.ctrl-pusat .ctrl-brand svg{width:30px;height:30px;width:2.3cqw;height:2.3cqw}
+.ctrl-pusat .ctrl-tab{font-size:13px;font-size:1cqw;padding:7px 16px;padding:.55cqw 1.2cqw}
+.ctrl-pusat .ctrl-admin{font-size:12.5px;font-size:.95cqw}
+.ctrl-pusat .ctrl-avatar{width:34px;height:34px;width:2.6cqw;height:2.6cqw;font-size:14px}
+.ctrl-pusat .ctrl-head{position:absolute;inset:0;padding:0;pointer-events:none}
+.ctrl-pusat .ctrl-head>div{position:absolute;left:5%;top:8.8%;width:31%;pointer-events:auto}
+.ctrl-pusat .ctrl-dots{margin-bottom:7px}
+.ctrl-pusat .ctrl-dots i{width:10px;height:10px}
+.ctrl-pusat .ctrl-head h2{font-size:29px;font-size:2.2cqw;text-shadow:0 2px 14px rgba(2,4,18,.9)}
+.ctrl-pusat .ctrl-head p{font-size:13px;font-size:.98cqw;max-width:100%;margin-top:3px;
+  text-shadow:0 1px 10px rgba(2,4,18,.95)}
+.ctrl-pusat .ctrl-live{position:absolute;right:5%;top:8.8%;pointer-events:auto;
+  font-size:12px;font-size:.92cqw;padding:6px 14px;background:rgba(6,18,30,.88)}
+.ctrl-pusat .ctrl-stage{position:absolute;inset:0;height:auto;margin:0;padding:0;display:block}
+.ctrl-pusat .ctrl-wires{display:none}
+.ctrl-pusat .ctrl-node{position:absolute;width:15.6%;height:9.2%;margin:0;
+  padding:8px 13px;gap:10px;border-radius:12px;justify-self:auto;
+  background:linear-gradient(150deg,rgba(19,22,58,.94),rgba(9,11,36,.94))}
+.ctrl-pusat .ctrl-node-ico{width:34px;height:34px;width:2.6cqw;height:2.6cqw}
+.ctrl-pusat .ctrl-node-ico svg{width:28px;height:28px;width:2.15cqw;height:2.15cqw}
+.ctrl-pusat .ctrl-agent-robot{width:34px;height:34px;width:2.6cqw;height:2.6cqw}
+.ctrl-pusat .ctrl-node-text b{font-size:15.5px;font-size:1.18cqw;white-space:nowrap}
+.ctrl-pusat .ctrl-node-text span{font-size:12px;font-size:.92cqw;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.ctrl-pusat .ctrl-node-group{left:40.5%;top:11.2%;width:19%;height:8.8%;z-index:3}
+.ctrl-pusat .ctrl-node-skill{left:12.8%;top:21.8%}
+.ctrl-pusat .ctrl-node-agents{left:57.8%;top:21.8%}
+.ctrl-pusat .ctrl-node-quota{left:9.3%;top:35%}
+.ctrl-pusat .ctrl-node-render{left:60.9%;top:35%}
+.ctrl-pusat .ctrl-node-email{left:11.6%;top:47.5%}
+.ctrl-pusat .ctrl-node-automation{left:58.6%;top:47.5%}
+.ctrl-pusat .ctrl-center{position:absolute;left:50%;top:46.8%;transform:translateX(-50%);
+  width:31%;margin:0;z-index:2;pointer-events:none}
+.ctrl-pusat .ctrl-ring{width:auto;height:auto;background:none;box-shadow:none;border-radius:0}
+.ctrl-pusat .ctrl-ring::before,.ctrl-pusat .ctrl-ring::after{display:none}
+.ctrl-pusat .ctrl-robot{display:block;width:100%;margin:0}
+.ctrl-pusat .ctrl-robot-title{position:static;transform:none;display:block;text-align:center;
+  padding:12px 30px 14px;border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(4,6,24,.85) 0%,rgba(4,6,24,.58) 55%,transparent 79%)}
+.ctrl-pusat .ctrl-robot-title b{font-size:27px;font-size:2.05cqw}
+.ctrl-pusat .ctrl-robot-title>span{font-size:14px;font-size:1.05cqw}
+.ctrl-pusat .ctrl-command{position:absolute;left:9%;top:58.2%;width:67%;height:17.6%;
+  margin:0;padding:10px 15px;overflow:hidden;z-index:3;
+  background:linear-gradient(160deg,rgba(15,19,52,.96),rgba(7,9,29,.96))}
+.ctrl-pusat .ctrl-command h3{font-size:16px;font-size:1.22cqw;margin:0}
+.ctrl-pusat .ctrl-command p{font-size:12px;font-size:.92cqw;margin:1px 0 7px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl-pusat .ctrl-command-row{gap:8px;flex-wrap:nowrap}
+.ctrl-pusat .ctrl-command-row input{flex:1 1 auto;min-width:0;padding:9px 13px;
+  font-size:13px;font-size:.98cqw}
+.ctrl-pusat .ctrl-command-row select{padding:8px 7px;font-size:12.5px}
+.ctrl-pusat .ctrl-mic,.ctrl-pusat .ctrl-phone{padding:9px 13px;font-size:12.5px}
+.ctrl-pusat .ctrl-run{padding:9px 26px;font-size:14px}
+.ctrl-pusat .ctrl-examples{margin-top:7px;gap:6px;flex-wrap:nowrap;overflow:hidden}
+.ctrl-pusat .ctrl-examples .cmd-example{font-size:11.5px;padding:5px 11px;white-space:nowrap}
+.ctrl-pusat .ctrl-plan-hint{margin:6px 0 0;font-size:11.5px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.ctrl-pusat .ctrl-plan{margin-top:6px;font-size:12px}
+.ctrl-pusat .ctrl-phone-status{margin:6px 0 0;font-size:12px}
+.ctrl-pusat .ctrl-tasks{position:absolute;left:9%;top:76.6%;width:67%;height:15.6%;
+  margin:0;padding:10px 15px;overflow:hidden;z-index:3;
+  background:linear-gradient(160deg,rgba(15,19,52,.96),rgba(7,9,29,.96))}
+.ctrl-pusat .ctrl-tasks h3{font-size:16px;font-size:1.22cqw;margin:0}
+.ctrl-pusat .ctrl-tasks #ctrlSteps{overflow:auto;max-height:calc(100% - 28px)}
+.ctrl-pusat .ctrl-empty{font-size:12.5px;margin:4px 0}
+.ctrl-pusat .ctrl-run-meta{font-size:12.5px;margin:2px 0 6px}
+.ctrl-pusat .ctrl-footer{position:absolute;left:4.3%;right:4.3%;top:93.1%;height:5.6%;
+  width:auto;margin:0;padding:0 14px;align-items:center;border-radius:10px;
+  border-top:1px solid rgba(99,102,241,.35);font-size:12.5px;font-size:.95cqw;
+  background:linear-gradient(180deg,rgba(9,11,38,.86),rgba(7,9,30,.82));
+  backdrop-filter:blur(7px);z-index:3}
+@media (max-width:900px){
+  .ctrl-pusat .ctrl-head p{display:none}
+  .ctrl-pusat .ctrl-node-text span{display:none}
+  .ctrl-pusat .ctrl-examples{display:none}
+  .ctrl-pusat .ctrl-admin{display:none}
+}
+/* v1.1.85 iterasi screenshot: kartu/kotak opaque penuh
+ * (bawaan video tidak mengintip), posisi menutup kartu
+ * bawaan, judul naik di antara tangan. */
+.ctrl-pusat .ctrl-node{width:16.6%;height:10%;
+  background:linear-gradient(150deg,#151941,#090b24)}
+.ctrl-pusat .ctrl-node-group{left:40.2%;top:10.9%;width:19.6%;height:9.4%}
+.ctrl-pusat .ctrl-node-skill{left:12.4%;top:21.4%}
+.ctrl-pusat .ctrl-node-agents{left:57.4%;top:21.4%}
+.ctrl-pusat .ctrl-node-quota{left:8.9%;top:34.6%}
+.ctrl-pusat .ctrl-node-render{left:60.5%;top:34.6%}
+.ctrl-pusat .ctrl-node-email{left:11.2%;top:47.1%}
+.ctrl-pusat .ctrl-node-automation{left:58.2%;top:47.1%}
+.ctrl-pusat .ctrl-center{top:44.6%;width:32%}
+.ctrl-pusat .ctrl-ring{display:block;width:100%;height:auto;aspect-ratio:auto}
+.ctrl-pusat .ctrl-robot{width:100%;margin:0}
+.ctrl-pusat .ctrl-robot-title{padding:14px 36px 16px;
+  background:radial-gradient(ellipse at center,rgba(4,6,24,.9) 0%,rgba(4,6,24,.72) 52%,rgba(4,6,24,.28) 74%,transparent 92%)}
+.ctrl-pusat .ctrl-robot-title b{color:#22d3ee}
+.ctrl-pusat .ctrl-command,.ctrl-pusat .ctrl-tasks{left:8.7%;width:71.2%;
+  background:linear-gradient(160deg,#10143a,#07091d)}
+.ctrl-pusat .ctrl-footer{background:linear-gradient(180deg,#0a0c28,#07091d)}
+.ctrl-pusat .ctrl-head>div{width:28%}
+/* v1.1.85 iterasi 2: tutup sisa tepi bawaan video. */
+.ctrl-pusat .ctrl-node-email{left:10.6%}
+.ctrl-pusat .ctrl-node-automation{left:57.9%;top:46.8%;width:17.2%}
+.ctrl-pusat .ctrl-center{width:27.5%}
+.ctrl-pusat .ctrl-command,.ctrl-pusat .ctrl-tasks{left:5.8%;width:74.7%}
+.ctrl-pusat .ctrl-footer{top:92.6%;height:6.4%}
+.ctrl-pusat .ctrl-head>div{width:26.5%}
+.ctrl-pusat .ctrl-head p{font-size:.92cqw}
+.ctrl-pusat .ctrl-node-text span{white-space:normal;line-height:1.25}

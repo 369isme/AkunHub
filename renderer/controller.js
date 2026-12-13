@@ -730,11 +730,14 @@ function controllerRobotSVG() {
    * teks HTML di bawah robot — tajam ultra di ukuran berapa
    * pun karena bukan piksel video. Tidak ada tulisan dobel:
    * aset video/idle sudah tidak memuat tulisan lama. */
-  return '<span class="ctrl-robot-stack">'
-    + '<video class="ctrl-robot-video" src="assets/controller-robot.mp4" poster="assets/controller-robot-idle.png"'
-    + ' muted loop playsinline preload="metadata" aria-hidden="true"></video>'
-    + '<img class="ctrl-robot-idle show" src="assets/controller-robot-idle.png" alt="" aria-hidden="true" />'
-    + '<span class="ctrl-robot-title"><b>AI Pengendali</b><span>— Siap &amp; Aktif —</span></span></span>';
+  /* v1.1.85 (user: sekitar robot kayak video ditempel,
+   * harus nyatu kayak video): robot BUKAN lagi crop
+   * tempelan di tengah. Video user jadi LATAR PANGGUNG
+   * PENUH satu frame (controllerBgHTML), kartu/kotak
+   * perintah/status asli menimpa persis posisi di video.
+   * Di sini tinggal tulisan tajam tanpa versi menimpa
+   * area tulisan lama (sudah dihapus dari aset). */
+  return '<span class="ctrl-robot-title"><b>AI Pengendali</b><span>— Siap &amp; Aktif —</span></span>';
 }
 function controllerRingSVG() {
   /* Lingkar sirkuit berlapis seperti mockup: cincin ganda,
@@ -770,6 +773,17 @@ function controllerRingSVG() {
     + '<g fill="#e9d5ff"><circle cx="280" cy="8" r="4"/><circle cx="280" cy="552" r="4"/>'
     + '<circle cx="8" cy="280" r="4"/><circle cx="552" cy="280" r="4"/></g>'
     + '</svg>';
+}
+function controllerBgHTML() {
+  /* v1.1.85: latar panggung penuh satu frame video user
+   * (1920x1080 upscale tajam+terang, tulisan lama +
+   * header/judul bawaan dihapus dari aset). Jalan hanya
+   * saat bicara, frame idle diam saat tidak bicara. */
+  return '<span class="ctrl-bg" aria-hidden="true">'
+    + '<video class="ctrl-robot-video" src="assets/controller-robot.mp4" poster="assets/controller-robot-idle.png"'
+    + ' muted loop playsinline preload="metadata"></video>'
+    + '<img class="ctrl-robot-idle show" src="assets/controller-robot-idle.png" alt="" />'
+    + '</span>';
 }
 function controllerHeaderHTML() {
   const unread = (notifications || []).filter((n) => !n.read).length;
@@ -954,7 +968,8 @@ function renderControllerPage() {
         + (run.approvalAccountId ? '<button type="button" class="prov-btn primary" data-ctrl-act="open-approval">Buka Akun (persetujuan)</button>' : '')
         + '</div></div>' : '')
     + '</section>';
-  el.innerHTML = '<div class="ctrl-page ctrl-emo-' + controllerState.emotion + (controllerVoice.speaking ? ' ctrl-speaking' : '') + (controllerState.running ? ' ctrl-running' : '') + (controllerState.armsUp ? ' ctrl-arms-up' : '') + (controllerState.jumping ? ' ctrl-jumping' : '') + (document.hidden ? ' ctrl-paused' : '') + '">'
+  el.innerHTML = '<div class="ctrl-page' + (controllerState.tab === 'pusat' ? ' ctrl-pusat' : '') + ' ctrl-emo-' + controllerState.emotion + (controllerVoice.speaking ? ' ctrl-speaking' : '') + (controllerState.running ? ' ctrl-running' : '') + (controllerState.armsUp ? ' ctrl-arms-up' : '') + (controllerState.jumping ? ' ctrl-jumping' : '') + (document.hidden ? ' ctrl-paused' : '') + '">'
+    + (controllerState.tab === 'pusat' ? controllerBgHTML() : '')
     + controllerHeaderHTML()
     + '<div class="ctrl-head"><div><span class="ctrl-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
     + '<h2>Pengendali Pusat</h2>'
