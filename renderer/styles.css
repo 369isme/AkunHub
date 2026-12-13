@@ -2536,3 +2536,9 @@ body.ctrl-full .width-handle{display:none}
 .ctrl-pusat .ctrl-head>div{width:26.5%}
 .ctrl-pusat .ctrl-head p{font-size:.92cqw}
 .ctrl-pusat .ctrl-node-text span{white-space:normal;line-height:1.25}
+
+/* v1.1.86 (user screenshot 09:59: tulisan di samping):
+ * pusat robot pada frame video ada di 42.6% lebar panel
+ * (diukur dari aset latar), bukan 50%. Tulisan digeser
+ * ke titik itu supaya tepat tengah di antara tangan. */
+.ctrl-pusat .ctrl-center{left:42.6%}
