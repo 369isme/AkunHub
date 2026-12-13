@@ -271,7 +271,7 @@ function commandWatchParticipant(key, p) {
     const textEl = panel.querySelector('.cmd-live-text');
     if (statusEl && statusEl.textContent !== label) statusEl.textContent = label;
     if (textEl && gst.result && textEl.textContent !== gst.result) textEl.textContent = gst.result;
-  }, 250);
+  }, 500); /* v1.1.82 ringan: progres tetap hidup, watcher lebih longgar */
   return () => clearInterval(iv);
 }
 async function commandAskAi(prompt, ctx, key) {
@@ -724,7 +724,7 @@ function automationTick() {
 function commandInit() {
   if (automationEnsureDefaults()) persist();
   if (commandTimer) clearInterval(commandTimer);
-  commandTimer = setInterval(automationTick, 30000);
+  commandTimer = setInterval(automationTick, 60000); /* v1.1.82 ringan: cek otomasi per menit cukup (jadwal harian/interval menit) */
 }
 
 /* ---------------- Kejadian panel + kartu otomasi ---------------- */

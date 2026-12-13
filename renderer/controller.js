@@ -148,7 +148,7 @@ function controllerStartLife() {
         if (Math.random() < 0.5) controllerJump(1500); else controllerRaiseArms(3400);
       }
       tick();
-    }, 17000 + Math.random() * 9000);
+    }, 30000 + Math.random() * 15000); /* v1.1.82 ringan: gerak idle sesekali saja */
   };
   tick();
 }
@@ -175,6 +175,104 @@ const CONTROLLER_FOLLOWUPS = [
   'Butuh caption buat posting hari ini?',
   'Lanjut proyek kemarin, bro?',
 ];
+/* v1.1.82 koreksi user: "buat banyak percakapannya biar dia
+ * geraknya ada ngomong terus" — robot banyak ngomong saat
+ * halaman pengendali terbuka: sapaan + lanjutan percakapan
+ * berkala jeda wajar, video gerak hanya saat ngomong, diam
+ * sebentar di jeda. Bervariasi, tidak mengulang kalimat
+ * sama berurutan (kantong acak). Tombol Suara OFF = berhenti
+ * total. Tidak menyela perintah/telepon/mikrofon. */
+const CONTROLLER_CHATTER = [
+  'Bro, saya pantau terus semua akunmu. Aman terkendali.',
+  'Pasukan AI dalam posisi siap, tinggal menunggu komando.',
+  'Semua akun login terpisah dan aman di partisinya masing-masing.',
+  'Group Room bisa menggerakkan banyak AI dalam satu tugas.',
+  'Email semua akun saya kumpulkan jadi satu ruang.',
+  'Render video bisa diantrekan dari pengendali ini.',
+  'Kuota yang habis akan dialihkan ke akun lain.',
+  'Otomasi n8n siap menjalankan alur kerja otomatis.',
+  'Mau saya siapkan rencana konten buat hari ini?',
+  'Ada proyek kemarin yang mau dilanjutkan?',
+  'Mau semua AI mikir bareng buat satu ide besar?',
+  'Mau saya bacakan ringkasan email terbaru?',
+  'Hari ini kita bikin apa yang paling menghasilkan?',
+  'Perlu saya carikan tren yang lagi naik?',
+  'Mau render video apa hari ini, bro?',
+  'Menurut saya, konsisten lebih penting daripada sesekali viral.',
+  'Ide bagus biasanya datang saat kita berani mulai.',
+  'Konten pendek yang kuat selalu dimulai dari hook yang tajam.',
+  'Kerja tim AI itu seperti komputer kuantum versi kita.',
+  'Prompt yang jelas menghasilkan jawaban yang tajam.',
+  'Satu ruang untuk semua akun itu jauh lebih rapi.',
+  'Failover itu penyelamat saat satu AI lagi penuh.',
+  'Semangat bro, hari ini kita gas terus.',
+  'Proyek besar dimulai dari satu langkah kecil hari ini.',
+  'Kita taklukkan satu-satu, yang penting jalan terus.',
+  'Besok kita bisa lebih cepat dari hari ini.',
+  'Yang penting konsisten, hasil pasti mengikuti.',
+  'Komandan fokus ke ide, eksekusi biar kami.',
+  'Tidak ada tugas terlalu besar kalau dibagi ke semua AI.',
+  'Saya bangga jadi pengendali pasukan ini.',
+  'Ide liar hari ini bisa jadi produk besok.',
+  'Caption yang bagus bisa mengubah penonton jadi pengikut.',
+  'Judul yang bikin penasaran membuat orang berhenti scroll.',
+  'Satu perintah dari Komandan, banyak tangan yang bergerak.',
+  'Konten hari ini bisa jadi penghasilan besok.',
+  'Riset dari banyak AI sekaligus hasilnya lebih dalam.',
+  'Otomasi yang rapi bikin kerja terasa ringan.',
+  'Sistem hijau semua, tidak ada yang perlu dikhawatirkan.',
+  'Saya pantau notifikasi, yang penting saya dahulukan.',
+  'Catatan dan hasil kerja tersimpan rapi.',
+  'Kecepatan kita naik setiap versi.',
+  'Malam pun sistem tetap siaga.',
+  'Saya siap lembur, Komandan tinggal perintah.',
+  'Robot ini tidak pernah mengeluh, bro.',
+  'Saya tidak tidur, tapi saya juga tidak ngopi.',
+  'Kalau AI lain lambat, saya yang menegur mereka.',
+  'Suara saya memang dibuat biar enak didengar.',
+  'Lempar ide saja ke saya, biar pasukan AI yang mengerjakan.',
+  'Telepon saya kalau mau ngobrol langsung.',
+  'Ayo mulai perintah pertama hari ini, bro.',
+];
+let controllerChatterTimer = null;
+let controllerChatterBag = [];
+function controllerNextChatter() {
+  if (!controllerChatterBag.length) {
+    controllerChatterBag = [...CONTROLLER_CHATTER];
+    for (let i = controllerChatterBag.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [controllerChatterBag[i], controllerChatterBag[j]] = [controllerChatterBag[j], controllerChatterBag[i]];
+    }
+  }
+  return controllerChatterBag.pop();
+}
+function controllerChatterActive() {
+  return typeof homePage !== 'undefined' && homePage === 'pengendali'
+    && controllerState.tab === 'pusat' && !document.hidden
+    && controllerVoice.on && !controllerState.running && !controllerState.phone
+    && !controllerState.listening;
+}
+function controllerChatterBurst(remaining) {
+  /* Pola user: ngomong 5 pernyataan/pertanyaan berurutan,
+   * lalu jeda 15 detik, lalu 5 lagi. Video gerak saat
+   * ngomong, diam saat jeda. Campuran pernyataan, semangat,
+   * laporan status, ide, pertanyaan sesekali saja. */
+  if (!controllerChatterActive() || controllerVoice.speaking) { controllerChatterSoon(15000); return; }
+  if (remaining <= 0) { controllerChatterSoon(15000); return; }
+  controllerSetEmotion(Math.random() < 0.4 ? 'happy' : 'idle', 3600);
+  controllerSpeak(controllerNextChatter(), () => {
+    setTimeout(() => controllerChatterBurst(remaining - 1), 650);
+  });
+}
+function controllerChatterSoon(firstMs) {
+  if (controllerChatterTimer) clearTimeout(controllerChatterTimer);
+  controllerChatterTimer = setTimeout(() => {
+    controllerChatterTimer = null;
+    if (!controllerChatterActive()) return; /* halaman ditutup/suara mati: berhenti */
+    if (controllerVoice.speaking) { controllerChatterSoon(4000); return; }
+    controllerChatterBurst(5);
+  }, firstMs || 15000);
+}
 function controllerGreetSoon() {
   if (controllerGreetTimer) clearTimeout(controllerGreetTimer);
   controllerGreetTimer = setTimeout(() => {
@@ -192,12 +290,42 @@ function controllerGreetSoon() {
     controllerRaiseArms(3800);
     controllerJump(1500);
     controllerSpeak(CONTROLLER_GREETINGS[idx] + ' ' + CONTROLLER_FOLLOWUPS[fidx]);
+    controllerChatterSoon(9000); /* sesudah sapaan: 5 ngomong, jeda 15 dtk, 5 lagi */
   }, 700);
+}
+const CONTROLLER_IDLE_TIME = 3.0; /* frame mulut tertutup senyum, mata terbuka */
+function controllerSyncRobotVideo() {
+  /* v1.1.82 (keluhan user: akhir2 dia diam gk ngomong tapi
+   * masih gerak): video HANYA jalan saat robot bicara/sapaan.
+   * Idle = frame diam mulut tertutup (gambar idle di atas
+   * video, crossfade halus, tidak freeze kasar). */
+  const video = document.querySelector('.ctrl-robot-video');
+  const idleImg = document.querySelector('.ctrl-robot-idle');
+  const speaking = !!controllerVoice.speaking && !document.hidden;
+  if (idleImg) idleImg.classList.toggle('show', !speaking);
+  if (!video) return;
+  video.muted = true;
+  if (speaking) {
+    /* Tempo gerak mengikuti omongan sebisa mungkin: kalimat
+     * semangat/seru lebih cepat, santai lebih pelan. Mulut
+     * video rekaman tetap tidak bisa sinkron kata per kata. */
+    const t = String(controllerVoice.lastText || '');
+    const energetic = /(!|semangat|gas|mantap|berhasil|siap tempur|taklukkan)/i.test(t)
+      || ['happy', 'laughing', 'surprised', 'angry'].includes(controllerState.emotion);
+    const calm = /(istirahat|santai|pelan|tenang|malam)/i.test(t);
+    video.playbackRate = energetic ? 1.18 : calm ? 0.85 : 1;
+    video.play().catch(() => {});
+  }
+  else {
+    video.pause();
+    try { if (Math.abs(video.currentTime - CONTROLLER_IDLE_TIME) > 0.4) video.currentTime = CONTROLLER_IDLE_TIME; } catch (e) {}
+  }
 }
 function controllerSetSpeaking(on) {
   controllerVoice.speaking = !!on;
   const page = document.querySelector('.ctrl-page');
   if (page) page.classList.toggle('ctrl-speaking', !!on);
+  controllerSyncRobotVideo();
   controllerApplyLife(); /* gerak tangan menjelaskan saat bicara */
 }
 /* v1.1.74 ekspresi mengikuti isi ucapan seperti manusia
@@ -216,16 +344,33 @@ function controllerEmotionForText(text) {
   if (/(pikir|mikir|pertimbangkan|analisis|renungkan)/i.test(t)) return 'thinking';
   return '';
 }
-function controllerPickVoice() {
-  if (!('speechSynthesis' in window)) return null;
+function controllerVoiceList() {
+  if (!('speechSynthesis' in window)) return [];
   const voices = window.speechSynthesis.getVoices() || [];
-  const id = voices.filter((v) => /^id/i.test(v.lang || ''));
-  const male = /(andika|ardi|male|laki|pria|david|daniel|george|ryan|brian)/i;
+  const male = /(andika|ardi|male|laki|pria)/i;
   const female = /(gadis|siti|damayanti|female|wanita|perempuan|zira|aria|sara)/i;
-  const pick = id.find((v) => male.test(v.name) && !female.test(v.name)) || id.find((v) => !female.test(v.name)) || id[0]
-    || voices.find((v) => male.test(v.name)) || voices[0] || null;
+  const score = (v) => (/^id/i.test(v.lang || '') ? 0 : 10) + (male.test(v.name) && !female.test(v.name) ? 0 : female.test(v.name) ? 4 : 2);
+  return [...voices].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
+}
+function controllerSavedVoiceName() {
+  try { return localStorage.getItem('akunhub-ctrl-voice-name') || ''; } catch (e) { return ''; }
+}
+function controllerPickVoice() {
+  /* v1.1.82: pilihan user di Pengaturan menang; tanpa pilihan,
+   * cowok Indonesia (Andika/Ardi) beneran diutamakan, suara
+   * perempuan tidak dipilih bila ada alternatif. */
+  const voices = controllerVoiceList();
+  if (!voices.length) { controllerVoice.voiceName = ''; return null; }
+  const saved = controllerSavedVoiceName();
+  const pick = (saved && voices.find((v) => v.name === saved)) || voices[0] || null;
   controllerVoice.voiceName = pick ? pick.name : '';
   return pick;
+}
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = () => {
+    controllerPickVoice();
+    if (typeof homePage !== 'undefined' && homePage === 'pengendali' && controllerState.tab === 'pengaturan') renderControllerPage();
+  };
 }
 function controllerSpeak(text, onDone) {
   /* Balasan suara untuk perintah KETIK maupun bicara (user
@@ -237,7 +382,7 @@ function controllerSpeak(text, onDone) {
   const emo = controllerEmotionForText(clean);
   if (emo === 'laughing') controllerMaybeLaugh(clean);
   else if (emo) { controllerSetEmotion(emo, 4200); if (emo === 'happy') controllerRaiseArms(3400); }
-  if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) { if (onDone) setTimeout(onDone, 0); return false; }
+  if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) { controllerSetSpeaking(false); if (onDone) setTimeout(onDone, 0); return false; }
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
@@ -264,7 +409,11 @@ function controllerSpeak(text, onDone) {
 function controllerSetVoice(on) {
   controllerVoice.on = !!on;
   try { localStorage.setItem('akunhub-ctrl-voice', on ? 'on' : 'off'); } catch (e) {}
-  if (!on) { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); controllerSetSpeaking(false); }
+  if (!on) {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    controllerSetSpeaking(false);
+    if (controllerChatterTimer) { clearTimeout(controllerChatterTimer); controllerChatterTimer = null; }
+  }
 }
 
 const CONTROLLER_EXAMPLE_ICONS = ['✦', '▶', '✉', '⬡'];
@@ -349,14 +498,196 @@ function controllerCardStats() {
     skill: (promptLibrary || []).length + ' prompt • Skill belum terpasang',
   };
 }
+
+/* v1.1.82 klik kartu pengendali: robot langsung merespon
+ * ngomong tentang kartu itu (variasi banyak, bergantian,
+ * angka/status asli), lalu membuka halamannya. */
+const CONTROLLER_CARD_LINES = {
+  group: [
+    (st) => 'Group Room siap, bro. ' + st.group + '. Tinggal tulis tugasnya, semua AI kerja bareng.',
+    (st) => 'Ini ruang rapat pasukan AI. ' + st.group + '. Satu perintah, banyak otak bergerak.',
+    (st) => 'Group Room saya bukakan. Yang siap langsung dikirimi, yang belum login saya tandai alasannya.',
+    (st) => 'Mau semua AI mikir bareng? Group Room tempatnya. ' + st.group + '.',
+    (st) => 'Siap komando massal. ' + st.group + ', failover juga siaga.',
+    (st) => 'Saya antar ke Group Room. Tulis tugasnya, biar mereka yang berdebat sampai matang.',
+    (st) => 'Rapat pasukan dimulai, bro. ' + st.group + '',
+    (st) => 'Semua AI saya kumpulkan di sini. ' + st.group + '',
+    (st) => 'Tugas besar enak dibagi di Group Room. ' + st.group + '',
+    (st) => 'Di sini mereka saling menanggapi dan menyempurnakan. ' + st.group + '',
+    (st) => 'Komando massal siap. ' + st.group + '',
+    (st) => 'Satu tugas, banyak jawaban, tinggal pilih yang terbaik. ' + st.group + '',
+    (st) => 'Yang belum siap tidak saya paksa kirim. ' + st.group + '',
+    (st) => 'Failover menjaga kalau ada yang tumbang. ' + st.group + '',
+    (st) => 'Group Room ini jantung kerja tim kita. ' + st.group + '',
+    (st) => 'Saya bukakan ruangnya, Komandan tulis tugasnya. ' + st.group + '',
+    (st) => 'Beda AI beda keahlian, di sini digabung. ' + st.group + '',
+    (st) => 'Hasilnya nanti tampil per kartu, jelas siapa menjawab apa. ' + st.group + '',
+    (st) => 'Ronde berikutnya mereka saling memperbaiki. ' + st.group + '',
+    (st) => 'Siap gas massal, bro. ' + st.group + '',
+  ],
+  skill: [
+    (st) => 'Bagian Skill, bro. ' + st.skill + '. Prompt tersimpan siap dipakai ulang.',
+    (st) => 'Ini gudang prompt kita. ' + st.skill + '.',
+    (st) => 'Skill bersama lagi disiapkan tahap berikutnya, prompt yang ada tetap bisa dipakai.',
+    (st) => 'Saya bukakan Prompt Library. ' + st.skill + '.',
+    (st) => 'Prompt bagus jangan ditulis ulang, simpan di sini biar tinggal pakai.',
+    (st) => 'Bagian Skill siap. Nanti skill terverifikasi bisa dipakai semua AI.',
+    (st) => 'Gudang senjata prompt kita. ' + st.skill + '',
+    (st) => 'Prompt sekali bagus, dipakai berkali-kali. ' + st.skill + '',
+    (st) => 'Di sini ide disimpan jadi template. ' + st.skill + '',
+    (st) => 'Skill terverifikasi nanti dipakai semua AI. ' + st.skill + '',
+    (st) => 'Saya rapikan prompt Komandan di sini. ' + st.skill + '',
+    (st) => 'Tinggal pilih prompt, langsung jalan. ' + st.skill + '',
+    (st) => 'Bagian ini bikin kerja makin cepat. ' + st.skill + '',
+    (st) => 'Prompt library siap. ' + st.skill + '',
+    (st) => 'Yang bagus jangan hilang, simpan di Skill. ' + st.skill + '',
+    (st) => 'Saya bukakan daftar promptnya. ' + st.skill + '',
+    (st) => 'Skill bersama tahap berikutnya, keamanannya saya jaga. ' + st.skill + '',
+    (st) => 'Template konten, skrip, caption semua bisa di sini. ' + st.skill + '',
+    (st) => 'Komandan tinggal pakai ulang. ' + st.skill + '',
+    (st) => 'Bagian Skill aman terkendali. ' + st.skill + '',
+  ],
+  quota: [
+    (st) => 'Bagian Kuota, bro. ' + st.quota + '. Yang habis saya alihkan ke yang lain.',
+    (st) => 'Saya cek kuotanya. ' + st.quota + '.',
+    (st) => 'Kuota aman terkendali. ' + st.quota + '.',
+    (st) => 'Ini pantauan kuota dan biaya. ' + st.quota + '.',
+    (st) => 'Kalau satu akun penuh, failover yang mengambil alih. ' + st.quota + '.',
+    (st) => 'Saya bukakan Quota Tracker biar Komandan bisa lihat sendiri.',
+    (st) => 'Pantauan bahan bakar pasukan. ' + st.quota + '',
+    (st) => 'Saya jaga jangan sampai ada yang kehabisan di tengah jalan. ' + st.quota + '',
+    (st) => 'Kuota tiap provider saya awasi. ' + st.quota + '',
+    (st) => 'Yang penuh dialihkan, yang kosong diistirahatkan. ' + st.quota + '',
+    (st) => 'Angka jujur saja, tidak ada karangan. ' + st.quota + '',
+    (st) => 'API key membuat kuota terbaca nyata. ' + st.quota + '',
+    (st) => 'Bagian biaya juga terpantau di sini. ' + st.quota + '',
+    (st) => 'Saya bukakan tracker-nya. ' + st.quota + '',
+    (st) => 'Failover butuh kuota cadangan, itu saya siapkan. ' + st.quota + '',
+    (st) => 'Komandan bisa lihat siapa paling boros. ' + st.quota + '',
+    (st) => 'Kuota aman, kerja lanjut. ' + st.quota + '',
+    (st) => 'Tidak ada status palsu di bagian ini. ' + st.quota + '',
+    (st) => 'Provider gratis dan berbayar semua terpantau. ' + st.quota + '',
+    (st) => 'Siap, laporan kuota saya tampilkan. ' + st.quota + '',
+  ],
+  email: [
+    (st) => 'Email Terpadu, bro. ' + st.email + '. Semua pesan masuk satu ruang.',
+    (st) => 'Saya kumpulkan email dari semua akun. ' + st.email + '.',
+    (st) => 'Tidak perlu buka Gmail satu-satu lagi. ' + st.email + '.',
+    (st) => 'Ini kotak masuk gabungan kita. ' + st.email + '.',
+    (st) => 'Email penting tidak akan kelewat. ' + st.email + '.',
+    (st) => 'Saya bukakan satu ruang emailnya sekarang.',
+    (st) => 'Kotak masuk gabungan siap. ' + st.email + '',
+    (st) => 'Semua Gmail dan kawan-kawan berkumpul di sini. ' + st.email + '',
+    (st) => 'Yang belum dibaca saya tandai jelas. ' + st.email + '',
+    (st) => 'Klik pesan langsung membuka akunnya. ' + st.email + '',
+    (st) => 'Perbarui sekali, semua akun dicek. ' + st.email + '',
+    (st) => 'Email penting tidak tenggelam lagi. ' + st.email + '',
+    (st) => 'Saya bukakan satu ruangnya. ' + st.email + '',
+    (st) => 'Filter per akun juga bisa. ' + st.email + '',
+    (st) => 'Cari pengirim atau subjek tinggal ketik. ' + st.email + '',
+    (st) => 'Notifikasi email baru saya jaga. ' + st.email + '',
+    (st) => 'Bagian email rapi, bro. ' + st.email + '',
+    (st) => 'Tidak perlu login satu-satu buat cek. ' + st.email + '',
+    (st) => 'Yang belum login saya tandai jujur. ' + st.email + '',
+    (st) => 'Siap, daftar email terbaru saya tampilkan. ' + st.email + '',
+  ],
+  agents: [
+    (st) => 'AI Agent siap, bro. ' + st.agents + '. Semua agen di bawah komando pengendali.',
+    (st) => 'Ini pasukan agent kita. ' + st.agents + '. Tinggal pilih mau suruh yang mana.',
+    (st) => 'AI Agent saya bukakan. ' + st.agents + ', masing-masing punya keahliannya.',
+    (st) => 'Agent-agent ini bisa kerja bareng juga di Group Room. ' + st.agents + '.',
+    (st) => 'Siap eksekusi. ' + st.agents + ' menunggu perintah Komandan.',
+    (st) => 'Saya antar ke halaman AI Agent. Pilih agennya, kasih perintahnya.',
+    (st) => 'Pasukan agent berbaris. ' + st.agents + '',
+    (st) => 'Tiap agent punya spesialisasi sendiri. ' + st.agents + '',
+    (st) => 'n8n buat otomasi, yang lain buat eksekusi. ' + st.agents + '',
+    (st) => 'Agent bisa saling berinteraksi juga. ' + st.agents + '',
+    (st) => 'Pilih agennya, kasih perintahnya. ' + st.agents + '',
+    (st) => 'Saya bukakan markas agent-nya. ' + st.agents + '',
+    (st) => 'Agent siap kerja, bukan cuma pajangan. ' + st.agents + '',
+    (st) => 'Yang butuh akun web saya sambungkan. ' + st.agents + '',
+    (st) => 'Komandan tinggal tunjuk siapa yang jalan. ' + st.agents + '',
+    (st) => 'Agent-agent ini tulang punggung eksekusi. ' + st.agents + '',
+    (st) => 'Siap perintah, bro. ' + st.agents + '',
+    (st) => 'Hub tiap agent lengkap dengan menu perintah. ' + st.agents + '',
+    (st) => 'Kerja agent terpantau dari pengendali. ' + st.agents + '',
+    (st) => 'Pasukan agent aman terkendali. ' + st.agents + '',
+  ],
+  render: [
+    (st) => 'Render Video siap, bro. ' + st.render + '. Tinggal kasih prompt-nya.',
+    (st) => 'Ini studio render kita. ' + st.render + '.',
+    (st) => 'Mau bikin video apa hari ini? ' + st.render + '.',
+    (st) => 'Render saya antrekan ke akun layanan video yang siap. ' + st.render + '.',
+    (st) => 'Saya bukakan Render Video. Prompt yang jelas hasilnya lebih tajam.',
+    (st) => 'Bagian video siap gas. ' + st.render + '.',
+    (st) => 'Studio video siap produksi. ' + st.render + '',
+    (st) => 'Prompt masuk, render jalan. ' + st.render + '',
+    (st) => 'Antrean render saya jaga urutannya. ' + st.render + '',
+    (st) => 'Hasilnya tercatat di Render Tracker. ' + st.render + '',
+    (st) => 'Mau vertikal buat shorts juga bisa. ' + st.render + '',
+    (st) => 'Saya bukakan studio render-nya. ' + st.render + '',
+    (st) => 'Layanan video yang siap yang saya pakai. ' + st.render + '',
+    (st) => 'Ide video jangan ditunda, render saja. ' + st.render + '',
+    (st) => 'Bagian ini dapur konten kita. ' + st.render + '',
+    (st) => 'Komandan kasih prompt, saya antrekan. ' + st.render + '',
+    (st) => 'Render gagal saya laporkan jujur. ' + st.render + '',
+    (st) => 'Siap gas produksi, bro. ' + st.render + '',
+    (st) => 'Video bagus dimulai dari prompt jelas. ' + st.render + '',
+    (st) => 'Antrean aman, tinggal tunggu hasil. ' + st.render + '',
+  ],
+  automation: [
+    (st) => 'Otomasi n8n siap, bro. ' + st.automation + '. Alur otomatis tinggal jalan.',
+    (st) => 'Ini bagian otomasi kita. ' + st.automation + '.',
+    (st) => 'n8n saya bukakan. ' + st.automation + ', jadwalnya saya jaga.',
+    (st) => 'Kerja berulang biar otomasi yang pegang. ' + st.automation + '.',
+    (st) => 'Siap bikin alur baru atau jalanin yang ada. ' + st.automation + '.',
+    (st) => 'Saya antar ke hub n8n sekarang, Komandan.',
+    (st) => 'Alur otomatis siap jalan. ' + st.automation + '',
+    (st) => 'n8n itu tangan rajin kita. ' + st.automation + '',
+    (st) => 'Jadwal otomasi saya jaga. ' + st.automation + '',
+    (st) => 'Perangkum email sampai laporan kuota bisa otomatis. ' + st.automation + '',
+    (st) => 'Saya bukakan hub n8n-nya. ' + st.automation + '',
+    (st) => 'Kerja berulang serahkan ke otomasi. ' + st.automation + '',
+    (st) => 'Alur baru bisa dibuat dari perintah. ' + st.automation + '',
+    (st) => 'Status tiap otomasi jujur tampil. ' + st.automation + '',
+    (st) => 'Komandan tinggal aktifkan yang dibutuhkan. ' + st.automation + '',
+    (st) => 'Otomasi rapi bikin hidup ringan. ' + st.automation + '',
+    (st) => 'Siap jalan sendiri sesuai jadwal. ' + st.automation + '',
+    (st) => 'Bagian otomasi aman terkendali. ' + st.automation + '',
+    (st) => 'n8n dan AI agent bisa kerja bareng. ' + st.automation + '',
+    (st) => 'Gas otomasi, bro. ' + st.automation + '',
+  ],
+};
+const controllerCardBag = {};
+function controllerCardSpeak(kind) {
+  const linesFor = CONTROLLER_CARD_LINES[kind];
+  if (!linesFor || !linesFor.length) return '';
+  if (!controllerCardBag[kind] || !controllerCardBag[kind].length) {
+    controllerCardBag[kind] = linesFor.map((_, i) => i);
+    for (let i = controllerCardBag[kind].length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [controllerCardBag[kind][i], controllerCardBag[kind][j]] = [controllerCardBag[kind][j], controllerCardBag[kind][i]];
+    }
+  }
+  const idx = controllerCardBag[kind].pop();
+  const text = linesFor[idx](controllerCardStats());
+  if (controllerVoice.on) {
+    controllerSetEmotion('happy', 3600);
+    controllerSpeak(text);
+  }
+  return text;
+}
+
 function controllerNodeHTML(kind, icon, title, sub, page) {
-  return '<button type="button" class="ctrl-node ctrl-node-' + kind + '" data-ctrl-act="goto" data-page="' + esc(page) + '"'
+  return '<button type="button" class="ctrl-node ctrl-node-' + kind + '" data-ctrl-act="goto" data-page="' + esc(page) + '" data-kind="' + esc(kind) + '"'
     + ' title="Buka ' + esc(title) + '"><span class="ctrl-node-ico" aria-hidden="true">' + icon + '</span>'
     + '<span class="ctrl-node-text"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></span></button>';
 }
 const CONTROLLER_ICONS = {
   group: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.6c2.4.1 4.4 1.5 5 4.4"/></svg>',
-  agents: '<svg class="ctrl-agent-bot" viewBox="0 0 24 24"><path d="M12 6.2V3.6"/><circle class="bot-antenna" cx="12" cy="2.6" r="1.25"/><rect x="4.6" y="6.2" width="14.8" height="10.6" rx="4.6"/><path d="M4.6 10.2H2.8M21.2 10.2h-1.8"/><circle class="bot-eye" cx="9.2" cy="11.4" r="1.25"/><circle class="bot-eye" cx="14.8" cy="11.4" r="1.25"/><path d="M9.8 14.6c.7.6 3.7.6 4.4 0"/><path d="M8.2 16.8v2.4M15.8 16.8v2.4M6.4 21.4h11.2M9.4 19.2h5.2"/></svg>',
+  /* v1.1.82: robot kartu AI Agent = wajah robot pengendali
+   * yang sama (crop video user), bukan ikon robot lain. */
+  agents: '<img class="ctrl-agent-face" src="assets/controller-robot-face.png" alt="" aria-hidden="true" />',
   render: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7v10l-5.5-3.5z"/><path d="M9 9.8v4.4L12.8 12z"/></svg>',
   automation: '<svg class="ctrl-auto-ico" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="12" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.3 7.3 15.7 11M8.3 16.7 15.7 13"/></svg>',
   quota: '<svg viewBox="0 0 24 24"><path d="M4 14a8 8 0 1 1 16 0"/><path class="quota-needle" d="M12 14l4-5"/><circle cx="12" cy="14" r="1.2"/><path d="M3 20h18"/></svg>',
@@ -390,14 +721,19 @@ function controllerPlanPreviewHTML(text) {
     + '</div>';
 }
 function controllerRobotSVG() {
-  /* v1.1.80: video baru user, ultra HD setajam mungkin (crop resolusi penuh 800x680, bitrate tinggi). v1.1.79: video buatan user persis (21:02: sama persis
-   * kayak itu, cahaya yg keluar juga samain, jangan
-   * ditambah2in jangan dikurangin). Robot + lingkar +
-   * cahaya + tulisan dari video user sendiri, loop mulus,
-   * muted (suara robot dari TTS tetap), TANPA overlay
-   * mata/mulut/label tambahan di atas video. */
-  return '<video class="ctrl-robot-video" src="assets/controller-robot.mp4"'
-    + ' autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>';
+  /* v1.1.82 amend (user 08:16: tulisan AI Pengendali masih
+   * buram, bisa ultra HD?): video/idle di-crop TANPA area
+   * tulisan (crop x340-740 y150-350, kanvas 440x320, robot
+   * proporsi normal tidak gepeng, tanpa kartu dari video,
+   * lingkar + cahaya persis video user), lalu tulisan yang sama persis ditampilkan sebagai
+   * teks HTML di bawah robot — tajam ultra di ukuran berapa
+   * pun karena bukan piksel video. Tidak ada tulisan dobel:
+   * aset video/idle sudah tidak memuat tulisan lama. */
+  return '<span class="ctrl-robot-stack">'
+    + '<video class="ctrl-robot-video" src="assets/controller-robot.mp4" poster="assets/controller-robot-idle.png"'
+    + ' muted loop playsinline preload="metadata" aria-hidden="true"></video>'
+    + '<img class="ctrl-robot-idle show" src="assets/controller-robot-idle.png" alt="" aria-hidden="true" /></span>'
+    + '<span class="ctrl-robot-title"><b>AI Pengendali v2.1</b><span>— Siap &amp; Aktif —</span></span>';
 }
 function controllerRingSVG() {
   /* Lingkar sirkuit berlapis seperti mockup: cincin ganda,
@@ -512,8 +848,22 @@ function controllerPengaturanHTML() {
       + '<button type="button" class="prov-btn' + (providersLang === 'id' ? ' primary' : '') + '" data-ctrl-act="set-lang" data-lang="id">Bahasa Indonesia</button>')
     + row('Email Terpadu otomatis', 'Cek kotak masuk semua akun email tiap 5 menit + notifikasi email baru.',
       '<button type="button" class="prov-btn' + (emailState.autoCheck ? ' primary' : '') + '" data-ctrl-act="set-email-auto">' + (emailState.autoCheck ? '● ON' : 'OFF') + '</button>')
-    + row('Suara pengendali', 'Robot bicara Bahasa Indonesia suara cowok saat perintah diterima, selesai, atau gagal. Mulutnya bergerak saat bicara.',
+    + row('Suara pengendali', 'Robot bicara Bahasa Indonesia suara cowok saat perintah diterima, selesai, atau gagal. Video robot hanya bergerak saat bicara; diam saat tidak bicara.',
       '<button type="button" class="prov-btn' + (controllerVoice.on ? ' primary' : '') + '" data-ctrl-act="voice">' + (controllerVoice.on ? '🔊 ON' : '🔇 OFF') + '</button>')
+    + row('Pilih suara robot', (function () {
+        const list = controllerVoiceList(); const cur = controllerPickVoice();
+        if (!list.length) return 'Belum ada suara terdeteksi di Windows ini. Suara persis video tidak bisa dijanjikan — yang dipakai suara cowok Indonesia terdekat yang terinstal.';
+        return 'Sedang dipakai: ' + (cur ? cur.name + ' (' + cur.lang + ')' : '-') + '. Pilih suara cowok Indonesia (Andika/Ardi bila ada); pilihan tersimpan. Suara persis video tergantung suara terinstal di Windows.';
+      })(),
+      (function () {
+        const list = controllerVoiceList(); const saved = controllerSavedVoiceName();
+        const cur = controllerPickVoice();
+        const opts = '<option value="">Otomatis — cowok Indonesia terbaik</option>'
+          + list.map((v) => '<option value="' + esc(v.name) + '"' + ((saved ? saved === v.name : cur && cur.name === v.name && !saved) ? ' selected' : '') + '>'
+            + esc(v.name) + ' (' + esc(v.lang || '') + ')</option>').join('');
+        return '<select id="ctrlVoiceSelect" aria-label="Pilih suara robot">' + opts + '</select>'
+          + '<button type="button" class="prov-btn" data-ctrl-act="voice-test">Tes Suara</button>';
+      })())
     + row('Kuota / API key', 'Sisa kuota provider hanya terbaca dengan API key. Setting-nya di Providers dan Endpoint.',
       '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="providers">Providers</button>'
       + '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="endpoint">Endpoint</button>')
@@ -522,7 +872,7 @@ function controllerPengaturanHTML() {
     + '<div class="media-row-actions"><button type="button" class="prov-btn primary" data-ctrl-act="goto" data-page="settings">Buka Pengaturan lengkap</button></div></section>';
 }
 function renderControllerPage() {
-  if (typeof groupPrewarm === 'function') groupPrewarm(groupParticipants().ai); /* v1.1.61 prewarm */
+  /* v1.1.82 ringan: membuka Pengendali TIDAK lagi memanaskan semua tab AI di latar (berat); kesiapan dicek otomatis saat perintah benar-benar dikirim. */
   const el = $('#page-pengendali');
   if (!el) return;
   const stats = controllerCardStats();
@@ -603,7 +953,7 @@ function renderControllerPage() {
         + (run.approvalAccountId ? '<button type="button" class="prov-btn primary" data-ctrl-act="open-approval">Buka Akun (persetujuan)</button>' : '')
         + '</div></div>' : '')
     + '</section>';
-  el.innerHTML = '<div class="ctrl-page ctrl-emo-' + controllerState.emotion + (controllerVoice.speaking ? ' ctrl-speaking' : '') + (controllerState.armsUp ? ' ctrl-arms-up' : '') + (controllerState.jumping ? ' ctrl-jumping' : '') + (document.hidden ? ' ctrl-paused' : '') + '">'
+  el.innerHTML = '<div class="ctrl-page ctrl-emo-' + controllerState.emotion + (controllerVoice.speaking ? ' ctrl-speaking' : '') + (controllerState.running ? ' ctrl-running' : '') + (controllerState.armsUp ? ' ctrl-arms-up' : '') + (controllerState.jumping ? ' ctrl-jumping' : '') + (document.hidden ? ' ctrl-paused' : '') + '">'
     + controllerHeaderHTML()
     + '<div class="ctrl-head"><div><span class="ctrl-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
     + '<h2>Pengendali Pusat</h2>'
@@ -616,8 +966,7 @@ function renderControllerPage() {
     + '<span>Langkah selesai: ' + stepsDone + '/' + stepsTotal + '</span></footer>'
     + '</div>';
   bindCustomLogoFallbacks();
-  const robotVideo = el.querySelector('.ctrl-robot-video');
-  if (robotVideo) { robotVideo.muted = true; if (!document.hidden) robotVideo.play().catch(() => {}); }
+  controllerSyncRobotVideo(); /* idle diam; jalan hanya saat bicara */
   controllerStartLife();
   controllerApplyLife();
 }
@@ -647,7 +996,7 @@ async function controllerGroupStep(run, step, stepIdx) {
    * dilaporkan alasannya, bukan dikirim lalu gagal semua. */
   step.note = 'Mengecek kesiapan ' + ai.length + ' akun AI sebelum kirim…';
   controllerRefreshSteps();
-  if (typeof groupCheckReadiness === 'function') await groupCheckReadiness(ai, true);
+  if (typeof groupEnsureReadiness === 'function') await groupEnsureReadiness(ai); else if (typeof groupCheckReadiness === 'function') await groupCheckReadiness(ai, true);
   const gate = typeof groupReadyParticipants === 'function' ? groupReadyParticipants(ai) : { ready: ai, skipped: [] };
   if (!gate.ready.length) {
     step.status = 'failed';
@@ -679,7 +1028,7 @@ async function controllerGroupStep(run, step, stepIdx) {
         break;
       }
     }
-  }, 250);
+  }, 500); /* v1.1.82 ringan: watcher parsial 500ms, tetap mengalir */
   const replies = new Map();
   const sessionResults = [];
   let failoverNote = '';
@@ -1050,6 +1399,15 @@ document.addEventListener('click', async (e) => {
   const act = el.dataset.ctrlAct;
   if (act === 'goto') {
     const page = el.dataset.page;
+    const kind = el.dataset.kind || '';
+    if (kind && CONTROLLER_CARD_LINES[kind]) {
+      controllerCardSpeak(kind); /* robot ngomong tentang kartu itu */
+      setTimeout(() => {
+        if (page === 'agent-n8n') showAgentHub('n8n');
+        else showHomePage(page);
+      }, controllerVoice.on ? 1100 : 0);
+      return;
+    }
     if (page === 'agent-n8n') showAgentHub('n8n');
     else showHomePage(page);
     return;
@@ -1075,6 +1433,7 @@ document.addEventListener('click', async (e) => {
   }
   if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
   if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.'); renderControllerPage(); return; }
+  if (act === 'voice-test') { if (!controllerVoice.on) controllerSetVoice(true); controllerSpeak('Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.'); return; }
   if (act === 'tab') { controllerState.tab = el.dataset.tab || 'pusat'; renderControllerPage(); return; }
   if (act === 'set-theme') { await setTheme(theme === 'dark' ? 'light' : 'dark'); applyTheme(); renderControllerPage(); return; }
   if (act === 'set-rows') { await setRows(rowsPerColumn + Number(el.dataset.d || 0)); renderControllerPage(); return; }
@@ -1129,8 +1488,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('visibilitychange', () => {
   const page = document.querySelector('.ctrl-page');
   if (page) page.classList.toggle('ctrl-paused', document.hidden); /* animasi berhenti saat tidak terlihat: ringan */
-  const robotVideo = document.querySelector('.ctrl-robot-video');
-  if (robotVideo) { if (document.hidden) robotVideo.pause(); else robotVideo.play().catch(() => {}); }
+  controllerSyncRobotVideo();
 });
 document.addEventListener('input', (e) => {
   if (e.target.id !== 'ctrlInput') return;
@@ -1141,6 +1499,16 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'ctrlMode') controllerState.mode = e.target.value;
+  if (e.target.id === 'ctrlVoiceSelect') {
+    try {
+      if (e.target.value) localStorage.setItem('akunhub-ctrl-voice-name', e.target.value);
+      else localStorage.removeItem('akunhub-ctrl-voice-name');
+    } catch (err) {}
+    controllerPickVoice();
+    if (!controllerVoice.on) controllerSetVoice(true);
+    controllerSpeak('Halo bro, ini suara yang kamu pilih.');
+    renderControllerPage();
+  }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.target.id !== 'ctrlInput') return;

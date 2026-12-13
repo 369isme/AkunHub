@@ -2146,3 +2146,64 @@ body.ctrl-full .width-handle{display:none}
 /* v1.1.80: video robot ultra HD — aset 800x744 tajam,
  * tampil besar tanpa blur (image-rendering auto, GPU). */
 .ctrl-robot-video{image-rendering:auto;transform:translateZ(0);backface-visibility:hidden}
+
+/* v1.1.82 anti-buram + robot diam saat idle (keluhan user
+ * 2026-12-13: tampilan/tulisan buram, robot gerak terus
+ * walau diam, robot AI Agent beda).
+ * Penyebab buram: kartu melayang animasi translateY pecahan
+ * terus-menerus (teks di layer komposit subpiksel), ikon
+ * filter drop-shadow beranimasi, nebula scale beranimasi,
+ * video crop kecil di-upscale lalu ditampil lebih besar.
+ * Perbaikan: kartu/ikon/latar diam (border cahaya tetap),
+ * video aset native 440px ditampil maks 440px. */
+.ctrl-page{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.ctrl-node{animation:none !important}
+.ctrl-node-ico svg{animation:none !important;filter:none}
+.ctrl-page::after{animation:none !important}
+.ctrl-agent-face{width:48px;height:48px;border-radius:50%;object-fit:cover;display:block;
+  box-shadow:0 0 0 2px rgba(45,212,191,.55),0 0 14px rgba(45,212,191,.45)}
+.ctrl-robot-stack{position:relative;display:block;width:min(440px,100%);margin:0 auto}
+.ctrl-robot-stack .ctrl-robot-video{width:100%;max-width:440px;transform:none}
+.ctrl-robot-idle{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  border-radius:50%;opacity:0;transition:opacity .45s ease;pointer-events:none;
+  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 84%,transparent 100%);
+  mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 84%,transparent 100%)}
+.ctrl-robot-idle.show{opacity:1}
+#ctrlVoiceSelect{max-width:340px;padding:9px 12px;border-radius:10px;
+  background:#0b1030;color:#eef1ff;border:1px solid #4c3fa3;font:inherit}
+.email-dash-panel{padding:18px 20px}
+.email-dash-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.email-dash-empty{margin:12px 0 0;color:var(--muted);font-size:13px}
+.ctrl-robot-stack{aspect-ratio:440/374}
+.ctrl-robot img.ctrl-robot-idle{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:none}
+
+/* v1.1.82 amend: tulisan robot ultra tajam + aplikasi ringan.
+ * Video/idle crop x340-740 y150-350 dari sumber user:
+ * robot proporsi normal (tidak gepeng), tanpa kartu Group
+ * Room dari dalam video, tanpa area tulisan; kanvas
+ * 440x320 latar blur gelap. Tulisan sama persis jadi teks
+ * HTML cyan di bawah robot, tajam di ukuran berapa pun.
+ * Ringan: animasi berat berhenti saat idle. */
+.ctrl-ring-video{flex-direction:column}
+.ctrl-robot-stack{aspect-ratio:440/320;overflow:hidden;border-radius:28px}
+.ctrl-robot-stack .ctrl-robot-video,.ctrl-robot-idle{
+  -webkit-mask-image:radial-gradient(ellipse 72% 70% at 50% 48%,#000 60%,transparent 98%) !important;
+  mask-image:radial-gradient(ellipse 72% 70% at 50% 48%,#000 60%,transparent 98%) !important;border-radius:0}
+.ctrl-robot-idle{transition:opacity .25s ease}
+.ctrl-robot-title{display:block;text-align:center;margin-top:12px;line-height:1.15;pointer-events:none}
+.ctrl-robot-title b{display:block;font-size:34px;font-weight:800;letter-spacing:.01em;color:#22d3ee;
+  text-shadow:0 0 10px rgba(34,211,238,.55),0 0 26px rgba(34,211,238,.30)}
+.ctrl-robot-title>span{display:block;margin-top:3px;font-size:16px;font-weight:600;letter-spacing:.08em;color:#e6e9ff;
+  text-shadow:0 0 8px rgba(103,232,249,.45)}
+@media (max-width:760px){.ctrl-robot-title b{font-size:27px}.ctrl-robot-title>span{font-size:14px}}
+.ctrl-page::before{animation:none !important}
+.ctrl-ring::before{filter:none}
+.ctrl-page:not(.ctrl-speaking):not(.ctrl-running) .ctrl-ring::before,
+.ctrl-page:not(.ctrl-speaking):not(.ctrl-running) .ctrl-ring::after,
+.ctrl-page:not(.ctrl-speaking):not(.ctrl-running) .ctrl-wires line.hot,
+.ctrl-page:not(.ctrl-speaking):not(.ctrl-running) .ctrl-node::after,
+.ctrl-page:not(.ctrl-speaking):not(.ctrl-running) .ctrl-node-quota .quota-needle,
+.ctrl-page:not(.ctrl-speaking):not(.ctrl-running) .ctrl-auto-ico{animation-play-state:paused !important}
+.ctrl-wires line:not(.hot),.ctrl-wires circle{animation:none !important}
+.ctrl-node:hover::after,.ctrl-node:focus-visible::after{animation-play-state:running !important}
+.side-item svg,.mascot,.ctrl-brand svg{filter:none}

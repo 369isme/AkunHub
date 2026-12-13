@@ -279,13 +279,37 @@ function groupWebAccount(p) {
   return null;
 }
 function groupReadinessLabel(p) {
+  /* v1.1.82 (user 07:57): "Kesiapan: mengecek..." JANGAN
+   * ditampilkan. Belum dicek/mengecek = tidak ada tulisan;
+   * yang tampil hanya hasil akhir Siap/Belum login/Kolom
+   * tidak ketemu. */
   if (!groupWebAccount(p)) return null;
   const r = groupReadiness.get(p.id);
-  if (!r) return { cls: 'unknown', text: 'Kesiapan: belum dicek' };
-  if (r.status === 'checking') return { cls: 'checking', text: 'Kesiapan: mengecek…' };
+  if (!r || r.status === 'checking') return null;
   if (r.status === 'ready') return { cls: 'ready', text: 'Kesiapan: Siap ✓' };
   if (r.status === 'login') return { cls: 'login', text: 'Kesiapan: Belum login' };
   return { cls: 'no-composer', text: 'Kesiapan: Kolom tidak ketemu' };
+}
+async function groupEnsureReadiness(participants) {
+  /* v1.1.82: kirim TIDAK boleh gagal hanya karena belum
+   * dicek. Cek otomatis dulu dan TUNGGU hasilnya (termasuk
+   * cek latar yang sedang jalan), baru putuskan siapa
+   * dikirimi. Berlaku Group Room, Kirim Otomatis, Pengendali. */
+  const web = (participants || []).filter((p) => groupWebAccount(p));
+  if (!web.length) return groupReadiness;
+  await groupCheckReadiness(web, true).catch(() => {});
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    const pending = web.filter((p) => {
+      const r = groupReadiness.get(p.id);
+      return !r || r.status === 'checking';
+    });
+    if (!pending.length) break;
+    if (groupReadinessInflight) await groupReadinessInflight.catch(() => {});
+    else await groupCheckReadiness(pending, true).catch(() => {});
+    await groupSleep(250);
+  }
+  return groupReadiness;
 }
 async function groupCheckReadiness(participants, force) {
   const web = (participants || []).filter((p) => groupWebAccount(p));
@@ -322,8 +346,14 @@ function groupReadyParticipants(participants) {
   for (const p of participants || []) {
     if (!groupWebAccount(p)) { ready.push(p); continue; }
     const r = groupReadiness.get(p.id);
-    if (r && r.status === 'ready') ready.push(p);
-    else skipped.push({ p, reason: (r && r.error) || 'Belum terbukti siap (cek kesiapan dulu).' });
+    if (!r || r.status === 'ready' || r.status === 'checking') ready.push(p);
+    /* Belum dicek/masih mengecek BUKAN alasan gagal: peserta
+     * tetap dicoba kirim (fase kirim memprobe kolomnya).
+     * Yang ditandai tidak siap hanya yang terbukti belum
+     * login / kolom tidak ketemu, dengan alasan aslinya. */
+    else skipped.push({ p, reason: (r && r.error)
+      || (r.status === 'login' ? 'Belum login di akun ini. Buka Akun dan login dulu.'
+        : 'Kolom chat tidak ketemu di halaman akun ini.') });
   }
   return { ready, skipped };
 }
@@ -336,12 +366,16 @@ function renderGroupPage() {
   const keepGroupInput = ($('#groupInput') || {}).value || '';
   const { ai, agents, support } = groupParticipants();
   const selected = groupSelected();
-  groupPrewarm(selected); /* v1.1.61: panaskan tab peserta sebelum kirim */
+  /* v1.1.82 ringan: tidak prewarm dobel — cek kesiapan di bawah sudah membuka/membuktikan tab peserta sekali saja. */
   /* v1.1.65: cek kesiapan otomatis saat peserta dipilih. */
   if (!groupRunning) groupCheckReadiness(selected).catch(() => {});
   const readyInfo = groupReadyParticipants(selected);
   const webSelected = selected.filter((p) => groupWebAccount(p));
-  const readinessSummary = webSelected.length
+  const readinessSettled = webSelected.every((p) => {
+    const r = groupReadiness.get(p.id);
+    return r && r.status !== 'checking';
+  });
+  const readinessSummary = webSelected.length && readinessSettled
     ? 'Kesiapan: ' + readyInfo.ready.filter((p) => groupWebAccount(p)).length + ' Siap dari ' + webSelected.length + ' peserta web'
       + (readyInfo.skipped.length ? ' • ' + readyInfo.skipped.length + ' tidak siap (tidak dikirimi)' : '')
     : '';
@@ -648,7 +682,7 @@ async function groupRun(task, sessionId) {
    * yang tidak siap ditandai alasannya dan TIDAK dikirimi —
    * tidak ada lagi kirim massal lalu gagal semua. */
   groupSay('Mengecek kesiapan ' + selectedAll.filter((p) => groupWebAccount(p)).length + ' peserta web sebelum kirim…');
-  await groupCheckReadiness(selectedAll, true);
+  await groupEnsureReadiness(selectedAll);
   const { ready: participants, skipped } = groupReadyParticipants(selectedAll);
   for (const s of skipped) {
     groupRunState.set(s.p.id, { status: 'failed', error: 'Tidak dikirimi — tidak siap: ' + s.reason, result: '', task: '' });
@@ -767,7 +801,7 @@ document.addEventListener('click', async (e) => {
     const p = findP();
     const task = $('#groupInput') ? $('#groupInput').value.trim() : '';
     if (!p || !task) { toast('Tulis tugasnya dulu di kotak instruksi.'); return; }
-    await groupCheckReadiness([p], true);
+    await groupEnsureReadiness([p]);
     const gate = groupReadyParticipants([p]);
     if (gate.skipped.length) {
       groupSet(p, { status: 'failed', error: 'Tidak dikirimi — tidak siap: ' + gate.skipped[0].reason });

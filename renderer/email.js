@@ -36,13 +36,9 @@ function emailUnreadCount() {
   return (emailState.messages || []).filter((m) => m.unread && !seen.has(emailMsgKey(m))).length;
 }
 function updateEmailBadges() {
+  /* v1.1.82: Email Terpadu TIDAK di sidebar lagi — badge
+   * hanya di panel tab Akun Dashboard. */
   const n = emailUnreadCount();
-  const badge = $('#emailBadge');
-  if (badge) {
-    badge.textContent = n > 99 ? '99+' : String(n);
-    badge.style.display = n > 0 ? '' : 'none';
-    badge.title = n + ' email belum dibaca di semua akun';
-  }
   const dash = $('#emailDashBadge');
   if (dash) {
     dash.textContent = n > 99 ? '99+' : String(n);
@@ -52,19 +48,44 @@ function updateEmailBadges() {
 /* Panel masuk di tab Akun Dashboard, di atas grup Gmail
  * (user 15:47 "taro sini") + badge belum dibaca di situ juga. */
 function emailDashboardPanelHTML() {
+  /* v1.1.82 (user: "unified email taro sini aja" + koreksi
+   * jangan di sidebar): Email Terpadu jadi bagian utama tab
+   * Akun di atas Gmail — panel besar ringkasan belum dibaca,
+   * Perbarui, Buka Satu Ruang, dan daftar email terbaru
+   * langsung tampil di panel bila sudah dicek. Satu pintu
+   * saja, tidak duplikat sidebar. */
   const list = emailAccounts();
   const n = emailUnreadCount();
   const ready = list.filter((a) => (emailState.accountStatus[a.id] || {}).status === 'ready').length;
   const sub = !list.length
-    ? 'Belum ada akun email — tambah akun Gmail/Outlook/Proton di bawah, lalu semua pesan masuknya berkumpul di satu ruang.'
-    : list.length + ' akun email' + (emailState.lastCheckAt ? ' • ' + ready + ' siap • dicek ' + fmtLast(emailState.lastCheckAt) : ' • belum dicek')
-      + (n ? ' • ' + n + ' belum dibaca' : '');
+    ? 'Belum ada akun email — tambah akun Gmail/Outlook/Proton di bawah, lalu semua pesan masuknya berkumpul di sini.'
+    : list.length + ' akun email' + (emailState.lastCheckAt ? ' • ' + ready + ' siap • dicek ' + fmtLast(emailState.lastCheckAt) : ' • belum dicek, tekan Perbarui')
+      + (n ? ' • ' + n + ' belum dibaca' : ' • tidak ada yang belum dibaca');
+  const latest = (typeof emailSortedMessages === 'function' ? emailSortedMessages() : []).slice(0, 5);
+  const latestHTML = latest.length
+    ? '<div class="email-dash-list">' + latest.map((m) => {
+        const acc = accounts.find((a) => a.id === m.accountId);
+        const svc = svcById(m.serviceId);
+        const isUnread = m.unread && !m.seenLocal;
+        return '<button type="button" class="email-msg' + (isUnread ? ' unread' : '') + '" data-email-act="open-msg" data-id="' + esc(emailMsgKey(m)) + '"'
+          + ' title="Buka di akun ' + esc(acc ? acc.name : '') + '">'
+          + svcLogoTile(svc)
+          + '<span class="email-msg-main"><span class="email-msg-top"><b>' + esc(m.sender || '(pengirim tidak terbaca)') + '</b>'
+          + (isUnread ? '<span class="main-notif-dot" title="Belum dibaca"></span>' : '')
+          + '<span class="email-msg-acc">' + esc(acc ? acc.name : m.accountId) + '</span>'
+          + '<span class="email-msg-time">' + esc(m.timeText || fmtLast(new Date(m.timeMs).toISOString())) + '</span></span>'
+          + '<span class="email-msg-subject">' + esc(m.subject || '(tanpa subjek)') + '</span></span></button>';
+      }).join('') + '</div>'
+    : (list.length ? '<p class="email-dash-empty">' + (emailChecking ? 'Sedang mengecek kotak masuk semua akun email…'
+        : emailState.lastCheckAt ? 'Belum ada pesan terbaca — akun belum login / kotak masuk tidak ketemu ditandai di Satu Ruang.'
+        : 'Tekan Perbarui untuk mengumpulkan pesan masuk semua akun email di sini.') + '</p>' : '');
   return '<div class="email-dash-row">'
     + '<span class="email-dash-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg></span>'
     + '<span class="email-dash-text"><b>Email Terpadu</b><span>' + esc(sub) + '</span></span>'
     + '<span class="side-badge email-dash-badge" id="emailDashBadge" style="display:' + (n > 0 ? '' : 'none') + '">' + (n > 99 ? '99+' : n) + '</span>'
+    + '<button type="button" class="prov-btn" data-email-act="refresh"' + (emailChecking || !list.length ? ' disabled' : '') + '>' + (emailChecking ? 'Mengecek…' : '⟳ Perbarui') + '</button>'
     + '<button type="button" class="prov-btn primary" data-email-act="open-page">Buka Satu Ruang →</button>'
-    + '</div>';
+    + '</div>' + latestHTML;
 }
 function emailSortedMessages() {
   const seen = emailSeenSet();
