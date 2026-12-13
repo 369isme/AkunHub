@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.1.81';
+const APP_VERSION = '1.1.82';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -436,7 +436,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.81' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.82' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2633,11 +2633,24 @@ async function groupCheckOne(item, timeoutMs) {
   return { ok: false, status: 'no-composer', ready: false, tabId: ensured.tabId, diag: d || null,
     error: 'Kolom chat tidak ketemu di halaman ini (sudah ditunggu termuat). ' + groupHelpers.diagText(d) };
 }
+/* v1.1.82 ringan: sesudah cek kesiapan, tab peserta tidak
+ * ditahan tanpa throttle 3 menit. Masa sibuk dipendekkan ke
+ * 60 detik (cukup untuk kirim sesudah cek) + throttling
+ * dinyalakan lagi; batas tab hidup menidurkan sisanya. */
+function groupCoolCheckedTabs(items) {
+  for (const item of items || []) {
+    const tab = views.get(tabIdFor(String(item.serviceId || ''), String(item.accountId || '')));
+    if (!tab || tab.tabId === activeTabId) continue;
+    tab.busyUntil = Math.min(tab.busyUntil || 0, Date.now() + 60000);
+    setTabThrottling(tab, true);
+  }
+}
 ipcMain.handle('group:check-readiness', async (_event, list) => {
   const items = (Array.isArray(list) ? list : []).slice(0, 80);
   const results = await Promise.all(items.map((item) => groupCheckOne(item || {}, 20000)
     .then((r) => ({ serviceId: item.serviceId, accountId: item.accountId, ...r }))
     .catch((e) => ({ serviceId: item.serviceId, accountId: item.accountId, ok: false, status: 'no-composer', ready: false, error: e.message }))));
+  groupCoolCheckedTabs(items);
   return { ok: true, results, ready: results.filter((r) => r.ready).length, total: items.length };
 });
 ipcMain.handle('group:prewarm-tabs', async (_event, list) => {
@@ -2645,6 +2658,7 @@ ipcMain.handle('group:prewarm-tabs', async (_event, list) => {
   /* v1.1.65: prewarm sekalian membuktikan composer siap di
    * latar (bukan sekadar loadURL lalu ditinggal dingin). */
   const results = await Promise.all(items.map((item) => groupCheckOne(item || {}, 25000).catch((e) => ({ ok: false, error: e.message }))));
+  groupCoolCheckedTabs(items);
   return { ok: true, warmed: results.filter((r) => r && r.ok).length, ready: results.filter((r) => r && r.ready).length, total: items.length };
 });
 ipcMain.handle('group:send-to-account', async (_event, payload) => {
