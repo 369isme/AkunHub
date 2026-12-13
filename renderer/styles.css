@@ -2629,3 +2629,47 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 #mainSidebar::-webkit-scrollbar-track,#homeContent::-webkit-scrollbar-track,.drawer::-webkit-scrollbar-track,.menu::-webkit-scrollbar-track{background:transparent}
 #mainSidebar::-webkit-scrollbar-thumb,#homeContent::-webkit-scrollbar-thumb,.drawer::-webkit-scrollbar-thumb,.menu::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px;border:2px solid var(--bg)}
 #mainSidebar::-webkit-scrollbar-thumb:hover,#homeContent::-webkit-scrollbar-thumb:hover{background:var(--teal-dark)}
+
+/* v1.1.90 (user 11:00-11:05: gulir Pengendali dobel,
+ * Kotak Perintah/Status agak ke bawah, robot kepotong
+ * bawah, buat kayak video pertama, latar lampu-lampu
+ * tetap ada, sebelumnya bagus makin kesini tambah kacau,
+ * lingkar lampu sirkuit + jaring jaringan jangan
+ * dihilangkan).
+ * Kembali ke proporsi video pertama yang bagus: kartu
+ * rapat mengelilingi lingkar (bukan menyebar ke tepi),
+ * robot utuh tidak kepotong karena panel pas tinggi
+ * jendela + gulir pendek ke bawah, lingkar lampu +
+ * jaring jaringan latar tetap dari aset video + wires.
+ * Sisi tetap full terisi nebula, Admin/lonceng/A/online
+ * tetap hilang, tulisan tengah tanpa versi, satu
+ * scrollbar kanan saja (scrollbar dalam dihilangkan). */
+.ctrl-page.ctrl-pusat{width:100%;max-width:none;height:calc(100dvh - 44px + 150px);min-height:780px;aspect-ratio:auto;margin:0}
+.ctrl-pusat .ctrl-bg .ctrl-robot-video,.ctrl-pusat .ctrl-bg .ctrl-robot-idle{object-fit:cover;object-position:50% 40%}
+.ctrl-pusat .ctrl-wires{display:block;opacity:.3;z-index:0}
+.ctrl-pusat .ctrl-node-group{transform:none}
+.ctrl-pusat .ctrl-node-group:hover{transform:translateY(-1px)}
+.ctrl-pusat .ctrl-topbar{left:2%;right:2%;top:1.2%;height:6.4%}
+.ctrl-pusat .ctrl-head>div{left:3.5%;top:8.6%;width:30%}
+.ctrl-pusat .ctrl-node{width:16.5%;height:8.8%}
+.ctrl-pusat .ctrl-node-group{left:41%;top:10.5%;width:18%;height:8.6%}
+.ctrl-pusat .ctrl-node-skill{left:12.5%;top:20.5%}
+.ctrl-pusat .ctrl-node-agents{left:67.8%;top:20.5%}
+.ctrl-pusat .ctrl-node-quota{left:9%;top:33.5%}
+.ctrl-pusat .ctrl-node-render{left:71.5%;top:33.5%}
+.ctrl-pusat .ctrl-node-email{left:11%;top:46.5%}
+.ctrl-pusat .ctrl-node-automation{left:68.5%;top:46.5%;width:16.5%}
+.ctrl-pusat .ctrl-center{left:50.7%;top:46.5%;width:29%}
+.ctrl-pusat .ctrl-command{left:9%;top:61%;width:82%;height:16.5%}
+.ctrl-pusat .ctrl-tasks{left:9%;top:79.5%;width:82%;height:14%}
+.ctrl-pusat .ctrl-footer{left:2%;right:2%;top:auto;bottom:1.1%;height:4.6%}
+.ctrl-pusat .ctrl-tasks #ctrlSteps{overflow:hidden;max-height:none}
+.ctrl-pusat .ctrl-step-partial,.ctrl-pusat .ctrl-step-text,.ctrl-pusat .ctrl-final-text{overflow:hidden;max-height:none}
+.ctrl-pusat .ctrl-examples{overflow:hidden}
+@media (max-width:900px){
+  .ctrl-pusat .ctrl-node{width:23%}
+  .ctrl-pusat .ctrl-node-agents,.ctrl-pusat .ctrl-node-automation{left:73%}
+  .ctrl-pusat .ctrl-node-render{left:74.5%}
+  .ctrl-pusat .ctrl-node-group{left:38.5%;width:23%}
+  .ctrl-pusat .ctrl-command,.ctrl-pusat .ctrl-tasks{left:3%;width:94%}
+}
