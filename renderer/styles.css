@@ -2309,3 +2309,91 @@ body.ctrl-full .width-handle{display:none}
   .ctrl-node-group{z-index:4;top:-14px}
   .ctrl-center{top:57%}
 }
+
+/* v1.1.84 samakan persis video user (09:25 "tambah buruk,
+ * samain kayak ini"): halaman Pengendali TIDAK full lebar.
+ * Di video panel tengah ~88% lebar frame dengan margin gelap
+ * kiri-kanan, robot lingkar sedang di tengah, kartu kecil
+ * mengelilingi rapat, Kotak Perintah + Status Tugas + footer
+ * di dalam panel, semua satu layar. Skala panggung mengikuti
+ * video: panel maks 1180px terpusat, lingkar 360px, kartu
+ * 238px. Tulisan tajam tanpa versi, angka asli. */
+.home-page#page-pengendali{padding:14px 18px 16px;background:#04050d}
+.ctrl-page{max-width:1180px;margin:0 auto;width:100%;min-height:0;
+  padding:0 26px 4px;border-radius:16px}
+@media (min-width:1181px){
+  .ctrl-topbar{padding:12px 0 10px}
+  .ctrl-brand b{font-size:25px}
+  .ctrl-brand svg{width:32px;height:32px}
+  .ctrl-tab{font-size:13.5px;padding:8px 18px}
+  .ctrl-admin{font-size:13px}
+  .ctrl-avatar{width:36px;height:36px;font-size:15px}
+  .ctrl-head{padding:12px 0 0}
+  .ctrl-dots{margin-bottom:8px}
+  .ctrl-head h2{font-size:29px}
+  .ctrl-head p{font-size:13px;max-width:430px;margin-top:3px}
+  .ctrl-live{font-size:12px;padding:6px 14px}
+  .ctrl-stage{height:428px;margin-top:-46px}
+  .ctrl-center{top:56%}
+  .ctrl-ring{width:360px;height:360px}
+  .ctrl-robot-stack{width:min(360px,92vw)}
+  .ctrl-robot-title{bottom:16%}
+  .ctrl-robot-title b{font-size:22px}
+  .ctrl-robot-title>span{font-size:12px}
+  .ctrl-node{width:238px;padding:11px 14px;gap:11px;border-radius:12px}
+  .ctrl-node-ico{width:36px;height:36px}
+  .ctrl-node-ico svg{width:30px;height:30px}
+  .ctrl-agent-face{width:38px;height:38px}
+  .ctrl-node-group{width:272px;top:-10px}
+  .ctrl-node-skill{left:8.5%;top:18%}
+  .ctrl-node-quota{left:4.5%;top:46%}
+  .ctrl-node-email{left:7%;top:74%}
+  .ctrl-node-agents{right:8.5%;top:18%}
+  .ctrl-node-render{right:4.5%;top:46%}
+  .ctrl-node-automation{right:7%;top:74%}
+  .ctrl-node-text b{font-size:15.5px}
+  .ctrl-node-text span{font-size:12px}
+  .ctrl-command,.ctrl-tasks{width:min(960px,100%);margin:8px auto 0;padding:13px 18px}
+  .ctrl-command h3,.ctrl-tasks h3{font-size:17px}
+  .ctrl-command p{font-size:13px;margin-bottom:10px}
+  .ctrl-command-row input{padding:11px 14px;font-size:13.5px}
+  .ctrl-run{padding:11px 30px;font-size:14.5px}
+  .ctrl-examples .cmd-example{font-size:12.5px;padding:7px 14px}
+  .ctrl-tasks{margin-top:10px}
+  .ctrl-footer{width:100%;margin:10px auto 0;padding:10px 2px 12px;font-size:13px}
+  .ctrl-panel{width:min(960px,100%)}
+}
+.ctrl-agent-robot{width:40px;height:40px;display:block;filter:drop-shadow(0 0 7px rgba(34,211,238,.65))}
+
+/* v1.1.84 amend (user 09:29 tunjuk gambar v1.1.79
+ * "pake ini aja" + resolusi lebih jelas/terang): robot
+ * utuh tangan terbuka mengapit tulisan, lingkar cahaya
+ * persis video semalam. Aset crop lebar 420x284 dari
+ * video user (tangan + lingkar + cahaya), upscale
+ * Lanczos 3x 1260x852 + sharpen + brightness/contrast
+ * halus (warna cahaya tidak diubah). Ditampil lebar
+ * 500px dengan fade elips menyatu latar seperti
+ * v1.1.79, bukan lingkaran keping. Tulisan HTML tajam
+ * tanpa versi di antara kedua tangan. Panel proporsi
+ * video v1.1.84 tetap. */
+.ctrl-robot-stack{aspect-ratio:420/284;width:min(500px,92vw);overflow:visible;border-radius:0;box-shadow:none}
+.ctrl-robot-stack .ctrl-robot-video,.ctrl-robot-stack .ctrl-robot-idle{
+  border-radius:0;
+  -webkit-mask-image:radial-gradient(ellipse 72% 72% at 50% 50%,#000 78%,transparent 99%) !important;
+  mask-image:radial-gradient(ellipse 72% 72% at 50% 50%,#000 78%,transparent 99%) !important}
+.ctrl-robot-title{bottom:11%}
+.ctrl-robot-title b{font-size:27px}
+.ctrl-robot-title>span{font-size:14px}
+@media (min-width:1181px){
+  .ctrl-ring{width:500px;height:338px}
+  .ctrl-robot-stack{width:min(500px,92vw)}
+  .ctrl-robot-title b{font-size:27px}
+  .ctrl-robot-title>span{font-size:14px}
+}
+@media (max-width:760px){.ctrl-robot-title b{font-size:20px}.ctrl-robot-title>span{font-size:12px}}
+/* iterasi: tepi patch tidak boleh kelihatan (kepingan) */
+.ctrl-robot-stack{width:min(468px,92vw)}
+.ctrl-robot-stack .ctrl-robot-video,.ctrl-robot-stack .ctrl-robot-idle{
+  -webkit-mask-image:radial-gradient(ellipse 64% 70% at 50% 50%,#000 70%,transparent 98%) !important;
+  mask-image:radial-gradient(ellipse 64% 70% at 50% 50%,#000 70%,transparent 98%) !important}
+@media (min-width:1181px){.ctrl-robot-stack{width:min(468px,92vw)}}

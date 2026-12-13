@@ -685,9 +685,10 @@ function controllerNodeHTML(kind, icon, title, sub, page) {
 }
 const CONTROLLER_ICONS = {
   group: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.6c2.4.1 4.4 1.5 5 4.4"/></svg>',
-  /* v1.1.82: robot kartu AI Agent = wajah robot pengendali
-   * yang sama (crop video user), bukan ikon robot lain. */
-  agents: '<img class="ctrl-agent-face" src="assets/controller-robot-face.png" alt="" aria-hidden="true" />',
+  /* v1.1.84: ikon robot kartu AI Agent kayak gambar
+   * referensi: robot kecil cyan berantena badan utuh,
+   * bukan crop wajah lingkar. */
+  agents: '<svg class="ctrl-agent-robot" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="5" r="3" fill="#22d3ee"/><path d="M24 8v5" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round"/><rect x="7" y="19" width="5" height="9" rx="2.5" fill="#0e7490"/><rect x="36" y="19" width="5" height="9" rx="2.5" fill="#0e7490"/><rect x="11" y="12" width="26" height="20" rx="8" fill="none" stroke="#22d3ee" stroke-width="2.6"/><circle cx="19" cy="21" r="2.6" fill="#67e8f9"/><circle cx="29" cy="21" r="2.6" fill="#67e8f9"/><path d="M19 27.5c1.6 1.4 8.4 1.4 10 0" fill="none" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round"/><path d="M14 38c1-3.4 5-5 10-5s9 1.6 10 5l1.2 6H12.8z" fill="none" stroke="#22d3ee" stroke-width="2.6" stroke-linejoin="round"/><circle cx="24" cy="39.5" r="2.2" fill="#67e8f9"/><path d="M13.5 36 8 41M34.5 36 40 41" stroke="#22d3ee" stroke-width="2.6" stroke-linecap="round"/></svg>',
   render: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7v10l-5.5-3.5z"/><path d="M9 9.8v4.4L12.8 12z"/></svg>',
   automation: '<svg class="ctrl-auto-ico" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="12" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.3 7.3 15.7 11M8.3 16.7 15.7 13"/></svg>',
   quota: '<svg viewBox="0 0 24 24"><path d="M4 14a8 8 0 1 1 16 0"/><path class="quota-needle" d="M12 14l4-5"/><circle cx="12" cy="14" r="1.2"/><path d="M3 20h18"/></svg>',
