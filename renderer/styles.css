@@ -2542,3 +2542,56 @@ body.ctrl-full .width-handle{display:none}
  * (diukur dari aset latar), bukan 50%. Tulisan digeser
  * ke titik itu supaya tepat tengah di antara tangan. */
 .ctrl-pusat .ctrl-center{left:42.6%}
+
+/* v1.1.87 dibuat ulang dari kosong (user 10:05: kosongin
+ * Pengendali Pusat, buat ulang pake video, samain 100%,
+ * sisi FULL, kata tetap, semua tombol aktif, Admin/lonceng/
+ * A/server online dihilangkan). Halaman memenuhi layar:
+ * tidak ada hitam kosong pinggir. Latar nebula+robot video
+ * user menyatu full frame (aset dibuat ulang: panel video
+ * di tengah, sisi diisi nebula, robot tajam di tengah),
+ * kartu menyebar ke kedua sisi, Kotak Perintah/Status/
+ * footer full lebar, tulisan tengah bawah robot tanpa
+ * versi. */
+.home-page#page-pengendali:has(>.ctrl-pusat){height:100%;padding:0;background:#05061a}
+.ctrl-page.ctrl-pusat{width:100%;max-width:none;height:100%;aspect-ratio:auto;
+  margin:0;border:0;border-radius:0;min-height:0}
+.ctrl-pusat .ctrl-bg .ctrl-robot-video,.ctrl-pusat .ctrl-bg .ctrl-robot-idle{object-fit:fill}
+.ctrl-pusat::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 42% 34% at 88% 6%,rgba(124,58,237,.34),transparent 70%),
+    radial-gradient(ellipse 38% 32% at 6% 30%,rgba(56,189,248,.16),transparent 70%),
+    radial-gradient(ellipse 44% 38% at 50% 34%,rgba(99,102,241,.20),transparent 72%),
+    radial-gradient(ellipse 36% 30% at 94% 66%,rgba(217,70,239,.15),transparent 70%),
+    radial-gradient(ellipse 34% 28% at 4% 78%,rgba(45,212,191,.10),transparent 70%)}
+.ctrl-pusat .ctrl-topbar{left:2%;right:2%;top:1.2%;height:7%}
+.ctrl-pusat .ctrl-head>div{left:3%;top:9.2%;width:30%}
+.ctrl-pusat .ctrl-node{width:17.5%;height:9.6%}
+.ctrl-pusat .ctrl-node-group{left:41.25%;top:11%;width:17.5%;height:9.2%}
+.ctrl-pusat .ctrl-node-skill{left:4%;top:21.5%}
+.ctrl-pusat .ctrl-node-agents{left:78.5%;top:21.5%}
+.ctrl-pusat .ctrl-node-quota{left:2.5%;top:34.5%}
+.ctrl-pusat .ctrl-node-render{left:80%;top:34.5%}
+.ctrl-pusat .ctrl-node-email{left:4%;top:47%}
+.ctrl-pusat .ctrl-node-automation{left:78.5%;top:47%;width:17.5%}
+.ctrl-pusat .ctrl-center{left:50.7%;top:44.5%;width:30%}
+.ctrl-pusat .ctrl-command{left:3%;top:58%;width:94%;height:17.5%}
+.ctrl-pusat .ctrl-tasks{left:3%;top:76.5%;width:94%;height:15.5%}
+.ctrl-pusat .ctrl-footer{left:2%;right:2%;top:93%;height:6%}
+@media (max-width:900px){
+  .ctrl-pusat .ctrl-node{width:24%}
+  .ctrl-pusat .ctrl-node-agents,.ctrl-pusat .ctrl-node-automation{left:72%}
+  .ctrl-pusat .ctrl-node-render{left:73.5%}
+  .ctrl-pusat .ctrl-node-group{left:38%;width:24%}
+}
+/* v1.1.87 iterasi screenshot: hint tidak terpotong, subjudul
+ * tidak ketutup kartu Skill, strip bawah tertutup. */
+.ctrl-page.ctrl-pusat{height:calc(100% + 10px)}
+.ctrl-pusat .ctrl-head>div{top:8.6%;width:34%}
+.ctrl-pusat .ctrl-head p{font-size:.9cqw;max-width:540px}
+.ctrl-pusat .ctrl-plan-hint{font-size:.82cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl-pusat .ctrl-command{height:18%}
+.ctrl-pusat .ctrl-tasks{top:76.8%;height:15.2%}
+#homeContent:has(>.home-page#page-pengendali>.ctrl-pusat){overflow:hidden}
+.ctrl-page.ctrl-pusat{height:100%}
+.ctrl-page.ctrl-pusat{height:calc(100% + 10px)}

@@ -786,18 +786,15 @@ function controllerBgHTML() {
     + '</span>';
 }
 function controllerHeaderHTML() {
-  const unread = (notifications || []).filter((n) => !n.read).length;
   const tabs = [['pusat', 'Pengendali Pusat'], ['analitik', 'Analitik'], ['riwayat', 'Riwayat'], ['pengaturan', 'Pengaturan']];
   return '<header class="ctrl-topbar">'
     + '<button type="button" class="ctrl-brand" data-ctrl-act="goto" data-page="dashboard" title="Ke Dashboard">'
     + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7z"/><path d="M12 7.5 16 9.8v4.4L12 16.5 8 14.2V9.8z"/></svg><b>AkunHub</b></button>'
     + '<nav class="ctrl-tabs" aria-label="Tab Pengendali">' + tabs.map(([id, label]) =>
       '<button type="button" class="ctrl-tab' + (controllerState.tab === id ? ' active' : '') + '" data-ctrl-act="tab" data-tab="' + id + '">' + label + '</button>').join('') + '</nav>'
-    + '<div class="ctrl-top-right"><span class="ctrl-admin">Admin • AkunPro</span><button type="button" class="ctrl-voice-btn' + (controllerVoice.on ? ' on' : '') + '" data-ctrl-act="voice" title="Suara pengendali ' + (controllerVoice.on ? 'nyala' : 'mati') + '">' + (controllerVoice.on ? '🔊' : '🔇') + '</button>'
-    + '<button type="button" class="ctrl-bell" data-ctrl-act="goto" data-page="notifications" title="Notifikasi" aria-label="Notifikasi">'
-    + '<svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>'
-    + (unread ? '<span class="ctrl-bell-badge">' + unread + '</span>' : '') + '</button>'
-    + '<button type="button" class="ctrl-avatar" data-ctrl-act="tab" data-tab="pengaturan" title="Pengaturan">A</button></div></header>';
+    /* v1.1.87 (user 10:02-10:05): Admin, lonceng, avatar A
+     * dihilangkan. Tombol suara tetap (semua tombol aktif). */
+    + '<div class="ctrl-top-right"><button type="button" class="ctrl-voice-btn' + (controllerVoice.on ? ' on' : '') + '" data-ctrl-act="voice" title="Suara pengendali ' + (controllerVoice.on ? 'nyala' : 'mati') + '">' + (controllerVoice.on ? '🔊' : '🔇') + '</button></div></header>';
 }
 function controllerAnalitikHTML() {
   const { ai, agents } = groupParticipants();
@@ -974,7 +971,7 @@ function renderControllerPage() {
     + '<div class="ctrl-head"><div><span class="ctrl-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
     + '<h2>Pengendali Pusat</h2>'
     + '<p>Pusat kendali AI — pantau, atur, dan jalankan otomatisasi dari satu tempat</p></div>'
-    + '<span class="ctrl-live">Pengendali: ' + (controllerState.running ? 'Sedang bekerja…' : 'Siap') + ' <i class="ctrl-dot"></i> ' + (controllerState.running ? 'Berjalan' : 'Online') + '</span></div>'
+    + '</div>' /* v1.1.87: tulisan Server/Pengendali Online dihilangkan (user 10:02-10:05) */
     + body
     + '<footer class="ctrl-footer"><span>Total tugas: ' + (controllerRuns || []).length
     + ' • Sedang berjalan: ' + (controllerState.running ? 1 : 0) + ' • Selesai hari ini: ' + doneToday + '</span>'
