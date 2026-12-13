@@ -2595,3 +2595,15 @@ body.ctrl-full .width-handle{display:none}
 #homeContent:has(>.home-page#page-pengendali>.ctrl-pusat){overflow:hidden}
 .ctrl-page.ctrl-pusat{height:100%}
 .ctrl-page.ctrl-pusat{height:calc(100% + 10px)}
+
+/* v1.1.88 (user 10:40: full kayak gambar referensi, robot
+ * tidak ramping, gulir ke bawah tidak apa-apa). Panel
+ * selebar layar penuh, tinggi mengikuti rasio alami 16:9
+ * aset video, halaman gulir ke bawah bila panel lebih
+ * tinggi dari jendela. Robot proporsi alami, tidak
+ * gepeng/ramping. Sisi tetap terisi, Admin/lonceng/A/
+ * server online tetap hilang. */
+.home-page#page-pengendali:has(>.ctrl-pusat){height:auto;min-height:100%;padding:0;background:#05061a}
+.ctrl-page.ctrl-pusat{width:100%;max-width:none;height:auto;aspect-ratio:16/9;margin:0}
+.ctrl-pusat .ctrl-bg .ctrl-robot-video,.ctrl-pusat .ctrl-bg .ctrl-robot-idle{object-fit:cover}
+#homeContent:has(>.home-page#page-pengendali>.ctrl-pusat){overflow-y:auto}
