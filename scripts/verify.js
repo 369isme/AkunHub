@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.85', JSON.parse(read('package.json')).version === '1.1.85');
-check('APP_VERSION di main.js = 1.1.85', /APP_VERSION = '1.1.85'/.test(main));
+check('versi package.json = 1.1.86', JSON.parse(read('package.json')).version === '1.1.86');
+check('APP_VERSION di main.js = 1.1.86', /APP_VERSION = '1.1.86'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.85: versi package.json + package-lock = 1.1.85', pkg.version === '1.1.85' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.85'; } catch (e) { return false; } })());
-check('v1.1.85: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.85';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.85'"));
-check('v1.1.85: status sidebar memakai versi 1.1.85', renderer.includes("'side.running': 'AkunHub v1.1.85 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.85 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.85<'));
+check('v1.1.86: versi package.json + package-lock = 1.1.86', pkg.version === '1.1.86' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.86'; } catch (e) { return false; } })());
+check('v1.1.86: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.86';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.86'"));
+check('v1.1.86: status sidebar memakai versi 1.1.86', renderer.includes("'side.running': 'AkunHub v1.1.86 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.86 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.86<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1322,5 +1322,7 @@ check('v1.1.81: README changelog English all buttons active + voice', read('READ
 check('v1.1.85: video latar panggung PENUH satu frame, bukan crop tempelan (superseded robot tengah v1.1.84)', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerBgHTML') && c.includes('ctrl-bg') && c.includes('ctrl-pusat') && css.includes('.ctrl-page.ctrl-pusat{') && css.includes('aspect-ratio:16/9') && css.includes('.ctrl-pusat .ctrl-bg .ctrl-robot-video') && !c.includes('ctrl-robot-stack'); })());
 check('v1.1.85: kartu/perintah/status/footer menimpa posisi video (persen frame)', css.includes('.ctrl-pusat .ctrl-node-group{left:40.5%;top:11.2%') && css.includes('.ctrl-pusat .ctrl-command{position:absolute;left:9%;top:58.2%') && css.includes('.ctrl-pusat .ctrl-tasks{position:absolute;left:9%;top:76.6%') && css.includes('.ctrl-pusat .ctrl-footer{position:absolute;left:4.3%'));
 check('v1.1.85: README changelog English seamless full-frame', read('README.md').includes('**v1.1.85: controller seamless like the owner'));
+check('v1.1.86: tulisan tepat tengah robot di antara tangan (pusat robot 42.6% frame, bukan 50%)', css.includes('.ctrl-pusat .ctrl-center{left:42.6%}'));
+check('v1.1.86: README changelog English title centred on robot', read('README.md').includes('**v1.1.86: controller title centred on the robot.**'));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
