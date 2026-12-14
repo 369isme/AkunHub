@@ -163,7 +163,18 @@ const CONTROLLER_GREETINGS = [
   'Selamat datang kembali, Komandan. Semua sistem hijau.',
   'Halo bro, ide liar apa yang mau kita wujudkan sekarang?',
 ];
-/* v1.1.94 (user 2026-12-14: yang ada saja dulu dipasang,
+/* v1.1.97 (user 2026-12-14: "kok suaranya beda2, buat
+ * semua suara seperti suara terakhir"): klip 1 dan 2
+ * disamakan ke karakter klip 3 (suara terakhir) tanpa
+ * generate baru (kredit Flow habis) — pitch digeser
+ * formant-preserved (klip 1 x1,35, klip 2 x1,55 + EQ
+ * terang), loudness disamakan, tempo TIDAK diubah supaya
+ * gerakan mulut/tangan tetap sinkron dan durasi tetap
+ * 8 detik; klip 3 asli tidak disentuh. Ini pendekatan
+ * karakter suara, bukan kloning suara persis. TTS ucapan
+ * lain memakai satu profil yang sama (lihat
+ * CONTROLLER_VOICE_PROFILE).
+ * v1.1.94 (user 2026-12-14: yang ada saja dulu dipasang,
  * kredit Flow habis): tiga klip sambutan hasil Gemini yang
  * sudah ada dipasang apa adanya — satu klip per sambutan,
  * sejajar indeks CONTROLLER_GREETINGS di atas. Saat
@@ -388,14 +399,28 @@ function controllerVoiceList() {
 function controllerSavedVoiceName() {
   try { return localStorage.getItem('akunhub-ctrl-voice-name') || ''; } catch (e) { return ''; }
 }
+/* v1.1.97: satu profil suara untuk SEMUA ucapan TTS,
+ * disetel dari analisis klip sambutan terakhir (klip 3):
+ * F0 median terukur ~238 Hz (autokorelasi) / ~242 Hz
+ * (YIN), centroid spektral ~1478 Hz, tempo santai
+ * ~1,5 kata/detik rentang aktif. Pitch lama 0,85 membuat
+ * TTS jauh lebih rendah dari klip terakhir, jadi dinaikkan
+ * ke 0,95 dan rate diturunkan ke 0,98 supaya mendekati
+ * karakter itu. Ini pendekatan setelan, bukan kloning
+ * suara persis — timbre tetap suara Windows terinstal. */
+const CONTROLLER_VOICE_PROFILE = { pitch: 0.95, rate: 0.98 };
 function controllerPickVoice() {
-  /* v1.1.82: pilihan user di Pengaturan menang; tanpa pilihan,
-   * cowok Indonesia (Andika/Ardi) beneran diutamakan, suara
-   * perempuan tidak dipilih bila ada alternatif. */
+  /* v1.1.97: semua suara harus sama seperti suara terakhir,
+   * jadi pilihan tersimpan hanya menang bila suara cowok
+   * Indonesia (bukan perempuan/bukan bahasa lain); selain
+   * itu otomatis cowok Indonesia terbaik (Andika/Ardi),
+   * satu suara yang sama terus untuk semua ucapan. */
   const voices = controllerVoiceList();
   if (!voices.length) { controllerVoice.voiceName = ''; return null; }
   const saved = controllerSavedVoiceName();
-  const pick = (saved && voices.find((v) => v.name === saved)) || voices[0] || null;
+  const savedVoice = saved ? voices.find((v) => v.name === saved) : null;
+  const female = /(gadis|siti|damayanti|female|wanita|perempuan|zira|aria|sara)/i;
+  const pick = (savedVoice && /^id/i.test(savedVoice.lang || '') && !female.test(savedVoice.name) ? savedVoice : null) || voices[0] || null;
   controllerVoice.voiceName = pick ? pick.name : '';
   return pick;
 }
@@ -495,6 +520,10 @@ function controllerSpeak(text, onDone, opts) {
   if (controllerGreetingClip.playing) controllerStopGreetingClip();
   const clean = String(text || '').replace(/^\[[^\]]+\]\s*/gm, '')
     .replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
+  /* v1.1.97: pelafalan "AI" = "eai" menyatu (logat
+   * Indonesia, contoh suara user), hanya teks yang
+   * diucapkan yang diganti — tulisan tampil tetap "AI". */
+  const spoken = clean.replace(/\bAI\b/g, 'eai');
   controllerVoice.lastText = clean;
   const emo = (opts && typeof opts.emotion === 'string') ? opts.emotion : controllerEmotionForText(clean);
   if (emo === 'laughing') controllerMaybeLaugh(clean);
@@ -502,11 +531,11 @@ function controllerSpeak(text, onDone, opts) {
   if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) { controllerSetSpeaking(false); if (onDone) setTimeout(onDone, 0); return false; }
   try {
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(clean);
-    /* v1.1.81 suara disamakan video user: cowok Indonesia
-   * ~148 Hz energik (audio video dianalisis) -> pitch 0.85
-   * rate 1.02, suara cowok Andika/Ardi diutamakan. */
-    u.lang = 'id-ID'; u.pitch = 0.85; u.rate = 1.02; u.volume = 1;
+    const u = new SpeechSynthesisUtterance(spoken);
+    /* v1.1.97: satu profil suara sama untuk semua ucapan,
+     * mendekati klip sambutan terakhir (lihat
+     * CONTROLLER_VOICE_PROFILE). */
+    u.lang = 'id-ID'; u.pitch = CONTROLLER_VOICE_PROFILE.pitch; u.rate = CONTROLLER_VOICE_PROFILE.rate; u.volume = 1;
     const v = controllerPickVoice(); if (v) u.voice = v;
     /* Mulut bergerak sejak suara antre (bukan menunggu onstart
      * yang di sebagian Windows tidak pernah datang), berhenti
@@ -1361,7 +1390,7 @@ function controllerPengaturanHTML() {
     + row('Pilih suara robot', (function () {
         const list = controllerVoiceList(); const cur = controllerPickVoice();
         if (!list.length) return 'Belum ada suara terdeteksi di Windows ini. Suara persis video tidak bisa dijanjikan — yang dipakai suara cowok Indonesia terdekat yang terinstal.';
-        return 'Sedang dipakai: ' + (cur ? cur.name + ' (' + cur.lang + ')' : '-') + '. Pilih suara cowok Indonesia (Andika/Ardi bila ada); pilihan tersimpan. Suara persis video tergantung suara terinstal di Windows.';
+        return 'Sedang dipakai: ' + (cur ? cur.name + ' (' + cur.lang + ')' : '-') + '. Semua ucapan memakai satu suara cowok Indonesia yang sama, disetel mendekati suara klip sambutan terakhir; pilihan suara perempuan/bahasa lain tidak dipakai supaya suaranya tidak beda-beda. Ini pendekatan setelan, bukan kloning suara persis.';
       })(),
       (function () {
         const list = controllerVoiceList(); const saved = controllerSavedVoiceName();
