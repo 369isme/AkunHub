@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.96', JSON.parse(read('package.json')).version === '1.1.96');
-check('APP_VERSION di main.js = 1.1.96', /APP_VERSION = '1.1.96'/.test(main));
+check('versi package.json = 1.1.97', JSON.parse(read('package.json')).version === '1.1.97');
+check('APP_VERSION di main.js = 1.1.97', /APP_VERSION = '1.1.97'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.96: versi package.json + package-lock = 1.1.96', pkg.version === '1.1.96' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.96'; } catch (e) { return false; } })());
-check('v1.1.96: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.96';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.96'"));
-check('v1.1.96: status sidebar memakai versi 1.1.96', renderer.includes("'side.running': 'AkunHub v1.1.96 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.96 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.96<'));
+check('v1.1.97: versi package.json + package-lock = 1.1.97', pkg.version === '1.1.97' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.97'; } catch (e) { return false; } })());
+check('v1.1.97: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.97';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.97'"));
+check('v1.1.97: status sidebar memakai versi 1.1.97', renderer.includes("'side.running': 'AkunHub v1.1.97 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.97 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.97<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1317,7 +1317,7 @@ check('v1.1.84: panel terpusat (superseded v1.1.87 sisi full)', css.includes('.c
 check('v1.1.84: README changelog English centred panel like video', read('README.md').includes('**v1.1.84: controller panel centred exactly like the owner'));
 check('v1.1.80: README changelog English ultra HD video', read('README.md').includes('**v1.1.80: new robot video, as sharp as possible.**'));
 check('v1.1.79: README changelog English user robot video', read('README.md').includes("**v1.1.79: the user's own robot video, exactly as made.**"));
-check('v1.1.81: suara disamakan video (cowok Andika/Ardi, pitch 0.85 rate 1.02)', (function(){ const c = read('renderer/controller.js'); return c.includes('andika|ardi') && c.includes('u.pitch = 0.85; u.rate = 1.02'); })());
+check('v1.1.81: suara cowok Andika/Ardi diutamakan (setelan pitch/rate diganti profil v1.1.97)', (function(){ const c = read('renderer/controller.js'); return c.includes('andika|ardi') && c.includes('CONTROLLER_VOICE_PROFILE'); })());
 check('v1.1.81: README changelog English all buttons active + voice', read('README.md').includes('**v1.1.81: every button and menu active, voice matched to the video.**'));
 check('v1.1.85: video latar panggung PENUH satu frame, bukan crop tempelan (superseded robot tengah v1.1.84)', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerBgHTML') && c.includes('ctrl-bg') && c.includes('ctrl-pusat') && css.includes('.ctrl-page.ctrl-pusat{') && css.includes('aspect-ratio:16/9') && css.includes('.ctrl-pusat .ctrl-bg .ctrl-robot-video') && !c.includes('ctrl-robot-stack'); })());
 check('v1.1.85: posisi persen frame (superseded v1.1.87 full sisi)', css.includes('.ctrl-pusat .ctrl-command{left:3%;top:58%;width:94%'));
@@ -1365,6 +1365,9 @@ check('v1.1.95: bukti Siap segar <30 detik dipakai ulang, cek kesiapan tidak mem
 check('v1.1.96: banner sesi ringkas bisa ditutup, sekali per akun per sesi, rincian di tooltip', (function(){ return renderer.includes('const viewerNoteSeen = new Set()') && renderer.includes('function updateViewerNote(t)') && renderer.includes('function closeViewerNote()') && renderer.includes("viewerNoteCloseBtn.addEventListener('click', closeViewerNote)") && read('renderer/index.html').includes('id="viewerNoteClose"') && read('renderer/index.html').includes('id="viewerNoteText"') && renderer.includes('note.title = title'); })());
 check('v1.1.96: tinggi viewer diukur sesudah banner tampil + frame berikut + ResizeObserver (halaman tidak menutupi banner)', (function(){ return renderer.includes('measureViewerTop();\n  requestAnimationFrame(() => measureViewerTop());') && renderer.includes('new ResizeObserver(() => { if (activeTabId) measureViewerTop(); })') && css.includes('.viewer-note-text{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}') && css.includes('.viewer-note-close{'); })());
 check('v1.1.96: README changelog English session banner never cut off', read('README.md').includes('**v1.1.96: the green session banner is never cut off again.**'));
+check('v1.1.97: satu profil suara TTS sama untuk semua ucapan, mendekati klip terakhir (pitch 0.95 rate 0.98)', (function(){ const c = read('renderer/controller.js'); return c.includes('const CONTROLLER_VOICE_PROFILE = { pitch: 0.95, rate: 0.98 }') && c.includes('u.pitch = CONTROLLER_VOICE_PROFILE.pitch') && c.includes('u.rate = CONTROLLER_VOICE_PROFILE.rate') && !c.includes('u.pitch = 0.85'); })());
+check('v1.1.97: pilihan suara perempuan/bahasa lain tidak membuat suara beda-beda, eai menyatu di ucapan', (function(){ const c = read('renderer/controller.js'); return c.includes("savedVoice && /^id/i.test(savedVoice.lang || '') && !female.test(savedVoice.name)") && c.includes("const spoken = clean.replace(/\\bAI\\b/g, 'eai')") && c.includes('new SpeechSynthesisUtterance(spoken)'); })());
+check('v1.1.97: klip 1-2 disamakan ke klip 3 tanpa generate baru, README changelog English one voice', read('renderer/controller.js').includes('klip 1 x1,35, klip 2 x1,55') && read('README.md').includes('**v1.1.97: one voice everywhere, matched to the last greeting clip.**'));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
 
