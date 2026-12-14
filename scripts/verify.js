@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.91', JSON.parse(read('package.json')).version === '1.1.91');
-check('APP_VERSION di main.js = 1.1.91', /APP_VERSION = '1.1.91'/.test(main));
+check('versi package.json = 1.1.92', JSON.parse(read('package.json')).version === '1.1.92');
+check('APP_VERSION di main.js = 1.1.92', /APP_VERSION = '1.1.92'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.91: versi package.json + package-lock = 1.1.91', pkg.version === '1.1.91' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.91'; } catch (e) { return false; } })());
-check('v1.1.91: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.91';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.91'"));
-check('v1.1.91: status sidebar memakai versi 1.1.91', renderer.includes("'side.running': 'AkunHub v1.1.91 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.91 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.91<'));
+check('v1.1.92: versi package.json + package-lock = 1.1.92', pkg.version === '1.1.92' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.92'; } catch (e) { return false; } })());
+check('v1.1.92: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.92';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.92'"));
+check('v1.1.92: status sidebar memakai versi 1.1.92', renderer.includes("'side.running': 'AkunHub v1.1.92 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.92 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.92<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1344,6 +1344,11 @@ check('group v1.1.91: hasil kesiapan update kartu di tempat, halaman tidak rende
 check('group v1.1.91: cek kesiapan berbatas waktu, klik tidak macet selamanya', read('renderer/group.js').includes('Promise.race([') && read('renderer/group.js').includes('deadline - Date.now()'));
 check('group v1.1.91: tanpa teks mengecek tampil (Group Room + Pengendali), alasan asli tetap', (function(){ const g = read('renderer/group.js'); const c = read('renderer/controller.js'); return !g.includes("groupSay('Mengecek") && !g.includes("toast('Mengecek") && !c.includes('Mengecek kesiapan') && g.includes('Tidak dikirimi — tidak siap'); })());
 check('v1.1.91: README changelog English send button always clickable', read('README.md').includes('**v1.1.91: Group Room send button always clickable'));
+check('v1.1.92: cahaya membesar keluar dari lingkar (gelombang 3 cincin, ringan transform+opacity)', (function(){ const c = read('renderer/controller.js'); return c.includes('ctrl-light-wave') && css.includes('@keyframes ctrl-light-expand') && css.includes('transform:scale(1.58);opacity:0') && css.includes('.ctrl-pusat .ctrl-light-wave i:nth-child(2){animation-delay:1.2s') && css.includes('.ctrl-page.ctrl-paused .ctrl-light-wave i{animation-play-state:paused') && css.includes('.ctrl-pusat.ctrl-speaking .ctrl-light-wave i'); })());
+check('v1.1.92: interaktif buka halaman semua halaman utama, minimal 20 variasi per halaman', (function(){ const c = read('renderer/controller.js'); const pages = ['dashboard','group','agents','render','prompts','email','quota','automation']; const counts = pages.map((p) => { const m = c.match(new RegExp('\\n  ' + p + ': \\[([\\s\\S]*?)\\n  \\],')); return m ? (m[1].match(/=>/g) || []).length : 0; }); return c.includes('CONTROLLER_PAGE_LINES') && c.includes('function controllerPageSpeakSoon') && counts.every((n) => n >= 20) && renderer.includes('controllerPageSpeakSoon(page)') && renderer.includes("page !== prevPage && page !== 'pengendali'"); })());
+check('v1.1.92: semua kata lama tetap (sambutan 3 + lanjutan 9 + ucapan 50 + kartu 20x7), tanpa dobel klik kartu', (function(){ const c = read('renderer/controller.js'); const chatter = c.match(/const CONTROLLER_CHATTER = \[([\s\S]*?)\n\];/); const greet = c.match(/const CONTROLLER_GREETINGS = \[([\s\S]*?)\n\];/); const follow = c.match(/const CONTROLLER_FOLLOWUPS = \[([\s\S]*?)\n\];/); return greet && (greet[1].match(/'/g) || []).length >= 6 && follow && (follow[1].match(/'/g) || []).length >= 18 && chatter && (chatter[1].match(/\n  '/g) || []).length === 50 && c.includes('CONTROLLER_CARD_LINES') && c.includes('controllerCardSpokeAt = Date.now()') && c.includes('Date.now() - controllerCardSpokeAt < 3000') && c.includes('!controllerVoice.on || controllerState.running || controllerState.phone || controllerState.listening'); })());
+check('v1.1.92: README changelog English expanding light + interactive pages', read('README.md').includes('**v1.1.92: light expanding out of the ring'));
+check('v1.1.92: topbar Pengendali di atas stage (tab/brand/suara kena klik)', css.includes('.ctrl-pusat .ctrl-topbar,.ctrl-pusat .ctrl-head{z-index:4}'));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
 
