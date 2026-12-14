@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.93', JSON.parse(read('package.json')).version === '1.1.93');
-check('APP_VERSION di main.js = 1.1.93', /APP_VERSION = '1.1.93'/.test(main));
+check('versi package.json = 1.1.94', JSON.parse(read('package.json')).version === '1.1.94');
+check('APP_VERSION di main.js = 1.1.94', /APP_VERSION = '1.1.94'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.93: versi package.json + package-lock = 1.1.93', pkg.version === '1.1.93' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.93'; } catch (e) { return false; } })());
-check('v1.1.93: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.93';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.93'"));
-check('v1.1.93: status sidebar memakai versi 1.1.93', renderer.includes("'side.running': 'AkunHub v1.1.93 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.93 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.93<'));
+check('v1.1.94: versi package.json + package-lock = 1.1.94', pkg.version === '1.1.94' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.94'; } catch (e) { return false; } })());
+check('v1.1.94: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.94';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.94'"));
+check('v1.1.94: status sidebar memakai versi 1.1.94', renderer.includes("'side.running': 'AkunHub v1.1.94 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.94 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.94<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1355,6 +1355,10 @@ check('v1.1.93: random terkontrol dalam kategori + kantong & riwayat persisten, 
 check('v1.1.93: gerakan mengikuti makna ucapan (sambutan/pertanyaan/ide/penawaran/berhasil/penjelasan)', (function(){ const c = read('renderer/controller.js'); return c.includes('function controllerScriptGestureFor(cat, text)') && c.includes("cat === 'sambutan'") && c.includes("emotion: 'idea'") && c.includes("emotion: 'thinking'") && c.includes('gesture.arms') && c.includes('controllerRaiseArms(3800)') && c.includes('{ emotion: gesture.emotion }'); })());
 check('v1.1.93: status dinamis angka asli, interaktif halaman tetap dalam kategori lewat mesin sama', (function(){ const c = read('renderer/controller.js'); return c.includes('entry(controllerCardStats())') && c.includes("controllerScriptSpeak('halaman-' + kind)") && c.includes('controllerScriptPauseRemaining()') && renderer.includes('controllerScriptCancelPending()'); })());
 check('v1.1.93: README changelog English 202-line script 10-second silence', read('README.md').includes('**v1.1.93: the full 202-line robot script, one whole line at a time with a 10-second silence.**'));
+check('v1.1.94: 3 klip sambutan ada, sejajar sambutan, tiap klip <=1,5MB', (function(){ const c = read('renderer/controller.js'); const fs = require('fs'); return c.includes('const CONTROLLER_GREETING_CLIPS = [') && [1,2,3].every((i) => c.includes('assets/controller-sambutan-' + i + '.mp4') && fs.existsSync(path.join(root, 'renderer/assets/controller-sambutan-' + i + '.mp4')) && fs.statSync(path.join(root, 'renderer/assets/controller-sambutan-' + i + '.mp4')).size <= 1500000); })());
+check('v1.1.94: sambutan dari klip tanpa TTS dobel, gagal putar jatuh ke TTS, jeda 10 detik dari klip selesai', (function(){ const c = read('renderer/controller.js'); return c.includes("if (cat === 'sambutan'") && c.includes('controllerPlayGreetingClip(drawn.idx, drawn.text, onDone, gesture.emotion)') && c.includes('greetVideo.muted = false') && c.includes('greetVideo.onended = done') && c.includes('controllerSpeak(text, cb, { emotion })') && c.includes('controllerVoice.lastEndedAt = Date.now(); /* jeda 10 detik dari klip selesai */'); })());
+check('v1.1.94: klip berhenti saat suara OFF/pindah halaman/tab, tampilan diterima tidak berubah (fade elips + cahaya + judul tanpa versi)', (function(){ const c = read('renderer/controller.js'); return c.includes('controllerStopGreetingClip(); /* v1.1.94: suara OFF') && renderer.includes('controllerStopGreetingClip(); /* v1.1.94: klip sambutan berhenti') && c.includes('ctrl-greet-video') && css.includes('.ctrl-pusat .ctrl-bg .ctrl-greet-video.show{opacity:1}') && css.includes('@keyframes ctrl-light-expand') && c.includes('<b>AI Pengendali</b><span>— Siap &amp; Aktif —</span>'); })());
+check('v1.1.94: autoplay bersuara untuk klip sambutan + README changelog English greeting clips', main.includes("app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')") && read('README.md').includes('**v1.1.94: the three greeting clips are installed'));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
 
