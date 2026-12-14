@@ -163,6 +163,28 @@ const CONTROLLER_GREETINGS = [
   'Selamat datang kembali, Komandan. Semua sistem hijau.',
   'Halo bro, ide liar apa yang mau kita wujudkan sekarang?',
 ];
+/* v1.1.94 (user 2026-12-14: yang ada saja dulu dipasang,
+ * kredit Flow habis): tiga klip sambutan hasil Gemini yang
+ * sudah ada dipasang apa adanya — satu klip per sambutan,
+ * sejajar indeks CONTROLLER_GREETINGS di atas. Saat
+ * sambutan diucapkan, klipnya yang diputar (suara dari
+ * klip, robot ngomong eai, gerakan mengikuti kata) dan TTS
+ * TIDAK ikut bicara untuk sambutan itu. Klip di-crop area
+ * robot+lingkar saja dari frame dashboard-nya (tulisan
+ * v2.1/statistik bawaan klip tidak ikut tampil) lalu
+ * dikompres <=1,5MB per klip. Sesudah klip selesai: diam
+ * 10 detik, lalu lanjutan + ucapan lain tetap TTS + video
+ * robot lama seperti v1.1.93. Klip gagal putar = jatuh ke
+ * TTS sambutan yang sama, tidak diam membisu. */
+const CONTROLLER_GREETING_CLIPS = [
+  'assets/controller-sambutan-1.mp4',
+  'assets/controller-sambutan-2.mp4',
+  'assets/controller-sambutan-3.mp4',
+];
+const controllerGreetingClip = {
+  playing: false, idx: -1, src: '', startedAt: 0, endedAt: 0,
+  timer: null, onDone: null, finished: true,
+};
 /* Sesudah sambutan + jeda diam 10 detik, robot mengucapkan
  * satu lanjutan (kategori sendiri, random terkontrol). */
 const CONTROLLER_FOLLOWUPS = [
@@ -291,10 +313,31 @@ function controllerSyncRobotVideo() {
    * video, crossfade halus, tidak freeze kasar). */
   const video = document.querySelector('.ctrl-robot-video');
   const idleImg = document.querySelector('.ctrl-robot-idle');
+  const greetVideo = document.querySelector('.ctrl-greet-video');
   const speaking = !!controllerVoice.speaking && !document.hidden;
+  /* v1.1.94: klip sambutan jalan = robot klip yang tampil
+   * ngomong di tengah (fade elips menyatu latar), video
+   * robot lama + gambar idle diam di belakangnya. Halaman
+   * di-render ulang di tengah klip: elemen baru disambung
+   * lagi ke klip + posisi waktu yang sama. */
+  if (greetVideo) {
+    const clipOn = controllerGreetingClip.playing && !document.hidden;
+    greetVideo.classList.toggle('show', clipOn);
+    if (clipOn && greetVideo.dataset.clipSrc !== controllerGreetingClip.src) {
+      greetVideo.dataset.clipSrc = controllerGreetingClip.src;
+      greetVideo.src = controllerGreetingClip.src;
+      greetVideo.muted = false; greetVideo.volume = 1; greetVideo.playbackRate = 1;
+      const elapsed = Math.max(0, (Date.now() - controllerGreetingClip.startedAt) / 1000);
+      greetVideo.addEventListener('loadedmetadata', () => {
+        try { if (Math.abs(greetVideo.currentTime - elapsed) > 0.4) greetVideo.currentTime = elapsed; } catch (e) {}
+      }, { once: true });
+      greetVideo.play().catch(() => {});
+    }
+  }
   if (idleImg) idleImg.classList.toggle('show', !speaking);
   if (!video) return;
   video.muted = true;
+  if (controllerGreetingClip.playing) { video.pause(); return; }
   if (speaking) {
     /* Tempo gerak mengikuti omongan sebisa mungkin: kalimat
      * semangat/seru lebih cepat, santai lebih pelan. Mulut
@@ -362,6 +405,84 @@ if ('speechSynthesis' in window) {
     if (typeof homePage !== 'undefined' && homePage === 'pengendali' && controllerState.tab === 'pengaturan') renderControllerPage();
   };
 }
+function controllerStopGreetingClip() {
+  /* Berhenti di tengah (suara OFF / pindah halaman/tab /
+   * perintah lain bicara): klip dipause + disembunyikan,
+   * jeda diam dihitung dari berhenti ini, rantai ucapan
+   * berikutnya tetap jalan lewat onDone sekali saja. */
+  if (!controllerGreetingClip.playing) return;
+  controllerGreetingClip.playing = false;
+  controllerGreetingClip.finished = true;
+  controllerGreetingClip.endedAt = Date.now();
+  if (controllerGreetingClip.timer) clearTimeout(controllerGreetingClip.timer);
+  controllerGreetingClip.timer = null;
+  const greetVideo = document.querySelector('.ctrl-greet-video');
+  if (greetVideo) { greetVideo.pause(); greetVideo.classList.remove('show'); }
+  controllerVoice.lastEndedAt = Date.now();
+  controllerSetSpeaking(false);
+  const cb = controllerGreetingClip.onDone;
+  controllerGreetingClip.onDone = null;
+  if (cb) cb();
+}
+function controllerPlayGreetingClip(idx, text, onDone, emotion) {
+  /* v1.1.94: sambutan diucapkan klipnya sendiri (suara +
+   * gerakan dari klip), TTS tidak dobel. Selesai klip =
+   * audio benar-benar selesai untuk jeda diam 10 detik.
+   * Klip tidak bisa diputar (elemen hilang/autoplay
+   * ditolak/error) = jatuh ke TTS sambutan yang sama. */
+  const src = CONTROLLER_GREETING_CLIPS[idx];
+  const greetVideo = document.querySelector('.ctrl-greet-video');
+  if (!src || !greetVideo || !controllerVoice.on) return false;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  controllerVoice.lastText = String(text || '');
+  if (emotion) controllerSetEmotion(emotion, 4200);
+  controllerGreetingClip.playing = true;
+  controllerGreetingClip.finished = false;
+  controllerGreetingClip.idx = idx;
+  controllerGreetingClip.src = src;
+  controllerGreetingClip.startedAt = Date.now();
+  controllerGreetingClip.endedAt = 0;
+  controllerGreetingClip.onDone = onDone || null;
+  const fallback = () => {
+    if (controllerGreetingClip.finished) return;
+    controllerGreetingClip.playing = false;
+    controllerGreetingClip.finished = true;
+    if (controllerGreetingClip.timer) clearTimeout(controllerGreetingClip.timer);
+    controllerGreetingClip.timer = null;
+    const cb = controllerGreetingClip.onDone;
+    controllerGreetingClip.onDone = null;
+    greetVideo.pause(); greetVideo.classList.remove('show');
+    controllerSpeak(text, cb, { emotion });
+  };
+  const done = () => {
+    if (controllerGreetingClip.finished) return;
+    controllerGreetingClip.playing = false;
+    controllerGreetingClip.finished = true;
+    controllerGreetingClip.endedAt = Date.now();
+    if (controllerGreetingClip.timer) clearTimeout(controllerGreetingClip.timer);
+    controllerGreetingClip.timer = null;
+    greetVideo.pause(); greetVideo.classList.remove('show');
+    controllerVoice.lastEndedAt = Date.now(); /* jeda 10 detik dari klip selesai */
+    controllerSetSpeaking(false);
+    const cb = controllerGreetingClip.onDone;
+    controllerGreetingClip.onDone = null;
+    if (cb) cb();
+  };
+  greetVideo.onended = done;
+  greetVideo.onerror = fallback;
+  greetVideo.dataset.clipSrc = src;
+  greetVideo.src = src;
+  greetVideo.muted = false; greetVideo.volume = 1; greetVideo.playbackRate = 1;
+  try { greetVideo.currentTime = 0; } catch (e) {}
+  controllerSetSpeaking(true);
+  /* Pengaman: klip 8 detik; batas 14 detik bila ended tidak
+   * pernah datang, supaya rantai ucapan tidak macet. */
+  if (controllerGreetingClip.timer) clearTimeout(controllerGreetingClip.timer);
+  controllerGreetingClip.timer = setTimeout(done, 14000);
+  const played = greetVideo.play();
+  if (played && played.catch) played.catch(fallback);
+  return true;
+}
 function controllerSpeak(text, onDone, opts) {
   /* Balasan suara untuk perintah KETIK maupun bicara (user
    * 16:57): tidak menunggu user ngomong dulu. Kepala balasan
@@ -369,6 +490,9 @@ function controllerSpeak(text, onDone, opts) {
    * v1.1.93: opts.emotion (gerakan mengikuti makna ucapan
    * naskah) menang atas tebakan emosi dari teks; waktu audio
    * benar-benar selesai dicatat untuk jeda diam 10 detik. */
+  /* v1.1.94: ucapan TTS lain menyela klip sambutan yang
+   * lagi jalan — tidak ada dua suara bersamaan. */
+  if (controllerGreetingClip.playing) controllerStopGreetingClip();
   const clean = String(text || '').replace(/^\[[^\]]+\]\s*/gm, '')
     .replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
   controllerVoice.lastText = clean;
@@ -404,6 +528,7 @@ function controllerSetVoice(on) {
   try { localStorage.setItem('akunhub-ctrl-voice', on ? 'on' : 'off'); } catch (e) {}
   if (!on) {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    controllerStopGreetingClip(); /* v1.1.94: suara OFF = klip sambutan berhenti juga */
     controllerSetSpeaking(false);
     controllerScriptCancelPending(); /* suara mati: jeda/ucapan terjadwal berhenti total */
   }
@@ -973,6 +1098,12 @@ function controllerScriptSpeak(cat, onDone) {
   const gesture = controllerScriptGestureFor(cat, drawn.text);
   if (gesture.arms) controllerRaiseArms(3800);
   if (gesture.jump) controllerJump(1500);
+  /* v1.1.94: sambutan = klipnya yang ngomong (tanpa TTS
+   * dobel); lanjutan/berkala/kartu/halaman tetap TTS. */
+  if (cat === 'sambutan'
+    && controllerPlayGreetingClip(drawn.idx, drawn.text, onDone, gesture.emotion)) {
+    return drawn.text;
+  }
   controllerSpeak(drawn.text, onDone, { emotion: gesture.emotion });
   return drawn.text;
 }
@@ -1145,6 +1276,9 @@ function controllerBgHTML() {
     + '<video class="ctrl-robot-video" src="assets/controller-robot.mp4" poster="assets/controller-robot-idle.png"'
     + ' muted loop playsinline preload="metadata"></video>'
     + '<img class="ctrl-robot-idle show" src="assets/controller-robot-idle.png" alt="" />'
+    /* v1.1.94: klip sambutan (suara dari klip) tampil di
+     * tengah saat sambutan, fade elips menyatu latar. */
+    + '<video class="ctrl-greet-video" playsinline preload="none"></video>'
     + '</span>';
 }
 function controllerHeaderHTML() {
@@ -1810,7 +1944,7 @@ document.addEventListener('click', async (e) => {
   if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
   if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume()); renderControllerPage(); return; }
   if (act === 'voice-test') { if (!controllerVoice.on) controllerSetVoice(true); controllerSpeak('Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.'); return; }
-  if (act === 'tab') { controllerState.tab = el.dataset.tab || 'pusat'; renderControllerPage(); if (controllerState.tab === 'pusat') controllerAmbientResume(); else controllerScriptCancelPending(); return; }
+  if (act === 'tab') { controllerState.tab = el.dataset.tab || 'pusat'; renderControllerPage(); if (controllerState.tab === 'pusat') controllerAmbientResume(); else { controllerStopGreetingClip(); controllerScriptCancelPending(); } return; }
   if (act === 'set-theme') { await setTheme(theme === 'dark' ? 'light' : 'dark'); applyTheme(); renderControllerPage(); return; }
   if (act === 'set-rows') { await setRows(rowsPerColumn + Number(el.dataset.d || 0)); renderControllerPage(); return; }
   if (act === 'set-zoom') { setZoom(zoomLevel + Number(el.dataset.d || 0)); renderControllerPage(); return; }

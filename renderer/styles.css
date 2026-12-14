@@ -2707,3 +2707,20 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
  * topbar (tab Analitik/Riwayat/Pengaturan + brand + suara
  * tidak kena klik). Topbar + head di atas stage. */
 .ctrl-pusat .ctrl-topbar,.ctrl-pusat .ctrl-head{z-index:4}
+
+/* v1.1.94 klip sambutan Gemini yang sudah ada (kredit
+ * habis, yang ada saja dipasang): robot klip ngomong di
+ * tengah lingkar saat sambutan, suara dari klip. Crop
+ * area robot+lingkar saja, fade elips menyatu latar
+ * seperti robot lama — kartu/judul/kotak perintah yang
+ * diterima user tidak berubah, tulisan v2.1/statistik
+ * bawaan klip tidak ikut tampil. Ringan: opacity saja. */
+.ctrl-pusat .ctrl-bg .ctrl-greet-video{position:absolute;left:50.7%;top:33%;
+  width:min(640px,35cqw);aspect-ratio:660/336;height:auto;max-width:none;
+  transform:translate(-50%,-50%);object-fit:cover;border-radius:0;
+  opacity:0;transition:opacity .35s ease;pointer-events:none;
+  -webkit-mask-image:radial-gradient(ellipse 56% 62% at 50% 56%,#000 58%,transparent 82%) !important;
+  mask-image:radial-gradient(ellipse 56% 62% at 50% 56%,#000 58%,transparent 82%) !important}
+.ctrl-pusat .ctrl-bg .ctrl-greet-video.show{opacity:1}
+@media (prefers-reduced-motion:reduce){
+  .ctrl-pusat .ctrl-bg .ctrl-greet-video{transition:none}}
