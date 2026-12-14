@@ -27,7 +27,7 @@ let controllerCtx = null; /* {stopped, groupCtx} run yang berjalan */
  * gagal — tidak berisik. */
 const controllerVoice = {
   on: (() => { try { return localStorage.getItem('akunhub-ctrl-voice') !== 'off'; } catch (e) { return true; } })(),
-  speaking: false, lastText: '', voiceName: '', timer: null, blinkTimer: null, blinkCount: 0,
+  speaking: false, lastText: '', voiceName: '', timer: null, blinkTimer: null, blinkCount: 0, lastEndedAt: 0,
 };
 /* v1.1.71: kedip digerakkan JS (user 16:57 "gak kedip dia") —
  * kelopak gelap menutup mata aset robot 300ms tiap ~3 detik,
@@ -156,14 +156,15 @@ function controllerStartLife() {
  * langsung menyapa suara + angkat tangan, sekali per buka
  * halaman. Tombol Suara OFF = tidak menyapa suara. */
 let controllerGreetTimer = null;
-/* Sapaan A/B/C bergantian persis urutan tiap buka (user
- * 17:28): A lalu B lalu C lalu A lagi, urutan persisten. */
+/* Sambutan 3 ucapan asli (v1.1.93: random terkontrol dalam
+ * kategori, satu giliran utuh, jeda diam 10 detik sesudahnya). */
 const CONTROLLER_GREETINGS = [
   'Bro, pasukan AI sudah baris. Kita taklukkan apa hari ini?',
   'Selamat datang kembali, Komandan. Semua sistem hijau.',
   'Halo bro, ide liar apa yang mau kita wujudkan sekarang?',
 ];
-/* Sesudah sambutan robot nanya lanjutan (user 17:23), rotasi. */
+/* Sesudah sambutan + jeda diam 10 detik, robot mengucapkan
+ * satu lanjutan (kategori sendiri, random terkontrol). */
 const CONTROLLER_FOLLOWUPS = [
   'Atau lu butuh ide, gagasan?',
   'Mau bikin konten, render video, atau cek email dulu?',
@@ -175,12 +176,10 @@ const CONTROLLER_FOLLOWUPS = [
   'Butuh caption buat posting hari ini?',
   'Lanjut proyek kemarin, bro?',
 ];
-/* v1.1.82 koreksi user: "buat banyak percakapannya biar dia
- * geraknya ada ngomong terus" — robot banyak ngomong saat
- * halaman pengendali terbuka: sapaan + lanjutan percakapan
- * berkala jeda wajar, video gerak hanya saat ngomong, diam
- * sebentar di jeda. Bervariasi, tidak mengulang kalimat
- * sama berurutan (kantong acak). Tombol Suara OFF = berhenti
+/* Ucapan berkala 50 asli: campuran pernyataan, pertanyaan,
+ * opini, ide, semangat. v1.1.93: satu ucapan utuh per
+ * giliran, jeda diam 10 detik, random terkontrol sampai
+ * kategori habis sebelum pengulangan. Suara OFF = berhenti
  * total. Tidak menyela perintah/telepon/mikrofon. */
 const CONTROLLER_CHATTER = [
   'Bro, saya pantau terus semua akunmu. Aman terkendali.',
@@ -234,63 +233,54 @@ const CONTROLLER_CHATTER = [
   'Telepon saya kalau mau ngobrol langsung.',
   'Ayo mulai perintah pertama hari ini, bro.',
 ];
-let controllerChatterTimer = null;
-let controllerChatterBag = [];
-function controllerNextChatter() {
-  if (!controllerChatterBag.length) {
-    controllerChatterBag = [...CONTROLLER_CHATTER];
-    for (let i = controllerChatterBag.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [controllerChatterBag[i], controllerChatterBag[j]] = [controllerChatterBag[j], controllerChatterBag[i]];
-    }
-  }
-  return controllerChatterBag.pop();
-}
-function controllerChatterActive() {
+/* v1.1.93 SISTEM UCAPAN 202 (prompt user 2026-12-14,
+ * diterapkan ke Pengendali Pusat, bukan produksi video):
+ * satu robot yang sama persis referensi mengucapkan seluruh
+ * 202 ucapan asli utuh — sambutan 3 + lanjutan 9 + berkala
+ * 50 + Group Room/Skill/Kuota/Email/AI Agent/Render Video/
+ * Otomasi n8n masing-masing 20. Satu nomor = satu giliran
+ * bicara utuh, lalu DIAM 10 detik setelah audio benar-benar
+ * selesai sebelum ucapan berikutnya (menggantikan pola lama
+ * 5 ucapan-jeda 15 detik). Urutan random terkontrol di dalam
+ * kategori yang sesuai aktivitas: kategori dihabiskan dulu
+ * sebelum pengulangan, tidak ada pengulangan berdekatan,
+ * kantong + riwayat ucapan tersimpan persisten. Status
+ * dinamis dari angka asli (controllerCardStats), kata
+ * "(status)" tidak pernah dibacakan harfiah, tidak mengarang
+ * keberhasilan/kuota/antrean. Gerakan mengikuti makna
+ * ucapan, video robot hanya bergerak saat bicara dan diam
+ * idle halus saat jeda. Interaktif buka halaman v1.1.92
+ * tetap, dalam kategori halamannya, lewat mesin yang sama. */
+const CONTROLLER_SCRIPT_PAUSE_MS = 10000; /* jeda diam tepat 10 detik antarucapan */
+let controllerScriptTimer = null;
+let controllerScriptNextAt = 0;
+function controllerAmbientActive() {
   return typeof homePage !== 'undefined' && homePage === 'pengendali'
     && controllerState.tab === 'pusat' && !document.hidden
     && controllerVoice.on && !controllerState.running && !controllerState.phone
     && !controllerState.listening;
 }
-function controllerChatterBurst(remaining) {
-  /* Pola user: ngomong 5 pernyataan/pertanyaan berurutan,
-   * lalu jeda 15 detik, lalu 5 lagi. Video gerak saat
-   * ngomong, diam saat jeda. Campuran pernyataan, semangat,
-   * laporan status, ide, pertanyaan sesekali saja. */
-  if (!controllerChatterActive() || controllerVoice.speaking) { controllerChatterSoon(15000); return; }
-  if (remaining <= 0) { controllerChatterSoon(15000); return; }
-  controllerSetEmotion(Math.random() < 0.4 ? 'happy' : 'idle', 3600);
-  controllerSpeak(controllerNextChatter(), () => {
-    setTimeout(() => controllerChatterBurst(remaining - 1), 650);
-  });
-}
-function controllerChatterSoon(firstMs) {
-  if (controllerChatterTimer) clearTimeout(controllerChatterTimer);
-  controllerChatterTimer = setTimeout(() => {
-    controllerChatterTimer = null;
-    if (!controllerChatterActive()) return; /* halaman ditutup/suara mati: berhenti */
-    if (controllerVoice.speaking) { controllerChatterSoon(4000); return; }
-    controllerChatterBurst(5);
-  }, firstMs || 15000);
+function controllerAmbientBusy() {
+  /* Masih di Pengendali Pusat + suara nyala, tapi lagi
+   * perintah/telepon/mikrofon/tersembunyi/bicara: jeda
+   * diteruskan, dicoba lagi sesudah jeda berikutnya. */
+  return typeof homePage !== 'undefined' && homePage === 'pengendali'
+    && controllerState.tab === 'pusat' && controllerVoice.on
+    && (controllerState.running || controllerState.phone || controllerState.listening
+      || document.hidden || controllerVoice.speaking);
 }
 function controllerGreetSoon() {
   if (controllerGreetTimer) clearTimeout(controllerGreetTimer);
+  controllerScriptCancelPending();
   controllerGreetTimer = setTimeout(() => {
     controllerGreetTimer = null;
     if (typeof homePage !== 'undefined' && homePage !== 'pengendali') return;
-    if (controllerState.running) return;
-    let idx = 0; let fidx = 0;
-    try {
-      idx = Number(localStorage.getItem('akunhub-ctrl-greet-abc') || 0) % CONTROLLER_GREETINGS.length;
-      localStorage.setItem('akunhub-ctrl-greet-abc', String(idx + 1));
-      fidx = Number(localStorage.getItem('akunhub-ctrl-follow') || 0) % CONTROLLER_FOLLOWUPS.length;
-      localStorage.setItem('akunhub-ctrl-follow', String(fidx + 1));
-    } catch (e) { idx = 0; fidx = 0; }
-    controllerSetEmotion('happy', 3800);
-    controllerRaiseArms(3800);
-    controllerJump(1500);
-    controllerSpeak(CONTROLLER_GREETINGS[idx] + ' ' + CONTROLLER_FOLLOWUPS[fidx]);
-    controllerChatterSoon(9000); /* sesudah sapaan: 5 ngomong, jeda 15 dtk, 5 lagi */
+    if (controllerState.tab !== 'pusat' || !controllerVoice.on) return;
+    if (controllerState.running || controllerState.phone || controllerState.listening) {
+      controllerAmbientScheduleNext('sambutan'); /* tunggu jeda, coba lagi */
+      return;
+    }
+    controllerAmbientSpeak('sambutan');
   }, 700);
 }
 const CONTROLLER_IDLE_TIME = 3.0; /* frame mulut tertutup senyum, mata terbuka */
@@ -372,14 +362,17 @@ if ('speechSynthesis' in window) {
     if (typeof homePage !== 'undefined' && homePage === 'pengendali' && controllerState.tab === 'pengaturan') renderControllerPage();
   };
 }
-function controllerSpeak(text, onDone) {
+function controllerSpeak(text, onDone, opts) {
   /* Balasan suara untuk perintah KETIK maupun bicara (user
    * 16:57): tidak menunggu user ngomong dulu. Kepala balasan
-   * "[Nama AI]" dan markdown dibuang supaya enak didengar. */
+   * "[Nama AI]" dan markdown dibuang supaya enak didengar.
+   * v1.1.93: opts.emotion (gerakan mengikuti makna ucapan
+   * naskah) menang atas tebakan emosi dari teks; waktu audio
+   * benar-benar selesai dicatat untuk jeda diam 10 detik. */
   const clean = String(text || '').replace(/^\[[^\]]+\]\s*/gm, '')
     .replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
   controllerVoice.lastText = clean;
-  const emo = controllerEmotionForText(clean);
+  const emo = (opts && typeof opts.emotion === 'string') ? opts.emotion : controllerEmotionForText(clean);
   if (emo === 'laughing') controllerMaybeLaugh(clean);
   else if (emo) { controllerSetEmotion(emo, 4200); if (emo === 'happy') controllerRaiseArms(3400); }
   if (!controllerVoice.on || !clean || !('speechSynthesis' in window)) { controllerSetSpeaking(false); if (onDone) setTimeout(onDone, 0); return false; }
@@ -397,7 +390,7 @@ function controllerSpeak(text, onDone) {
     controllerSetSpeaking(true);
     if (controllerVoice.timer) clearTimeout(controllerVoice.timer);
     let finished = false;
-    const done = () => { if (finished) return; finished = true; if (controllerVoice.timer) clearTimeout(controllerVoice.timer); controllerSetSpeaking(false); if (onDone) onDone(); };
+    const done = () => { if (finished) return; finished = true; if (controllerVoice.timer) clearTimeout(controllerVoice.timer); controllerVoice.lastEndedAt = Date.now(); controllerSetSpeaking(false); if (onDone) onDone(); };
     controllerVoice.timer = setTimeout(done, Math.min(60000, 2500 + clean.length * 95));
     u.onstart = () => controllerSetSpeaking(true);
     u.onboundary = () => controllerSetSpeaking(true);
@@ -412,7 +405,7 @@ function controllerSetVoice(on) {
   if (!on) {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     controllerSetSpeaking(false);
-    if (controllerChatterTimer) { clearTimeout(controllerChatterTimer); controllerChatterTimer = null; }
+    controllerScriptCancelPending(); /* suara mati: jeda/ucapan terjadwal berhenti total */
   }
 }
 
@@ -658,25 +651,18 @@ const CONTROLLER_CARD_LINES = {
     (st) => 'Gas otomasi, bro. ' + st.automation + '',
   ],
 };
-const controllerCardBag = {};
+let controllerCardSpokeAt = 0;
 function controllerCardSpeak(kind) {
-  const linesFor = CONTROLLER_CARD_LINES[kind];
-  if (!linesFor || !linesFor.length) return '';
-  if (!controllerCardBag[kind] || !controllerCardBag[kind].length) {
-    controllerCardBag[kind] = linesFor.map((_, i) => i);
-    for (let i = controllerCardBag[kind].length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [controllerCardBag[kind][i], controllerCardBag[kind][j]] = [controllerCardBag[kind][j], controllerCardBag[kind][i]];
-    }
-  }
-  const idx = controllerCardBag[kind].pop();
-  const text = linesFor[idx](controllerCardStats());
-  controllerCardSpokeAt = Date.now(); /* v1.1.92: halaman yang terbuka sesudah klik kartu tidak bicara dobel */
-  if (controllerVoice.on) {
-    controllerSetEmotion('happy', 3600);
-    controllerSpeak(text);
-  }
-  return text;
+  /* v1.1.93: klik kartu = satu ucapan utuh dari kategori
+   * kartu itu lewat mesin naskah 202 (random terkontrol +
+   * riwayat + gerakan makna + status asli). Sesudah audio
+   * selesai, jeda diam 10 detik sebelum ucapan berikutnya;
+   * halaman yang terbuka sesudah klik tidak bicara dobel. */
+  if (!CONTROLLER_CARD_LINES[kind] || !CONTROLLER_CARD_LINES[kind].length) return '';
+  controllerScriptCancelPending();
+  controllerCardSpokeAt = Date.now();
+  if (!controllerVoice.on) return '';
+  return controllerScriptSpeak(kind, () => controllerAmbientScheduleNext('berkala'));
 }
 
 /* v1.1.92 INTERAKTIF BUKA HALAMAN (user 2026-12-14:
@@ -869,34 +855,189 @@ const CONTROLLER_PAGE_LINES = {
     () => 'Gas otomasi, biar mesin yang kerja, kita yang mikir.',
   ],
 };
-const controllerPageBag = {};
 let controllerPageTimer = null;
-let controllerCardSpokeAt = 0;
 function controllerPageKind(page) {
   if (page === 'agent') return (typeof currentAgent !== 'undefined' && currentAgent === 'n8n') ? 'automation' : 'agents';
   return CONTROLLER_PAGE_LINES[page] ? page : '';
+}
+
+/* ---------------- Mesin naskah 202 ucapan (v1.1.93) ----------------
+ * Registri persis naskah lengkap user: sambutan 3 + lanjutan
+ * 9 + berkala 50 + tujuh kategori kartu masing-masing 20 =
+ * 202. Interaktif halaman v1.1.92 tetap dalam kategori
+ * halamannya ('halaman-<kind>') lewat mesin yang sama:
+ * random terkontrol, riwayat, jeda diam 10 detik. */
+const CONTROLLER_SCRIPT = {
+  sambutan: CONTROLLER_GREETINGS,
+  lanjutan: CONTROLLER_FOLLOWUPS,
+  berkala: CONTROLLER_CHATTER,
+  group: CONTROLLER_CARD_LINES.group,
+  skill: CONTROLLER_CARD_LINES.skill,
+  quota: CONTROLLER_CARD_LINES.quota,
+  email: CONTROLLER_CARD_LINES.email,
+  agents: CONTROLLER_CARD_LINES.agents,
+  render: CONTROLLER_CARD_LINES.render,
+  automation: CONTROLLER_CARD_LINES.automation,
+};
+function controllerScriptTotal() {
+  return Object.values(CONTROLLER_SCRIPT).reduce((n, lines) => n + lines.length, 0);
+}
+function controllerScriptLines(cat) {
+  if (String(cat || '').startsWith('halaman-')) return CONTROLLER_PAGE_LINES[cat.slice(8)] || [];
+  return CONTROLLER_SCRIPT[cat] || [];
+}
+const CONTROLLER_SCRIPT_BAG_KEY = 'akunhub-ctrl-ucapan-kantong-v1';
+const CONTROLLER_SCRIPT_HISTORY_KEY = 'akunhub-ctrl-ucapan-riwayat-v1';
+let controllerScriptBags = null; /* {kategori: [indeks tersisa]} persisten */
+let controllerScriptHistory = null; /* [{c: kategori, i: indeks, t: waktu}] persisten */
+function controllerScriptLoad() {
+  if (controllerScriptBags && controllerScriptHistory) return;
+  controllerScriptBags = {}; controllerScriptHistory = [];
+  try {
+    const bags = JSON.parse(localStorage.getItem(CONTROLLER_SCRIPT_BAG_KEY) || '{}');
+    if (bags && typeof bags === 'object') {
+      for (const [cat, idxs] of Object.entries(bags)) {
+        const lines = controllerScriptLines(cat);
+        if (lines.length && Array.isArray(idxs)) {
+          controllerScriptBags[cat] = [...new Set(idxs.filter((i) => Number.isInteger(i) && i >= 0 && i < lines.length))];
+        }
+      }
+    }
+    const hist = JSON.parse(localStorage.getItem(CONTROLLER_SCRIPT_HISTORY_KEY) || '[]');
+    if (Array.isArray(hist)) {
+      controllerScriptHistory = hist.filter((h) => h && typeof h.c === 'string' && Number.isInteger(h.i)).slice(-1000);
+    }
+  } catch (e) { controllerScriptBags = {}; controllerScriptHistory = []; }
+}
+function controllerScriptPersist() {
+  try {
+    localStorage.setItem(CONTROLLER_SCRIPT_BAG_KEY, JSON.stringify(controllerScriptBags));
+    localStorage.setItem(CONTROLLER_SCRIPT_HISTORY_KEY, JSON.stringify(controllerScriptHistory.slice(-1000)));
+  } catch (e) {}
+}
+function controllerScriptLastIndex(cat) {
+  for (let i = controllerScriptHistory.length - 1; i >= 0; i -= 1) {
+    if (controllerScriptHistory[i].c === cat) return controllerScriptHistory[i].i;
+  }
+  return -1;
+}
+function controllerScriptDraw(cat) {
+  /* Random terkontrol: acak di dalam kategori, kategori
+   * dihabiskan dulu sebelum pengulangan, ucapan yang sama
+   * tidak berulang berdekatan (termasuk saat kantong diisi
+   * ulang). Kata dalam kalimat tidak pernah diacak/diubah. */
+  const lines = controllerScriptLines(cat);
+  if (!lines.length) return null;
+  controllerScriptLoad();
+  if (!controllerScriptBags[cat] || !controllerScriptBags[cat].length) {
+    const bag = lines.map((_, i) => i);
+    for (let i = bag.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    const last = controllerScriptLastIndex(cat);
+    if (bag.length > 1 && bag[bag.length - 1] === last) {
+      [bag[bag.length - 1], bag[0]] = [bag[0], bag[bag.length - 1]];
+    }
+    controllerScriptBags[cat] = bag;
+  }
+  const idx = controllerScriptBags[cat].pop();
+  controllerScriptHistory.push({ c: cat, i: idx, t: Date.now() });
+  if (controllerScriptHistory.length > 1000) controllerScriptHistory = controllerScriptHistory.slice(-1000);
+  controllerScriptPersist();
+  const entry = lines[idx];
+  /* Status dinamis: placeholder diganti status asli dari
+   * controllerCardStats(); kata "(status)" tidak pernah
+   * dibacakan harfiah dan angka tidak dikarang. */
+  const text = typeof entry === 'function' ? entry(controllerCardStats()) : String(entry);
+  return { cat, idx, text };
+}
+function controllerScriptGestureFor(cat, text) {
+  /* Gerakan mengikuti makna ucapan: sambutan menyapa,
+   * pertanyaan kepala berpikir/bertanya, ide/usulan baru
+   * gaya ide, penawaran mempersilakan (tangan terbuka),
+   * keberhasilan positif, penjelasan tangan menjelaskan
+   * saat bicara, menunggu kembali idle halus. */
+  const t = String(text || '');
+  if (cat === 'sambutan') return { emotion: 'happy', arms: true, jump: true };
+  if (/(\bide\b|\bgagasan\b|\busulan\b|gimana kalau|coba (pikir|lempar|tema|ajukan|satu|bandingkan|perbarui|buat|bikin))/i.test(t)) return { emotion: 'idea', arms: false };
+  if (/^(mau|ada tugas|ada video|lanjut proyek|atau lu)/i.test(t)) return { emotion: 'idle', arms: true };
+  if (t.includes('?')) return { emotion: 'thinking', arms: false };
+  if (/(berhasil|sukses|selamat|mantap|siap & aktif|sistem hijau|aman terkendali|siap gas|gas otomasi)/i.test(t)) return { emotion: 'happy', arms: true };
+  return { emotion: 'idle', arms: false }; /* penjelasan: gestur explain saat bicara */
+}
+function controllerScriptSpeak(cat, onDone) {
+  if (!controllerVoice.on || !('speechSynthesis' in window)) { if (onDone) onDone(); return ''; }
+  const drawn = controllerScriptDraw(cat);
+  if (!drawn) { if (onDone) onDone(); return ''; }
+  const gesture = controllerScriptGestureFor(cat, drawn.text);
+  if (gesture.arms) controllerRaiseArms(3800);
+  if (gesture.jump) controllerJump(1500);
+  controllerSpeak(drawn.text, onDone, { emotion: gesture.emotion });
+  return drawn.text;
+}
+function controllerScriptPauseRemaining() {
+  /* Sisa jeda diam 10 detik dihitung dari audio benar-benar
+   * selesai (lastEndedAt), bukan dari awal audio. */
+  if (!controllerVoice.lastEndedAt) return 0;
+  return Math.max(0, CONTROLLER_SCRIPT_PAUSE_MS - (Date.now() - controllerVoice.lastEndedAt));
+}
+function controllerScriptSchedule(fn, delayMs) {
+  controllerScriptCancelPending();
+  controllerScriptNextAt = Date.now() + delayMs;
+  controllerScriptTimer = setTimeout(() => {
+    controllerScriptTimer = null; controllerScriptNextAt = 0; fn();
+  }, delayMs);
+}
+function controllerScriptCancelPending() {
+  if (controllerScriptTimer) clearTimeout(controllerScriptTimer);
+  controllerScriptTimer = null; controllerScriptNextAt = 0;
+}
+function controllerAmbientSpeak(stage) {
+  /* Alur Pengendali Pusat: sambutan (satu giliran utuh) ->
+   * diam 10 detik -> lanjutan (satu giliran utuh) -> diam
+   * 10 detik -> berkala, seterusnya satu-satu. Selama jeda
+   * robot tetap terlihat idle halus, tidak bicara apa pun. */
+  if (!controllerAmbientActive()) {
+    if (controllerAmbientBusy()) controllerAmbientScheduleNext(stage);
+    return;
+  }
+  if (controllerVoice.speaking) {
+    controllerScriptSchedule(() => controllerAmbientSpeak(stage), 1000);
+    return;
+  }
+  const wait = controllerScriptPauseRemaining();
+  if (wait > 0) { controllerScriptSchedule(() => controllerAmbientSpeak(stage), wait); return; }
+  controllerScriptSpeak(stage, () => controllerAmbientScheduleNext(stage === 'sambutan' ? 'lanjutan' : 'berkala'));
+}
+function controllerAmbientScheduleNext(stage) {
+  controllerScriptSchedule(() => {
+    if (controllerAmbientActive()) controllerAmbientSpeak(stage);
+    else if (controllerAmbientBusy()) controllerAmbientScheduleNext(stage);
+    /* halaman ditutup / tab lain / suara mati: berhenti */
+  }, CONTROLLER_SCRIPT_PAUSE_MS);
+}
+function controllerAmbientResume() {
+  /* Kembali ke tab Pusat / suara dinyalakan lagi: lanjut
+   * berkala sesudah jeda diam 10 detik dari ucapan terakhir. */
+  if (controllerAmbientActive() || controllerAmbientBusy()) controllerAmbientScheduleNext('berkala');
 }
 function controllerPageSpeakSoon(page) {
   const kind = controllerPageKind(page);
   if (!kind) return;
   if (controllerPageTimer) clearTimeout(controllerPageTimer);
-  controllerPageTimer = setTimeout(() => {
+  const attempt = () => {
     controllerPageTimer = null;
     if (controllerPageKind(typeof homePage !== 'undefined' ? homePage : '') !== kind) return;
     if (!controllerVoice.on || controllerState.running || controllerState.phone || controllerState.listening) return;
     if (Date.now() - controllerCardSpokeAt < 3000) return; /* klik kartu barusan sudah bicara topiknya */
-    const lines = CONTROLLER_PAGE_LINES[kind];
-    if (!controllerPageBag[kind] || !controllerPageBag[kind].length) {
-      controllerPageBag[kind] = lines.map((_, i) => i);
-      for (let i = controllerPageBag[kind].length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [controllerPageBag[kind][i], controllerPageBag[kind][j]] = [controllerPageBag[kind][j], controllerPageBag[kind][i]];
-      }
-    }
-    const text = lines[controllerPageBag[kind].pop()](controllerCardStats());
-    controllerSetEmotion('happy', 3600);
-    controllerSpeak(text);
-  }, 650);
+    /* Jeda diam 10 detik berlaku juga antarucapan halaman:
+     * tunggu sisa jeda, lalu bicara topik halaman ini. */
+    const wait = controllerVoice.speaking ? 1000 : controllerScriptPauseRemaining();
+    if (wait > 0) { controllerPageTimer = setTimeout(attempt, wait); return; }
+    controllerScriptSpeak('halaman-' + kind);
+  };
+  controllerPageTimer = setTimeout(attempt, 650);
 }
 
 function controllerNodeHTML(kind, icon, title, sub, page) {
@@ -1667,9 +1808,9 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
-  if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.'); renderControllerPage(); return; }
+  if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume()); renderControllerPage(); return; }
   if (act === 'voice-test') { if (!controllerVoice.on) controllerSetVoice(true); controllerSpeak('Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.'); return; }
-  if (act === 'tab') { controllerState.tab = el.dataset.tab || 'pusat'; renderControllerPage(); return; }
+  if (act === 'tab') { controllerState.tab = el.dataset.tab || 'pusat'; renderControllerPage(); if (controllerState.tab === 'pusat') controllerAmbientResume(); else controllerScriptCancelPending(); return; }
   if (act === 'set-theme') { await setTheme(theme === 'dark' ? 'light' : 'dark'); applyTheme(); renderControllerPage(); return; }
   if (act === 'set-rows') { await setRows(rowsPerColumn + Number(el.dataset.d || 0)); renderControllerPage(); return; }
   if (act === 'set-zoom') { setZoom(zoomLevel + Number(el.dataset.d || 0)); renderControllerPage(); return; }

@@ -2192,7 +2192,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.92 — running',
+    'side.running': 'AkunHub v1.1.93 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2333,7 +2333,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.92 — berjalan',
+    'side.running': 'AkunHub v1.1.93 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2601,6 +2601,7 @@ function showHomePage(page) {
   if (page === 'shutdown') { shutdownApp(); return; }
   const prevPage = homePage;
   homePage = page;
+  if (page !== prevPage && typeof controllerScriptCancelPending === 'function') controllerScriptCancelPending(); /* v1.1.93: jadwal ucapan halaman lama tidak bocor ke halaman baru */
   if (page === 'pengendali' && prevPage !== 'pengendali' && typeof controllerGreetSoon === 'function') controllerGreetSoon();
   /* v1.1.92 interaktif buka halaman: robot bicara topik halaman (nanya/ide/usulan baru) */
   if (page !== prevPage && page !== 'pengendali' && typeof controllerPageSpeakSoon === 'function') controllerPageSpeakSoon(page);
