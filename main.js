@@ -79,12 +79,19 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.1.93';
+const APP_VERSION = '1.1.94';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
 // %APPDATA%\AkunHub\accounts.json dan ...\Partitions\...).
 app.setName('AkunHub');
+
+/* v1.1.94: klip sambutan Pengendali diputar bersuara saat
+ * halaman dibuka (seperti TTS sambutan sebelumnya yang
+ * bicara tanpa klik). Tanpa ini Chromium menolak play()
+ * bersuara sebelum ada gestur user dan sambutan jatuh ke
+ * TTS. */
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 /* ------------------------------------------------------------------ */
 /*  Migrasi data dari nama lama (v1.0.0 = "Istana Virtual")            */
@@ -436,7 +443,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.93' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.1.94' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
