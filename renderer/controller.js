@@ -337,7 +337,7 @@ function controllerSyncRobotVideo() {
     if (clipOn && greetVideo.dataset.clipSrc !== controllerGreetingClip.src) {
       greetVideo.dataset.clipSrc = controllerGreetingClip.src;
       greetVideo.src = controllerGreetingClip.src;
-      greetVideo.muted = false; greetVideo.volume = 1; greetVideo.playbackRate = 1;
+      greetVideo.muted = true; greetVideo.volume = 0; greetVideo.playbackRate = 1; /* v1.1.99 klip tanpa suara */
       const elapsed = Math.max(0, (Date.now() - controllerGreetingClip.startedAt) / 1000);
       greetVideo.addEventListener('loadedmetadata', () => {
         try { if (Math.abs(greetVideo.currentTime - elapsed) > 0.4) greetVideo.currentTime = elapsed; } catch (e) {}
@@ -443,6 +443,7 @@ function controllerStopGreetingClip() {
   controllerGreetingClip.timer = null;
   const greetVideo = document.querySelector('.ctrl-greet-video');
   if (greetVideo) { greetVideo.pause(); greetVideo.classList.remove('show'); }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel(); /* TTS sambutan ikut berhenti */
   controllerVoice.lastEndedAt = Date.now();
   controllerSetSpeaking(false);
   const cb = controllerGreetingClip.onDone;
@@ -477,7 +478,10 @@ function controllerPlayGreetingClip(idx, text, onDone, emotion) {
     const cb = controllerGreetingClip.onDone;
     controllerGreetingClip.onDone = null;
     greetVideo.pause(); greetVideo.classList.remove('show');
-    controllerSpeak(text, cb, { emotion });
+    /* TTS sambutan sudah jalan bersama klip; rantai lanjut
+     * sesudah jeda dari sekarang, tanpa ucapan dobel. */
+    controllerVoice.lastEndedAt = Date.now();
+    if (cb) cb();
   };
   const done = () => {
     if (controllerGreetingClip.finished) return;
@@ -497,9 +501,20 @@ function controllerPlayGreetingClip(idx, text, onDone, emotion) {
   greetVideo.onerror = fallback;
   greetVideo.dataset.clipSrc = src;
   greetVideo.src = src;
-  greetVideo.muted = false; greetVideo.volume = 1; greetVideo.playbackRate = 1;
+  greetVideo.muted = true; greetVideo.volume = 0; greetVideo.playbackRate = 1; /* v1.1.99 klip tanpa suara */
   try { greetVideo.currentTime = 0; } catch (e) {}
   controllerSetSpeaking(true);
+  /* v1.1.99 KUNCI SATU SUARA (user: suara masih ganti2,
+   * pakai suara video terakhir untuk keseluruhan, kunci):
+   * trek audio klip sambutan dibuang dari berkas dan klip
+   * selalu muted — gerakan klip tetap jalan, sambutan
+   * diucapkan TTS profil tunggal yang sama seperti semua
+   * ucapan lain. Target suara = suara di video terakhir
+   * user (Pengendali v1.1.97 bicara, F0 median terukur
+   * ~258 Hz rekaman speaker, centroid ~1330 Hz), disetel
+   * lewat CONTROLLER_VOICE_PROFILE. Rantai jeda 10 detik
+   * tetap dari klip selesai. */
+  controllerSpeak(text, null, { emotion, fromGreetingClip: true });
   /* Pengaman: klip 8 detik; batas 14 detik bila ended tidak
    * pernah datang, supaya rantai ucapan tidak macet. */
   if (controllerGreetingClip.timer) clearTimeout(controllerGreetingClip.timer);
@@ -517,7 +532,7 @@ function controllerSpeak(text, onDone, opts) {
    * benar-benar selesai dicatat untuk jeda diam 10 detik. */
   /* v1.1.94: ucapan TTS lain menyela klip sambutan yang
    * lagi jalan — tidak ada dua suara bersamaan. */
-  if (controllerGreetingClip.playing) controllerStopGreetingClip();
+  if (controllerGreetingClip.playing && !(opts && opts.fromGreetingClip)) controllerStopGreetingClip();
   const clean = String(text || '').replace(/^\[[^\]]+\]\s*/gm, '')
     .replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
   /* v1.1.97: pelafalan "AI" = "eai" menyatu (logat
@@ -543,7 +558,7 @@ function controllerSpeak(text, onDone, opts) {
     controllerSetSpeaking(true);
     if (controllerVoice.timer) clearTimeout(controllerVoice.timer);
     let finished = false;
-    const done = () => { if (finished) return; finished = true; if (controllerVoice.timer) clearTimeout(controllerVoice.timer); controllerVoice.lastEndedAt = Date.now(); controllerSetSpeaking(false); if (onDone) onDone(); };
+    const done = () => { if (finished) return; finished = true; if (controllerVoice.timer) clearTimeout(controllerVoice.timer); if (!controllerGreetingClip.playing) { controllerVoice.lastEndedAt = Date.now(); controllerSetSpeaking(false); } if (onDone) onDone(); };
     controllerVoice.timer = setTimeout(done, Math.min(60000, 2500 + clean.length * 95));
     u.onstart = () => controllerSetSpeaking(true);
     u.onboundary = () => controllerSetSpeaking(true);
@@ -2066,7 +2081,7 @@ function controllerBgHTML() {
     + '<img class="ctrl-robot-idle show" src="assets/controller-robot-idle.png" alt="" />'
     /* v1.1.94: klip sambutan (suara dari klip) tampil di
      * tengah saat sambutan, fade elips menyatu latar. */
-    + '<video class="ctrl-greet-video" playsinline preload="none"></video>'
+    + '<video class="ctrl-greet-video" muted playsinline preload="none"></video>'
     + '</span>';
 }
 function controllerHeaderHTML() {
@@ -2149,10 +2164,10 @@ function controllerPengaturanHTML() {
     + row('Pilih suara robot', (function () {
         const list = controllerVoiceList(); const cur = controllerPickVoice();
         if (!list.length) return 'Belum ada suara terdeteksi di Windows ini. Suara persis video tidak bisa dijanjikan — yang dipakai suara cowok Indonesia terdekat yang terinstal.';
-        return 'Sedang dipakai: ' + (cur ? cur.name + ' (' + cur.lang + ')' : '-') + '. Semua ucapan memakai satu suara cowok Indonesia yang sama, disetel mendekati suara klip sambutan terakhir; pilihan suara perempuan/bahasa lain tidak dipakai supaya suaranya tidak beda-beda. Ini pendekatan setelan, bukan kloning suara persis.';
+        return 'Sedang dipakai: ' + (cur ? cur.name + ' (' + cur.lang + ')' : '-') + '. KESELURUHAN suara dikunci ke satu suara ini, disetel ke suara di video terakhir user; klip sambutan tanpa suara dan diucapkan suara yang sama, pilihan lain tidak dipakai supaya tidak ganti-ganti. Ini pendekatan setelan, bukan kloning suara persis.';
       })(),
       (function () {
-        const list = controllerVoiceList(); const saved = controllerSavedVoiceName();
+        const list = controllerVoiceList().filter((v) => /^id/i.test(v.lang || '') && !/(gadis|siti|damayanti|female|wanita|perempuan)/i.test(v.name)); const saved = controllerSavedVoiceName();
         const cur = controllerPickVoice();
         const opts = '<option value="">Otomatis — cowok Indonesia terbaik</option>'
           + list.map((v) => '<option value="' + esc(v.name) + '"' + ((saved ? saved === v.name : cur && cur.name === v.name && !saved) ? ' selected' : '') + '>'
@@ -2183,7 +2198,11 @@ function renderControllerPage() {
   else if (controllerState.tab === 'pengaturan') body = controllerPengaturanHTML();
   else body = '<section class="ctrl-stage" aria-label="Pengendali dan menu yang terhubung">'
     + '<svg class="ctrl-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
-    + '<line class="hot" x1="50" y1="34" x2="50" y2="10"/><line x1="42" y1="36" x2="16" y2="24"/>'
+    /* v1.1.99: garis vertikal jaring di depan atas kepala
+     * robot dihilangkan (keluhan user dari video); jaring
+     * lain + lampu latar tetap. Aset video/idle juga
+     * dibersihkan garis tengahnya di atas kepala. */
+    + '<line x1="42" y1="36" x2="16" y2="24"/>'
     + '<line class="hot" x1="38" y1="52" x2="14" y2="52"/><line x1="42" y1="68" x2="16" y2="82"/>'
     + '<line x1="58" y1="36" x2="84" y2="24"/><line class="hot" x1="62" y1="52" x2="86" y2="52"/>'
     + '<line x1="58" y1="68" x2="84" y2="82"/>'
@@ -2194,7 +2213,7 @@ function renderControllerPage() {
     + '<circle cx="29" cy="38" r=".55"/><circle class="vio" cx="71" cy="38" r=".55"/>'
     + '<circle cx="37" cy="22" r=".45"/><circle class="vio" cx="63" cy="22" r=".45"/>'
     + '<circle class="vio" cx="30" cy="68" r=".5"/><circle cx="70" cy="68" r=".5"/>'
-    + '<circle cx="50" cy="22" r=".5"/><circle class="vio" cx="24" cy="52" r=".45"/>'
+    + '<circle class="vio" cx="24" cy="52" r=".45"/>'
     + '<circle cx="76" cy="52" r=".45"/>'
     + '<line x1="29" y1="38" x2="22" y2="30"/><line x1="22" y1="30" x2="16" y2="24"/>'
     + '<line x1="71" y1="38" x2="78" y2="30"/><line x1="78" y1="30" x2="84" y2="24"/>'
