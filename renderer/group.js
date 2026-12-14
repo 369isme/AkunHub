@@ -297,16 +297,23 @@ async function groupEnsureReadiness(participants) {
    * dikirimi. Berlaku Group Room, Kirim Otomatis, Pengendali. */
   const web = (participants || []).filter((p) => groupWebAccount(p));
   if (!web.length) return groupReadiness;
-  await groupCheckReadiness(web, true).catch(() => {});
+  /* v1.1.91: cek kesiapan berbatas waktu — IPC yang macet
+   * tidak boleh membuat klik Kirim terasa mati selamanya.
+   * Lewat batas, peserta yang belum terbukti tidak siap tetap
+   * dicoba kirim (fase kirim memprobe kolomnya sendiri). */
   const deadline = Date.now() + 90000;
+  await Promise.race([
+    groupCheckReadiness(web, true).catch(() => {}),
+    groupSleep(Math.max(0, deadline - Date.now())),
+  ]);
   while (Date.now() < deadline) {
     const pending = web.filter((p) => {
       const r = groupReadiness.get(p.id);
       return !r || r.status === 'checking';
     });
     if (!pending.length) break;
-    if (groupReadinessInflight) await groupReadinessInflight.catch(() => {});
-    else await groupCheckReadiness(pending, true).catch(() => {});
+    if (groupReadinessInflight) await Promise.race([groupReadinessInflight.catch(() => {}), groupSleep(Math.max(0, deadline - Date.now()))]);
+    else await Promise.race([groupCheckReadiness(pending, true).catch(() => {}), groupSleep(Math.max(0, deadline - Date.now()))]);
     await groupSleep(250);
   }
   return groupReadiness;
@@ -321,7 +328,7 @@ async function groupCheckReadiness(participants, force) {
   if (!todo.length) return groupReadiness;
   if (groupReadinessInflight) { await groupReadinessInflight.catch(() => {}); return groupCheckReadiness(participants, force); }
   for (const p of todo) groupReadiness.set(p.id, { status: 'checking', error: '', at: Date.now() });
-  if (homePage === 'group' && !groupRunning) renderGroupPage();
+  groupUpdateReadinessUI();
   groupReadinessInflight = window.istana.groupCheckReadiness(todo.map((p) => {
     const acc = groupWebAccount(p); const svc = svcById(acc.serviceId);
     return { serviceId: svc.id, accountId: acc.id, name: acc.name, serviceName: svc.name, url: accountUrl(acc), proxy: effectiveProxyOf(acc) };
@@ -338,7 +345,7 @@ async function groupCheckReadiness(participants, force) {
     for (const p of todo) groupReadiness.set(p.id, { status: 'no-composer', error: String(e.message || e), at: Date.now() });
   }).finally(() => { groupReadinessInflight = null; });
   await groupReadinessInflight;
-  if (homePage === 'group' && !groupRunning) renderGroupPage();
+  groupUpdateReadinessUI();
   return groupReadiness;
 }
 function groupReadyParticipants(participants) {
@@ -356,6 +363,46 @@ function groupReadyParticipants(participants) {
         : 'Kolom chat tidak ketemu di halaman akun ini.') });
   }
   return { ready, skipped };
+}
+/* v1.1.91 (user: tombol "Kirim ke 38 peserta" tidak bisa
+ * diklik): hasil cek kesiapan TIDAK lagi render ulang seluruh
+ * halaman. Render penuh mengganti tombol Kirim di tengah klik
+ * (mousedown di tombol lama, mouseup di tombol baru = klik
+ * hilang) dan terasa tombol mati. Sekarang hanya ringkasan +
+ * baris kesiapan tiap kartu diperbarui di tempat; tombol,
+ * kotak tugas, dan fokus tidak pernah diganti. */
+function groupUpdateReadinessUI() {
+  if (homePage !== 'group') return;
+  const selected = groupSelected();
+  const readyInfo = groupReadyParticipants(selected);
+  const webSelected = selected.filter((p) => groupWebAccount(p));
+  const settled = webSelected.every((p) => {
+    const r = groupReadiness.get(p.id);
+    return r && r.status !== 'checking';
+  });
+  const sum = document.getElementById('groupReadinessSummary');
+  if (sum) {
+    sum.textContent = webSelected.length && settled
+      ? 'Kesiapan: ' + readyInfo.ready.filter((p) => groupWebAccount(p)).length + ' Siap dari ' + webSelected.length + ' peserta web'
+        + (readyInfo.skipped.length ? ' • ' + readyInfo.skipped.length + ' tidak siap (tidak dikirimi)' : '')
+      : '';
+  }
+  for (const p of selected) {
+    const card = document.querySelector('.group-card[data-participant="' + CSS.escape(p.id) + '"]');
+    if (!card) continue;
+    const rl = groupReadinessLabel(p);
+    const r = groupReadiness.get(p.id);
+    let line = card.querySelector('.group-readiness');
+    if (!rl) { if (line) line.remove(); continue; }
+    if (!line) {
+      line = document.createElement('p');
+      const head = card.querySelector('.group-card-head');
+      if (head && head.nextSibling) card.insertBefore(line, head.nextSibling);
+      else card.appendChild(line);
+    }
+    line.className = 'group-readiness rd-' + rl.cls;
+    line.textContent = rl.text + (r && r.error && rl.cls !== 'ready' && rl.cls !== 'checking' ? ' — ' + r.error : '');
+  }
 }
 function renderGroupPage() {
   const el = $('#page-group');
@@ -400,16 +447,16 @@ function renderGroupPage() {
     /* v1.1.61 bukti user 07:03: tombol Kirim SELALU bisa
      * dipencet — run lama yang macet tidak boleh mengunci.
      * Kirim baru otomatis membatalkan run lama (groupRun). */
-    + '<button type="button" class="prov-btn primary" data-group-act="run">' + (groupRunning ? 'Kirim ulang ke ' : 'Kirim ke ') + selected.length + ' peserta' + (groupRunning ? ' (batalkan run lama)' : '') + '</button>'
+    + '<button type="button" id="groupRunBtn" class="prov-btn primary group-run-btn" data-group-act="run">' + (groupRunning ? 'Kirim ulang ke ' : 'Kirim ke ') + selected.length + ' peserta' + (groupRunning ? ' (batalkan run lama)' : '') + '</button>'
     + '<button type="button" class="prov-btn" data-group-act="check-ready">Cek Kesiapan</button>'
     + '<button type="button" class="prov-btn danger" data-group-act="stop" ' + (groupRunning ? '' : 'disabled') + '>Stop</button>'
-    + (readinessSummary ? '<span class="group-hint" id="groupReadinessSummary">' + esc(readinessSummary) + '</span>' : '')
+    + '<span class="group-hint" id="groupReadinessSummary">' + esc(readinessSummary) + '</span>'
     + '<button type="button" class="prov-btn" data-group-act="clear">Clear</button>'
     + '<span class="group-hint" id="groupProgress">' + esc(groupProgressText()) + '</span></div>'
     + '<div class="group-compose-row"><span>Folder proyek agent CLI:</span><span class="prov-code">' + esc(groupCliFolder || '(belum dipilih)') + '</span>'
     + '<button type="button" class="prov-btn" data-group-act="pick-folder">Pilih folder</button>'
     + '<span class="group-hint">Claude Code / Codex / Gemini CLI jalan mode prompt di folder ini; agent lain lewat akun web-nya atau manual jujur.</span></div></div>'
-    + '<div class="group-bridge"><b>Local AI Agent Bridge</b> <span>' + esc(bridgeStatusCache ? (bridgeStatusCache.running ? 'jalan di ' + bridgeStatusCache.url : 'tidak jalan' + (bridgeStatusCache.error ? ': ' + bridgeStatusCache.error : '')) : 'memeriksa…') + '</span>'
+    + '<div class="group-bridge"><b>Local AI Agent Bridge</b> <span id="groupBridgeStatus">' + esc(bridgeStatusCache ? (bridgeStatusCache.running ? 'jalan di ' + bridgeStatusCache.url : 'tidak jalan' + (bridgeStatusCache.error ? ': ' + bridgeStatusCache.error : '')) : 'memeriksa…') + '</span>'
     + '<span class="group-hint">Agent eksternal berlabel “Antigravity” bisa mengirim instruksi lewat POST /api/group/send (header X-Bridge-Token). Antigravity <b>tidak otomatis tersambung</b> — ini hanya pintu masuk lokal bertoken di 127.0.0.1.</span>'
     + (bridgeTokenShown ? '<span class="prov-code">' + esc(bridgeTokenShown) + '</span>' : '')
     + '<button type="button" class="prov-btn" data-group-act="bridge-token">' + (bridgeTokenShown ? 'Sembunyikan token' : 'Tampilkan token') + '</button>'
@@ -420,7 +467,7 @@ function renderGroupPage() {
     + (history ? '<h3 class="group-h">Sesi tersimpan</h3>' + history : '');
   bindCustomLogoFallbacks();
   if (!bridgeStatusCache && window.istana.bridgeStatus) {
-    window.istana.bridgeStatus().then((r) => { bridgeStatusCache = r; if (homePage === 'group') renderGroupPage(); }).catch(() => { bridgeStatusCache = { running: false, error: 'tidak bisa dicek' }; });
+    window.istana.bridgeStatus().then((r) => { bridgeStatusCache = r; const bs = document.getElementById('groupBridgeStatus'); if (bs) bs.textContent = r && r.running ? 'jalan di ' + r.url : 'tidak jalan' + (r && r.error ? ': ' + r.error : ''); }).catch(() => { bridgeStatusCache = { running: false, error: 'tidak bisa dicek' }; });
   }
 }
 function groupSay(msg) { groupLog.push(new Date().toLocaleTimeString('id-ID') + ' — ' + msg); logEvent('Group Room: ' + msg); }
@@ -676,25 +723,20 @@ async function groupFinalizeRun(ctx) {
 }
 async function groupRun(task, sessionId) {
   const selectedAll = groupSelected();
-  if (!task || !selectedAll.length) { toast('Tulis tugas dan pilih peserta dulu.'); return; }
-  /* v1.1.65 CEK DULU SEBELUM KIRIM (user 15:14): peserta web
-   * dibuktikan siap (kolom chat ketemu di tab offscreen);
-   * yang tidak siap ditandai alasannya dan TIDAK dikirimi —
-   * tidak ada lagi kirim massal lalu gagal semua. */
-  groupSay('Mengecek kesiapan ' + selectedAll.filter((p) => groupWebAccount(p)).length + ' peserta web sebelum kirim…');
-  await groupEnsureReadiness(selectedAll);
-  const { ready: participants, skipped } = groupReadyParticipants(selectedAll);
-  for (const s of skipped) {
-    groupRunState.set(s.p.id, { status: 'failed', error: 'Tidak dikirimi — tidak siap: ' + s.reason, result: '', task: '' });
-    groupSay(s.p.name + ' tidak siap (' + s.reason + ') — tidak dikirimi.');
-  }
-  if (!participants.length) {
-    toast('Tidak ada peserta yang siap — lihat alasan kesiapan di tiap kartu.');
-    renderGroupPage();
+  if (!task || !selectedAll.length) {
+    toast(!selectedAll.length ? 'Pilih peserta dulu.' : 'Tulis tugasnya dulu di kotak instruksi.');
+    const input = $('#groupInput'); if (input) input.focus();
     return;
   }
-  /* Run baru menggantikan run lama yang masih winding-down:
-   * batalkan + tandai superseded supaya hasilnya tidak menimpa. */
+  /* v1.1.91 (user: tombol Kirim tidak bisa diklik): klik
+   * LANGSUNG memberi umpan balik seketika — run dimulai,
+   * tombol berubah "Kirim ulang … (batalkan run lama)" dan
+   * tetap bisa diklik, Stop aktif, log + toast tampil —
+   * SEBELUM cek kesiapan yang bisa lama. Dulu klik masuk ke
+   * cek kesiapan diam-diam tanpa perubahan apa pun di layar,
+   * jadi terasa tombol mati. Run baru menggantikan run lama
+   * yang masih winding-down: batalkan + tandai superseded
+   * supaya hasilnya tidak menimpa. */
   if (groupActiveRun) {
     const old = groupActiveRun;
     groupCancelRun(old);
@@ -712,6 +754,26 @@ async function groupRun(task, sessionId) {
   groupRunning = true; groupLog = [];
   const session = { id: sessionId || ('group-' + Date.now()), text: task, mode: groupMode, source: sessionId ? 'bridge-antigravity' : 'user', time: new Date().toISOString(), status: 'jalan', results: [] };
   ctx.session = session; ctx.participants = selectedAll; ctx.task = task;
+  groupSay('Menyiapkan kiriman ke ' + selectedAll.length + ' peserta…');
+  toast('Menyiapkan kiriman ke ' + selectedAll.length + ' peserta…');
+  if (homePage === 'group') renderGroupPage();
+  /* v1.1.65 CEK DULU SEBELUM KIRIM (user 15:14): peserta web
+   * dibuktikan siap (kolom chat ketemu di tab offscreen);
+   * yang tidak siap ditandai alasannya dan TIDAK dikirimi —
+   * tidak ada lagi kirim massal lalu gagal semua. Tanpa teks
+   * status internal di layar (user 07:57). */
+  await groupEnsureReadiness(selectedAll);
+  if (ctx.stopped || ctx.superseded) return; /* Stop/kirim baru sudah memfinalisasi */
+  const { ready: participants, skipped } = groupReadyParticipants(selectedAll);
+  for (const s of skipped) {
+    groupRunState.set(s.p.id, { status: 'failed', error: 'Tidak dikirimi — tidak siap: ' + s.reason, result: '', task: '' });
+    groupSay(s.p.name + ' tidak siap (' + s.reason + ') — tidak dikirimi.');
+  }
+  if (!participants.length) {
+    toast('Tidak ada peserta yang siap — lihat alasan kesiapan di tiap kartu.');
+    await groupFinalizeRun(ctx);
+    return;
+  }
   for (const p of participants) groupRunState.set(p.id, { status: 'sending', error: '', result: '', task: '' });
   groupSay('Orchestrator mengirim ke ' + participants.length + ' peserta SIAP (' + GROUP_MODES.find((m) => m[0] === groupMode)[1] + ') — semua berangkat bersamaan seketika, tanpa antre gelombang.' + (skipped.length ? ' ' + skipped.length + ' tidak siap tidak dikirimi.' : ''));
   renderGroupPage();
@@ -764,7 +826,7 @@ document.addEventListener('click', async (e) => {
   const findP = () => [...groupParticipants().ai, ...groupParticipants().agents, ...groupParticipants().support].find((p) => p.id === el.dataset.id);
   if (act === 'mode') { groupMode = el.dataset.mode; renderGroupPage(); }
   else if (act === 'check-ready') {
-    toast('Mengecek kesiapan peserta…');
+    toast('Menyiapkan peserta…');
     await groupCheckReadiness(groupSelected(), true);
     const info = groupReadyParticipants(groupSelected());
     toast('Kesiapan: ' + info.ready.filter((p) => groupWebAccount(p)).length + ' Siap, ' + info.skipped.length + ' tidak siap.');
@@ -775,6 +837,13 @@ document.addEventListener('click', async (e) => {
     groupAutoRelay = $('#groupRelay') ? $('#groupRelay').checked : true;
     groupRounds = $('#groupRounds') ? Number($('#groupRounds').value) : 2;
     const task = $('#groupInput') ? $('#groupInput').value.trim() : '';
+    /* v1.1.91: umpan balik pada tick klik yang sama, tombol
+     * tidak pernah disabled — klik lagi membatalkan run lama. */
+    if (task) {
+      el.textContent = 'Menyiapkan kiriman…';
+      const prog = document.getElementById('groupProgress');
+      if (prog) prog.textContent = 'Menyiapkan kiriman…';
+    }
     await groupRun(task);
   } else if (act === 'stop') {
     const ctx = groupActiveRun;

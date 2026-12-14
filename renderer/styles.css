@@ -782,6 +782,8 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .group-check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text)}
 .group-compose{border:1px solid var(--line2);border-radius:14px;padding:14px;margin:12px 0;background:var(--preset-bg)}
 .group-compose textarea,.group-manual textarea{width:100%;box-sizing:border-box;background:var(--bg,#000000);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:10px;font:inherit}
+.group-compose{position:relative;z-index:1}
+.group-run-btn{position:relative;z-index:2;pointer-events:auto;cursor:pointer}
 .group-compose-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--text)}
 .group-compose-row select{background:var(--preset-bg);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:7px}
 .group-toggle{display:flex;align-items:center;gap:6px}

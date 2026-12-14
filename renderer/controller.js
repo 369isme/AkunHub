@@ -1007,7 +1007,7 @@ async function controllerGroupStep(run, step, stepIdx) {
   /* v1.1.65: cek kesiapan dulu — Pengendali hanya mengirim ke
    * akun yang terbukti siap (kolom chat ketemu), sisanya
    * dilaporkan alasannya, bukan dikirim lalu gagal semua. */
-  step.note = 'Mengecek kesiapan ' + ai.length + ' akun AI sebelum kirim…';
+  step.note = 'Menyiapkan ' + ai.length + ' akun AI sebelum kirim…';
   controllerRefreshSteps();
   if (typeof groupEnsureReadiness === 'function') await groupEnsureReadiness(ai); else if (typeof groupCheckReadiness === 'function') await groupCheckReadiness(ai, true);
   const gate = typeof groupReadyParticipants === 'function' ? groupReadyParticipants(ai) : { ready: ai, skipped: [] };
