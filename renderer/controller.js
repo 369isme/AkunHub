@@ -671,11 +671,232 @@ function controllerCardSpeak(kind) {
   }
   const idx = controllerCardBag[kind].pop();
   const text = linesFor[idx](controllerCardStats());
+  controllerCardSpokeAt = Date.now(); /* v1.1.92: halaman yang terbuka sesudah klik kartu tidak bicara dobel */
   if (controllerVoice.on) {
     controllerSetEmotion('happy', 3600);
     controllerSpeak(text);
   }
   return text;
+}
+
+/* v1.1.92 INTERAKTIF BUKA HALAMAN (user 2026-12-14:
+ * "ketika misal buka AI agent harus interaktif ngomong
+ * mengenai ai agent berupa nanya, ngasih ide, ngajuin buat
+ * sesuatu yg baru dan lainnya"). Berlaku semua halaman
+ * utama: robot langsung bicara topik halaman yang dibuka —
+ * campuran nanya, ngasih ide, ngajuin bikin sesuatu yang
+ * baru, opini, dan pernyataan. Minimal 20 variasi per
+ * halaman, kantong acak tanpa ulang berurutan. Semua kata
+ * lama tetap: sambutan 3 + lanjutan 9 + ucapan 50 + klik
+ * kartu 20x7. Suara OFF / lagi jalan perintah / telepon /
+ * mikrofon = tidak menyela. Klik kartu Pengendali sudah
+ * bicara topiknya, jadi tidak dobel saat halaman terbuka. */
+const CONTROLLER_PAGE_LINES = {
+  dashboard: [
+    (st) => 'Dashboard siap, bro. ' + st.group + '. Mau buka akun yang mana dulu hari ini?',
+    () => 'Ide saya: mulai dari satu akun yang paling sering dipakai, sisanya menyusul.',
+    () => 'Gimana kalau hari ini kita bikin satu proyek baru dari Dashboard ini?',
+    () => 'Menurut saya Dashboard yang rapi bikin kepala ikut rapi.',
+    () => 'Semua akun berkumpul di sini, login terpisah dan aman masing-masing.',
+    () => 'Mau saya carikan akun yang kemarin terakhir dibuka?',
+    () => 'Usulan baru: tandai akun favorit biar sekali klik langsung ketemu.',
+    () => 'Akun mana yang hari ini paling menghasilkan, bro?',
+    () => 'Saya suka Dashboard ini, semua pasukan kelihatan dalam satu layar.',
+    () => 'Coba pikir, layanan baru apa yang layak ditambah ke sini?',
+    (st) => 'Pasukan lengkap di Dashboard. ' + st.agents + ' juga siap disuruh.',
+    () => 'Mau mulai dari AI, media sosial, atau email dulu?',
+    () => 'Ide konten hari ini bisa lahir dari akun mana saja di sini.',
+    () => 'Kalau ada akun yang belum login, saya tandai biar tidak lupa.',
+    () => 'Menurut saya urutan akun yang enak itu yang paling sering di atas.',
+    () => 'Gimana kalau kita bikin combo akun buat satu alur kerja baru?',
+    () => 'Hari ini mau taklukkan apa, Komandan? Tinggal tunjuk akunnya.',
+    () => 'Dashboard ini markas kita, bro. Semua berangkat dari sini.',
+    () => 'Mau saya siapkan ringkasan akun yang paling aktif minggu ini?',
+    () => 'Satu klik dari sini, akun langsung terbuka di sesinya sendiri.',
+  ],
+  group: [
+    (st) => 'Group Room dibuka, bro. ' + st.group + '. Tugas apa yang mau dilempar ke semua AI?',
+    () => 'Ide saya: kasih satu pertanyaan sulit, biar mereka berdebat sampai matang.',
+    () => 'Gimana kalau kita bikin format rapat baru, tiap AI pegang satu peran?',
+    () => 'Menurut saya jawaban terbaik lahir dari banyak otak yang saling mengoreksi.',
+    () => 'Yang siap langsung dikirimi, yang belum login saya tandai alasannya.',
+    () => 'Mau mode Semua AI, Personal, atau Keseluruhan hari ini?',
+    () => 'Usulan baru: satu AI jadi penulis, satu jadi pengkritik, satu jadi penyempurna.',
+    () => 'Topik apa yang paling butuh banyak sudut pandang sekarang?',
+    () => 'Saya bangga sama ruang ini, pasukan bisa mikir bareng beneran.',
+    () => 'Coba lempar ide liar, lihat AI mana yang paling berani mengembangkan.',
+    (st) => 'Rapat pasukan siap. ' + st.group + ', failover juga siaga.',
+    () => 'Mau berapa ronde mereka saling menanggapi hari ini?',
+    () => 'Ide riset bareng: semua AI cari tren, hasilnya kita gabung.',
+    () => 'Kalau satu AI kehabisan kuota, yang lain langsung mengambil alih.',
+    () => 'Menurut saya Personal enak buat uji kecil, Semua AI buat gas besar.',
+    () => 'Gimana kalau kita bikin tim tetap buat konten, riset, dan skrip?',
+    () => 'Tulis tugasnya saja, bro, biar saya yang membagi ke peserta.',
+    () => 'Group Room ini jantung kerja tim kita.',
+    () => 'Mau saya siapkan contoh tugas pembuka buat rapat hari ini?',
+    () => 'Hasil tiap peserta tampil per kartu, jelas siapa menjawab apa.',
+  ],
+  agents: [
+    (st) => 'AI Agent dibuka, bro. ' + st.agents + '. Agent mana yang mau disuruh duluan?',
+    () => 'Ide saya: suruh satu agent riset, satu agent eksekusi, hasilnya digabung.',
+    () => 'Gimana kalau kita bikin agent baru khusus buat tugas yang paling sering?',
+    () => 'Menurut saya agent yang bagus itu yang spesialisasinya jelas.',
+    () => 'Tiap agent punya keahlian sendiri, tinggal tunjuk yang paling cocok.',
+    () => 'Mau agent buat coding, otomasi, atau riset hari ini?',
+    () => 'Usulan baru: bikin rantai agent, hasil satu jadi bahan berikutnya.',
+    () => 'Agent mana yang menurutmu paling rajin, Komandan?',
+    () => 'Saya suka pasukan ini, mereka kerja beneran bukan pajangan.',
+    () => 'Coba ajukan satu pekerjaan baru, biar agent yang memikirkan caranya.',
+    (st) => 'Pasukan agent berbaris. ' + st.agents + ' menunggu perintah.',
+    () => 'Mau n8n buat otomasi, atau agent coding buat bangun sesuatu?',
+    () => 'Ide proyek baru bisa dimulai dari satu agent yang tepat.',
+    () => 'Agent juga bisa saling berinteraksi dan membangun kerja satu sama lain.',
+    () => 'Menurut saya hub tiap agent enak, menu perintahnya langsung di situ.',
+    () => 'Gimana kalau kita jadwalkan satu agent kerja rutin tiap pagi?',
+    () => 'Pilih agentnya, kasih perintahnya, saya pantau dari pengendali.',
+    () => 'Agent-agent ini tulang punggung eksekusi kita.',
+    () => 'Mau saya usulkan agent yang cocok buat tugasmu hari ini?',
+    () => 'Kerja agent terpantau, statusnya jujur tampil apa adanya.',
+  ],
+  render: [
+    (st) => 'Render Video dibuka, bro. ' + st.render + '. Mau bikin video apa hari ini?',
+    () => 'Ide saya: mulai dari hook tiga detik pertama yang paling bikin penasaran.',
+    () => 'Gimana kalau kita bikin seri video baru dengan tokoh yang sama?',
+    () => 'Menurut saya prompt yang jelas itu separuh dari hasil yang tajam.',
+    () => 'Antrean render saya jaga urutannya, hasil tercatat di tracker.',
+    () => 'Mau vertikal buat shorts, atau lebar buat YouTube?',
+    () => 'Usulan baru: satu ide dibuat tiga versi, pilih yang paling kuat.',
+    () => 'Video apa yang kemarin belum sempat di-render, bro?',
+    () => 'Saya suka dapur konten ini, ide langsung jadi gambar bergerak.',
+    () => 'Coba tema yang lagi naik, tapi kasih ciri khas kita sendiri.',
+    (st) => 'Studio render siap produksi. ' + st.render + '.',
+    () => 'Mau diorama miniatur, animasi, atau sinematik hari ini?',
+    () => 'Ide skrip pendek: masalah, kejutan, lalu penutup yang nempel di kepala.',
+    () => 'Render yang gagal saya laporkan jujur, tidak saya karang hasilnya.',
+    () => 'Menurut saya konsisten upload lebih penting daripada sekali sempurna.',
+    () => 'Gimana kalau kita bikin template prompt render buat seri berikutnya?',
+    () => 'Kasih prompt-nya saja, Komandan, saya antrekan ke layanan yang siap.',
+    () => 'Bagian ini dapur konten kita, bro.',
+    () => 'Mau saya bantu susun prompt yang lebih tajam sebelum render?',
+    () => 'Hasil render tersimpan rapi, tinggal ambil buat posting.',
+  ],
+  prompts: [
+    (st) => 'Bagian Skill dibuka, bro. ' + st.skill + '. Prompt mana yang mau dipakai hari ini?',
+    () => 'Ide saya: simpan prompt yang terbukti bagus jadi template tetap.',
+    () => 'Gimana kalau kita bikin skill baru buat tugas yang paling sering diulang?',
+    () => 'Menurut saya prompt bagus itu aset, jangan sampai hilang.',
+    () => 'Prompt tersimpan siap dipakai ulang, tidak perlu nulis dari nol.',
+    () => 'Mau bikin prompt konten, skrip, atau caption dulu?',
+    () => 'Usulan baru: satu skill terverifikasi nanti bisa dipakai semua AI.',
+    () => 'Prompt apa yang kemarin hasilnya paling memuaskan, bro?',
+    () => 'Saya suka gudang ini, senjata kata kita tersimpan rapi.',
+    () => 'Coba bikin variasi prompt lama, siapa tahu hasilnya lebih tajam.',
+    (st) => 'Gudang prompt siap. ' + st.skill + '.',
+    () => 'Mau saya bantu rapikan prompt jadi template yang enak dipakai?',
+    () => 'Ide skill bersama: sekali pasang, semua akun yang butuh bisa pakai.',
+    () => 'Keamanan skill saya jaga, yang mencurigakan tidak langsung jalan.',
+    () => 'Menurut saya nama prompt yang jelas bikin cepat ketemu lagi.',
+    () => 'Gimana kalau kita kelompokkan prompt per jenis pekerjaan?',
+    () => 'Tinggal pilih promptnya, Komandan, langsung bisa jalan.',
+    () => 'Bagian Skill ini bikin kerja makin cepat tiap hari.',
+    () => 'Mau ajukan skill baru dari GitHub buat saya periksa dulu?',
+    () => 'Template yang bagus hari ini menghemat waktu besok.',
+  ],
+  email: [
+    (st) => 'Email Terpadu dibuka, bro. ' + st.email + '. Mau saya bacakan yang terbaru?',
+    () => 'Ide saya: cek email penting dulu, sisanya biar menunggu.',
+    () => 'Gimana kalau email masuk diringkas otomatis tiap pagi?',
+    () => 'Menurut saya satu ruang email jauh lebih enak daripada buka satu-satu.',
+    () => 'Semua akun email berkumpul di sini, yang belum dibaca saya tandai.',
+    () => 'Mau cari pengirim tertentu, atau lihat yang belum dibaca saja?',
+    () => 'Usulan baru: tandai email penting biar tidak tenggelam.',
+    () => 'Email dari siapa yang paling kamu tunggu hari ini, bro?',
+    () => 'Saya jaga kotak masuk ini biar tidak ada yang kelewat.',
+    () => 'Coba perbarui sekali, semua akun langsung dicek bareng.',
+    (st) => 'Kotak masuk gabungan siap. ' + st.email + '.',
+    () => 'Mau filter per akun, atau gabungan semuanya?',
+    () => 'Ide balasan cepat bisa disiapkan dari ringkasan emailnya.',
+    () => 'Yang belum login saya tandai jujur, tidak saya karang isinya.',
+    () => 'Menurut saya email penting harus naik ke atas sendiri.',
+    () => 'Gimana kalau laporan email mingguan dibuat otomatis?',
+    () => 'Klik pesannya saja, Komandan, langsung membuka akunnya.',
+    () => 'Bagian email rapi, bro, tidak perlu login satu-satu buat cek.',
+    () => 'Mau saya carikan email soal topik tertentu?',
+    () => 'Notifikasi email baru saya pantau terus dari sini.',
+  ],
+  quota: [
+    (st) => 'Bagian Kuota dibuka, bro. ' + st.quota + '. Mau cek provider yang mana?',
+    () => 'Ide saya: pakai yang gratis dulu, yang berbayar buat cadangan.',
+    () => 'Gimana kalau kita bikin urutan failover baru yang lebih hemat?',
+    () => 'Menurut saya kuota yang terpantau bikin kerja tidak berhenti di tengah.',
+    () => 'Angka di sini jujur saja, tidak ada status karangan.',
+    () => 'Provider mana yang paling boros menurutmu, Komandan?',
+    () => 'Usulan baru: istirahatkan akun yang penuh, gas yang masih segar.',
+    () => 'Mau saya tunjukkan siapa yang paling siap dipakai sekarang?',
+    () => 'Saya awasi bahan bakar pasukan dari bagian ini.',
+    () => 'Coba bandingkan gratis dan berbayar, mana yang paling untung.',
+    (st) => 'Pantauan kuota siap. ' + st.quota + '.',
+    () => 'Mau pasang API key biar kuota terbaca nyata?',
+    () => 'Ide hemat: tugas ringan ke model gratis, tugas berat ke yang kuat.',
+    () => 'Kalau satu akun penuh, failover yang mengambil alih.',
+    () => 'Menurut saya cadangan kuota itu wajib, bukan pilihan.',
+    () => 'Gimana kalau laporan kuota dikirim otomatis tiap minggu?',
+    () => 'Komandan bisa lihat sendiri siapa paling boros di sini.',
+    () => 'Kuota aman terkendali, kerja bisa lanjut terus.',
+    () => 'Mau saya usulkan provider gratis baru buat dicoba?',
+    () => 'Tidak ada status palsu di bagian ini, bro.',
+  ],
+  automation: [
+    (st) => 'Otomasi n8n dibuka, bro. ' + st.automation + '. Alur mana yang mau dijalankan?',
+    () => 'Ide saya: kerja yang berulang tiap hari, itu yang pertama diotomasi.',
+    () => 'Gimana kalau kita bikin alur baru, dari email langsung jadi ringkasan?',
+    () => 'Menurut saya otomasi yang rapi bikin hidup terasa ringan.',
+    () => 'Jadwal tiap alur saya jaga, statusnya tampil jujur.',
+    () => 'Mau perangkum email, auto-post, atau laporan kuota dulu?',
+    () => 'Usulan baru: riset tren harian jalan sendiri tiap pagi.',
+    () => 'Pekerjaan apa yang paling capek kalau dikerjakan manual, bro?',
+    () => 'Saya suka n8n ini, tangan rajin yang tidak pernah mengeluh.',
+    () => 'Coba satu alur kecil dulu, kalau enak baru diperbesar.',
+    (st) => 'Alur otomatis siap. ' + st.automation + '.',
+    () => 'Mau aktifkan yang ada, atau bikin alur yang benar-benar baru?',
+    () => 'Ide balas DM otomatis bisa disiapkan dari sini.',
+    () => 'n8n dan AI agent bisa kerja bareng dalam satu alur.',
+    () => 'Menurut saya otomasi bagus itu yang tetap bisa diawasi manusia.',
+    () => 'Gimana kalau hasil otomasi langsung masuk Catatan dan Tugas?',
+    () => 'Komandan tinggal aktifkan yang dibutuhkan saja.',
+    () => 'Bagian otomasi aman terkendali, bro.',
+    () => 'Mau saya usulkan alur baru buat konten harianmu?',
+    () => 'Gas otomasi, biar mesin yang kerja, kita yang mikir.',
+  ],
+};
+const controllerPageBag = {};
+let controllerPageTimer = null;
+let controllerCardSpokeAt = 0;
+function controllerPageKind(page) {
+  if (page === 'agent') return (typeof currentAgent !== 'undefined' && currentAgent === 'n8n') ? 'automation' : 'agents';
+  return CONTROLLER_PAGE_LINES[page] ? page : '';
+}
+function controllerPageSpeakSoon(page) {
+  const kind = controllerPageKind(page);
+  if (!kind) return;
+  if (controllerPageTimer) clearTimeout(controllerPageTimer);
+  controllerPageTimer = setTimeout(() => {
+    controllerPageTimer = null;
+    if (controllerPageKind(typeof homePage !== 'undefined' ? homePage : '') !== kind) return;
+    if (!controllerVoice.on || controllerState.running || controllerState.phone || controllerState.listening) return;
+    if (Date.now() - controllerCardSpokeAt < 3000) return; /* klik kartu barusan sudah bicara topiknya */
+    const lines = CONTROLLER_PAGE_LINES[kind];
+    if (!controllerPageBag[kind] || !controllerPageBag[kind].length) {
+      controllerPageBag[kind] = lines.map((_, i) => i);
+      for (let i = controllerPageBag[kind].length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [controllerPageBag[kind][i], controllerPageBag[kind][j]] = [controllerPageBag[kind][j], controllerPageBag[kind][i]];
+      }
+    }
+    const text = lines[controllerPageBag[kind].pop()](controllerCardStats());
+    controllerSetEmotion('happy', 3600);
+    controllerSpeak(text);
+  }, 650);
 }
 
 function controllerNodeHTML(kind, icon, title, sub, page) {
@@ -922,6 +1143,7 @@ function renderControllerPage() {
     + '<circle class="vio" cx="29" cy="62" r=".4"/><circle cx="71" cy="62" r=".4"/>'
     + '<circle cx="43" cy="30" r=".35"/><circle class="vio" cx="57" cy="30" r=".35"/>'
     + '<circle cx="40" cy="76" r=".4"/><circle class="vio" cx="60" cy="76" r=".4"/></svg>'
+    + '<span class="ctrl-light-wave" aria-hidden="true"><i></i><i></i><i></i></span>' /* v1.1.92 cahaya membesar keluar dari lingkar */
     + controllerNodeHTML('group', CONTROLLER_ICONS.group, 'Group Room', stats.group, 'group')
     + controllerNodeHTML('skill', CONTROLLER_ICONS.skill, 'Skill', stats.skill, 'prompts')
     + controllerNodeHTML('quota', CONTROLLER_ICONS.quota, 'Kuota', stats.quota, 'quota')

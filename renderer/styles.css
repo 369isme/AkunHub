@@ -2675,3 +2675,35 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
   .ctrl-pusat .ctrl-node-group{left:38.5%;width:23%}
   .ctrl-pusat .ctrl-command,.ctrl-pusat .ctrl-tasks{left:3%;width:94%}
 }
+
+/* v1.1.92 (user 2026-12-14: cahaya membesar keluar dari
+ * lingkar seperti video). Gelombang cahaya mengembang
+ * keluar dari lingkar robot: tiga cincin cahaya cyan-ungu
+ * membesar + memudar bergantian. Ringan: hanya transform
+ * scale + opacity (GPU), tanpa blur/filter berat, berhenti
+ * saat halaman tidak terlihat / reduced-motion. Tampilan
+ * lain yang sudah diterima user tidak diubah. */
+.ctrl-pusat .ctrl-light-wave{position:absolute;left:50.7%;top:35.5%;
+  width:min(430px,34cqw);aspect-ratio:1;transform:translate(-50%,-50%);
+  pointer-events:none;z-index:1}
+.ctrl-pusat .ctrl-light-wave i{position:absolute;inset:0;border-radius:50%;
+  border:2.5px solid rgba(103,232,249,.85);
+  box-shadow:0 0 34px rgba(34,211,238,.60),inset 0 0 30px rgba(129,140,248,.45);
+  background:radial-gradient(circle,transparent 62%,rgba(56,189,248,.10) 82%,transparent 98%);
+  opacity:0;animation:ctrl-light-expand 3.6s ease-out infinite;will-change:transform,opacity}
+.ctrl-pusat .ctrl-light-wave i:nth-child(2){animation-delay:1.2s;border-color:rgba(167,139,250,.7)}
+.ctrl-pusat .ctrl-light-wave i:nth-child(3){animation-delay:2.4s}
+.ctrl-pusat.ctrl-speaking .ctrl-light-wave i{border-color:rgba(165,243,252,.95);
+  box-shadow:0 0 34px rgba(34,211,238,.65),inset 0 0 34px rgba(129,140,248,.5)}
+@keyframes ctrl-light-expand{
+  0%{transform:scale(.60);opacity:0}
+  18%{opacity:.78}
+  100%{transform:scale(1.58);opacity:0}}
+.ctrl-page.ctrl-paused .ctrl-light-wave i{animation-play-state:paused !important}
+@media (prefers-reduced-motion:reduce){
+  .ctrl-pusat .ctrl-light-wave i{animation:none;opacity:.16;transform:scale(1.15)}
+  .ctrl-pusat .ctrl-light-wave i:nth-child(2),.ctrl-pusat .ctrl-light-wave i:nth-child(3){display:none}}
+/* v1.1.92 perbaikan tombol: stage absolut inset:0 menutupi
+ * topbar (tab Analitik/Riwayat/Pengaturan + brand + suara
+ * tidak kena klik). Topbar + head di atas stage. */
+.ctrl-pusat .ctrl-topbar,.ctrl-pusat .ctrl-head{z-index:4}
