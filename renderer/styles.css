@@ -177,6 +177,13 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .chev{width:40px;height:40px;display:grid;place-items:center;color:var(--soft);border-radius:10px;font-size:18px}
 .group.closed .chev{transform:rotate(180deg)}
 .group.closed .cards{display:none}
+/* v1.2.1: satu area favorit di bawah header tiap layanan */
+.fav-area{border:1px solid rgba(245,197,66,.35);background:rgba(245,197,66,.05);border-radius:14px;padding:10px 12px 4px;margin-bottom:14px}
+.fav-area-head{font-size:14px;font-weight:700;color:#f5c542;padding:0 2px 10px}
+.fav-area-head.rest{color:var(--muted);padding-top:2px}
+.fav-area-count{font-weight:500;color:var(--muted);font-size:13px}
+.fav-area .cards{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));overflow-x:visible}
+.group.closed .fav-area{display:none}
 .logo-tile.xs{width:20px;height:20px;border-radius:5px}
 .logo-tile.xs .letter-tile{font-size:11px;border-radius:5px}
 .combo-svcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -467,6 +474,10 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .side-item svg{width:19px;height:19px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px currentColor)}
 .side-item:hover{background:var(--hover);color:var(--text)}
 .side-item.active{background:var(--side-active);color:var(--side-active-text);font-weight:800}
+/* v1.2.1: tombol saran per menu sidebar */
+.idea-toggle{margin-left:auto;flex:0 0 auto;width:26px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;font-size:13px;opacity:.45;filter:grayscale(1)}
+.idea-toggle:hover{background:var(--hover);opacity:1}
+.idea-toggle.on{opacity:1;filter:none}
 .side-label{font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--muted2);padding:12px 12px 5px}
 .side-status{padding:12px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);line-height:1.5}
 #homeContent{flex:1;min-width:0;height:100%;overflow-y:auto;overscroll-behavior:contain}

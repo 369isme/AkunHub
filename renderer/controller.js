@@ -396,31 +396,38 @@ function controllerVoiceList() {
   const score = (v) => (/^id/i.test(v.lang || '') ? 0 : 10) + (male.test(v.name) && !female.test(v.name) ? 0 : female.test(v.name) ? 4 : 2);
   return [...voices].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
 }
-function controllerSavedVoiceName() {
-  try { return localStorage.getItem('akunhub-ctrl-voice-name') || ''; } catch (e) { return ''; }
-}
-/* v1.1.97: satu profil suara untuk SEMUA ucapan TTS,
- * disetel dari analisis klip sambutan terakhir (klip 3):
- * F0 median terukur ~238 Hz (autokorelasi) / ~242 Hz
- * (YIN), centroid spektral ~1478 Hz, tempo santai
- * ~1,5 kata/detik rentang aktif. Pitch lama 0,85 membuat
- * TTS jauh lebih rendah dari klip terakhir, jadi dinaikkan
- * ke 0,95 dan rate diturunkan ke 0,98 supaya mendekati
- * karakter itu. Ini pendekatan setelan, bukan kloning
- * suara persis — timbre tetap suara Windows terinstal. */
-const CONTROLLER_VOICE_PROFILE = { pitch: 0.95, rate: 0.98 };
+/* v1.2.0 KOREKSI SUARA (user 2026-12-14: suara yang
+ * dipakai malah yang tidak dia mau; yang dia mau suara
+ * di video targetnya, kunci untuk keseluruhan):
+ * analisis YIN rekaman user — suara TARGET F0 median
+ * ~235 Hz, centroid ~1230 Hz, terang/muda, bicara
+ * aktif ~3,9 dtk; suara v1.1.99 yang DITOLAK user F0
+ * median ~138 Hz, centroid ~890 Hz, dalam/rendah.
+ * Kesalahan lama: pitch 0,95 di atas suara cowok
+ * Windows yang dasarnya rendah menghasilkan suara
+ * dalam ~138 Hz itu, jauh dari target. Pitch dinaikkan
+ * ke 1,5 (estimasi linear F0 ~138x1,5/0,95 = ~219 Hz,
+ * dekat target 235 Hz) dan rate 1,02 mengikuti tempo
+ * target yang lincah. Ini pendekatan setelan mendekati
+ * karakter target, bukan kloning suara persis —
+ * timbre tetap suara Windows terinstal, dan bunyi
+ * aslinya tetap perlu didengar user di PC-nya. */
+const CONTROLLER_VOICE_PROFILE = { pitch: 1.5, rate: 1.02 };
 function controllerPickVoice() {
-  /* v1.1.97: semua suara harus sama seperti suara terakhir,
-   * jadi pilihan tersimpan hanya menang bila suara cowok
-   * Indonesia (bukan perempuan/bukan bahasa lain); selain
-   * itu otomatis cowok Indonesia terbaik (Andika/Ardi),
-   * satu suara yang sama terus untuk semua ucapan. */
+  /* v1.2.0: KESELURUHAN suara dikunci ke suara target
+   * user — pilihan tersimpan diabaikan total supaya
+   * tidak ada suara lain yang bisa menyelinap. Urutan
+   * tetap: Andika, lalu Ardi, lalu cowok Indonesia
+   * lain; satu suara yang sama terus untuk semua
+   * ucapan di dalam dan luar Central Controller. */
   const voices = controllerVoiceList();
   if (!voices.length) { controllerVoice.voiceName = ''; return null; }
-  const saved = controllerSavedVoiceName();
-  const savedVoice = saved ? voices.find((v) => v.name === saved) : null;
   const female = /(gadis|siti|damayanti|female|wanita|perempuan|zira|aria|sara)/i;
-  const pick = (savedVoice && /^id/i.test(savedVoice.lang || '') && !female.test(savedVoice.name) ? savedVoice : null) || voices[0] || null;
+  const idMale = voices.filter((v) => /^id/i.test(v.lang || '') && !female.test(v.name));
+  const pick = idMale.find((v) => /andika/i.test(v.name))
+    || idMale.find((v) => /ardi/i.test(v.name))
+    || idMale.find((v) => /(male|laki|pria)/i.test(v.name))
+    || idMale[0] || voices[0] || null;
   controllerVoice.voiceName = pick ? pick.name : '';
   return pick;
 }
@@ -444,11 +451,76 @@ function controllerStopGreetingClip() {
   const greetVideo = document.querySelector('.ctrl-greet-video');
   if (greetVideo) { greetVideo.pause(); greetVideo.classList.remove('show'); }
   if ('speechSynthesis' in window) window.speechSynthesis.cancel(); /* TTS sambutan ikut berhenti */
+  controllerStopFixedAudio(); /* audio bundel sambutan ikut berhenti */
   controllerVoice.lastEndedAt = Date.now();
   controllerSetSpeaking(false);
   const cb = controllerGreetingClip.onDone;
   controllerGreetingClip.onDone = null;
   if (cb) cb();
+}
+/* v1.2.0 SUARA COWOK TERKUNCI (keputusan user: pakai
+ * suara cowok tes pilihannya untuk keseluruhan):
+ * SEMUA ucapan tetap — naskah 202 + saran menu 900 +
+ * frasa tetap — digenerate dengan suara itu dan
+ * dibundel satu berkas opus + indeks waktu
+ * (renderer/voice-index.js, assets/controller-voice.opus).
+ * Sambutan/naskah/saran/klik kartu memutar audio bundel
+ * ini, BUKAN TTS Windows. Perintah bebas dinamis tetap
+ * TTS Windows profil mendekati (pitch 1,5 rate 1,02) —
+ * jujur, itu pendekatan, bukan suara yang sama persis.
+ * Ucapan kartu: audio kalimat dasar tanpa angka status
+ * live (angka asli tetap tampil di kartu). */
+const controllerFixedAudio = { el: null, timer: null, playing: false, onDone: null, cat: '', idx: -1 };
+function controllerStopFixedAudio() {
+  if (!controllerFixedAudio.playing && !controllerFixedAudio.el) return;
+  controllerFixedAudio.playing = false;
+  if (controllerFixedAudio.timer) clearTimeout(controllerFixedAudio.timer);
+  controllerFixedAudio.timer = null;
+  if (controllerFixedAudio.el) controllerFixedAudio.el.pause();
+  if (!controllerGreetingClip.playing) controllerSetSpeaking(false);
+  const cb = controllerFixedAudio.onDone; controllerFixedAudio.onDone = null;
+  if (cb) cb();
+}
+function controllerPlayFixed(cat, idx, text, onDone, emotion) {
+  const index = (typeof window !== 'undefined' && window.CONTROLLER_VOICE_INDEX) || null;
+  const seg = index && index[cat] && index[cat][idx];
+  if (!seg || !controllerVoice.on) return false;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  controllerStopFixedAudio();
+  if (!controllerFixedAudio.el) {
+    controllerFixedAudio.el = new Audio('assets/controller-voice.opus');
+    controllerFixedAudio.el.preload = 'auto';
+  }
+  const el = controllerFixedAudio.el;
+  controllerVoice.lastText = String(text || '');
+  if (emotion) controllerSetEmotion(emotion, 4200);
+  controllerFixedAudio.playing = true;
+  const token = {}; controllerFixedAudio.token = token;
+  controllerFixedAudio.cat = cat; controllerFixedAudio.idx = idx;
+  controllerFixedAudio.onDone = onDone || null;
+  let finished = false;
+  const finish = () => {
+    if (finished) return; finished = true;
+    controllerFixedAudio.playing = false;
+    if (controllerFixedAudio.timer) clearTimeout(controllerFixedAudio.timer);
+    controllerFixedAudio.timer = null;
+    el.pause();
+    if (!controllerGreetingClip.playing) { controllerVoice.lastEndedAt = Date.now(); controllerSetSpeaking(false); }
+    const cb = controllerFixedAudio.onDone; controllerFixedAudio.onDone = null;
+    if (cb) cb();
+  };
+  controllerSetSpeaking(true);
+  const startPlay = () => {
+    try { el.currentTime = seg[0]; } catch (e) {}
+    const p = el.play();
+    if (p && p.catch) p.catch(() => { /* autoplay ditolak: jatuh ke TTS profil mendekati; play() yang terputus pause/disela BUKAN kegagalan */ if (!finished && controllerFixedAudio.token === token && controllerFixedAudio.playing) { finished = true; controllerFixedAudio.playing = false; const cb = controllerFixedAudio.onDone; controllerFixedAudio.onDone = null; controllerSpeak(text, cb, { emotion }); } });
+  };
+  if (el.readyState >= 1) startPlay();
+  else { el.addEventListener('loadedmetadata', startPlay, { once: true }); el.load(); }
+  /* Berhenti tepat di akhir segmen; jeda diam 10 detik
+   * dihitung dari audio ini selesai (lastEndedAt). */
+  controllerFixedAudio.timer = setTimeout(finish, Math.round(seg[1] * 1000) + 200);
+  return true;
 }
 function controllerPlayGreetingClip(idx, text, onDone, emotion) {
   /* v1.1.94: sambutan diucapkan klipnya sendiri (suara +
@@ -509,12 +581,18 @@ function controllerPlayGreetingClip(idx, text, onDone, emotion) {
    * trek audio klip sambutan dibuang dari berkas dan klip
    * selalu muted — gerakan klip tetap jalan, sambutan
    * diucapkan TTS profil tunggal yang sama seperti semua
-   * ucapan lain. Target suara = suara di video terakhir
-   * user (Pengendali v1.1.97 bicara, F0 median terukur
-   * ~258 Hz rekaman speaker, centroid ~1330 Hz), disetel
-   * lewat CONTROLLER_VOICE_PROFILE. Rantai jeda 10 detik
-   * tetap dari klip selesai. */
-  controllerSpeak(text, null, { emotion, fromGreetingClip: true });
+   * ucapan lain. v1.2.0 target suara = suara di video
+   * target user (F0 median terukur ~235 Hz, centroid
+   * ~1230 Hz), BUKAN suara dalam v1.1.99 (~138 Hz)
+   * yang ditolak user; disetel lewat
+   * CONTROLLER_VOICE_PROFILE pitch 1,5 rate 1,02.
+   * Rantai jeda 10 detik tetap dari klip selesai.
+   * v1.2.0: sambutan diucapkan audio bundel suara cowok
+   * terkunci bersama gerakan klip; TTS hanya cadangan
+   * bila audio bundel gagal. */
+  if (!controllerPlayFixed('sambutan', idx, text, null, emotion)) {
+    controllerSpeak(text, null, { emotion, fromGreetingClip: true });
+  }
   /* Pengaman: klip 8 detik; batas 14 detik bila ended tidak
    * pernah datang, supaya rantai ucapan tidak macet. */
   if (controllerGreetingClip.timer) clearTimeout(controllerGreetingClip.timer);
@@ -533,6 +611,7 @@ function controllerSpeak(text, onDone, opts) {
   /* v1.1.94: ucapan TTS lain menyela klip sambutan yang
    * lagi jalan — tidak ada dua suara bersamaan. */
   if (controllerGreetingClip.playing && !(opts && opts.fromGreetingClip)) controllerStopGreetingClip();
+  else if (controllerFixedAudio.playing) controllerStopFixedAudio(); /* tidak ada dua suara bersamaan */
   const clean = String(text || '').replace(/^\[[^\]]+\]\s*/gm, '')
     .replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
   /* v1.1.97: pelafalan "AI" = "eai" menyatu (logat
@@ -547,8 +626,8 @@ function controllerSpeak(text, onDone, opts) {
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(spoken);
-    /* v1.1.97: satu profil suara sama untuk semua ucapan,
-     * mendekati klip sambutan terakhir (lihat
+    /* v1.2.0: satu profil suara terkunci sama untuk
+     * semua ucapan, mendekati suara target user (lihat
      * CONTROLLER_VOICE_PROFILE). */
     u.lang = 'id-ID'; u.pitch = CONTROLLER_VOICE_PROFILE.pitch; u.rate = CONTROLLER_VOICE_PROFILE.rate; u.volume = 1;
     const v = controllerPickVoice(); if (v) u.voice = v;
@@ -572,6 +651,7 @@ function controllerSetVoice(on) {
   try { localStorage.setItem('akunhub-ctrl-voice', on ? 'on' : 'off'); } catch (e) {}
   if (!on) {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    controllerStopFixedAudio();
     controllerStopGreetingClip(); /* v1.1.94: suara OFF = klip sambutan berhenti juga */
     controllerSetSpeaking(false);
     controllerScriptCancelPending(); /* suara mati: jeda/ucapan terjadwal berhenti total */
@@ -848,8 +928,9 @@ function controllerCardSpeak(kind) {
  * Random terkontrol lewat mesin yang sama: kantong per
  * menu dihabiskan dulu sebelum ulang, tidak berulang
  * berdekatan, riwayat tersimpan persisten. Suara lewat
- * controllerSpeak yang sama: satu profil v1.1.97
- * (pitch 0.95 rate 0.98, cowok Indonesia, eai menyatu).
+ * controllerSpeak yang sama: satu profil terkunci
+ * v1.2.0 (pitch 1,5 rate 1,02, cowok Indonesia, eai
+ * menyatu) mendekati suara target user.
  * Jeda diam 10 detik antarucapan tetap dihormati, suara
  * OFF tidak bicara. Pengendali: sambutan klip -> diam
  * 10 detik -> 1 saran pengendali -> diam 10 detik ->
@@ -1889,19 +1970,23 @@ function controllerScriptGestureFor(cat, text) {
   return { emotion: 'idle', arms: false }; /* penjelasan: gestur explain saat bicara */
 }
 function controllerScriptSpeak(cat, onDone) {
-  if (!controllerVoice.on || !('speechSynthesis' in window)) { if (onDone) onDone(); return ''; }
+  if (!controllerVoice.on) { if (onDone) onDone(); return ''; }
   const drawn = controllerScriptDraw(cat);
   if (!drawn) { if (onDone) onDone(); return ''; }
   const gesture = controllerScriptGestureFor(cat, drawn.text);
   if (gesture.arms) controllerRaiseArms(3800);
   if (gesture.jump) controllerJump(1500);
-  /* v1.1.94: sambutan = klipnya yang ngomong (tanpa TTS
-   * dobel); lanjutan/berkala/kartu/halaman tetap TTS. */
+  /* v1.2.0: sambutan = gerakan klip + audio bundel suara
+   * cowok terkunci; lanjutan/berkala/kartu/saran menu =
+   * audio bundel yang sama, bukan TTS Windows. */
   if (cat === 'sambutan'
     && controllerPlayGreetingClip(drawn.idx, drawn.text, onDone, gesture.emotion)) {
     return drawn.text;
   }
-  controllerSpeak(drawn.text, onDone, { emotion: gesture.emotion });
+  if (controllerPlayFixed(cat, drawn.idx, drawn.text, onDone, gesture.emotion)) {
+    return drawn.text;
+  }
+  controllerSpeak(drawn.text, onDone, { emotion: gesture.emotion }); /* cadangan bila audio bundel hilang */
   return drawn.text;
 }
 function controllerScriptPauseRemaining() {
@@ -1953,13 +2038,49 @@ function controllerAmbientResume() {
    * berkala sesudah jeda diam 10 detik dari ucapan terakhir. */
   if (controllerAmbientActive() || controllerAmbientBusy()) controllerAmbientScheduleNext('berkala');
 }
+/* v1.2.1: tombol saran per menu di sidebar (user 2026-12-14:
+ * "bagian sidebar ini kasih menu/pilihan mau dikasih saran atau
+ * tidak. Kecuali saat klik Central Controller tetap ngomong").
+ * Menu saran bisa dinyalakan/dimatikan per menu dan tersimpan;
+ * Pengendali/Central Controller tidak ada tombol mati. */
+const CONTROLLER_IDEA_TOGGLE_KEY = 'akunhub-saran-menu-v1';
+function controllerIdeaEnabled(kind) {
+  if (!kind || kind === 'pengendali') return true;
+  try {
+    const map = JSON.parse(localStorage.getItem(CONTROLLER_IDEA_TOGGLE_KEY) || '{}');
+    return map[kind] !== false;
+  } catch (e) { return true; }
+}
+function controllerIdeaSetEnabled(kind, on) {
+  if (!kind || kind === 'pengendali') return true;
+  let map = {};
+  try { map = JSON.parse(localStorage.getItem(CONTROLLER_IDEA_TOGGLE_KEY) || '{}') || {}; } catch (e) { map = {}; }
+  map[kind] = !!on;
+  try { localStorage.setItem(CONTROLLER_IDEA_TOGGLE_KEY, JSON.stringify(map)); } catch (e) { /* abaikan */ }
+  return !!on;
+}
+function controllerIdeaToggleHTML(kind) {
+  const on = controllerIdeaEnabled(kind);
+  return '<span class="idea-toggle' + (on ? ' on' : '') + '" data-idea-toggle="' + kind + '" role="switch" aria-checked="' + on + '"'
+    + ' title="Saran ' + (on ? 'nyala — klik untuk matikan' : 'mati — klik untuk nyalakan') + '">' + (on ? '💡' : '○') + '</span>';
+}
+function controllerIdeaRenderToggles() {
+  document.querySelectorAll('#sideNav .side-item').forEach((b) => {
+    const kind = controllerPageKind(b.dataset.page);
+    const old = b.querySelector('.idea-toggle');
+    if (!kind || kind === 'pengendali') { if (old) old.remove(); return; }
+    if (old) old.outerHTML = controllerIdeaToggleHTML(kind);
+    else b.insertAdjacentHTML('beforeend', controllerIdeaToggleHTML(kind));
+  });
+}
 function controllerPageSpeakSoon(page) {
   const kind = controllerPageKind(page);
-  if (!kind) return;
+  if (!kind || !controllerIdeaEnabled(kind)) return;
   if (controllerPageTimer) clearTimeout(controllerPageTimer);
   const attempt = () => {
     controllerPageTimer = null;
     if (controllerPageKind(typeof homePage !== 'undefined' ? homePage : '') !== kind) return;
+    if (!controllerIdeaEnabled(kind)) return;
     if (!controllerVoice.on || controllerState.running || controllerState.phone || controllerState.listening) return;
     /* Klik kartu barusan sudah bicara: saran menu tetap
      * tepat 1, tapi menunggu jeda diam sesudahnya supaya
@@ -2164,17 +2285,9 @@ function controllerPengaturanHTML() {
     + row('Pilih suara robot', (function () {
         const list = controllerVoiceList(); const cur = controllerPickVoice();
         if (!list.length) return 'Belum ada suara terdeteksi di Windows ini. Suara persis video tidak bisa dijanjikan — yang dipakai suara cowok Indonesia terdekat yang terinstal.';
-        return 'Sedang dipakai: ' + (cur ? cur.name + ' (' + cur.lang + ')' : '-') + '. KESELURUHAN suara dikunci ke satu suara ini, disetel ke suara di video terakhir user; klip sambutan tanpa suara dan diucapkan suara yang sama, pilihan lain tidak dipakai supaya tidak ganti-ganti. Ini pendekatan setelan, bukan kloning suara persis.';
+        return 'KESELURUHAN ucapan tetap (naskah 202 + saran menu 900) memakai suara cowok terkunci pilihanmu dari audio bundel di aplikasi, sama di semua menu; klip sambutan gerakannya saja, suaranya dari audio bundel itu. Perintah bebas dinamis dibacakan suara Windows ' + (cur ? cur.name : '-') + ' profil mendekati (pitch 1,5 rate 1,02) — jujur, itu pendekatan, bukan suara yang sama persis.';
       })(),
-      (function () {
-        const list = controllerVoiceList().filter((v) => /^id/i.test(v.lang || '') && !/(gadis|siti|damayanti|female|wanita|perempuan)/i.test(v.name)); const saved = controllerSavedVoiceName();
-        const cur = controllerPickVoice();
-        const opts = '<option value="">Otomatis — cowok Indonesia terbaik</option>'
-          + list.map((v) => '<option value="' + esc(v.name) + '"' + ((saved ? saved === v.name : cur && cur.name === v.name && !saved) ? ' selected' : '') + '>'
-            + esc(v.name) + ' (' + esc(v.lang || '') + ')</option>').join('');
-        return '<select id="ctrlVoiceSelect" aria-label="Pilih suara robot">' + opts + '</select>'
-          + '<button type="button" class="prov-btn" data-ctrl-act="voice-test">Tes Suara</button>';
-      })())
+      '<button type="button" class="prov-btn" data-ctrl-act="voice-test">Tes Suara</button>')
     + row('Kuota / API key', 'Sisa kuota provider hanya terbaca dengan API key. Setting-nya di Providers dan Endpoint.',
       '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="providers">Providers</button>'
       + '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="endpoint">Endpoint</button>')
@@ -2533,7 +2646,7 @@ async function controllerRun() {
   controllerCtx = { stopped: false, groupCtx: null };
   await controllerPersistRun(run);
   logEvent('Pengendali Pusat: ' + text.slice(0, 120) + ' (' + plan.length + ' langkah)');
-  controllerSpeak('Siap, perintah diterima. Saya kerjakan sekarang.');
+  if (!controllerPlayFixed('tetap', 5, 'Siap, perintah diterima. Saya kerjakan sekarang.')) controllerSpeak('Siap, perintah diterima. Saya kerjakan sekarang.');
   renderControllerPage();
   let groupText = '';
   const outputs = [];
@@ -2653,7 +2766,7 @@ function controllerPhoneListen() {
     if (!said) { controllerPhoneListen(); return; }
     controllerPhoneSilence = 0;
     if (/^(berhenti|stop|selesai|tutup telepon|udah|udahan)\b/i.test(said)) {
-      controllerSpeak('Siap bro, telepon ditutup. Sampai jumpa.', () => controllerPhoneStop(true));
+      if (!controllerPlayFixed('tetap', 3, 'Siap bro, telepon ditutup. Sampai jumpa.', () => controllerPhoneStop(true))) controllerSpeak('Siap bro, telepon ditutup. Sampai jumpa.', () => controllerPhoneStop(true));
       controllerState.phone = false;
       if (homePage === 'pengendali') renderControllerPage();
       return;
@@ -2683,7 +2796,7 @@ function controllerPhoneListen() {
     }
     controllerPhoneSilence += 1;
     if (controllerPhoneSilence >= 6) {
-      controllerSpeak('Saya tidak mendengar suara. Telepon saya tutup dulu ya bro.', () => controllerPhoneStop(true));
+      if (!controllerPlayFixed('tetap', 4, 'Saya tidak mendengar suara. Telepon saya tutup dulu ya bro.', () => controllerPhoneStop(true))) controllerSpeak('Saya tidak mendengar suara. Telepon saya tutup dulu ya bro.', () => controllerPhoneStop(true));
       controllerState.phone = false;
       return;
     }
@@ -2706,7 +2819,7 @@ function controllerPhoneStart() {
   controllerSetEmotion('happy', 3800);
   controllerRaiseArms(3800);
   if (homePage === 'pengendali') renderControllerPage();
-  controllerSpeak('Mode telepon aktif bro. Bicara saja, saya dengarkan.', () => controllerPhoneListen());
+  if (!controllerPlayFixed('tetap', 2, 'Mode telepon aktif bro. Bicara saja, saya dengarkan.', () => controllerPhoneListen())) controllerSpeak('Mode telepon aktif bro. Bicara saja, saya dengarkan.', () => controllerPhoneListen());
 }
 
 /* ---------------- Kejadian halaman pengendali ---------------- */
@@ -2749,8 +2862,8 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
-  if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume()); renderControllerPage(); return; }
-  if (act === 'voice-test') { if (!controllerVoice.on) controllerSetVoice(true); controllerSpeak('Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.'); return; }
+  if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on && !controllerPlayFixed('tetap', 0, 'Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume())) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume()); renderControllerPage(); return; }
+  if (act === 'voice-test') { if (!controllerVoice.on) controllerSetVoice(true); if (!controllerPlayFixed('tetap', 1, 'Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.')) controllerSpeak('Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.'); return; }
   if (act === 'tab') { controllerState.tab = el.dataset.tab || 'pusat'; renderControllerPage(); if (controllerState.tab === 'pusat') controllerAmbientResume(); else { controllerStopGreetingClip(); controllerScriptCancelPending(); } return; }
   if (act === 'set-theme') { await setTheme(theme === 'dark' ? 'light' : 'dark'); applyTheme(); renderControllerPage(); return; }
   if (act === 'set-rows') { await setRows(rowsPerColumn + Number(el.dataset.d || 0)); renderControllerPage(); return; }
@@ -2816,16 +2929,6 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'ctrlMode') controllerState.mode = e.target.value;
-  if (e.target.id === 'ctrlVoiceSelect') {
-    try {
-      if (e.target.value) localStorage.setItem('akunhub-ctrl-voice-name', e.target.value);
-      else localStorage.removeItem('akunhub-ctrl-voice-name');
-    } catch (err) {}
-    controllerPickVoice();
-    if (!controllerVoice.on) controllerSetVoice(true);
-    controllerSpeak('Halo bro, ini suara yang kamu pilih.');
-    renderControllerPage();
-  }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.target.id !== 'ctrlInput') return;

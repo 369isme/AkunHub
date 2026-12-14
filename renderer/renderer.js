@@ -548,7 +548,14 @@ function render() {
       + '<button class="add-btn" data-add="' + svc.id + '" aria-label="Tambah akun ' + esc(svc.name) + '">+</button>'
       + '<button class="chev" data-toggle="' + svc.id + '" aria-label="Ciutkan / bentangkan">▲</button>'
       + '</div>';
-    const body = '<div class="cards">' + list.map((a) => {
+    /* v1.2.1: favorit layanan ini tampil terkelompok dalam SATU
+     * area favorit tepat di bawah header layanannya (user
+     * 2026-12-14: "muse yg di favorit taro sini semua tp dalam 1
+     * favorit, begitu juga email dn lainnya taro di halaman
+     * masing2"), akun lain di bawahnya. Berlaku semua layanan. */
+    const favList = list.filter((a) => a.fav);
+    const restList = list.filter((a) => !a.fav);
+    const cardHTML = (a) => {
         const effPx = effectiveProxyOf(a);
         const proxyRow = effPx ? '<div class="card-proxy">' + esc(proxyStatusText(effPx)) + '</div>'
           + '<div class="card-proxy-sub">' + esc(effPx.type || 'http') + '://' + esc(effPx.host) + ':' + esc(String(effPx.port || '')) + (effPx.exitIp ? ' • IP keluar: ' + esc(effPx.exitIp) : '') + '</div>'
@@ -585,7 +592,16 @@ function render() {
           + '<button class="open-btn" data-open="' + a.id + '">' + openLabel + '</button>'
           + '<button class="dots-btn" data-menu="' + a.id + '" aria-label="Menu akun">•••</button>'
           + '</div></article>';
-      }).join('') + '</div>';
+      };
+    const favArea = favList.length
+      ? '<div class="fav-area"><div class="fav-area-head">★ Favorit <span class="fav-area-count">' + favList.length + ' akun</span></div>'
+        + '<div class="cards">' + favList.map(cardHTML).join('') + '</div></div>'
+      : '';
+    const restArea = restList.length
+      ? (favList.length ? '<div class="fav-area-head rest">Semua akun <span class="fav-area-count">' + restList.length + ' akun</span></div>' : '')
+        + '<div class="cards">' + restList.map(cardHTML).join('') + '</div>'
+      : '';
+    const body = favArea + restArea;
     /* v1.1.63: Dashboard TANPA Suruh AI (user 07:41: "di
      * tampilan ini sampe bawah gk perlu ada suruh AI") — pill +
      * bar perintah dihapus dari semua grup layanan Dashboard.
@@ -2244,7 +2260,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.99 — running',
+    'side.running': 'AkunHub v1.2.1 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2385,7 +2401,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.99 — berjalan',
+    'side.running': 'AkunHub v1.2.1 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -2645,6 +2661,7 @@ function applySidebarLabels() {
   updateSideStatus();
 }
 function updateSideStatus() {
+  if (typeof controllerIdeaRenderToggles === 'function') controllerIdeaRenderToggles();
   const el = $('#sideStatus');
   if (!el) return;
   el.textContent = t('side.running') + ' • ' + SERVICES.length + ' ' + t('side.services') + ' • ' + accounts.length + ' ' + t('side.accounts');
@@ -2656,7 +2673,7 @@ function showHomePage(page) {
   if (page !== prevPage && typeof controllerScriptCancelPending === 'function') controllerScriptCancelPending(); /* v1.1.93: jadwal ucapan halaman lama tidak bocor ke halaman baru */
   if (page !== 'pengendali' && prevPage === 'pengendali' && typeof controllerStopGreetingClip === 'function') controllerStopGreetingClip(); /* v1.1.94: klip sambutan berhenti saat keluar Pengendali */
   if (page === 'pengendali' && prevPage !== 'pengendali' && typeof controllerGreetSoon === 'function') controllerGreetSoon();
-  /* v1.1.99: tiap buka menu tepat 1 saran/ide random (100 per menu), suara sama v1.1.97 */
+  /* v1.2.0: tiap buka menu tepat 1 saran/ide random (100 per menu), suara terkunci target user */
   if (page !== prevPage && page !== 'pengendali' && typeof controllerPageSpeakSoon === 'function') controllerPageSpeakSoon(page);
   document.body.classList.toggle('ctrl-full', page === 'pengendali'); /* v1.1.68 pengendali memenuhi lebar seperti mockup */
   /* Halaman hub agen ('agent') bukan item sidebar sendiri — item
@@ -2707,6 +2724,15 @@ async function shutdownApp() {
   try { await window.istana.quitApp(); } catch (e) { /* abaikan */ }
 }
 $('#sideNav').addEventListener('click', (e) => {
+  const tg = e.target.closest('[data-idea-toggle]');
+  if (tg) {
+    e.preventDefault(); e.stopPropagation();
+    const kind = tg.dataset.ideaToggle;
+    const on = controllerIdeaSetEnabled(kind, !controllerIdeaEnabled(kind));
+    controllerIdeaRenderToggles();
+    toast('Saran menu ini ' + (on ? 'dinyalakan' : 'dimatikan') + '.');
+    return;
+  }
   const b = e.target.closest('.side-item');
   if (!b) return;
   showHomePage(b.dataset.page);
