@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.1.95', JSON.parse(read('package.json')).version === '1.1.95');
-check('APP_VERSION di main.js = 1.1.95', /APP_VERSION = '1.1.95'/.test(main));
+check('versi package.json = 1.1.96', JSON.parse(read('package.json')).version === '1.1.96');
+check('APP_VERSION di main.js = 1.1.96', /APP_VERSION = '1.1.96'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,9 +613,9 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.1.95: versi package.json + package-lock = 1.1.95', pkg.version === '1.1.95' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.95'; } catch (e) { return false; } })());
-check('v1.1.95: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.95';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.95'"));
-check('v1.1.95: status sidebar memakai versi 1.1.95', renderer.includes("'side.running': 'AkunHub v1.1.95 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.95 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.95<'));
+check('v1.1.96: versi package.json + package-lock = 1.1.96', pkg.version === '1.1.96' && (function(){ try { return JSON.parse(read('package-lock.json')).version === '1.1.96'; } catch (e) { return false; } })());
+check('v1.1.96: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.1.96';") && read('main.js').includes("'User-Agent': 'AkunHub/1.1.96'"));
+check('v1.1.96: status sidebar memakai versi 1.1.96', renderer.includes("'side.running': 'AkunHub v1.1.96 — running'") && renderer.includes("'side.running': 'AkunHub v1.1.96 — berjalan'") && read('renderer/index.html').includes('id="sideVer">v1.1.96<'));
 check('v1.1.33: README punya entri changelog v1.1.33 (English)', read('README.md').includes('**v1.1.33'));
 
 /* --- 14. Top 20 AI + Top 20 AI Agent + popup + Gratis/Berbayar (v1.1.34) --- */
@@ -1362,6 +1362,9 @@ check('v1.1.94: autoplay bersuara untuk klip sambutan + README changelog English
 check('v1.1.95: tombol Group Room respon seketika, tidak pernah disabled, kerja berat frame berikutnya', (function(){ const g = read('renderer/group.js'); return g.includes('function groupFeedback(msg)') && g.includes("requestAnimationFrame(() => { groupRun(task).catch(() => {}); });") && g.includes('id="groupCheckBtn"') && g.includes('id="groupStopBtn"') && g.includes('id="groupClearBtn"') && !g.includes("'disabled') + '>Stop</button>'") && g.includes('runBtn.disabled = false'); })());
 check('v1.1.95: update kartu di-batch per frame, Stop/Clear seketika di tempat tanpa render penuh', (function(){ const g = read('renderer/group.js'); return g.includes('function groupQueueCard(p, partial)') && g.includes('requestAnimationFrame(groupFlushCards)') && g.includes('function groupStopNow()') && g.includes('function groupClearNow()') && g.includes('groupFinalizeRun(old).catch(() => {});') && css.includes('.group-compose-row .prov-btn:active{transform:scale(.96)}'); })());
 check('v1.1.95: bukti Siap segar <30 detik dipakai ulang, cek kesiapan tidak memblokir UI', (function(){ const g = read('renderer/group.js'); return g.includes("Date.now() - (r.at || 0) < 30000") && g.includes('groupCheckReadiness(groupSelected(), true).then(') && read('README.md').includes('**v1.1.95: Group Room buttons respond instantly.**'); })());
+check('v1.1.96: banner sesi ringkas bisa ditutup, sekali per akun per sesi, rincian di tooltip', (function(){ return renderer.includes('const viewerNoteSeen = new Set()') && renderer.includes('function updateViewerNote(t)') && renderer.includes('function closeViewerNote()') && renderer.includes("viewerNoteCloseBtn.addEventListener('click', closeViewerNote)") && read('renderer/index.html').includes('id="viewerNoteClose"') && read('renderer/index.html').includes('id="viewerNoteText"') && renderer.includes('note.title = title'); })());
+check('v1.1.96: tinggi viewer diukur sesudah banner tampil + frame berikut + ResizeObserver (halaman tidak menutupi banner)', (function(){ return renderer.includes('measureViewerTop();\n  requestAnimationFrame(() => measureViewerTop());') && renderer.includes('new ResizeObserver(() => { if (activeTabId) measureViewerTop(); })') && css.includes('.viewer-note-text{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}') && css.includes('.viewer-note-close{'); })());
+check('v1.1.96: README changelog English session banner never cut off', read('README.md').includes('**v1.1.96: the green session banner is never cut off again.**'));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
 
