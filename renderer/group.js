@@ -247,6 +247,72 @@ function groupProgressText() {
     .filter(([k]) => counts[k]).map(([k, label]) => label + ' ' + counts[k]);
   return parts.length ? 'Progres: ' + parts.join(' • ') : '';
 }
+/* v1.1.95 LANCAR (user: tombol Kirim/Cek/Stop/Clear tidak
+ * lancar): update DOM kartu di-batch per frame dan
+ * digabung per peserta. Dulu 38 peserta berubah status
+ * bersamaan = 38x ganti kartu + 38x bind logo + 38x hitung
+ * progres dalam satu tick, main thread macet dan klik
+ * berikutnya antre di belakangnya. State tetap berubah
+ * seketika; yang di-batch hanya gambarnya (maks 1x/frame). */
+let groupUiQueue = new Map(); /* participantId -> {p, partial} */
+let groupUiRaf = 0;
+function groupQueueCard(p, partial) {
+  if (homePage !== 'group') return;
+  const prev = groupUiQueue.get(p.id);
+  groupUiQueue.set(p.id, { p, partial: !!(partial && (!prev || prev.partial)) });
+  if (groupUiRaf) return;
+  groupUiRaf = requestAnimationFrame(groupFlushCards);
+}
+function groupFlushCards() {
+  groupUiRaf = 0;
+  if (homePage !== 'group') { groupUiQueue.clear(); return; }
+  const items = [...groupUiQueue.values()];
+  groupUiQueue.clear();
+  const cards = new Map();
+  document.querySelectorAll('.group-card[data-participant]').forEach((c) => cards.set(c.dataset.participant, c));
+  let replaced = false;
+  for (const { p, partial } of items) {
+    const card = cards.get(p.id);
+    if (!card) continue;
+    const st = groupRunState.get(p.id) || { status: 'idle' };
+    if (partial && st.result) {
+      const body = card.querySelector('.group-result-body');
+      if (body) {
+        if (body.textContent !== st.result) body.textContent = st.result;
+        const chip = card.querySelector('.group-status');
+        if (chip && chip.textContent !== 'Menulis…') { chip.textContent = 'Menulis…'; chip.className = 'group-status st-writing'; }
+        continue;
+      }
+    }
+    const tmp = document.createElement('div');
+    tmp.innerHTML = groupCardHTML(p);
+    card.replaceWith(tmp.firstElementChild);
+    replaced = true;
+  }
+  if (replaced) bindCustomLogoFallbacks();
+  const prog = document.getElementById('groupProgress');
+  if (prog && !prog.dataset.feedback) prog.textContent = groupProgressText();
+}
+/* Tombol diperbarui DI TEMPAT, tidak pernah diganti node-nya
+ * dan tidak pernah disabled: klik selalu sampai. */
+function groupUpdateButtonsUI() {
+  if (homePage !== 'group') return;
+  const runBtn = document.getElementById('groupRunBtn');
+  if (runBtn) {
+    const n = groupSelected().length;
+    runBtn.textContent = groupRunning ? 'Kirim ulang ke ' + n + ' peserta (batalkan run lama)' : 'Kirim ke ' + n + ' peserta';
+    runBtn.disabled = false;
+  }
+  for (const id of ['groupCheckBtn', 'groupStopBtn', 'groupClearBtn']) {
+    const b = document.getElementById(id);
+    if (b) b.disabled = false;
+  }
+}
+function groupFeedback(msg) {
+  const prog = document.getElementById('groupProgress');
+  if (prog) { prog.textContent = msg; prog.dataset.feedback = '1'; setTimeout(() => { delete prog.dataset.feedback; if (homePage === 'group') prog.textContent = groupProgressText() || msg; }, 4000); }
+  toast(msg);
+}
 /* v1.1.61 prewarm: tab peserta dimuat di latar SEBELUM kirim
  * (saat Group Room/Pengendali dibuka) supaya fase kirim tidak
  * menunggu tab dingin 35 sekaligus. Sekali per himpunan peserta;
@@ -297,6 +363,10 @@ async function groupEnsureReadiness(participants) {
    * dikirimi. Berlaku Group Room, Kirim Otomatis, Pengendali. */
   const web = (participants || []).filter((p) => groupWebAccount(p));
   if (!web.length) return groupReadiness;
+  /* v1.1.95: bukti Siap yang masih segar (<30 detik) tidak
+   * dicek ulang — perintah lagi langsung berangkat. Yang
+   * belum terbukti tetap dicek dulu seperti aturan user. */
+  if (web.every((p) => { const r = groupReadiness.get(p.id); return r && r.status === 'ready' && Date.now() - (r.at || 0) < 30000; })) return groupReadiness;
   /* v1.1.91: cek kesiapan berbatas waktu — IPC yang macet
    * tidak boleh membuat klik Kirim terasa mati selamanya.
    * Lewat batas, peserta yang belum terbukti tidak siap tetap
@@ -387,8 +457,10 @@ function groupUpdateReadinessUI() {
         + (readyInfo.skipped.length ? ' • ' + readyInfo.skipped.length + ' tidak siap (tidak dikirimi)' : '')
       : '';
   }
+  const cardMap = new Map();
+  document.querySelectorAll('.group-card[data-participant]').forEach((c) => cardMap.set(c.dataset.participant, c));
   for (const p of selected) {
-    const card = document.querySelector('.group-card[data-participant="' + CSS.escape(p.id) + '"]');
+    const card = cardMap.get(p.id);
     if (!card) continue;
     const rl = groupReadinessLabel(p);
     const r = groupReadiness.get(p.id);
@@ -448,10 +520,10 @@ function renderGroupPage() {
      * dipencet — run lama yang macet tidak boleh mengunci.
      * Kirim baru otomatis membatalkan run lama (groupRun). */
     + '<button type="button" id="groupRunBtn" class="prov-btn primary group-run-btn" data-group-act="run">' + (groupRunning ? 'Kirim ulang ke ' : 'Kirim ke ') + selected.length + ' peserta' + (groupRunning ? ' (batalkan run lama)' : '') + '</button>'
-    + '<button type="button" class="prov-btn" data-group-act="check-ready">Cek Kesiapan</button>'
-    + '<button type="button" class="prov-btn danger" data-group-act="stop" ' + (groupRunning ? '' : 'disabled') + '>Stop</button>'
+    + '<button type="button" id="groupCheckBtn" class="prov-btn" data-group-act="check-ready">Cek Kesiapan</button>'
+    + '<button type="button" id="groupStopBtn" class="prov-btn danger" data-group-act="stop">Stop</button>'
     + '<span class="group-hint" id="groupReadinessSummary">' + esc(readinessSummary) + '</span>'
-    + '<button type="button" class="prov-btn" data-group-act="clear">Clear</button>'
+    + '<button type="button" id="groupClearBtn" class="prov-btn" data-group-act="clear">Clear</button>'
     + '<span class="group-hint" id="groupProgress">' + esc(groupProgressText()) + '</span></div>'
     + '<div class="group-compose-row"><span>Folder proyek agent CLI:</span><span class="prov-code">' + esc(groupCliFolder || '(belum dipilih)') + '</span>'
     + '<button type="button" class="prov-btn" data-group-act="pick-folder">Pilih folder</button>'
@@ -476,19 +548,7 @@ function groupSet(p, patch, ctx) {
    * menimpa kartu run baru (akar macet sesudah Stop). */
   if (ctx && ctx.superseded) return;
   groupRunState.set(p.id, { ...(groupRunState.get(p.id) || { status: 'idle' }), ...patch });
-  if (homePage !== 'group') return;
-  /* v1.1.57: update kartu itu saja + baris progres, bukan render
-   * ulang 35 kartu tiap perubahan status (ikut bikin lambat dan
-   * menghilangkan fokus kotak tugas). */
-  const card = document.querySelector('.group-card[data-participant="' + CSS.escape(p.id) + '"]');
-  if (card) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = groupCardHTML(p);
-    card.replaceWith(tmp.firstElementChild);
-    bindCustomLogoFallbacks();
-  }
-  const prog = document.getElementById('groupProgress');
-  if (prog) prog.textContent = groupProgressText();
+  groupQueueCard(p, false); /* v1.1.95: gambar di-batch per frame */
 }
 /* v1.1.60: parsial mengalir — update HANYA teks hasil + chip
  * status kartu itu (textContent), bukan ganti seluruh kartu.
@@ -497,16 +557,7 @@ function groupSetPartial(p, text, ctx) {
   if (ctx && ctx.superseded) return;
   const prev = groupRunState.get(p.id) || { status: 'waiting' };
   groupRunState.set(p.id, { ...prev, status: 'writing', result: text, error: '' });
-  if (homePage !== 'group') return;
-  const card = document.querySelector('.group-card[data-participant="' + CSS.escape(p.id) + '"]');
-  if (!card) return;
-  const body = card.querySelector('.group-result-body');
-  if (!body) { groupSet(p, { status: 'writing', result: text, error: '' }, ctx); return; }
-  if (body.textContent !== text) body.textContent = text;
-  const chip = card.querySelector('.group-status');
-  if (chip && chip.textContent !== 'Menulis…') { chip.textContent = 'Menulis…'; chip.className = 'group-status st-writing'; }
-  const prog = document.getElementById('groupProgress');
-  if (prog) prog.textContent = groupProgressText();
+  groupQueueCard(p, true); /* v1.1.95: parsial 38 peserta digabung per frame */
 }
 function groupSleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 /* v1.1.46: hanya balasan BARU sesudah baseline yang boleh jadi
@@ -719,7 +770,7 @@ async function groupFinalizeRun(ctx) {
   if (window.istana && window.istana.groupReleaseTabs) {
     window.istana.groupReleaseTabs(participants.filter((p) => p.account).map((p) => ({ serviceId: p.account.serviceId, accountId: p.account.id }))).catch(() => {});
   }
-  if (homePage === 'group') renderGroupPage();
+  groupUpdateButtonsUI(); /* v1.1.95: tanpa render penuh 38 kartu */
 }
 async function groupRun(task, sessionId) {
   const selectedAll = groupSelected();
@@ -746,8 +797,9 @@ async function groupRun(task, sessionId) {
     }
     old.superseded = true;
     groupSay('Run lama dibatalkan otomatis oleh kirim baru.');
-    /* Finalisasi run lama tidak boleh menahan kirim baru. */
-    await Promise.race([groupFinalizeRun(old), groupSleep(1500)]);
+    /* v1.1.95: finalisasi run lama jalan di latar, kirim baru
+     * tidak menunggu sedetik pun. */
+    groupFinalizeRun(old).catch(() => {});
   }
   const ctx = groupNewRun('group');
   groupActiveRun = ctx;
@@ -755,8 +807,8 @@ async function groupRun(task, sessionId) {
   const session = { id: sessionId || ('group-' + Date.now()), text: task, mode: groupMode, source: sessionId ? 'bridge-antigravity' : 'user', time: new Date().toISOString(), status: 'jalan', results: [] };
   ctx.session = session; ctx.participants = selectedAll; ctx.task = task;
   groupSay('Menyiapkan kiriman ke ' + selectedAll.length + ' peserta…');
-  toast('Menyiapkan kiriman ke ' + selectedAll.length + ' peserta…');
-  if (homePage === 'group') renderGroupPage();
+  groupFeedback('Menyiapkan kiriman ke ' + selectedAll.length + ' peserta…');
+  groupUpdateButtonsUI();
   /* v1.1.65 CEK DULU SEBELUM KIRIM (user 15:14): peserta web
    * dibuktikan siap (kolom chat ketemu di tab offscreen);
    * yang tidak siap ditandai alasannya dan TIDAK dikirimi —
@@ -774,9 +826,10 @@ async function groupRun(task, sessionId) {
     await groupFinalizeRun(ctx);
     return;
   }
-  for (const p of participants) groupRunState.set(p.id, { status: 'sending', error: '', result: '', task: '' });
+  for (const p of participants) { groupRunState.set(p.id, { status: 'sending', error: '', result: '', task: '' }); groupQueueCard(p, false); }
+  for (const s of skipped) groupQueueCard(s.p, false);
   groupSay('Orchestrator mengirim ke ' + participants.length + ' peserta SIAP (' + GROUP_MODES.find((m) => m[0] === groupMode)[1] + ') — semua berangkat bersamaan seketika, tanpa antre gelombang.' + (skipped.length ? ' ' + skipped.length + ' tidak siap tidak dikirimi.' : ''));
-  renderGroupPage();
+  groupUpdateButtonsUI();
   const replies = new Map();
   const rounds = groupAutoRelay ? groupRounds : 1;
   for (let round = 1; round <= rounds; round += 1) {
@@ -818,6 +871,40 @@ async function groupRun(task, sessionId) {
   }
   await groupFinalizeRun(ctx);
 }
+/* v1.1.95: Stop membuka kunci SEKETIKA di tick klik yang
+ * sama; simpan hasil parsial jalan di latar. */
+function groupStopNow() {
+  const ctx = groupActiveRun;
+  if (!ctx) { groupFeedback('Tidak ada run yang jalan.'); return false; }
+  groupCancelRun(ctx);
+  for (const p of ctx.participants || []) {
+    const st = groupRunState.get(p.id);
+    if (st && ['sending', 'waiting', 'writing'].includes(st.status)) {
+      groupRunState.set(p.id, { ...st, status: 'stopped', error: '' });
+      groupQueueCard(p, false);
+    }
+  }
+  groupSay('Stop diminta user.');
+  ctx.superseded = true; /* hasil terlambat tidak menimpa kartu */
+  groupActiveRun = null; groupRunning = false;
+  groupUpdateButtonsUI();
+  groupFeedback('Dihentikan. Bisa kirim perintah lagi sekarang.');
+  groupFinalizeRun(ctx).catch(() => {});
+  return true;
+}
+/* v1.1.95: Clear bersih seketika di tempat, tanpa render
+ * penuh; run yang jalan dibatalkan bersih dulu. */
+function groupClearNow() {
+  if (groupActiveRun) { groupCancelRun(groupActiveRun); groupActiveRun.superseded = true; groupActiveRun.finalized = true; groupActiveRun = null; groupRunning = false; }
+  groupRunState = new Map(); groupLog = [];
+  const logEl = document.querySelector('.group-log');
+  if (logEl) logEl.remove();
+  for (const p of groupSelected()) groupQueueCard(p, false);
+  const prog = document.getElementById('groupProgress');
+  if (prog) prog.textContent = '';
+  groupUpdateButtonsUI();
+  groupFeedback('Bersih. Siap perintah baru.');
+}
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-group-act]');
   if (!el) return;
@@ -826,42 +913,31 @@ document.addEventListener('click', async (e) => {
   const findP = () => [...groupParticipants().ai, ...groupParticipants().agents, ...groupParticipants().support].find((p) => p.id === el.dataset.id);
   if (act === 'mode') { groupMode = el.dataset.mode; renderGroupPage(); }
   else if (act === 'check-ready') {
-    toast('Menyiapkan peserta…');
-    await groupCheckReadiness(groupSelected(), true);
-    const info = groupReadyParticipants(groupSelected());
-    toast('Kesiapan: ' + info.ready.filter((p) => groupWebAccount(p)).length + ' Siap, ' + info.skipped.length + ' tidak siap.');
-    renderGroupPage();
+    /* v1.1.95: respon seketika, cek jalan di latar, hasil
+     * diperbarui di tempat — UI tidak pernah memblokir. */
+    groupFeedback('Menyiapkan peserta…');
+    groupCheckReadiness(groupSelected(), true).then(() => {
+      const info = groupReadyParticipants(groupSelected());
+      groupFeedback('Kesiapan: ' + info.ready.filter((p) => groupWebAccount(p)).length + ' Siap, ' + info.skipped.length + ' tidak siap.');
+      groupUpdateReadinessUI();
+    }).catch(() => {});
   }
   else if (act === 'run') {
     groupTarget = $('#groupTarget') ? $('#groupTarget').value : 'all';
     groupAutoRelay = $('#groupRelay') ? $('#groupRelay').checked : true;
     groupRounds = $('#groupRounds') ? Number($('#groupRounds').value) : 2;
     const task = $('#groupInput') ? $('#groupInput').value.trim() : '';
-    /* v1.1.91: umpan balik pada tick klik yang sama, tombol
-     * tidak pernah disabled — klik lagi membatalkan run lama. */
-    if (task) {
-      el.textContent = 'Menyiapkan kiriman…';
-      const prog = document.getElementById('groupProgress');
-      if (prog) prog.textContent = 'Menyiapkan kiriman…';
-    }
-    await groupRun(task);
+    /* v1.1.95: umpan balik pada tick klik yang sama (<100ms),
+     * kerja berat mulai frame berikutnya supaya klik selalu
+     * terasa sampai. Tombol tidak pernah disabled; klik lagi
+     * membatalkan run lama dan kirim perintah baru. */
+    if (task) groupFeedback('Menyiapkan kiriman…');
+    requestAnimationFrame(() => { groupRun(task).catch(() => {}); });
   } else if (act === 'stop') {
-    const ctx = groupActiveRun;
-    if (ctx) {
-      groupCancelRun(ctx);
-      for (const p of ctx.participants || []) {
-        const st = groupRunState.get(p.id);
-        if (st && ['sending', 'waiting', 'writing'].includes(st.status)) groupRunState.set(p.id, { ...st, status: 'stopped', error: '' });
-      }
-      groupSay('Stop diminta user.');
-      ctx.superseded = true; /* hasil terlambat tidak menimpa kartu */
-      await groupFinalizeRun(ctx);
-      renderGroupPage();
-    }
+    groupStopNow();
   }
   else if (act === 'clear') {
-    if (groupActiveRun) { groupCancelRun(groupActiveRun); groupActiveRun.superseded = true; groupActiveRun.finalized = true; groupActiveRun = null; groupRunning = false; }
-    groupRunState = new Map(); groupLog = []; renderGroupPage();
+    groupClearNow();
   }
   else if (act === 'pick-folder') {
     const r = await window.istana.cliPickFolder();
