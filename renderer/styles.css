@@ -329,7 +329,12 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .vbtn{padding:9px 13px;border-radius:10px;background:var(--hover);border:1px solid var(--line2);font-size:14px;font-weight:600;white-space:nowrap}
 .vbtn:hover{background:var(--hover2)}
 .vbtn-close{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger-text)}
-.viewer-note{flex:0 0 auto;zoom:var(--top-zoom,1);width:100%;padding:6px 14px;background:var(--note-bg);color:var(--note-text);font-size:12.5px;border-bottom:1px solid var(--teal-dark)}
+/* v1.1.96: banner sesi ringkas, teks utuh membungkus penuh (tidak
+ * kepotong), tombol tutup, tinggi pas diukur sesudah teks tampil. */
+.viewer-note{flex:0 0 auto;zoom:var(--top-zoom,1);width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;background:var(--note-bg);color:var(--note-text);font-size:12.5px;line-height:1.45;border-bottom:1px solid var(--teal-dark)}
+.viewer-note-text{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.viewer-note-close{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--note-text);font-size:17px;line-height:1}
+.viewer-note-close:hover{background:rgba(20,184,166,.25);color:#fff}
 /* Drawer */
 .scrim{position:fixed;inset:0;background:rgba(2,6,9,.66);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
 .scrim.show{opacity:1;pointer-events:auto}

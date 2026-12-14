@@ -759,6 +759,69 @@ function renderTabStrip() {
   layoutViewer();
 }
 
+/* v1.1.96: banner sesi hijau tidak kepotong lagi. Dulu teks panjang
+ * dipasang SESUDAH tinggi viewer diukur, jadi view halaman menutupi
+ * separuh banner (bukti user: buka Gemini dari Group Room, tulisan
+ * kepotong di bawah address bar). Sekarang: teks ringkas satu baris
+ * yang muat (membungkus utuh kalau jendela sempit, tidak pernah
+ * terpotong), bisa ditutup tombol ×, tampil SEKALI per akun per
+ * sesi aplikasi (buka lagi dari Group Room tidak mengganggu), dan
+ * tinggi viewer diukur ulang SESUDAH teks tampil + frame berikutnya,
+ * jadi halaman mulai persis di bawah banner, tidak menutupinya.
+ * Rincian partition/proxy lengkap tetap ada di tooltip banner. */
+const viewerNoteSeen = new Set();
+let viewerNoteShowingKey = null;
+function updateViewerNote(t) {
+  const note = $('#viewerNote');
+  const textEl = $('#viewerNoteText');
+  if (!note || !textEl) return;
+  let key = null; let text = ''; let title = '';
+  if (t && t.isBlank) {
+    const bAcc = accounts.find((a) => a.id === t.accountId);
+    key = 'blank:' + t.accountId;
+    text = bAcc
+      ? 'Tab baru di sesi ' + bAcc.name + ' — ketik alamat di atas lalu Enter, login & proxy akun ini ikut dipakai.'
+      : 'Tab baru internal — ketik alamat di atas lalu Enter, tidak terikat akun mana pun.';
+    title = text;
+  } else if (t) {
+    const acc = accounts.find((a) => a.id === t.accountId);
+    key = 'acc:' + t.serviceId + ':' + t.accountId;
+    const px = acc && acc.proxy && acc.proxy.enabled && acc.proxy.host ? acc.proxy : null;
+    text = 'Sesi terpisah — login akun ini tersimpan hanya di sini'
+      + (acc && acc.email ? ' • Label: ' + acc.email : '')
+      + (px ? ' • Proxy aktif' + (px.countryName ? ' ' + px.countryName : '') : '')
+      + '. Jika diminta login, pakai akun yang sesuai.';
+    title = 'Sesi terpisah: ' + partitionName(t.serviceId, t.accountId)
+      + ' — login di halaman ini tersimpan untuk akun ini saja.'
+      + (px ? ' Proxy aktif (' + px.type + '://' + px.host + ':' + px.port + '). Kalau proxy salah, halaman tidak akan terbuka.' : '')
+      + (acc && acc.email ? ' Label email: ' + acc.email + '.' : '')
+      + ' Jika halaman meminta login, login di sini dengan akun yang sesuai.';
+  }
+  const show = !!key && (viewerNoteShowingKey === key || !viewerNoteSeen.has(key));
+  if (show) {
+    viewerNoteSeen.add(key);
+    viewerNoteShowingKey = key;
+    if (textEl.textContent !== text) textEl.textContent = text;
+    note.title = title;
+    note.style.display = 'flex';
+  } else {
+    viewerNoteShowingKey = null;
+    note.style.display = 'none';
+  }
+  /* Ukur ulang sesudah banner berubah tinggi, dan sekali lagi frame
+   * berikutnya sesudah teks membungkus — bounds halaman tidak boleh
+   * menutupi banner. */
+  measureViewerTop();
+  requestAnimationFrame(() => measureViewerTop());
+}
+function closeViewerNote() {
+  const note = $('#viewerNote');
+  if (note) note.style.display = 'none';
+  viewerNoteShowingKey = null;
+  measureViewerTop();
+  requestAnimationFrame(() => measureViewerTop());
+}
+
 function updateAddressBar() {
   const t = activeTab();
   const input = $('#urlInput');
@@ -774,27 +837,7 @@ function updateAddressBar() {
       input.placeholder = 'https://...';
     }
   }
-  const note = $('#viewerNote');
-  if (note) {
-    if (!t) { note.textContent = ''; }
-    else if (t.isBlank) {
-      const bAcc = accounts.find((a) => a.id === t.accountId);
-      note.textContent = bAcc
-        ? 'Tab baru di sesi ' + bAcc.name + ' — ketik alamat di atas (mis. instagram.com) lalu Enter. Login dan proxy akun ini ikut dipakai, sama seperti tab baru di satu Chrome yang sama.'
-        : 'Tab baru internal — ketik alamat di atas lalu Enter. Tab ini tidak terikat akun mana pun.';
-    }
-    else {
-      const acc = accounts.find((a) => a.id === t.accountId);
-      note.textContent = 'Sesi terpisah: ' + partitionName(t.serviceId, t.accountId)
-        + ' — login di halaman ini tersimpan untuk akun ini saja. '
-        + (acc && acc.proxy && acc.proxy.enabled && acc.proxy.host ? 'Proxy aktif'
-          + (acc.proxy.countryName ? ' • ' + acc.proxy.countryName : '')
-          + (acc.proxy.region ? ' — ' + acc.proxy.region : '')
-          + ' (' + acc.proxy.type + '://' + acc.proxy.host + ':' + acc.proxy.port + '). Kalau proxy salah, halaman tidak akan terbuka. ' : '')
-        + (acc && acc.email ? 'Label email: ' + acc.email + '. ' : '')
-        + 'Jika halaman meminta login, login di sini dengan akun yang sesuai.';
-    }
-  }
+  updateViewerNote(t);
   // Lencana proxy di address bar: hanya tampil kalau tab aktif memakai proxy.
   const pb = $('#proxyBadge');
   if (pb) {
@@ -1019,6 +1062,7 @@ async function closeViewer() {
  * belakang, view-nya disembunyikan saja. Sesi tidak hilang, dan
  * user bisa kembali ke tab lewat tombol "Tab" di toolbar dashboard. */
 async function showDashboardKeepTabs() {
+  viewerNoteShowingKey = null; /* v1.1.96: banner sekali per akun — kembali ke menu mengakhiri tampilannya */
   await window.istana.activateTab(null);
   $('#viewer').style.display = 'none';
   showHome();
@@ -1442,6 +1486,14 @@ if (window.istana && window.istana.onMaximizeChanged) {
 /* v1.1.8: tombol ↗ buka di tab baru di address bar dihapus — lewat menu ••• tiap akun. */
 
 window.addEventListener('resize', () => { if (activeTabId) measureViewerTop(); });
+/* v1.1.96: tombol × banner sesi + jaga tinggi viewer mengikuti
+ * banner/address bar/strip kapan pun berubah (wrap teks, zoom). */
+const viewerNoteCloseBtn = $('#viewerNoteClose');
+if (viewerNoteCloseBtn) viewerNoteCloseBtn.addEventListener('click', closeViewerNote);
+if (window.ResizeObserver) {
+  const viewerTopObserver = new ResizeObserver(() => { if (activeTabId) measureViewerTop(); });
+  ['#viewerNote', '#addressBar', '#tabStrip'].forEach((s) => { const el = $(s); if (el) viewerTopObserver.observe(el); });
+}
 
 /* ---------------- Tambah Layanan (v1.1.17) ---------------- */
 /* Ketik nama layanan (mis. CapCut) → URL ditebak dari daftar yang
@@ -2192,7 +2244,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.95 — running',
+    'side.running': 'AkunHub v1.1.96 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2333,7 +2385,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.1.95 — berjalan',
+    'side.running': 'AkunHub v1.1.96 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
