@@ -510,6 +510,19 @@ function fitCardNames() {
     }
   });
 }
+/* v1.2.2: keadaan lipat area favorit per layanan (persisten). */
+const FAV_LIPAT_KEY = 'akunhub-fav-lipat-v1';
+function favAreaCollapsed(svcId) {
+  try { return !!(JSON.parse(localStorage.getItem(FAV_LIPAT_KEY) || '{}')[svcId]); }
+  catch (e) { return false; }
+}
+function favAreaSetCollapsed(svcId, collapsed) {
+  let map = {};
+  try { map = JSON.parse(localStorage.getItem(FAV_LIPAT_KEY) || '{}'); } catch (e) { map = {}; }
+  if (collapsed) map[svcId] = true; else delete map[svcId];
+  try { localStorage.setItem(FAV_LIPAT_KEY, JSON.stringify(map)); } catch (e) { /* abaikan */ }
+}
+
 function render() {
   const wrap = $('#groups');
   wrap.innerHTML = '';
@@ -593,9 +606,18 @@ function render() {
           + '<button class="dots-btn" data-menu="' + a.id + '" aria-label="Menu akun">•••</button>'
           + '</div></article>';
       };
+    /* v1.2.2: area favorit bisa dilipat (user: "bisa ditutup jd
+     * nanti bisa cuma nama Favorit aja yg tampil"). Klik header
+     * "★ Favorit N akun" melipat/membuka kartu favorit; keadaan
+     * tersimpan per layanan, berlaku semua layanan + email. */
+    const favCollapsed = favAreaCollapsed(svc.id);
     const favArea = favList.length
-      ? '<div class="fav-area"><div class="fav-area-head">★ Favorit <span class="fav-area-count">' + favList.length + ' akun</span></div>'
-        + '<div class="cards">' + favList.map(cardHTML).join('') + '</div></div>'
+      ? '<div class="fav-area' + (favCollapsed ? ' collapsed' : '') + '">'
+        + '<button type="button" class="fav-area-head" data-fav-toggle="' + svc.id + '" aria-expanded="' + (favCollapsed ? 'false' : 'true') + '" title="' + (favCollapsed ? 'Buka favorit' : 'Lipat favorit') + '">'
+        + '<span>★ Favorit <span class="fav-area-count">' + favList.length + ' akun</span></span>'
+        + '<span class="fav-area-chev" aria-hidden="true">▲</span></button>'
+        + (favCollapsed ? '' : '<div class="cards">' + favList.map(cardHTML).join('') + '</div>')
+        + '</div>'
       : '';
     const restArea = restList.length
       ? (favList.length ? '<div class="fav-area-head rest">Semua akun <span class="fav-area-count">' + restList.length + ' akun</span></div>' : '')
@@ -2167,6 +2189,8 @@ $('#groups').addEventListener('click', (e) => {
   if (add) { openModal({ mode: 'add', service: svcById(add.dataset.add) }); return; }
   const tog = e.target.closest('[data-toggle]');
   if (tog) { const id = tog.dataset.toggle; state.closed[id] = !state.closed[id]; render(); return; }
+  const favTog = e.target.closest('[data-fav-toggle]');
+  if (favTog) { const id = favTog.dataset.favToggle; favAreaSetCollapsed(id, !favAreaCollapsed(id)); render(); return; }
   const fav = e.target.closest('[data-fav]');
   if (fav) { const a = accounts.find((x) => x.id === fav.dataset.fav); if (a) { a.fav = !a.fav; persist(); render(); } return; }
   const op = e.target.closest('[data-open]');
@@ -2260,7 +2284,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.2.1 — running',
+    'side.running': 'AkunHub v1.2.2 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -2401,7 +2425,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.2.1 — berjalan',
+    'side.running': 'AkunHub v1.2.2 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
