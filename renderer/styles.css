@@ -347,6 +347,8 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .viewer-note-text{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .viewer-note-close{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--note-text);font-size:17px;line-height:1}
 .viewer-note-close:hover{background:rgba(20,184,166,.25);color:#fff}
+.viewer-note-repair{flex:0 0 auto;padding:5px 12px;border-radius:999px;background:var(--teal-dark,#0f766e);color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.viewer-note-repair:hover{filter:brightness(1.15)}
 /* Drawer */
 .scrim{position:fixed;inset:0;background:rgba(2,6,9,.66);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
 .scrim.show{opacity:1;pointer-events:auto}
@@ -363,6 +365,17 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .menu.show{display:block}
 .menu button{display:flex;width:100%;text-align:left;padding:11px 12px;border-radius:9px;font-size:15px;color:var(--text);min-height:42px;align-items:center}
 .menu button:hover{background:var(--menu-hover)}
+/* v1.2.7: pemilih negara & wilayah VPN di menu konteks kartu */
+.menu-vpn-place{padding:8px 12px 10px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);margin:4px 0}
+.menu-vpn-place label{display:block;font-size:12px;color:var(--muted);margin:6px 0 4px}
+.menu-vpn-place select{width:100%;padding:9px 10px;border-radius:9px;background:var(--modal-bg);color:var(--text);border:1px solid var(--line2);font-size:14px}
+.menu-vpn-note{font-size:12px;line-height:1.5;color:var(--muted);margin:8px 0}
+.menu-vpn-install{display:grid;gap:6px}
+.menu .menu-vpn-install button{display:block;width:100%;text-align:left;padding:9px 11px;border:1px solid var(--line2);border-radius:9px;background:transparent;min-height:0}
+.menu .menu-vpn-install button b{display:block;font-size:13.5px}
+.menu .menu-vpn-install button span{display:block;font-size:11.5px;line-height:1.45;color:var(--muted);margin-top:2px}
+.menu .menu-vpn-install button.active{border-color:var(--teal,#14b8a6)}
+.menu button.menu-vpn-apply{background:var(--teal,#14b8a6);color:#04211c;font-weight:700;justify-content:center;text-align:center;font-size:14px}
 .menu button.danger{color:var(--danger)}
 /* Modal */
 .modal-scrim{position:fixed;inset:0;background:rgba(2,6,9,.7);z-index:70;display:none;place-items:center;padding:18px}
@@ -2749,3 +2762,119 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .ctrl-pusat .ctrl-bg .ctrl-greet-video.show{opacity:1}
 @media (prefers-reduced-motion:reduce){
   .ctrl-pusat .ctrl-bg .ctrl-greet-video{transition:none}}
+
+/* v1.3.0 video asli Pengendali: visual utama, rasio 16:9 tanpa crop */
+.ctrl-vid-stage{width:100%;margin:0 auto}
+.ctrl-vid-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+.ctrl-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.ctrl-vid-hot{position:absolute;background:transparent;border:0;padding:0;cursor:pointer;border-radius:14px}
+.ctrl-vid-hot:hover{box-shadow:inset 0 0 0 2px rgba(45,212,191,.65)}
+.ctrl-vid-hot:focus-visible{outline:2px solid #2dd4bf;outline-offset:-2px}
+/* v1.3.2 kotak perintah natural menyatu: input persis di baris
+ * perintah video sendiri, tanpa border/kotak tempelan, latar
+ * menyatu warna panel video, huruf seukuran tulisan video. */
+.ctrl-vid-stage{container-type:inline-size}
+.ctrl-vid-input{position:absolute;background:linear-gradient(90deg,#0d1429,#0a1024);border:0;outline:0;border-radius:6px;color:#e8ecff;padding:0 .8cqw;font-size:1.08cqw;line-height:1}
+.ctrl-vid-input::placeholder{color:rgba(203,213,255,.82)}
+.ctrl-vid-input:focus{background:linear-gradient(90deg,#101831,#0c1329);box-shadow:inset 0 0 0 1px rgba(45,212,191,.55)}
+.ctrl-vid-controls{margin-top:10px}
+.ctrl-pusat .ctrl-topbar{position:relative;left:auto;right:auto;top:auto;height:auto;margin:10px 0}
+.ctrl-pusat .ctrl-vid-controls{position:relative;left:auto;top:auto;width:auto;height:auto;margin:10px 34px 0}
+
+/* v1.3.1 (user 2026-12-17: kata-katanya jangan ikut ke-zoom,
+ * jangan ada yang kepotong). Jujur: zoom-nya ada di dalam
+ * video asli sendiri (mulai ~detik 10 huruf P "Pengendali"
+ * sudah kepotong di frame sumber), dan isi video dilarang
+ * diubah. Yang dibersihkan di sini: SELURUH frame 1280x720
+ * selalu muat utuh di jendela (lebar dibatasi tinggi layar,
+ * rasio 16:9, object-fit contain, tanpa crop), jadi tidak
+ * ada tulisan yang kepotong LAGI oleh jendela/zoom aplikasi,
+ * kontrol + status tidak menumpuk di atas frame, dan
+ * overlay persen tetap akurat karena wrap = persis frame. */
+.ctrl-page.ctrl-pusat{height:auto;min-height:0;padding:0 14px 14px}
+.ctrl-vid-stage{width:min(100%,calc((100dvh - 252px)*16/9));margin:0 auto}
+.ctrl-vid-wrap{width:100%;aspect-ratio:16/9;max-height:calc(100dvh - 252px);
+  background:#05061a;overflow:hidden;border-radius:14px}
+.ctrl-vid{object-fit:contain}
+.ctrl-pusat .ctrl-vid-controls{position:relative;left:auto;top:auto;height:auto;
+  width:min(100%,calc((100dvh - 252px)*16/9));margin:10px auto 0}
+.ctrl-pusat .ctrl-tasks{position:relative;left:auto;top:auto;height:auto;
+  width:min(100%,calc((100dvh - 252px)*16/9));margin:10px auto 0}
+.ctrl-pusat .ctrl-footer{position:relative;left:auto;right:auto;top:auto;bottom:auto;
+  height:auto;width:min(100%,calc((100dvh - 252px)*16/9));margin:10px auto 0}
+@media (max-height:620px){
+  .ctrl-vid-stage,.ctrl-pusat .ctrl-vid-controls,.ctrl-pusat .ctrl-tasks,
+  .ctrl-pusat .ctrl-footer{width:min(100%,calc((100dvh - 196px)*16/9))}
+  .ctrl-vid-wrap{max-height:calc(100dvh - 196px)}}
+
+/* v1.3.3 zoom aman video 1: counter-zoom bertahap (JS
+ * controllerVideoZoomApply) mengecilkan frame dengan ruang
+ * aman di sekelilingnya seiring zoom bawaan video, supaya
+ * ukuran tampak berhenti sebelum tulisan kepotong tepi.
+ * Latar stage menyatu navy aplikasi, bukan kotak hitam. */
+.ctrl-vid-stage{background:radial-gradient(120% 140% at 50% 0%,#141038 0%,#0a0824 55%,#05061a 100%);border-radius:14px}
+.ctrl-vid-wrap{transform-origin:50% 50%;will-change:transform}
+
+/* v1.3.3 kotak perintah pindah ke baris kontrol bawah video
+ * setelah baris perintah asli video 1 keluar frame (~detik 9),
+ * supaya tidak melayang menumpuk di depan video. */
+.ctrl-vid-input-below{position:static;flex:1 1 220px;min-width:180px;height:38px;border:1px solid rgba(45,212,191,.35);border-radius:10px;padding:0 12px;font-size:13px}
+.ctrl-command-row{flex-wrap:wrap}
+
+/* v1.3.4 (user: masih kepotong itu) lapisan judul lengkap
+ * menyatu natural di area judul video 1: latar gradasi navy
+ * menyatu warna frame, tepi kanan+bawah memudar (radial),
+ * tanpa border/kotak tempelan, tidak menghalangi klik.
+ * Memudar masuk detik 4,2-5,4 (JS) sebelum huruf P keluar
+ * frame sumber, jadi judul+subjudul selalu utuh terlihat.
+ * File video tidak diubah; ini lapisan aplikasi di atasnya. */
+.ctrl-vid-title-repair{position:absolute;left:0;top:0;width:43%;height:22.5%;box-sizing:border-box;
+  padding:2.5cqw 0 0 3.6cqw;pointer-events:none;opacity:0;z-index:2;
+  background:radial-gradient(125% 135% at 0% 0%,#060824 64%,rgba(7,10,40,.97) 84%,rgba(7,10,40,0) 100%)}
+.ctrl-vid-dots{display:flex;gap:.45cqw;margin-bottom:.75cqw}
+.ctrl-vid-dots span{width:.62cqw;height:.62cqw;border-radius:50%}
+.ctrl-vid-dots span:nth-child(1){background:#ff5f57}
+.ctrl-vid-dots span:nth-child(2){background:#febc2e}
+.ctrl-vid-dots span:nth-child(3){background:#28c840}
+.ctrl-vid-title{font-size:2.85cqw;font-weight:800;letter-spacing:-.02em;line-height:1.12;color:#fff;white-space:nowrap}
+.ctrl-vid-subtitle-repair{position:absolute;left:0;top:7.0%;width:43%;height:15.2%;box-sizing:border-box;
+  padding:4.3cqw 0 0 3.6cqw;pointer-events:none;opacity:0;z-index:1;
+  background:linear-gradient(100deg,#060824 0%,#080b30 72%,#0a0e38 100%);
+  -webkit-mask-image:linear-gradient(90deg,#000 86%,transparent 99%),linear-gradient(180deg,#000 78%,transparent 99%);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.ctrl-vid-subtitle{margin-top:.45cqw;font-size:1.22cqw;line-height:1.4;color:rgba(232,236,255,.94);white-space:nowrap}
+.ctrl-vid-server-repair{position:absolute;right:0;top:0;width:30%;box-sizing:border-box;text-align:right;pointer-events:none;opacity:0;z-index:2;
+  padding:1.15cqw 1.7cqw 1.6cqw 0;font-size:1.02cqw;color:#dbeafe;white-space:nowrap;
+  background:linear-gradient(260deg,#060824 0%,#080b30 75%,rgba(8,11,48,0) 100%);
+  -webkit-mask-image:linear-gradient(270deg,#000 82%,transparent 99%),linear-gradient(180deg,#000 78%,transparent 99%);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.ctrl-vid-online{color:#4ade80}
+.ctrl-vid-bottom-fade{position:absolute;left:0;right:0;bottom:0;height:13%;pointer-events:none;opacity:.55;z-index:2;
+  background:linear-gradient(180deg,rgba(5,6,26,0) 0%,rgba(5,6,26,.72) 62%,#05061a 100%)}
+.ctrl-vid-hot,.ctrl-vid-input{z-index:3}
+
+/* v1.3.6 VPN Semua Akun: tombol atas selalu kelihatan, status
+ * AKTIF (hijau, bendera+negara+kota) / MATI • Tanpa VPN jelas. */
+.vpn-all-btn{border-color:#2b3a6b;color:#9db4ff}
+.vpn-all-btn.vpn-on{background:#0d3b2e;border-color:#14b8a6;color:#5eead4}
+.vpn-all-modal{width:min(640px,100%);overflow-y:auto}
+.vpn-all-modal label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px;font-weight:700}
+.vpn-all-modal select{width:100%;padding:10px;border-radius:10px;background:var(--modal-bg);color:var(--text);border:1px solid var(--line2);font-size:14.5px}
+.vpn-all-status{margin:10px 0 4px;padding:11px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--hover);font-weight:800;font-size:15px;color:var(--muted)}
+.vpn-all-status.on{background:#0d3b2e;border-color:#14b8a6;color:#5eead4}
+.vpn-all-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.vpn-all-grid{grid-template-columns:1fr}}
+.vpn-all-legend .avail-ok{color:#34d399;font-weight:800}
+.vpn-all-legend .avail-no{color:#f87171;font-weight:800}
+.vpn-all-legend .avail-unknown{color:#fbbf24;font-weight:800}
+.vpn-all-install{display:grid;gap:6px;margin-top:6px}
+.vpn-all-install button{display:block;width:100%;text-align:left;padding:9px 11px;border:1px solid var(--line2);border-radius:9px;background:transparent;color:var(--text);cursor:pointer}
+.vpn-all-install button b{display:block;font-size:13.5px}
+.vpn-all-install button span{display:block;font-size:11.5px;line-height:1.45;color:var(--muted);margin-top:2px}
+.vpn-all-install button.active{border-color:var(--teal,#14b8a6)}
+.vpn-all-report{font-size:13px;line-height:1.55;color:var(--text);margin:10px 0 0;min-height:20px}
+.vpn-all-actions{flex-wrap:wrap;gap:8px}
+.card-vpn-off{color:var(--muted)!important;opacity:.75}
+.tab-vpn-off{color:var(--muted)!important;background:transparent!important;border-color:var(--line2)!important}
+.proxy-badge.vpn-off{background:var(--hover);color:var(--muted);border:1px solid var(--line2)}
+.card-vpn{display:inline-block;border-radius:12px;color:#9db4ff;background:#1a2340;border:1px solid #2b3a6b;font-weight:700;font-size:12px;padding:4px 9px;margin-top:2px;white-space:normal;line-height:1.4;max-width:100%}

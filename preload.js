@@ -43,6 +43,11 @@ contextBridge.exposeInMainWorld('istana', {
     ipcRenderer.on('window:maximize-changed', (_event, data) => callback(data));
   },
   logoutViewer: (payload) => ipcRenderer.invoke('viewer:logout', payload),
+  /* v1.3.5: perbaiki halaman akun ini + event halaman error. */
+  repairPage: (payload) => ipcRenderer.invoke('viewer:repair-page', payload),
+  onPageError: (callback) => {
+    ipcRenderer.on('viewer:page-error', (_event, data) => callback(data));
+  },
   confirm: (message) => ipcRenderer.invoke('viewer:confirm', message),
   onTabUpdated: (callback) => {
     ipcRenderer.on('viewer:tab-updated', (_event, data) => callback(data));
@@ -120,5 +125,6 @@ contextBridge.exposeInMainWorld('istana', {
   mediaOpenPath: (payload) => ipcRenderer.invoke('media:open-path', payload),
   mediaShowInFolder: (payload) => ipcRenderer.invoke('media:show-in-folder', payload),
   mediaVaultDir: () => ipcRenderer.invoke('media:vault-dir'),
+  onDownloadProgress: (callback) => { ipcRenderer.on('media:download-progress', (_event, data) => callback(data)); },
   onDownloadDone: (callback) => { ipcRenderer.on('media:download-done', (_event, data) => callback(data)); },
 });

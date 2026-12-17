@@ -288,6 +288,7 @@ const CONTROLLER_SCRIPT_PAUSE_MS = 10000; /* jeda diam tepat 10 detik antarucapa
 let controllerScriptTimer = null;
 let controllerScriptNextAt = 0;
 function controllerAmbientActive() {
+  return false; /* v1.3.0 audio asli video, ucapan bundel/TTS tidak menimpa */
   return typeof homePage !== 'undefined' && homePage === 'pengendali'
     && controllerState.tab === 'pusat' && !document.hidden
     && controllerVoice.on && !controllerState.running && !controllerState.phone
@@ -2309,50 +2310,9 @@ function renderControllerPage() {
   if (controllerState.tab === 'analitik') body = controllerAnalitikHTML();
   else if (controllerState.tab === 'riwayat') body = controllerRiwayatHTML();
   else if (controllerState.tab === 'pengaturan') body = controllerPengaturanHTML();
-  else body = '<section class="ctrl-stage" aria-label="Pengendali dan menu yang terhubung">'
-    + '<svg class="ctrl-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
-    /* v1.1.99: garis vertikal jaring di depan atas kepala
-     * robot dihilangkan (keluhan user dari video); jaring
-     * lain + lampu latar tetap. Aset video/idle juga
-     * dibersihkan garis tengahnya di atas kepala. */
-    + '<line x1="42" y1="36" x2="16" y2="24"/>'
-    + '<line class="hot" x1="38" y1="52" x2="14" y2="52"/><line x1="42" y1="68" x2="16" y2="82"/>'
-    + '<line x1="58" y1="36" x2="84" y2="24"/><line class="hot" x1="62" y1="52" x2="86" y2="52"/>'
-    + '<line x1="58" y1="68" x2="84" y2="82"/>'
-    + '<line x1="16" y1="24" x2="29" y2="38"/><line x1="29" y1="38" x2="14" y2="52"/>'
-    + '<line x1="84" y1="24" x2="71" y2="38"/><line x1="71" y1="38" x2="86" y2="52"/>'
-    + '<line x1="29" y1="38" x2="37" y2="22"/><line x1="71" y1="38" x2="63" y2="22"/>'
-    + '<line x1="16" y1="82" x2="30" y2="68"/><line x1="84" y1="82" x2="70" y2="68"/>'
-    + '<circle cx="29" cy="38" r=".55"/><circle class="vio" cx="71" cy="38" r=".55"/>'
-    + '<circle cx="37" cy="22" r=".45"/><circle class="vio" cx="63" cy="22" r=".45"/>'
-    + '<circle class="vio" cx="30" cy="68" r=".5"/><circle cx="70" cy="68" r=".5"/>'
-    + '<circle class="vio" cx="24" cy="52" r=".45"/>'
-    + '<circle cx="76" cy="52" r=".45"/>'
-    + '<line x1="29" y1="38" x2="22" y2="30"/><line x1="22" y1="30" x2="16" y2="24"/>'
-    + '<line x1="71" y1="38" x2="78" y2="30"/><line x1="78" y1="30" x2="84" y2="24"/>'
-    + '<line x1="24" y1="52" x2="29" y2="62"/><line x1="29" y1="62" x2="30" y2="68"/>'
-    + '<line x1="76" y1="52" x2="71" y2="62"/><line x1="71" y1="62" x2="70" y2="68"/>'
-    + '<line x1="37" y1="22" x2="43" y2="30"/><line x1="63" y1="22" x2="57" y2="30"/>'
-    + '<line x1="30" y1="68" x2="40" y2="76"/><line x1="70" y1="68" x2="60" y2="76"/>'
-    + '<circle cx="22" cy="30" r=".4"/><circle class="vio" cx="78" cy="30" r=".4"/>'
-    + '<circle class="vio" cx="29" cy="62" r=".4"/><circle cx="71" cy="62" r=".4"/>'
-    + '<circle cx="43" cy="30" r=".35"/><circle class="vio" cx="57" cy="30" r=".35"/>'
-    + '<circle cx="40" cy="76" r=".4"/><circle class="vio" cx="60" cy="76" r=".4"/></svg>'
-    + '<span class="ctrl-light-wave" aria-hidden="true"><i></i><i></i><i></i></span>' /* v1.1.92 cahaya membesar keluar dari lingkar */
-    + controllerNodeHTML('group', CONTROLLER_ICONS.group, 'Group Room', stats.group, 'group')
-    + controllerNodeHTML('skill', CONTROLLER_ICONS.skill, 'Skill', stats.skill, 'prompts')
-    + controllerNodeHTML('quota', CONTROLLER_ICONS.quota, 'Kuota', stats.quota, 'quota')
-    + controllerNodeHTML('email', CONTROLLER_ICONS.email, 'Email', stats.email, 'email')
-    + '<div class="ctrl-center"><div class="ctrl-ring ctrl-ring-video">'
-    + '<span class="ctrl-robot">' + controllerRobotSVG() + '</span>'
-    + '</div></div>'
-    + controllerNodeHTML('agents', CONTROLLER_ICONS.agents, 'AI Agent', stats.agents, 'agents')
-    + controllerNodeHTML('render', CONTROLLER_ICONS.render, 'Render Video', stats.render, 'render')
-    + controllerNodeHTML('automation', CONTROLLER_ICONS.automation, 'Otomasi n8n', stats.automation, 'agent-n8n')
-    + '</section>'
-    + '<section class="ctrl-command"><h3>⚡ Kotak Perintah</h3><p>Tulis perintah untuk pengendali — posting, kirim email, dan beli tidak pernah otomatis.</p>'
-    + '<div class="ctrl-command-row"><input type="text" id="ctrlInput" value="' + esc(controllerState.text) + '"'
-    + ' placeholder="Contoh: &quot;Buat ringkasan percakapan grup marketing minggu ini dan kirim ke email tim&quot;…" autocomplete="off" />'
+  else body = controllerVideoHTML()
+    + '<section class="ctrl-command ctrl-vid-controls">'
+    + '<div class="ctrl-command-row">'
     + '<button type="button" class="ctrl-mic' + (controllerState.listening ? ' listening' : '') + '" data-ctrl-act="mic" title="Bicara ke pengendali (mikrofon bila tersedia)">' + (controllerState.listening ? '🔴 Mendengar…' : '🎤 Bicara') + '</button>'
     + '<button type="button" class="ctrl-phone' + (controllerState.phone ? ' on' : '') + '" data-ctrl-act="phone" title="Mode telepon: bicara, AI menjawab suara, lanjut tanpa klik">' + (controllerState.phone ? '🔴 Tutup Telepon' : '📞 Telepon') + '</button>'
     + '<select id="ctrlMode" title="Peserta Group Room" aria-label="Peserta Group Room">'
@@ -2363,8 +2323,12 @@ function renderControllerPage() {
       : '<button type="button" class="ctrl-run" data-ctrl-act="run">Jalankan →</button>')
     + '</div>'
     + (controllerState.phone ? '<p class="ctrl-phone-status">📞 Mode telepon aktif — bicara saja, jawaban dari akun AI kamu dibacakan, lalu saya dengarkan lagi. Bilang "berhenti" atau tekan Tutup Telepon untuk selesai.</p>' : '')
-    + '<div class="ctrl-examples">' + CONTROLLER_EXAMPLES.map((ex, i) =>
-      '<button type="button" class="cmd-example" data-ctrl-act="example" data-text="' + esc(ex) + '"><span aria-hidden="true">' + CONTROLLER_EXAMPLE_ICONS[i] + '</span> ' + esc(ex) + '</button>').join('') + '</div>'
+    /* v1.3.3 chip contoh perintah ("Buat ringkasan…") dihilangkan
+     * dari depan video atas permintaan user — mengganggu
+     * penglihatan, terasa menumpuk di depan video. Contoh yang
+     * sama sudah ada di dalam video aslinya dan sebagai
+     * placeholder kotak perintah; data + handler example tetap
+     * ada, fungsi perintah tidak berubah. */
     + '<div id="ctrlPlanPreview">' + controllerPlanPreviewHTML(controllerState.text) + '</div>'
     + '</section>'
     + '<section class="ctrl-tasks"><h3>Status Tugas Berjalan</h3>'
@@ -2383,12 +2347,11 @@ function renderControllerPage() {
         + '</div></div>' : '')
     + '</section>';
   el.innerHTML = '<div class="ctrl-page' + (controllerState.tab === 'pusat' ? ' ctrl-pusat' : '') + ' ctrl-emo-' + controllerState.emotion + (controllerVoice.speaking ? ' ctrl-speaking' : '') + (controllerState.running ? ' ctrl-running' : '') + (controllerState.armsUp ? ' ctrl-arms-up' : '') + (controllerState.jumping ? ' ctrl-jumping' : '') + (document.hidden ? ' ctrl-paused' : '') + '">'
-    + (controllerState.tab === 'pusat' ? controllerBgHTML() : '')
     + controllerHeaderHTML()
-    + '<div class="ctrl-head"><div><span class="ctrl-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
+    + (controllerState.tab === 'pusat' ? '' : '<div class="ctrl-head"><div><span class="ctrl-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
     + '<h2>Pengendali Pusat</h2>'
     + '<p>Pusat kendali AI — pantau, atur, dan jalankan otomatisasi dari satu tempat</p></div>'
-    + '</div>' /* v1.1.87: tulisan Server/Pengendali Online dihilangkan (user 10:02-10:05) */
+    + '</div>') /* v1.3.0 pusat: judul dari video asli, tanpa head ganda */
     + body
     + '<footer class="ctrl-footer"><span>Total tugas: ' + (controllerRuns || []).length
     + ' • Sedang berjalan: ' + (controllerState.running ? 1 : 0) + ' • Selesai hari ini: ' + doneToday + '</span>'
@@ -2396,7 +2359,7 @@ function renderControllerPage() {
     + '<span>Langkah selesai: ' + stepsDone + '/' + stepsTotal + '</span></footer>'
     + '</div>';
   bindCustomLogoFallbacks();
-  controllerSyncRobotVideo(); /* idle diam; jalan hanya saat bicara */
+  controllerVideoSync(); /* v1.3.0 video asli autoplay+loop+audio asli */
   controllerStartLife();
   controllerApplyLife();
 }

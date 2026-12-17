@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.3.6';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -245,8 +245,19 @@ function hardenSession(partition) {
       item.cancel();
       return;
     }
+    /* v1.3.0 seperti Chrome: pilih folder+nama dulu sebelum jalan. */
     let savePath = '';
-    try { savePath = uniqueVaultPath(name); item.setSavePath(savePath); } catch (err) { /* biarkan dialog bawaan */ }
+    try { item.pause(); } catch (err) {}
+    const sendDl=(ch,data)=>{ if(mainWindow&&!mainWindow.isDestroyed()) mainWindow.webContents.send(ch,data); };
+    (async()=>{
+      let def=''; try{ def=path.join(app.getPath('downloads'), mediaHelpers.safeFileName(name)); }catch(err){ def=mediaHelpers.safeFileName(name); }
+      const r=await dialog.showSaveDialog(mainWindow,{title:'Simpan unduhan',defaultPath:def,buttonLabel:'Simpan'});
+      if(r.canceled||!r.filePath){ try{item.cancel();}catch(err){} sendDl('media:download-progress',{filename:name,state:'cancelled',percent:0,path:''}); return; }
+      savePath=r.filePath; item.setSavePath(savePath);
+      sendDl('media:download-progress',{filename:path.basename(savePath),state:'progressing',percent:0,path:savePath});
+      try{item.resume();}catch(err){}
+    })();
+    item.on('updated',(_e,state)=>{ const total=item.getTotalBytes()||0, got=item.getReceivedBytes()||0; sendDl('media:download-progress',{filename:path.basename(savePath||name),state,percent:total?Math.round(got/total*100):0,received:got,total,path:savePath}); });
     item.once('done', (_e, state) => {
       let size = 0;
       try { if (savePath && fs.existsSync(savePath)) size = fs.statSync(savePath).size; } catch (err) { /* abaikan */ }
@@ -332,18 +343,29 @@ async function testFreeProxyCandidate(cand) {
     if (!ipRes.ok) return null;
     const ipData = await ipRes.json();
     if (!ipData || !ipData.ip) return null;
-    let country = ''; let countryName = ''; let region = '';
+    let country = ''; let countryName = ''; let region = ''; let city = '';
     try {
-      const geoRes = await tmp.net.fetch(`http://ip-api.com/json/${encodeURIComponent(ipData.ip)}?fields=status,country,countryCode,regionName`, { signal: AbortSignal.timeout(5000) });
+      const geoRes = await tmp.net.fetch(`http://ip-api.com/json/${encodeURIComponent(ipData.ip)}?fields=status,country,countryCode,regionName,city`, { signal: AbortSignal.timeout(5000) });
       if (geoRes.ok) {
         const g = await geoRes.json();
-        if (g && g.status === 'success') { country = g.countryCode || ''; countryName = g.country || ''; region = g.regionName || ''; }
+        if (g && g.status === 'success') { country = g.countryCode || ''; countryName = g.country || ''; region = g.regionName || ''; city = g.city || ''; }
       }
     } catch (err) { /* geo gagal = proxy tetap dipakai, negara tidak diketahui */ }
-    return { host, port: Number(port), type: 'http', exitIp: String(ipData.ip), country, countryName, region, free: true, ms: Date.now() - started };
+    return { host, port: Number(port), type: 'http', exitIp: String(ipData.ip), country, countryName, region, city, free: true, ms: Date.now() - started };
   } catch (err) { return null; }
 }
-async function findFreeProxy(serviceId, accountId, countryCode) {
+/* v1.3.0: cocok wilayah pilihan user ("New South Wales — Sydney",
+ * "Jakarta", dst.) dengan regionName/city hasil deteksi IP keluar.
+ * Satu bagian nama yang cocok (saling mengandung, tanpa peduli
+ * huruf besar/kecil) sudah cukup; kosong = wilayah mana saja. */
+function freeProxyRegionMatch(hit, wantedRegion) {
+  const wanted = String(wantedRegion || '').trim().toLowerCase();
+  if (!wanted) return true;
+  const parts = wanted.split('—').map((x) => x.trim()).filter(Boolean);
+  const have = [hit && hit.region, hit && hit.city].map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
+  return parts.some((p) => have.some((h) => h.includes(p) || p.includes(h)));
+}
+async function findFreeProxy(serviceId, accountId, countryCode, regionName) {
   /* v1.1.25: Proxy Gratis dirombak total — inilah perbaikan atas
    * "Tidak ada proxy gratis yang merespons" (v1.1.22–v1.1.24).
    * Penyebabnya: hanya 6 kandidat acak dari SATU daftar mentah
@@ -356,9 +378,16 @@ async function findFreeProxy(serviceId, accountId, countryCode) {
    * sementara (terisolasi), yang pertama hidup langsung dipakai.
    * Negara tetap dihormati: kalau negara yang dipilih tidak ada
    * proxy-nya, gagal jujur — JANGAN diam-diam pakai negara lain.
-   * Wilayah tidak bisa dipilih (API gratis tidak menyediakan filter
-   * wilayah) — wilayah dideteksi dari IP keluar. */
+   * v1.3.0: wilayah juga bisa dipilih (menu Negara & wilayah VPN).
+   * API gratis tidak menyediakan filter wilayah, jadi kandidat diuji
+   * lebih banyak dan wilayahnya diverifikasi dari IP keluar
+   * (regionName/city ip-api); yang tidak cocok wilayahnya TIDAK
+   * dipakai diam-diam — gagal jujur kalau tidak ada yang cocok.
+   * Negara pilihan juga diverifikasi dari IP keluar, bukan hanya
+   * percaya label daftar. */
   const countryParam = String(countryCode || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'all';
+  const wantedRegion = String(regionName || '').trim().slice(0, 80);
+  const maxCandidates = wantedRegion ? 50 : 30;
   const partition = partitionFor(serviceId, accountId);
   const ses = session.fromPartition(partition);
   const seen = new Set();
@@ -381,32 +410,41 @@ async function findFreeProxy(serviceId, accountId, countryCode) {
       if (typeof r.latency === 'number' && r.latency > 800) continue;
       const c = addCand(r.ip + ':' + r.port);
       if (c) candidates.push(c);
-      if (candidates.length >= 30) break;
+      if (candidates.length >= maxCandidates) break;
     }
   } catch (err) { /* Geonode gagal — lanjut ke sumber berikut */ }
   /* 2) ProxyScrape — daftar mentah, diacak. */
   if (candidates.length < 10) {
     const txt = await fetchTextTimeout(`https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=${countryParam}&ssl=all&anonymity=all`, 15000);
     const list = txt.split(/\r?\n/).map((s) => s.trim()).sort(() => Math.random() - 0.5);
-    for (const s of list) { const c = addCand(s); if (c) candidates.push(c); if (candidates.length >= 30) break; }
+    for (const s of list) { const c = addCand(s); if (c) candidates.push(c); if (candidates.length >= maxCandidates) break; }
   }
   /* 3) Daftar cadangan GitHub — hanya kalau negara = semua (tidak ada info negara). */
   if (!candidates.length && countryParam === 'all') {
     const fb = await fetchTextTimeout('https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', 15000);
     const list = fb.split(/\r?\n/).map((s) => s.trim()).sort(() => Math.random() - 0.5);
-    for (const s of list) { const c = addCand(s); if (c) candidates.push(c); if (candidates.length >= 30) break; }
+    for (const s of list) { const c = addCand(s); if (c) candidates.push(c); if (candidates.length >= maxCandidates) break; }
   }
-  /* Uji paralel 5 sekaligus — yang pertama hidup langsung dipakai. */
+  /* Uji paralel 5 sekaligus — yang pertama hidup DAN cocok negara/
+   * wilayah pilihan (terverifikasi dari IP keluar) langsung dipakai. */
+  let countryHitElsewhere = null;
   for (let i = 0; i < candidates.length; i += 5) {
     const batch = candidates.slice(i, i + 5);
     const results = await Promise.all(batch.map((c) => testFreeProxyCandidate(c)));
-    const hit = results.find((r) => r);
-    if (hit) return hit;
+    for (const hit of results) {
+      if (!hit) continue;
+      if (countryParam !== 'all' && hit.country !== countryParam) continue;
+      if (!freeProxyRegionMatch(hit, wantedRegion)) { if (!countryHitElsewhere) countryHitElsewhere = hit; continue; }
+      return hit;
+    }
   }
   try { await ses.setProxy({ proxyRules: '' }); } catch (err) { /* abaikan */ }
+  if (wantedRegion && countryHitElsewhere) {
+    throw new Error('Proxy gratis negara itu ada yang hidup, tapi tidak ada yang terverifikasi di wilayah "' + wantedRegion + '" saat ini (yang ketemu: ' + (countryHitElsewhere.region || countryHitElsewhere.city || 'wilayah tidak diketahui') + '). Coba "Wilayah mana saja" atau negara lain — tidak saya ganti diam-diam.');
+  }
   throw new Error(countryParam === 'all'
-    ? 'Tidak ada proxy gratis yang merespons setelah menguji 30 kandidat. Coba lagi nanti, atau pakai Proxy Sendiri.'
-    : 'Tidak ada proxy gratis untuk negara itu saat ini. Coba negara lain atau "Semua negara".');
+    ? 'Tidak ada proxy gratis yang merespons setelah menguji ' + candidates.length + ' kandidat. Coba lagi nanti, atau pakai Proxy Sendiri.'
+    : 'Tidak ada proxy gratis terverifikasi untuk negara itu saat ini. Coba negara lain atau "Semua negara".');
 }
 
 /* ---------------- VPN sistem (v1.1.22) ----------------
@@ -414,10 +452,14 @@ async function findFreeProxy(serviceId, accountId, countryCode) {
  * berpura-pura menyalakan VPN. Mode "VPN Sistem" berarti akun itu
  * koneksi langsung (tanpa proxy), supaya aplikasi VPN gratis di
  * Windows (mis. Proton VPN / Windscribe) yang menjalankannya.
- * openExternal hanya mengizinkan dua situs resmi VPN gratis itu. */
+ * openExternal hanya mengizinkan situs resmi VPN gratis itu
+ * (Proton/Windscribe/Urban VPN). Urban VPN tidak bisa dibundel
+ * (tidak ada API/config publik) — jalur bersihnya aplikasi resmi
+ * user + mode VPN Sistem, dijelaskan jujur di UI. */
 const VPN_PROVIDER_URLS = [
   'https://protonvpn.com/free-vpn',
   'https://windscribe.com/',
+  'https://www.urban-vpn.com/',
 ];
 
 /* v1.1.28: dokumentasi resmi CLI (Providers > CLI Tools). Hanya
@@ -443,7 +485,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.2.2' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.3.6' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1637,6 +1679,100 @@ function openExternalInNewTab(tab, url, background) {
 }
 
 const faviconCache = new Map(); /* v1.1.49: favicon per host di-cache, tidak fetch ulang tiap tab/navigasi */
+
+/* v1.3.5: halaman error muse.ai "Something went wrong" + Try again.
+ * Diagnosis dari kode v1.3.4: Electron ^34.5 (Chromium bawaan
+ * Electron), TIDAK ada user-agent khusus untuk halaman akun, reload
+ * biasa memakai cache partition, dan tidak ada deteksi halaman
+ * error sama sekali — jadi error SPA muse.ai (mis. aset lama di
+ * cache/service worker partition sesudah muse.ai berubah) tampil
+ * apa adanya dan tombol Try again memuat ulang dari cache yang
+ * sama. Proxy/VPN per akun juga bisa ikut menyebabkan, tapi itu
+ * per partition. Penyebab server/akun/rate-limit muse.ai TIDAK
+ * bisa dibuktikan dari aplikasi dan tidak dikarang di sini.
+ * Pemulihan aman: deteksi -> muat ulang bypass cache SEKALI ->
+ * kalau masih error, beri tahu renderer (banner + tombol
+ * "Perbaiki halaman akun ini"). Perbaikan manual membersihkan
+ * cache + service worker + cache storage partition akun ITU saja,
+ * TANPA cookie/localstorage/indexdb (login tetap) dan tanpa
+ * menyentuh partition akun lain, lalu reload. */
+function isMuseErrorPageText(text) {
+  const t = String(text || '');
+  return t.includes('Something went wrong') && t.includes('Try again');
+}
+function sendPageError(tabId, tab, stage, detail) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.webContents.send('viewer:page-error', {
+      tabId, name: tab.name || '', serviceId: tab.serviceId || '',
+      accountId: tab.accountId || '', stage, detail: detail || '',
+      url: tab.currentUrl || tab.url || '',
+    });
+  } catch (err) { /* abaikan */ }
+}
+async function probeMuseErrorPage(tab) {
+  if (!tab || !tab.view || tab.view.webContents.isDestroyed()) return false;
+  let host = '';
+  try { host = new URL(tab.view.webContents.getURL()).hostname.toLowerCase(); } catch (err) { return false; }
+  if (host !== 'muse.ai' && host !== 'www.muse.ai') return false;
+  try {
+    const text = await tab.view.webContents.executeJavaScript(
+      "(()=>{try{return (document.body?document.body.innerText:'').slice(0,4000)}catch(e){return ''}})()", true);
+    return isMuseErrorPageText(text);
+  } catch (err) { return false; }
+}
+function scheduleMuseErrorProbe(tabId, tab) {
+  /* SPA bisa menampilkan error sesudah did-finish-load; periksa
+   * bertahap, berhenti begitu ketemu / tab ditutup / diganti. */
+  [1200, 3500, 7000].forEach((ms) => {
+    setTimeout(async () => {
+      if (!views.has(tabId) || views.get(tabId) !== tab || !tab.view) return;
+      if (tab.pageErrorStage === 'still') return;
+      const isErr = await probeMuseErrorPage(tab);
+      if (!isErr) return;
+      if (!tab.pageErrorBypassTried) {
+        tab.pageErrorBypassTried = true;
+        tab.pageErrorStage = 'bypass';
+        sendPageError(tabId, tab, 'bypass', 'Halaman error muse.ai terdeteksi — mencoba muat ulang tanpa cache sekali, login tidak dihapus.');
+        try { tab.view.webContents.reloadIgnoringCache(); } catch (err) { /* abaikan */ }
+      } else if (tab.pageErrorStage !== 'still') {
+        tab.pageErrorStage = 'still';
+        sendPageError(tabId, tab, 'still', 'Masih error sesudah muat ulang tanpa cache. Tekan "Perbaiki halaman akun ini" untuk membersihkan cache + service worker akun ini saja (login tetap). Kalau tetap error, penyebabnya di luar aplikasi (server/akun muse.ai) — tunggu lalu coba lagi, atau matikan proxy/VPN akun ini.');
+      }
+    }, ms);
+  });
+}
+async function repairAccountPage(payload) {
+  const p = payload && typeof payload === 'object' ? payload : {};
+  let tab = null; let tabId = null;
+  if (p.tabId && views.has(p.tabId)) { tabId = p.tabId; tab = views.get(p.tabId); }
+  else if (p.serviceId && p.accountId) {
+    for (const [id, t] of views) {
+      if (t.serviceId === p.serviceId && t.accountId === p.accountId && !t.isBrowser) { tabId = id; tab = t; break; }
+    }
+  }
+  const partition = tab ? tab.partition
+    : (p.serviceId && p.accountId ? partitionFor(p.serviceId, p.accountId) : null);
+  if (!partition) return { ok: false, error: 'Akun tidak ditemukan.' };
+  const ses = session.fromPartition(partition);
+  try {
+    /* Hanya cache + service worker + cache storage. Cookie,
+     * localstorage, indexdb TIDAK disentuh: login tetap. */
+    await ses.clearCache();
+    await ses.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
+  } catch (err) {
+    return { ok: false, error: 'Gagal membersihkan cache akun ini: ' + err.message };
+  }
+  if (tab) {
+    tab.pageErrorBypassTried = false;
+    tab.pageErrorStage = null;
+    if (tab.view && !tab.view.webContents.isDestroyed()) {
+      try { tab.view.webContents.loadURL(tab.currentUrl || tab.url); } catch (err) { /* abaikan */ }
+    }
+  }
+  return { ok: true, partition, reloaded: !!(tab && tab.view) };
+}
+
 function attachTabEvents(tabId, tab) {
   const wc = tab.view.webContents;
   const update = (url) => {
@@ -1675,6 +1811,7 @@ function attachTabEvents(tabId, tab) {
   });
   wc.on('did-finish-load', () => {
     update(wc.getURL());
+    scheduleMuseErrorProbe(tabId, tab);
     /* v1.1.56: cadangan favicon tab anak — sebagian halaman tidak
      * memicu page-favicon-updated; ambil /favicon.ico asal situs. */
     if (tab.isBrowser && !tab.favicon) {
@@ -1685,6 +1822,14 @@ function attachTabEvents(tabId, tab) {
    * dan dikirim sebagai data URI kecil (CSP renderer tidak membuka
    * img-src ke semua domain). Gagal/besar = tanpa favicon, renderer
    * memakai logo layanan akun. */
+  /* v1.3.5: kegagalan muat frame utama dilaporkan jujur ke
+   * renderer (bukan halaman kosong diam-diam). -3 = dibatalkan
+   * (navigasi diganti), itu bukan error. */
+  wc.on('did-fail-load', (_e, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return;
+    sendPageError(tabId, tab, 'load-failed',
+      'Halaman gagal dimuat (' + errorDescription + '). Cek koneksi/proxy/VPN akun ini, lalu muat ulang atau tekan "Perbaiki halaman akun ini".');
+  });
   wc.on('page-favicon-updated', (_e, favicons) => {
     const fav = Array.isArray(favicons) ? favicons.find((f) => /^https:/.test(String(f))) : null;
     if (fav) fetchTabFavicon(tabId, tab, fav);
@@ -2042,7 +2187,7 @@ ipcMain.handle('window:close', () => {
 ipcMain.handle('free-proxy:list', async (_event, payload) => listFreeProxies(payload && payload.country));
 ipcMain.handle('free-proxy:find', async (_event, payload) => {
   if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
-  return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '');
+  return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '', payload.region || '');
 });
 
 ipcMain.handle('shell:open-external', async (_event, payload) => {
@@ -2320,6 +2465,10 @@ ipcMain.handle('viewer:go-forward', (_event, payload) => {
   }
   return { ok: true, wentForward: false };
 });
+
+/* v1.3.5: perbaiki halaman akun ini — cache + service worker
+ * partition akun itu saja, login tetap, akun lain tidak disentuh. */
+ipcMain.handle('viewer:repair-page', async (_event, payload) => repairAccountPage(payload));
 
 ipcMain.handle('viewer:logout', async (_event, payload) => {
   // Logout SATU akun ini saja: hapus cookie + storage di partition-nya.

@@ -30,7 +30,7 @@
     <aside id="mainSidebar" aria-label="Menu utama">
       <div class="side-brand">
         <span class="side-mascot" id="sideMascot"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sideMascotGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#3FE8D2"/><stop offset="100%" stop-color="#0E9BB5"/></linearGradient></defs><rect x="6" y="10" width="52" height="46" rx="15" fill="url(#sideMascotGrad)"/><rect x="13" y="17" width="38" height="30" rx="11" fill="#EAFDFB"/><circle cx="25" cy="30" r="3.4" fill="#0B2B33"/><circle cx="39" cy="30" r="3.4" fill="#0B2B33"/><path d="M26 38c2 2.4 4 3.4 6 3.4s4-1 6-3.4" stroke="#0B2B33" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="19" cy="36" r="2.4" fill="#FFB3C7"/><circle cx="45" cy="36" r="2.4" fill="#FFB3C7"/><path d="M32 10V4M14 8l-2.5-3M50 8l2.5-3" stroke="#3FE8D2" stroke-width="2.6" stroke-linecap="round"/></svg></span>
-        <div class="side-brand-text"><div class="side-name">AkunHub</div><div class="side-ver" id="sideVer">v1.2.2</div></div>
+        <div class="side-brand-text"><div class="side-name">AkunHub</div><div class="side-ver" id="sideVer">v1.3.6</div></div>
       </div>
       <nav class="side-nav" id="sideNav">
         <div class="side-label" data-i18n="nav.main">MENU UTAMA</div>
@@ -108,6 +108,7 @@
       </span>
       <button class="tabs-btn" id="themeToggleBtn" title="Ganti ke mode terang — tema saat ini: gelap">☀ Terang</button>
       <button class="update-btn" id="checkUpdateBtn" title="Cek pembaruan AkunHub dari GitHub Releases">Cek Pembaruan</button>
+      <button class="update-btn vpn-all-btn" id="vpnAllBtn" title="VPN gratis untuk keseluruhan akun — pilih VPN, negara berbendera, dan kota/wilayah">⬢ VPN Semua Akun • Tanpa VPN</button>
       <span class="update-status" id="updateStatus" aria-live="polite"></span>
     </div>
 
@@ -182,7 +183,7 @@
       </span>
       <span class="spacer"></span>
     </div>
-    <div class="viewer-note" id="viewerNote" style="display:none"><span class="viewer-note-text" id="viewerNoteText"></span><button type="button" class="viewer-note-close" id="viewerNoteClose" aria-label="Tutup catatan sesi" title="Tutup">×</button></div>
+    <div class="viewer-note" id="viewerNote" style="display:none"><span class="viewer-note-text" id="viewerNoteText"></span><button type="button" class="viewer-note-repair" id="viewerNoteRepair" style="display:none">Perbaiki halaman akun ini</button><button type="button" class="viewer-note-close" id="viewerNoteClose" aria-label="Tutup catatan sesi" title="Tutup">×</button></div>
   </div>
 
   <!-- Drawer -->
@@ -221,6 +222,30 @@
     <button data-act="proxy">Nyalakan proxy</button>
     <button data-act="freeproxy">Proxy Gratis: OFF</button>
     <button data-act="vpn">VPN Sistem: OFF</button>
+    <button data-act="vpnplace">Negara &amp; wilayah VPN ▸</button>
+    <div class="menu-vpn-place" id="menuVpnPlace" hidden>
+      <label for="menuVpnProvider">VPN gratis yang dipakai</label>
+      <select id="menuVpnProvider" aria-label="VPN gratis yang dipakai">
+        <option value="bawaan">Bawaan AkunHub — langsung jalan, tanpa akun</option>
+        <option value="urban">Urban VPN Gratis — aplikasi resmi, tanpa akun</option>
+        <option value="proton">Proton VPN Gratis — butuh akun + aplikasi</option>
+        <option value="windscribe">Windscribe Gratis — butuh akun + aplikasi</option>
+      </select>
+      <label for="menuVpnCountry">Negara</label>
+      <select id="menuVpnCountry" aria-label="Negara VPN"></select>
+      <label for="menuVpnRegion">Wilayah</label>
+      <select id="menuVpnRegion" aria-label="Wilayah VPN"></select>
+      <p class="menu-vpn-note" id="menuVpnNote"></p>
+      <label>Pasang VPN gratis (dari situs resmi)</label>
+      <div class="menu-vpn-install">
+        <button type="button" data-vpn-install="urban"><b>Install Urban VPN Gratis</b><span>Gratis tanpa akun — baca kebijakan privasinya dulu</span></button>
+        <button type="button" data-vpn-install="proton"><b>Install Proton VPN Gratis</b><span>Gratis, butuh akun Proton gratis + aplikasinya</span></button>
+        <button type="button" data-vpn-install="windscribe"><b>Install Windscribe Gratis</b><span>Gratis, butuh akun Windscribe (2 GB/bulan, 10 GB kalau email dikonfirmasi)</span></button>
+      </div>
+      <p class="menu-vpn-note">Bisa dipasang: tombol di atas membuka halaman download resmi VPN itu di browser Windows. AkunHub tidak memasang apa pun diam-diam — kamu yang download dan install aplikasinya, lalu pilih negara yang sama di sana dan pakai mode VPN Sistem di sini.</p>
+      <button type="button" id="menuVpnApply" class="menu-vpn-apply">Pakai negara ini (proxy gratis terverifikasi)</button>
+    </div>
+    <button data-act="repair">Perbaiki halaman akun ini</button>
     <button data-act="logout">Logout sesi akun ini</button>
     <button data-act="delete" class="danger">Hapus</button>
   </div>
@@ -301,7 +326,7 @@
             <p class="field-note">Proxy gratis = server publik milik orang lain: lambat, bisa mati kapan saja, dan pemiliknya bisa melihat lalu lintas. Jangan dipakai untuk hal sensitif. Akun tetap login di sesi sendiri. Negara proxy gratis dideteksi dari IP keluar saat diuji — bukan ditebak.</p>
             <label class="conn-opt"><input type="radio" name="fConnMode" value="custom" /> Proxy Sendiri (isi host &amp; port di bawah)</label>
             <label class="conn-opt"><input type="radio" name="fConnMode" value="vpn" /> VPN Sistem (aplikasi VPN di Windows)</label>
-            <p class="field-note">AkunHub <b>tidak punya server VPN sendiri</b>. Pilih VPN Sistem berarti akun ini koneksi langsung — jalankan aplikasi VPN gratis di Windows, semua akun otomatis lewat VPN itu. <b>Negara &amp; wilayah VPN dipilih di aplikasi VPN-nya</b> (mis. di Proton VPN pilih server negara), bukan di sini.</p>
+            <p class="field-note">AkunHub <b>tidak punya server VPN sendiri</b>. Pilih VPN Sistem berarti akun ini koneksi langsung — jalankan aplikasi VPN gratis di Windows, semua akun otomatis lewat VPN itu. Negara &amp; wilayah bisa dipilih di menu ••• kartu akun (Negara &amp; wilayah VPN) — jalur nyatanya proxy gratis terverifikasi per negara/wilayah; untuk VPN Sistem sendiri, pilih server negara yang sama di aplikasi VPN-nya (mis. Proton VPN).</p>
             <div class="conn-vpn-row"><button type="button" id="fVpnProtonBtn">Buka Proton VPN (gratis)</button><button type="button" id="fVpnWindBtn">Buka Windscribe (gratis)</button></div>
           </div>
           <label class="proxy-toggle"><input id="fProxyEnabled" type="checkbox" /> Aktifkan proxy untuk akun ini saja</label>
@@ -387,6 +412,51 @@
     </div>
   </div>
 
+
+  <!-- Modal VPN Semua Akun (v1.3.6): VPN gratis keseluruhan akun.
+       Bawaan = proxy gratis terverifikasi (jujur bukan tunnel VPN);
+       Urban/Proton/Windscribe = VPN Sistem aplikasi resmi, tidak
+       dibundel dan tidak dipasang diam-diam. -->
+  <div class="modal-scrim" id="vpnAllScrim">
+    <div class="modal modal-wide vpn-all-modal" role="dialog" aria-modal="true" aria-label="VPN Semua Akun">
+      <h3>⬢ VPN Semua Akun</h3>
+      <p>VPN gratis untuk <b>keseluruhan akun</b>. Pilih VPN-nya, negara berbendera, dan kota/wilayahnya, lalu terapkan ke semua akun sekaligus.</p>
+      <div class="vpn-all-status" id="vpnAllStatus">Tanpa VPN</div>
+      <label for="vpnAllProvider">VPN gratis yang dipakai</label>
+      <select id="vpnAllProvider" aria-label="VPN gratis untuk semua akun">
+        <option value="bawaan">Bawaan AkunHub — gratis, langsung jalan tanpa akun (awal)</option>
+        <option value="urban">Urban VPN Gratis — aplikasi resmi, gratis tanpa akun</option>
+        <option value="proton">Proton VPN Gratis — butuh akun gratis + aplikasi</option>
+        <option value="windscribe">Windscribe Gratis — butuh akun gratis + aplikasi</option>
+      </select>
+      <p class="field-note" id="vpnAllNote"></p>
+      <div class="vpn-all-grid">
+        <div>
+          <label for="vpnAllCountry">Negara (berbendera)</label>
+          <select id="vpnAllCountry" aria-label="Negara VPN semua akun"></select>
+        </div>
+        <div>
+          <label for="vpnAllRegion">Kota / wilayah</label>
+          <select id="vpnAllRegion" aria-label="Kota atau wilayah VPN semua akun"></select>
+        </div>
+      </div>
+      <p class="field-note vpn-all-legend"><span class="avail-ok">● Available</span> = terbukti bisa/hidup dan IP keluar cocok negara/kota saat dicek &nbsp;·&nbsp; <span class="avail-no">✕ Tidak bisa</span> = teruji gagal / tidak ada kandidat &nbsp;·&nbsp; <span class="avail-unknown">◐ Belum dicek</span> = belum diuji. Tanda yang sama berlaku untuk kota/wilayah.</p>
+      <div class="vpn-all-install" id="vpnAllInstallRow">
+        <button type="button" data-vpn-all-install="urban"><b>Install Urban VPN Gratis</b><span>Gratis tanpa akun — baca kebijakan privasinya dulu</span></button>
+        <button type="button" data-vpn-all-install="proton"><b>Install Proton VPN Gratis</b><span>Gratis, butuh akun Proton gratis + aplikasinya</span></button>
+        <button type="button" data-vpn-all-install="windscribe"><b>Install Windscribe Gratis</b><span>Gratis, butuh akun Windscribe (2 GB/bulan, 10 GB kalau email dikonfirmasi)</span></button>
+      </div>
+      <p class="field-note">Urban/Proton/Windscribe tidak dibundel dan tidak dipasang diam-diam: tombol Install hanya membuka halaman download resmi. Sesudah aplikasi itu jalan, pilih negara + kota yang sama di sana — semua akun di AkunHub ikut lewat VPN Sistem Windows itu.</p>
+      <p class="vpn-all-report" id="vpnAllReport" aria-live="polite"></p>
+      <div class="modal-row vpn-all-actions">
+        <button type="button" class="btn-cancel" id="vpnAllClose">Tutup</button>
+        <button type="button" class="btn-cancel" id="vpnAllCheck">Cek Available</button>
+        <button type="button" class="btn-cancel vpn-all-off" id="vpnAllOff">Matikan ke Semua Akun</button>
+        <button type="button" class="btn-ok" id="vpnAllApply">Terapkan ke Semua Akun</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script src="logos.js"></script>
@@ -401,6 +471,7 @@
   <script src="main-menu.js"></script>
   <script src="command.js"></script>
   <script src="voice-index.js"></script>
+  <script src="controller-video.js"></script>
   <script src="controller.js"></script>
   <script src="email.js"></script>
 </body>

@@ -605,6 +605,17 @@ document.addEventListener('change', (e) => {
   if (cb) { if (cb.checked) helperPersonal.add(cb.dataset.helperPersonal); else helperPersonal.delete(cb.dataset.helperPersonal); }
   if (e.target.id === 'renderAccount') mediaSelAccountId = e.target.value;
 });
+
+/* v1.3.0 panel unduhan seperti Chrome: progres, lokasi, buka folder. */
+function downloadPanel(d){
+  let el=document.getElementById('downloadPanel');
+  if(!el){ el=document.createElement('div'); el.id='downloadPanel'; el.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;background:#141414;border:1px solid #2dd4bf;border-radius:12px;padding:12px 14px;color:#fff;max-width:420px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.6)'; document.body.appendChild(el); }
+  const pct=d.state==='completed'?100:(d.percent||0);
+  el.innerHTML='<b>⬇ '+esc(d.filename||'Unduhan')+'</b><div style="height:8px;background:#262626;border-radius:4px;margin:8px 0"><div style="height:8px;width:'+pct+'%;background:#2dd4bf;border-radius:4px"></div></div><div>'+pct+'% — '+esc(d.state||'')+'</div>'+(d.path?'<div style="opacity:.8;word-break:break-all;margin:6px 0">Tersimpan di: '+esc(d.path)+'</div><button id="dlOpenFolder" style="background:#14b8a6;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">Buka folder</button> <button id="dlClose" style="background:#262626;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">Tutup</button>':'');
+  const b=document.getElementById('dlOpenFolder'); if(b) b.onclick=()=>window.istana.mediaShowInFolder({path:d.path});
+  const c=document.getElementById('dlClose'); if(c) c.onclick=()=>el.remove();
+}
+if(window.istana&&window.istana.onDownloadProgress) window.istana.onDownloadProgress((d)=>downloadPanel(d));
 /* Unduhan dari tab akun selesai -> catat otomatis ke Media Vault. */
 if (window.istana && window.istana.onDownloadDone) {
   window.istana.onDownloadDone(async (d) => {
@@ -624,7 +635,7 @@ if (window.istana && window.istana.onDownloadDone) {
     }
     logEvent('Unduhan masuk Media Vault: ' + d.filename);
     if (typeof notifyEvent === 'function') notifyEvent('vault', 'Unduhan masuk Media Vault', d.filename + (d.accountName ? ' dari ' + d.accountName : '') + (svc ? ' (' + svc.name + ')' : '') + '.', 'vault');
-    toast('"' + d.filename + '" masuk Media Vault.');
+    downloadPanel({filename:d.filename,state:'completed',percent:100,path:d.path}); toast('"' + d.filename + '" tersimpan di ' + d.path);
     if (homePage === 'vault') renderVaultPage();
   });
 }
