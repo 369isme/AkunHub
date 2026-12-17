@@ -34,7 +34,11 @@ jobs:
           npm run lint
           npm run verify
 
-      - name: Build & publish ke GitHub Releases
-        run: npx electron-builder --win --x64 --publish always
+      - name: Build installer Windows
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Upload installer ke GitHub Releases
+        shell: bash
+        run: gh release upload "${GITHUB_REF_NAME}" dist/AkunHub-Setup-*.exe dist/*.blockmap dist/latest.yml --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
