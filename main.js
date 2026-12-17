@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.3.6';
+const APP_VERSION = '1.3.7';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -460,6 +460,10 @@ const VPN_PROVIDER_URLS = [
   'https://protonvpn.com/free-vpn',
   'https://windscribe.com/',
   'https://www.urban-vpn.com/',
+  'https://privadovpn.com/freevpn/',
+  'https://hide.me/',
+  'https://www.tunnelbear.com/',
+  'https://www.hotspotshield.com/free-vpn/',
 ];
 
 /* v1.1.28: dokumentasi resmi CLI (Providers > CLI Tools). Hanya
@@ -485,7 +489,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.3.6' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.3.7' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
