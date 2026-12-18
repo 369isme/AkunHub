@@ -553,8 +553,8 @@ function controllerVideoZoomApply() {
   wrap.querySelectorAll('.ctrl-vid-stat').forEach((el) => {
     const card = cfg.overlay.find((o) => o.kind === el.dataset.stat);
     if (!card) return;
-    controllerVideoPlace(el, { x: card.x + 4.55, y: card.y + 5.55, w: card.w - 4.75, h: 3.6 }, tr);
-    el.style.fontSize = (0.92 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+    controllerVideoPlace(el, { x: card.x + 3.95, y: card.y + 4.55, w: card.w - 4.1, h: 5.4 }, tr);
+    el.style.fontSize = (0.95 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
   });
   const repair = cfg && cfg.titleRepair ? Math.max(0, Math.min(1, (t - cfg.titleRepair.from) / (cfg.titleRepair.to - cfg.titleRepair.from))) : 0;
   wrap.querySelectorAll('.ctrl-vid-title-cover,.ctrl-vid-title-repair,.ctrl-vid-subtitle-repair').forEach((el) => { el.style.opacity = repair.toFixed(3); });
