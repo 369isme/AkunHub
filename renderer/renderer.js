@@ -1232,6 +1232,28 @@ function proxyAllDerived() {
     lastReport: st.lastReport || '',
   };
 }
+/* v1.5.1 tombol Tes proxy sekarang: cek kandidat hidup +
+ * IP keluar tanpa menyalakan ke akun mana pun. Hasil jujur
+ * tampil di panel + toast, akun tidak diubah. */
+async function proxyAllTestNow() {
+  const st = proxyAllState();
+  if (st.busy) { toast('Proxy gratis lagi dicek — tunggu sebentar ya.'); return; }
+  const entry = vpnAllEntry('bawaan');
+  st.busy = true; updateVpnAllButton();
+  toast('Mengecek proxy gratis yang beneran hidup…');
+  try {
+    const found = await window.istana.findFreeProxy({ serviceId: 'proxy-all', accountId: 'check', country: entry.country || '', region: entry.region || '' });
+    const place = placeFlagLabel(found.country || entry.country || '', found.city || found.region || '');
+    st.lastReport = 'Tes proxy: HIDUP ' + place + (found.exitIp ? ' • IP keluar ' + found.exitIp : '') + (found.fallbackFrom ? ' (negara pilihan kosong, dipakai yang hidup)' : '') + '. Belum dinyalakan ke akun.';
+    setAvail('bawaan', entry.country, entry.region, 'available', place);
+  } catch (err) {
+    const reason = err && err.message ? err.message : 'tidak ada kandidat proxy gratis yang hidup';
+    st.lastReport = 'Tes proxy: tidak ketemu yang hidup — ' + reason;
+    setAvail('bawaan', entry.country, entry.region, 'unavailable', reason);
+  } finally {
+    st.busy = false; await persist(); updateVpnAllButton(); toast(st.lastReport);
+  }
+}
 async function proxyAllToggle() {
   const st = proxyAllState();
   if (st.busy) { toast('Proxy gratis lagi dicek — tunggu sebentar ya.'); return; }
@@ -1269,7 +1291,7 @@ async function proxyAllToggle() {
     st.region = entry.region || '';
     st.exitIp = found.exitIp || '';
     const place = placeFlagLabel(st.country, st.city);
-    st.lastReport = 'Proxy AKTIF ' + place + ' \u2022 ' + ok + ' akun' + (kept ? ' \u2022 ' + kept + ' proxy sendiri utuh' : '');
+    st.lastReport = 'Proxy AKTIF ' + place + (found.fallbackFrom ? ' (negara pilihan kosong, dipakai yang hidup)' : '') + ' \u2022 ' + ok + ' akun' + (kept ? ' \u2022 ' + kept + ' proxy sendiri utuh' : '');
     setAvail('bawaan', entry.country, entry.region, 'available', place + (st.exitIp ? ' IP ' + st.exitIp : ''));
     await persist(); render(); renderTabStrip(); updateVpnAllButton();
     await applyProxyToOpenTabs();

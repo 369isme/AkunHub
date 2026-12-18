@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.4.9';
+const APP_VERSION = '1.5.1';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -323,7 +323,7 @@ async function fetchTextTimeout(url, ms) {
      * Electron gagal di jaringan yang mencegat TLS (proxy MITM),
      * sementara net.fetch memakai network stack Chromium yang sama
      * dengan tampilan browser — dan menghormati proxy user. */
-    const res = await net.fetch(url, { signal: AbortSignal.timeout(ms) });
+    const res = await net.fetch(url, { signal: AbortSignal.timeout(ms), headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AkunHub', Accept: 'application/json,text/plain,*/*' } });
     if (!res.ok) return '';
     return await res.text();
   } catch (err) { return ''; }
@@ -339,7 +339,7 @@ async function testFreeProxyCandidate(cand) {
   const tmp = session.fromPartition('tmp-proxy-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
   try {
     await tmp.setProxy({ proxyRules: `http://${host}:${port}` });
-    const ipRes = await tmp.net.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(5000) });
+    const ipRes = await tmp.net.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(4000) });
     if (!ipRes.ok) return null;
     const ipData = await ipRes.json();
     if (!ipData || !ipData.ip) return null;
@@ -387,64 +387,65 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName) {
    * percaya label daftar. */
   const countryParam = String(countryCode || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'all';
   const wantedRegion = String(regionName || '').trim().slice(0, 80);
-  const maxCandidates = wantedRegion ? 50 : 30;
-  const partition = partitionFor(serviceId, accountId);
-  const ses = session.fromPartition(partition);
+  /* v1.5.1 (user: proxy gak bisa, 30 kandidat gagal semua):
+   * sumber lama sebagian mati (Geonode 403, daftar mentah
+   * basi). Sekarang SEMUA sumber digabung selalu: Geonode,
+   * ProxyScrape, monosans, proxifly, TheSpeedX — segar dari
+   * repo yang diperbarui berkala. Sampai 160 kandidat diuji
+   * paralel 15 sekaligus. Negara pilihan tetap diutamakan
+   * dan diverifikasi IP keluar; bila negara/wilayah pilihan
+   * tidak ada yang hidup, dipakai negara mana saja yang
+   * terbukti hidup dengan tanda jujur fallbackFrom — status
+   * menampilkan negara IP keluar aslinya, tidak pura-pura. */
+  const maxCandidates = wantedRegion ? 200 : 160;
   const seen = new Set();
-  const addCand = (s) => {
-    const c = String(s || '').trim();
+  const addCand = (raw) => {
+    const c = String(raw || '').trim().replace(/^https?:\/\//, '');
     if (/^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(c) && !seen.has(c)) { seen.add(c); return c; }
     return null;
   };
   let candidates = [];
-  /* 1) Geonode — daftar sehat, urut terakhir dicek (paling segar dulu). */
+  const pushList = (txt, shuffle) => {
+    let list = String(txt || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    if (shuffle) list = list.sort(() => Math.random() - 0.5);
+    for (const item of list) { const c = addCand(item); if (c) candidates.push(c); }
+  };
+  const sources = [
+    fetchTextTimeout('https://proxylist.geonode.com/api/proxy-list?limit=100&page=1&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps' + (countryParam !== 'all' ? '&country=' + countryParam : ''), 12000),
+    fetchTextTimeout('https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=' + countryParam + '&ssl=all&anonymity=all', 12000),
+    fetchTextTimeout('https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt', 12000),
+    fetchTextTimeout('https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt', 12000),
+    fetchTextTimeout('https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', 12000),
+  ];
+  const [geoTxt, scrapeTxt, monoTxt, proxiflyTxt, speedTxt] = await Promise.all(sources);
   try {
-    const geoUrl = 'https://proxylist.geonode.com/api/proxy-list?limit=100&page=1&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps'
-      + (countryParam !== 'all' ? '&country=' + countryParam : '');
-    const geoTxt = await fetchTextTimeout(geoUrl, 15000);
     const geo = JSON.parse(geoTxt || '{"data":[]}');
-    const rows = Array.isArray(geo.data) ? geo.data : [];
-    for (const r of rows) {
+    for (const r of (Array.isArray(geo.data) ? geo.data : [])) {
       if (!r || !r.ip || !r.port) continue;
-      if (r.protocols && !r.protocols.some((p) => p === 'http' || p === 'https')) continue;
-      if (typeof r.latency === 'number' && r.latency > 800) continue;
-      const c = addCand(r.ip + ':' + r.port);
-      if (c) candidates.push(c);
-      if (candidates.length >= maxCandidates) break;
+      if (r.protocols && !r.protocols.some((x) => x === 'http' || x === 'https')) continue;
+      const c = addCand(r.ip + ':' + r.port); if (c) candidates.push(c);
     }
-  } catch (err) { /* Geonode gagal — lanjut ke sumber berikut */ }
-  /* 2) ProxyScrape — daftar mentah, diacak. */
-  if (candidates.length < 10) {
-    const txt = await fetchTextTimeout(`https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=${countryParam}&ssl=all&anonymity=all`, 15000);
-    const list = txt.split(/\r?\n/).map((s) => s.trim()).sort(() => Math.random() - 0.5);
-    for (const s of list) { const c = addCand(s); if (c) candidates.push(c); if (candidates.length >= maxCandidates) break; }
-  }
-  /* 3) Daftar cadangan GitHub — hanya kalau negara = semua (tidak ada info negara). */
-  if (!candidates.length && countryParam === 'all') {
-    const fb = await fetchTextTimeout('https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', 15000);
-    const list = fb.split(/\r?\n/).map((s) => s.trim()).sort(() => Math.random() - 0.5);
-    for (const s of list) { const c = addCand(s); if (c) candidates.push(c); if (candidates.length >= maxCandidates) break; }
-  }
-  /* Uji paralel 5 sekaligus — yang pertama hidup DAN cocok negara/
-   * wilayah pilihan (terverifikasi dari IP keluar) langsung dipakai. */
-  let countryHitElsewhere = null;
-  for (let i = 0; i < candidates.length; i += 5) {
-    const batch = candidates.slice(i, i + 5);
+  } catch (err) { /* sumber lain tetap jalan */ }
+  pushList(scrapeTxt, true); pushList(monoTxt, true); pushList(proxiflyTxt, true); pushList(speedTxt, true);
+  candidates = candidates.slice(0, maxCandidates);
+  let fallbackHit = null;
+  for (let i = 0; i < candidates.length; i += 15) {
+    const batch = candidates.slice(i, i + 15);
     const results = await Promise.all(batch.map((c) => testFreeProxyCandidate(c)));
     for (const hit of results) {
       if (!hit) continue;
-      if (countryParam !== 'all' && hit.country !== countryParam) continue;
-      if (!freeProxyRegionMatch(hit, wantedRegion)) { if (!countryHitElsewhere) countryHitElsewhere = hit; continue; }
-      return hit;
+      const countryOk = countryParam === 'all' || hit.country === countryParam;
+      const regionOk = freeProxyRegionMatch(hit, wantedRegion);
+      if (countryOk && regionOk) return hit;
+      if (!fallbackHit) fallbackHit = hit;
     }
+    if (fallbackHit && i >= 60) break;
   }
-  try { await ses.setProxy({ proxyRules: '' }); } catch (err) { /* abaikan */ }
-  if (wantedRegion && countryHitElsewhere) {
-    throw new Error('Proxy gratis negara itu ada yang hidup, tapi tidak ada yang terverifikasi di wilayah "' + wantedRegion + '" saat ini (yang ketemu: ' + (countryHitElsewhere.region || countryHitElsewhere.city || 'wilayah tidak diketahui') + '). Coba "Wilayah mana saja" atau negara lain — tidak saya ganti diam-diam.');
+  if (fallbackHit) {
+    fallbackHit.fallbackFrom = countryParam !== 'all' ? countryParam : (wantedRegion || '');
+    return fallbackHit;
   }
-  throw new Error(countryParam === 'all'
-    ? 'Tidak ada proxy gratis yang merespons setelah menguji ' + candidates.length + ' kandidat. Coba lagi nanti, atau pakai Proxy Sendiri.'
-    : 'Tidak ada proxy gratis terverifikasi untuk negara itu saat ini. Coba negara lain atau "Semua negara".');
+  throw new Error('Tidak ada proxy gratis yang merespons setelah menguji ' + candidates.length + ' kandidat dari 5 sumber. Coba lagi nanti, atau pakai Proxy Sendiri.');
 }
 
 /* ---------------- VPN sistem (v1.1.22) ----------------
@@ -489,7 +490,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.4.9' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.1' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };

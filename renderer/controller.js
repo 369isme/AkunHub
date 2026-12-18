@@ -2252,8 +2252,9 @@ function controllerHeaderHTML() {
      * Pengendali): di tempat bekas tombol speaker (kanan atas
      * topbar). Pencet = full satu layar, pencet lagi/Esc balik.
      * Suara tetap bunyi (video tidak disentuh). */
-    + '<button type="button" class="ctrl-fullscreen-btn" data-ctrl-act="fullscreen" aria-label="Layar penuh Pengendali" aria-pressed="false">'
-    + controllerFullscreenIconHTML() + '<span>Layar Penuh</span></button>'
+    /* v1.5.0 (user): menu Layar Penuh dihilangkan, layar
+     * tetap penuh; tempatnya diganti VPN/Proxy. */
+    + (typeof controllerVideoHeaderPillHTML === 'function' ? controllerVideoHeaderPillHTML() : '')
     + '</header>';
 }
 function controllerAnalitikHTML() {
@@ -2873,6 +2874,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'vpn-all') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); if (typeof openVpnAllModal === 'function') openVpnAllModal(); return; }
+  if (act === 'proxy-test') { if (typeof proxyAllTestNow === 'function') await proxyAllTestNow(); if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh(); return; }
   if (act === 'proxy-toggle') { if (typeof proxyAllToggle === 'function') await proxyAllToggle(); if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh(); return; }
   if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
   if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on && !controllerPlayFixed('tetap', 0, 'Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume())) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume()); renderControllerPage(); return; }

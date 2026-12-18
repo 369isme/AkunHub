@@ -268,11 +268,16 @@ const CONTROLLER_VIDEOS = [
 ];
 const CONTROLLER_VIDEO_COUNT = CONTROLLER_VIDEOS.filter(Boolean).length;
 /* v1.3.9 chip contoh bawaan video (terukur frame awal 1280x720) */
+/* v1.5.1 chip diukur ulang dari frame asli 1280x720:
+ * chip y 552-582px (76.7% + 4.2%), bukan 78.3% lama yang
+ * membuat garis hover meleset ke bawah chip. Panel bawah
+ * video tidak ikut zoom kartu (lapisan terpisah), jadi chip
+ * memakai transform teredam di controllerVideoZoomApply. */
 const CONTROLLER_VIDEO_CHIPS = [
-  { text: 'Buat ringkasan grup marketing', x: 16.0, y: 78.3, w: 15.6, h: 3.6 },
-  { text: 'Jalankan render video onboarding', x: 32.4, y: 78.3, w: 17.6, h: 3.6 },
-  { text: 'Kirim email laporan mingguan', x: 50.8, y: 78.3, w: 14.4, h: 3.6 },
-  { text: 'Aktifkan otomasi n8n backup data', x: 66.0, y: 78.3, w: 16.4, h: 3.6 },
+  { text: 'Buat ringkasan grup marketing', x: 15.6, y: 76.7, w: 15.8, h: 4.2 },
+  { text: 'Jalankan render video onboarding', x: 32.6, y: 76.7, w: 17.4, h: 4.2 },
+  { text: 'Kirim email laporan mingguan', x: 51.2, y: 76.7, w: 14.8, h: 4.2 },
+  { text: 'Aktifkan otomasi n8n backup data', x: 67.4, y: 76.7, w: 16.2, h: 4.2 },
 ];
 const CONTROLLER_VIDEO_NEXT_KEY = 'akunhub-ctrl-video-next-v1';
 let controllerVideoIndex = 0;
@@ -322,9 +327,9 @@ function controllerVideoStatusData() {
   const proxyFull = px.swapping ? 'Proxy mengganti kandidat otomatis' : px.busy ? 'Proxy mengecek' : (px.on ? 'Proxy AKTIF ' + pxPlace : 'Proxy MATI');
   const text = vpnText + ' \u2022 ' + proxyText;
   return { count, on, country, region, provider, place, vpnText, pxPlace, proxyOn: !!px.on, proxyBusy: !!px.busy || !!px.swapping,
-    proxyCountry: px.country || '', proxyText, text,
+    proxyCountry: px.country || '', proxyText, proxyTest: px.lastReport || '', text,
     aria: vpnFull + cityNote, proxyAria: proxyFull + (px.on && px.exitIp ? ', IP keluar ' + px.exitIp : '') + ' (proxy gratis terverifikasi, bukan tunnel VPN)',
-    sig: text + cityNote + '|' + country + '|' + (px.country || '') + '|' + (px.busy ? 'busy' : '') + '|' + (px.swapping ? 'swap' : '') };
+    sig: text + (px.lastReport || '') + cityNote + '|' + country + '|' + (px.country || '') + '|' + (px.busy ? 'busy' : '') + '|' + (px.swapping ? 'swap' : '') };
 }
 const CTRL_VID_SHIELD = '<svg class="ctrl-vid-status-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/></svg>';
 const CTRL_VID_HEX = '<svg class="ctrl-vid-status-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="2.6"/></svg>';
@@ -358,7 +363,9 @@ function controllerVideoPanelInner(d) {
     + '<button type="button" class="ctrl-vid-panel-btn" data-ctrl-act="vpn-all">Atur negara</button></div>'
     + '<div class="ctrl-vid-panel-row"><span class="ctrl-vid-panel-name">' + CTRL_VID_HEX + 'Proxy gratis</span>'
     + '<span class="ctrl-vid-panel-state' + (d.proxyOn ? ' is-proxy-on' : '') + '">' + pxFlag + esc(d.proxyOn ? (d.pxPlace || 'Aktif') : (d.proxyBusy ? 'Mengecek\u2026' : 'Mati')) + '</span></div>'
-    + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-proxy" data-ctrl-act="proxy-toggle">' + (d.proxyOn ? 'Matikan Proxy' : 'Nyalakan Proxy') + '</button></div>'
+    + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-proxy" data-ctrl-act="proxy-toggle">' + (d.proxyOn ? 'Matikan Proxy' : 'Nyalakan Proxy') + '</button>'
+    + '<button type="button" class="ctrl-vid-panel-btn" data-ctrl-act="proxy-test">Tes proxy sekarang</button></div>'
+    + (d.proxyTest ? '<div class="ctrl-vid-panel-note">' + esc(d.proxyTest) + '</div>' : '')
     + '<div class="ctrl-vid-panel-note">Proxy gratis terverifikasi, bukan tunnel VPN.</div>';
 }
 function controllerVideoPanelHTML() {
@@ -375,11 +382,13 @@ function controllerVideoPanelSet(open) {
   }
   document.querySelectorAll('.ctrl-vid-status-seg').forEach((b) => b.setAttribute('aria-expanded', controllerVideoPanelOpen ? 'true' : 'false'));
 }
-function controllerVideoStatusHTML() {
+function controllerVideoHeaderPillHTML() {
   const d = controllerVideoStatusData();
-  return '<div class="ctrl-vid-status-cover" aria-hidden="true"></div>'
-    + '<div class="ctrl-vid-status' + (d.on ? ' is-on' : '') + (d.proxyOn ? ' is-proxy-on' : '') + '" data-sig="' + esc(d.sig) + '">'
-    + controllerVideoStatusInner(d) + '</div>' + controllerVideoPanelHTML();
+  return '<div class="ctrl-vid-status ctrl-vid-status-header' + (d.on ? ' is-on' : '') + (d.proxyOn ? ' is-proxy-on' : '') + '" data-sig="' + esc(d.sig) + '">'
+    + controllerVideoStatusInner(d) + '</div>';
+}
+function controllerVideoStatusHTML() {
+  return '<div class="ctrl-vid-status-cover" aria-hidden="true"></div>' + controllerVideoPanelHTML();
 }
 /* Segarkan status di tempat (dipanggil updateVpnAllButton +
  * tiap frame zoom dengan cek tanda, jadi angka/status tidak
@@ -528,7 +537,15 @@ function controllerVideoZoomApply() {
   wrap.style.transform = '';
   wrap.dataset.zoomTrack = tr.map((n) => n.toFixed(3)).join(',');
   wrap.querySelectorAll('.ctrl-vid-card').forEach((el, i) => controllerVideoPlace(el, cfg.overlay[i], tr));
-  wrap.querySelectorAll('.ctrl-vid-chip').forEach((el, i) => controllerVideoPlace(el, CONTROLLER_VIDEO_CHIPS[i], tr));
+  /* Chip di panel bawah yang nyaris diam saat kartu zoom:
+   * transform teredam 18% supaya garis selalu pas chipnya,
+   * dan chip disembunyikan saat panel perintah keluar frame. */
+  const chipTr = [1 + (tr[0] - 1) * 0.18, tr[1] * 0.18, 1 + (tr[2] - 1) * 0.18, tr[3] * 0.18];
+  const chipsGone = !!(cfg.commandExitAt && t > cfg.commandExitAt);
+  wrap.querySelectorAll('.ctrl-vid-chip').forEach((el, i) => {
+    controllerVideoPlace(el, CONTROLLER_VIDEO_CHIPS[i], chipTr);
+    el.style.display = chipsGone ? 'none' : '';
+  });
   /* Angka asli ketujuh kartu mengikuti zoom tiap video:
    * penempatan per kind yang sama (terukur menutup angka
    * bawaan video di semua 9 video, judul kartu tetap asli). */
