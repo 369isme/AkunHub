@@ -3304,3 +3304,19 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .ctrl-vid-chip{border-radius:999px}
 .ctrl-vid-chip:hover,.ctrl-vid-chip:focus-visible{box-shadow:0 0 0 2px rgba(167,139,250,1),0 0 22px rgba(139,92,246,.85),0 0 48px rgba(34,211,238,.5),inset 0 0 20px rgba(139,92,246,.4)}
 .ctrl-vid-chip:active{box-shadow:0 0 0 2.5px rgba(221,214,254,1),0 0 28px rgba(139,92,246,1),inset 0 0 26px rgba(139,92,246,.55)}
+
+/* v1.5.2 tab Pengendali seragam (pilihan user: samakan semua
+ * kayak Pengendali Pusat): bentuk/ukuran sama persis semua tab,
+ * aktif menyala teal terang, tidak aktif redup, hover menyala
+ * teal, tekan lebih kuat. Warna/karakter robot tidak berubah. */
+.ctrl-tabs{gap:10px;align-items:stretch}
+.ctrl-tab{border:1px solid rgba(100,116,180,.28);background:rgba(51,55,92,.45);
+  color:#9aa7cf;font:inherit;font-weight:700;border-radius:10px;cursor:pointer;
+  white-space:nowrap;transition:background .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease}
+.ctrl-tab:hover,.ctrl-tab:focus-visible{color:#fff;background:rgba(13,74,84,.72);
+  border-color:rgba(45,212,191,.75);outline:none;
+  box-shadow:inset 0 -2px 0 rgba(45,212,191,.85),0 0 18px rgba(45,212,191,.38)}
+.ctrl-tab.active{color:#fff;background:linear-gradient(180deg,rgba(15,86,94,.95),rgba(10,54,66,.95));
+  border-color:rgba(45,212,191,.9);
+  box-shadow:inset 0 -3px 0 #2dd4bf,0 0 22px rgba(45,212,191,.5),inset 0 0 18px rgba(45,212,191,.22)}
+.ctrl-tab:active{box-shadow:inset 0 -3px 0 #5eead4,0 0 28px rgba(45,212,191,.65),inset 0 0 24px rgba(45,212,191,.35)}

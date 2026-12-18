@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.4.9', JSON.parse(read('package.json')).version === '1.5.1');
-check('APP_VERSION di main.js = 1.4.9', /APP_VERSION = '1.5.1'/.test(main));
+check('versi package.json = 1.4.9', JSON.parse(read('package.json')).version === '1.5.2');
+check('APP_VERSION di main.js = 1.4.9', /APP_VERSION = '1.5.2'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,8 +613,8 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.4.9: versi package.json + package-lock = 1.4.9', pkg.version === '1.5.1' && (function(){ try { const l=JSON.parse(read('package-lock.json')); return l.version === '1.5.1' && l.packages[''].version === '1.5.1'; } catch (e) { return false; } })());
-check('v1.4.9: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.5.1';") && read('main.js').includes("'User-Agent': 'AkunHub/1.5.1'"));
+check('v1.4.9: versi package.json + package-lock = 1.4.9', pkg.version === '1.5.2' && (function(){ try { const l=JSON.parse(read('package-lock.json')); return l.version === '1.5.2' && l.packages[''].version === '1.5.2'; } catch (e) { return false; } })());
+check('v1.4.9: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.5.2';") && read('main.js').includes("'User-Agent': 'AkunHub/1.5.2'"));
 check('v1.2.1: favorit terkelompok satu area di bawah header layanan', renderer.includes('fav-area') && renderer.includes('favList') && renderer.includes('★ Favorit'));
 check('v1.2.1: tombol saran per menu sidebar tersimpan, Pengendali tanpa tombol mati', read('renderer/controller.js').includes('akunhub-saran-menu-v1') && read('renderer/controller.js').includes("kind === 'pengendali') return true") && renderer.includes('data-idea-toggle'));
 check('v1.2.1: klik kartu Central Controller tetap bicara (tidak digerbang tombol saran)', /function controllerCardSpeak\(kind\) \{[\s\S]{0,600}controllerScriptSpeak\(kind/.test(read('renderer/controller.js')) && !/function controllerCardSpeak\(kind\) \{[\s\S]{0,600}controllerIdeaEnabled/.test(read('renderer/controller.js')));
@@ -1467,7 +1467,7 @@ check('v1.4.4: overlay menyatu tepi kartu, tanpa kotak kedua di dalam + tanpa ef
 check('v1.4.4: warna aksen per kartu tetap, radius chip pill + Jalankan mengikuti tombol aslinya', (function(){ const seg=css.slice(css.indexOf('v1.4.4 overlay Pengendali menyatu')); return ['skill','quota','email','group','agents','render','automation'].every((k)=>seg.includes('.ctrl-vid-card[data-kind="'+k+'"]:hover')) && seg.includes('.ctrl-vid-chip{border-radius:999px}') && seg.includes('.ctrl-vid-run{border-radius:.65cqw}'); })());
 check('v1.4.4: tidak ada tooltip title kolom lain di hotspot Pengendali, aria-label tetap', (function(){ const v=read('renderer/controller-video.js'); return !v.includes('title="Buka ') && !v.includes('title="Jalankan') && !v.includes('title="Stop"') && v.includes('aria-label="Buka ') && v.includes('Jalankan perintah: '); })());
 check('v1.4.4: README changelog English overlays one with cards', read('README.md').includes('**v1.4.4: controller click overlays are one with their cards.**'));
-check('v1.4.4: tulisan versi aplikasi hilang dari semua tampilan (sidebar/status/lisensi/update/notifikasi/log), versi internal updater tetap', (function(){ const h=read('renderer/index.html'); return !h.includes('sideVer') && !h.includes('appVersion') && !h.includes('AkunHub v1.') && !renderer.includes('AkunHub v1.4.9') && !renderer.includes("'Windows v' + info.version") && !renderer.includes("'Update tersedia v'") && !renderer.includes("'AkunHub versi ' + info.version") && renderer.includes("'Update tersedia — klik Update untuk mengunduh.'") && main.includes("const APP_VERSION = '1.5.1';"); })());
+check('v1.4.4: tulisan versi aplikasi hilang dari semua tampilan (sidebar/status/lisensi/update/notifikasi/log), versi internal updater tetap', (function(){ const h=read('renderer/index.html'); return !h.includes('sideVer') && !h.includes('appVersion') && !h.includes('AkunHub v1.') && !renderer.includes('AkunHub v1.4.9') && !renderer.includes("'Windows v' + info.version") && !renderer.includes("'Update tersedia v'") && !renderer.includes("'AkunHub versi ' + info.version") && renderer.includes("'Update tersedia — klik Update untuk mengunduh.'") && main.includes("const APP_VERSION = '1.5.2';"); })());
 check('v1.4.4: tekan per kartu garis tepi sama menyala lebih kuat tanpa mengecil', (function(){ const seg=css.slice(css.indexOf('Tekan per kartu'),css.indexOf('v1.4.5 status asli')); return ['skill','quota','email','group','agents','render','automation'].every((k)=>seg.includes('.ctrl-vid-card[data-kind="'+k+'"]:active')) && seg.includes('box-shadow:0 0 0 2px') && !seg.includes('scale('); })());
 
 check('v1.4.5: status kanan atas asli semua video, tulisan bawaan Server/Latensi tidak dirender lagi', (function(){ const v=read('renderer/controller-video.js'); return v.includes('controllerVideoStatusHTML()') && v.includes('ctrl-vid-status-cover') && !v.includes('>Server: Online') && !v.includes('Latensi 18ms • <span') && !v.includes('ctrl-vid-server-repair'); })());
@@ -1513,6 +1513,7 @@ check('v1.5.1: proxy 5 sumber digabung, 160 kandidat paralel 15, fallback negara
 check('v1.5.1: README changelog English free proxy rebuilt', read('README.md').includes('**v1.5.0: free proxy search rebuilt so it can actually turn on.**'));
 check('v1.5.1: angka asli menyatu tanpa kotak, tajam, warna kuat per kartu', css.includes('.ctrl-vid-stat[data-stat="automation"]') && css.includes('mask-composite:intersect') && css.includes('text-rendering:optimizeLegibility'));
 check('v1.5.1: tajam HD sumber asli, warna kuat, tanpa upscale blur', css.includes('contrast(1.12) saturate(1.28)') && css.includes('.agent-replica-stage{filter:saturate(1.28)'));
+check('v1.5.2: tab Pengendali seragam aktif teal menyala hover menyala', css.includes('v1.5.2 tab Pengendali seragam') && css.includes('.ctrl-tab.active{color:#fff;background:linear-gradient') && css.includes('.ctrl-tab:hover,.ctrl-tab:focus-visible'));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
 
@@ -1528,3 +1529,4 @@ check('v1.5.1: chip overlay pas terukur ulang + transform teredam + sembunyi saa
 check('v1.5.1: tombol Tes proxy sekarang di panel, tanpa menyalakan akun', (function(){ const v=read('renderer/controller-video.js'); const c=read('renderer/controller.js'); return v.includes('Tes proxy sekarang') && c.includes("act === 'proxy-test'") && renderer.includes('async function proxyAllTestNow()') && renderer.includes('Belum dinyalakan ke akun'); })());
 check('v1.5.1: Pengendali full ke samping tanpa kosong kiri-kanan', css.includes('.home-page#page-pengendali{max-width:none!important;width:100%') && css.includes('.ctrl-vid-stage{width:100%!important'));
 check('v1.5.1: README changelog English chip fit proxy test full width', read('README.md').includes('**v1.5.1: example chips fit exactly, Test proxy now button, full-width controller.**'));
+
