@@ -3213,7 +3213,11 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .ctrl-vid-stat{position:absolute;z-index:3;pointer-events:none;box-sizing:border-box;
   display:flex;align-items:center;white-space:nowrap;overflow:hidden;
   padding:0 .35cqw;border-radius:.45cqw;font-family:inherit;font-weight:600;
-  line-height:1.2;color:#dbeafe;background:linear-gradient(90deg,rgba(10,14,42,.96),rgba(10,14,42,.94) 92%,transparent)}
+  line-height:1.2;color:#dbeafe;background:linear-gradient(90deg,rgba(10,14,42,.995),rgba(10,14,42,.99) 94%,transparent)}
+/* v1.4.9 lanjutan: latar angka ketujuh kartu nyaris pekat
+ * supaya angka bawaan video tidak terbaca samar menembus
+ * lapisan (terutama saat zoom), tepi kanan tetap memudar
+ * menyatu ke kartu, warna robot/kartu tidak berubah. */
 
 /* v1.4.8 pilihan B logo+tulisan kecil, klik panel timbul A +
  * tanda nyala jelas: titik hijau berdenyut + glow logo saat

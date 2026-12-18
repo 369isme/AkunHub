@@ -1,4 +1,10 @@
-/* v1.4.8 (user pilih B logo+tulisan kecil, pas diklik tampil
+/* v1.4.9 lanjutan (user setuju): angka kartu Skill/Group Room/
+ * AI Agent/Render/Otomasi juga asli ringkas seperti Email/
+ * Kuota, bukan angka bawaan video. Dihitung nyata dari store,
+ * jujur bila kosong, menyatu natural mengikuti zoom semua 9
+ * video, karakter/warna/bentuk robot tidak berubah, versi
+ * tidak tampil, MP4 utuh.
+ * v1.4.8 (user pilih B logo+tulisan kecil, pas diklik tampil
  * panel timbul kayak A): pill status logo perisai VPN + logo
  * segi enam Proxy dengan tulisan kecil; klik salah satu membuka
  * panel timbul VPN & Proxy (nyala/mati + negara/kota + atur
@@ -395,22 +401,53 @@ function controllerVideoStatusRefresh() {
 /* v1.4.7 angka kartu Email/Kuota asli ringkas: Email = akun
  * email nyata + belum dibaca nyata; Kuota = endpoint API yang
  * benar-benar terhubung (sisa kuota provider tidak terbaca
- * tanpa API key, tidak dikarang). Satu baris pendek saja. */
+ * tanpa API key, tidak dikarang). Satu baris pendek saja.
+ * v1.4.9 lanjutan (user setuju): lima kartu lain menyusul
+ * dengan gaya yang sama, menutup angka bawaan video ("3 grup
+ * aktif", "14 skill aktif", "5 agen online", "Antrian: 2
+ * proyek", "12 alur berjalan"). Semua dihitung nyata dari
+ * store, jujur bila kosong, tidak ada label palsu:
+ * Group Room = akun AI nyata di store (layanan tab AI yang
+ * tidak dimatikan, sama seperti peserta Group Room) + sesi
+ * tersimpan; Skill = prompt tersimpan di Prompt Library
+ * (skill bersama belum terpasang, tidak dikarang); AI Agent
+ * = jumlah agent di katalog aplikasi (tersedia, bukan
+ * "online" palsu); Render = antrian nyata (mengirim/
+ * terkirim/menunggu), bila tidak ada antrian jumlah render
+ * tercatat; Otomasi = alur aktif dari total alur tersimpan. */
 function controllerVideoCardStatsData() {
-  const emailAccounts = (typeof accounts !== 'undefined' && Array.isArray(accounts))
-    ? accounts.filter((a) => ['gmail', 'outlook', 'proton'].includes(a.serviceId)).length : 0;
+  const accs = (typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts : [];
+  const emailAccounts = accs.filter((a) => ['gmail', 'outlook', 'proton'].includes(a.serviceId)).length;
   const unread = typeof emailUnreadCount === 'function' ? emailUnreadCount() : 0;
   const connected = (typeof compatConfigs !== 'undefined' && Array.isArray(compatConfigs))
     ? compatConfigs.filter((c) => c.status === 'connected').length : 0;
+  const aiReady = accs.filter((a) => {
+    const s = typeof svcById === 'function' ? svcById(a.serviceId) : null;
+    return s && s.tab === 'ai' && !(typeof disabledServices !== 'undefined' && disabledServices.includes(s.id));
+  }).length;
+  const sessions = (typeof groupSessions !== 'undefined' && Array.isArray(groupSessions)) ? groupSessions.length : 0;
+  const prompts = (typeof promptLibrary !== 'undefined' && Array.isArray(promptLibrary)) ? promptLibrary.length : 0;
+  const agents = (typeof window !== 'undefined' && Array.isArray(window.AGENTS)) ? window.AGENTS.length : 0;
+  const jobs = (typeof renderJobs !== 'undefined' && Array.isArray(renderJobs)) ? renderJobs : [];
+  const renderQueue = jobs.filter((j) => ['mengirim', 'terkirim', 'menunggu'].includes(j.status)).length;
+  if (typeof automationEnsureDefaults === 'function') automationEnsureDefaults();
+  const autos = (typeof automations !== 'undefined' && Array.isArray(automations)) ? automations : [];
+  const autoActive = autos.filter((a) => a.enabled).length;
   return {
-    email: emailAccounts ? emailAccounts + ' akun • ' + unread + ' baru' : 'Belum ada akun',
+    group: (aiReady || sessions) ? aiReady + ' AI siap • ' + sessions + ' sesi' : 'Belum ada akun AI',
+    skill: prompts ? prompts + ' prompt tersimpan' : 'Belum ada prompt',
     quota: connected ? connected + ' API terhubung' : 'API belum terhubung',
+    email: emailAccounts ? emailAccounts + ' akun • ' + unread + ' baru' : 'Belum ada akun',
+    agents: agents ? agents + ' agent tersedia' : 'Belum ada agent',
+    render: renderQueue ? 'Antrian: ' + renderQueue + ' proyek'
+      : (jobs.length ? jobs.length + ' render tercatat' : 'Belum ada render'),
+    automation: autos.length ? autoActive + ' dari ' + autos.length + ' alur aktif' : 'Belum ada otomasi',
   };
 }
 function controllerVideoCardStatsHTML() {
   const d = controllerVideoCardStatsData();
-  return '<span class="ctrl-vid-stat" data-stat="quota" aria-hidden="true">' + esc(d.quota) + '</span>'
-    + '<span class="ctrl-vid-stat" data-stat="email" aria-hidden="true">' + esc(d.email) + '</span>';
+  return ['group', 'skill', 'quota', 'email', 'agents', 'render', 'automation']
+    .map((k) => '<span class="ctrl-vid-stat" data-stat="' + k + '" aria-hidden="true">' + esc(d[k]) + '</span>').join('');
 }
 function controllerVideoCardStatsRefresh() {
   const d = controllerVideoCardStatsData();
@@ -492,6 +529,9 @@ function controllerVideoZoomApply() {
   wrap.dataset.zoomTrack = tr.map((n) => n.toFixed(3)).join(',');
   wrap.querySelectorAll('.ctrl-vid-card').forEach((el, i) => controllerVideoPlace(el, cfg.overlay[i], tr));
   wrap.querySelectorAll('.ctrl-vid-chip').forEach((el, i) => controllerVideoPlace(el, CONTROLLER_VIDEO_CHIPS[i], tr));
+  /* Angka asli ketujuh kartu mengikuti zoom tiap video:
+   * penempatan per kind yang sama (terukur menutup angka
+   * bawaan video di semua 9 video, judul kartu tetap asli). */
   controllerVideoCardStatsRefresh();
   wrap.querySelectorAll('.ctrl-vid-stat').forEach((el) => {
     const card = cfg.overlay.find((o) => o.kind === el.dataset.stat);
