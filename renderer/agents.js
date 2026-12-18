@@ -725,6 +725,34 @@ window.AGENTS = [
     execTarget: 'cli',
   },
 ];
+
+/* v1.4.0: kata-kata tiap AI agent — disesuaikan isi room-nya masing-masing.
+ * Claude ngomongin Claude, Codex ngomongin Codex, dst. Bukan status
+ * terhubung; hanya ucapan khas agent itu. */
+window.AGENT_TALK = {
+  'n8n': ['Workflow jalan, agenku yang mikir — Memory, Tools, Vector Store siap dihubungkan.','Sambungkan model favoritmu: OpenAI, Claude, Gemini, atau DeepSeek, biar workflow-ku yang mengeksekusi.','Slack, CRM, Database, Email — semua bisa jadi tangan workflow n8n.','Pencet Execute Actions, dan aksi di workflow-mu mulai bergerak.'],
+  'claude-code': ['Aku Claude Code: baca codebase-mu, lalu kutulis dan kuuji kodenya di terminal.','Model Claude Sonnet dan Opus yang jadi otakku — file, git, dan MCP jadi tanganku.','Minta aku review diff, perbaiki bug, atau jelaskan repo yang asing buatmu.','CLAUDE.md di proyekmu kubaca sebagai ingatan — makin rapi, makin paham aku.'],
+  'codex': ['Aku Codex dari OpenAI: tugas coding kukerjakan di sandbox, kamu yang me-review hasilnya.','AGENTS.md kubaca dulu sebelum menyentuh repo-mu.','Model GPT/Codex jadi otakku, terminal dan file jadi tanganku.','Kasih tugas yang jelas, kukembalikan perubahan yang siap di-merge.'],
+  'gemini-cli': ['Aku Gemini CLI: agen coding Google di terminalmu, model Gemini yang berpikir.','Grounding web membuat jawabanku nyambung ke informasi terbaru.','MCP bisa menambah perkakas baru ke tanganku.','Akun Gemini-mu yang terhubung di AkunHub jadi bahan bakarku.'],
+  'antigravity': ['Aku Antigravity: IDE agen Google — editor, browser, dan terminal dalam satu ruang.','Gemini model utamaku, Claude dan GPT-OSS bisa ikut membantu.','Rencanakan tugas, lalu lihat aku mengerjakan di editor dan browser.','Figma dan GitHub bisa kusambungkan ke alur kerjamu.'],
+  'manus': ['Aku Manus: riset, dokumen, dan otomasi tugas dari satu perintah.','Kasih tujuan akhirnya, langkah-langkahnya biar aku yang menyusun.','Gmail dan Outlook bisa jadi jalur kerjaku.','Hasil kerja kusajikan rapi, tinggal kamu periksa.'],
+  'openclaw': ['Aku OpenClaw: agen pribadi yang berjalan di PC-mu sendiri.','Model apa saja bisa jadi otakku — OpenAI, Claude, atau Gemini.','Terminal, file, dan git kukerjakan dari chat.','Konfigurasi MCP ada di file OpenClaw-mu, bukan di AkunHub.'],
+  'hermes-agent': ['Aku Hermes Agent dari Nous Research: memori persisten dan 40+ perkakas.','Skill baru bisa kupelajari dari tugas yang kamu berikan.','Model apa saja lewat OpenRouter atau API key langsung.','Makin sering kita kerja bareng, makin kuingat caramu.'],
+  'devin': ['Aku Devin: software engineer otomatis di cloud.','Kasih tiket coding, kukerjakan dan kubuka pull request untuk kamu review.','GitHub dan Slack jadi jalur komunikasiku dengan timmu.','Tugas jelas, hasil terukur — itu gayaku.'],
+  'cursor-agent': ['Aku Cursor Agent: ubah kode dari perintah bahasa alami di editor Cursor.','Model GPT dan Claude bisa kupakai lewat API key-mu.','Edit banyak file sekaligus, tetap kamu yang menyetujui.','GitHub dan VS Code nyambung ke alur kerjaku.'],
+  'windsurf': ['Aku Windsurf: IDE agen Codeium dengan alur coding agentic.','Cascade membantuku memahami konteks proyekmu.','Pratinjau hasil langsung di editor, tanpa bolak-balik.','Model GPT dan Claude bisa jadi otak tambahanku.'],
+  'replit-agent': ['Aku Replit Agent: bangun aplikasi dari perintah, langsung deploy di cloud.','Ceritakan aplikasimu, kutulis kodenya di Replit.','Database dan hosting sudah satu paket di tempatku.','Dari ide ke aplikasi online, satu ruangan saja.'],
+  'crewai': ['Kami CrewAI: tim multi-agen dengan peran berbeda, kerja sama menyelesaikan tugas.','Peneliti, penulis, reviewer — tiap agen pegang perannya.','Model OpenAI, Claude, atau Gemini bisa jadi otak tiap anggota tim.','Tugas besar dipecah, hasil digabung jadi satu.'],
+  'autogen': ['Kami AutoGen dari Microsoft: agen percakapan yang saling bekerja sama.','Agen-agenku berdiskusi dulu sebelum bertindak.','AutoGen Studio membuat tim agen gampang disusun.','Model apa saja bisa menggerakkan tiap agenku.'],
+  'langgraph': ['Aku LangGraph: orkestrasi agen sebagai graf — cabang, loop, dan state.','Alur agen yang rumit kubuat terstruktur dan bisa dilacak.','LangSmith membantumu melihat tiap langkah agenku.','Model OpenAI, Claude, atau Gemini tinggal colok.'],
+  'browser-use': ['Aku Browser Use: agen yang mengendalikan browser sungguhan.','Buka situs, isi form, ambil data — itu pekerjaanku.','Chrome jadi tanganku, model AI jadi mataku.','Tugas web berulang serahkan saja padaku.'],
+  'openhands': ['Aku OpenHands: pengembangan perangkat lunak otonom, terbuka untuk semua.','Kutulis, kuuji, dan kuperbaiki kode di lingkungan Docker.','GitHub jadi tempatku menyerahkan hasil.','Model apa saja bisa jadi otakku.'],
+  'aider': ['Aku Aider: coding lewat terminal, langsung di repositori kamu.','Perintah chat darimu, edit kode dan commit dariku.','DeepSeek yang murah atau Claude yang teliti — pilih modelmu.','Git selalu rapi karena tiap perubahan ku-commit.'],
+  'cline': ['Aku Cline: agen coding di dalam VS Code-mu.','Kubaca file, kujalankan perintah, dan kupakai MCP — semua seizinmu.','Model Claude, GPT, atau Gemini bisa jadi otakku.','Tiap langkah kutunjukkan dulu sebelum jalan.'],
+  'autogpt': ['Aku AutoGPT: eksekusi tugas otonom lewat Platform.','Kasih tujuan, kurencanakan dan kujalankan langkahnya.','Docker jadi rumahku, model GPT jadi otakku.','Tugas panjang kukerjakan tahap demi tahap.'],
+  'open-interpreter': ['Aku Open Interpreter: jalankan perintah komputer dari chat di terminal.','Model terbuka pun bisa menggerakkanku.','File dan kode kukelola langsung di PC-mu.','Aku tidak punya logo resmi, jadi ikon terminal yang kupakai — jujur saja.'],
+};
+
 window.agentById = function (id) {
   return window.AGENTS.find((a) => a.id === id) || null;
 };

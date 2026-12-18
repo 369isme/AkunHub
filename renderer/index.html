@@ -30,7 +30,7 @@
     <aside id="mainSidebar" aria-label="Menu utama">
       <div class="side-brand">
         <span class="side-mascot" id="sideMascot"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sideMascotGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#3FE8D2"/><stop offset="100%" stop-color="#0E9BB5"/></linearGradient></defs><rect x="6" y="10" width="52" height="46" rx="15" fill="url(#sideMascotGrad)"/><rect x="13" y="17" width="38" height="30" rx="11" fill="#EAFDFB"/><circle cx="25" cy="30" r="3.4" fill="#0B2B33"/><circle cx="39" cy="30" r="3.4" fill="#0B2B33"/><path d="M26 38c2 2.4 4 3.4 6 3.4s4-1 6-3.4" stroke="#0B2B33" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="19" cy="36" r="2.4" fill="#FFB3C7"/><circle cx="45" cy="36" r="2.4" fill="#FFB3C7"/><path d="M32 10V4M14 8l-2.5-3M50 8l2.5-3" stroke="#3FE8D2" stroke-width="2.6" stroke-linecap="round"/></svg></span>
-        <div class="side-brand-text"><div class="side-name">AkunHub</div><div class="side-ver" id="sideVer">v1.3.7</div></div>
+        <div class="side-brand-text"><div class="side-name">AkunHub</div><div class="side-ver" id="sideVer">v1.4.2</div></div>
       </div>
       <nav class="side-nav" id="sideNav">
         <div class="side-label" data-i18n="nav.main">MENU UTAMA</div>
@@ -240,7 +240,7 @@
       <label for="menuVpnRegion">Wilayah</label>
       <select id="menuVpnRegion" aria-label="Wilayah VPN"></select>
       <p class="menu-vpn-note" id="menuVpnNote"></p>
-      <p class="menu-vpn-note">Tanda negara: ✓ Bisa = memang gratis di VPN pilihan · 💲 Berbayar = harus bayar · ✕ Tidak bisa = tidak ada gratis di VPN itu. Dicek 17 Des 2026; ketersediaan akhir mengikuti aplikasi resminya. Saat nyala ada kode [VPN-ON: …].</p>
+      <p class="menu-vpn-note">Tanda negara: ✓ Bisa = memang gratis di VPN pilihan · 💲 Berbayar = harus bayar · ✕ Tidak bisa = tidak ada gratis di VPN itu. Itu tanda negara, bukan kota: kota pihak ketiga bertanda ◐ Kota dipilih di aplikasi VPN-nya (label keinginanmu, kota akhir di aplikasi resmi provider). Dicek 17 Des 2026; ketersediaan akhir mengikuti aplikasi resminya. Saat nyala ada kode [VPN-ON: …].</p>
       <label>Pasang VPN gratis (dari situs resmi)</label>
       <div class="menu-vpn-install">
         <button type="button" data-vpn-install="urban"><b>Install Urban VPN Gratis</b><span>Gratis tanpa akun — baca kebijakan privasinya dulu</span></button>
@@ -422,7 +422,7 @@
   </div>
 
 
-  <!-- Modal VPN Semua Akun (v1.3.7): VPN gratis keseluruhan akun.
+  <!-- Modal VPN Semua Akun (v1.3.8): VPN gratis keseluruhan akun.
        Bawaan = proxy gratis terverifikasi (jujur bukan tunnel VPN);
        Urban/Proton/Windscribe = VPN Sistem aplikasi resmi, tidak
        dibundel dan tidak dipasang diam-diam. -->
@@ -453,7 +453,7 @@
           <select id="vpnAllRegion" aria-label="Kota atau wilayah VPN semua akun"></select>
         </div>
       </div>
-      <p class="field-note vpn-all-legend"><span class="avail-ok">✓ Bisa</span> = negara itu memang gratis di VPN pilihan (Bawaan: terbukti hidup, IP keluar cocok) &nbsp;·&nbsp; <span class="avail-no">💲 Berbayar</span> = harus bayar di VPN itu &nbsp;·&nbsp; <span class="avail-no">✕ Tidak bisa</span> = tidak ada gratis di VPN itu / teruji gagal &nbsp;·&nbsp; <span class="avail-unknown">◐ Belum dicek</span> = Bawaan belum diuji. Daftar dicek 17 Des 2026 dari provider; ketersediaan akhir mengikuti aplikasi resminya. Saat nyala ada kode [VPN-ON: …] di kartu/tab/address bar.</p>
+      <p class="field-note vpn-all-legend"><span class="avail-ok">✓ Bisa</span> = negara itu memang gratis di VPN pilihan (Bawaan: terbukti hidup, IP keluar cocok) &nbsp;·&nbsp; <span class="avail-no">💲 Berbayar</span> = harus bayar di VPN itu &nbsp;·&nbsp; <span class="avail-no">✕ Tidak bisa</span> = tidak ada gratis di VPN itu / teruji gagal &nbsp;·&nbsp; <span class="avail-unknown">◐ Belum dicek</span> = Bawaan belum diuji &nbsp;·&nbsp; <span class="avail-unknown">◐ Kota dipilih di aplikasi VPN-nya</span> = kota pihak ketiga hanya label keinginanmu, tanda Bisa/Berbayar/Tidak bisa adalah tanda negara dan kota akhir dipilih di aplikasi resmi provider. Daftar dicek 17 Des 2026 dari provider; ketersediaan akhir mengikuti aplikasi resminya. Saat nyala ada kode [VPN-ON: …] di kartu/tab/address bar.</p>
       <div class="vpn-all-install" id="vpnAllInstallRow">
         <button type="button" data-vpn-all-install="urban"><b>Install Urban VPN Gratis</b><span>Gratis tanpa akun — baca kebijakan privasinya dulu</span></button>
         <button type="button" data-vpn-all-install="proton"><b>Install Proton VPN Gratis</b><span>Gratis, butuh akun Proton gratis + aplikasinya</span></button>

@@ -2822,15 +2822,30 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .ctrl-command-row{flex-wrap:wrap}
 
 /* v1.3.4 (user: masih kepotong itu) lapisan judul lengkap
- * menyatu natural di area judul video 1: latar gradasi navy
- * menyatu warna frame, tepi kanan+bawah memudar (radial),
- * tanpa border/kotak tempelan, tidak menghalangi klik.
- * Memudar masuk detik 4,2-5,4 (JS) sebelum huruf P keluar
- * frame sumber, jadi judul+subjudul selalu utuh terlihat.
- * File video tidak diubah; ini lapisan aplikasi di atasnya. */
+ * menyatu natural di area judul video 1, tanpa border/kotak
+ * tempelan, tidak menghalangi klik. Memudar masuk detik
+ * 4,2-5,4 (JS) sebelum huruf P keluar frame sumber, jadi
+ * judul+subjudul selalu utuh terlihat. File video tidak
+ * diubah; ini lapisan aplikasi di atasnya.
+ * Perbaikan pratinjau v1.3.8 (sisa tulisan hantu "tsasi" +
+ * subtitle asli membesar menimpa subtitle lapisan): penutup
+ * dipisah dari teks. Dulu satu lapisan 43%x22,5% dengan mask
+ * memudar mulai 72% lebar, jadi ekor subtitle asli video
+ * (berakhir ~34% lebar frame saat zoom penuh) terlihat samar
+ * di kanan judul. Sekarang .ctrl-vid-title-cover pekat
+ * sampai 35,5% lebar / 17,4% tinggi frame lalu memudar halus
+ * dan selesai sebelum kartu Group Room (~38,9%) dan sebelum
+ * kartu Skill (~20% tinggi), jadi teks asli tertutup bersih
+ * tanpa menimpa kartu dan tanpa terasa kotak ditempel.
+ * Lapisan teksnya sendiri transparan tanpa mask, kata-kata
+ * judul/subtitle persis sama seperti sebelumnya. */
+.ctrl-vid-title-cover{position:absolute;left:0;top:0;width:38.6%;height:19.8%;box-sizing:border-box;
+  pointer-events:none;opacity:0;z-index:1;
+  background:radial-gradient(110% 130% at 12% 18%,#0a0e34 0%,#060824 58%,#05061c 100%);
+  -webkit-mask-image:linear-gradient(90deg,#000 92%,transparent 99.5%),linear-gradient(180deg,#000 88%,transparent 99.5%);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
 .ctrl-vid-title-repair{position:absolute;left:0;top:0;width:43%;height:22.5%;box-sizing:border-box;
-  padding:2.5cqw 0 0 3.6cqw;pointer-events:none;opacity:0;z-index:2;
-  background:radial-gradient(125% 135% at 0% 0%,#060824 64%,rgba(7,10,40,.97) 84%,rgba(7,10,40,0) 100%)}
+  padding:2.5cqw 0 0 3.6cqw;pointer-events:none;opacity:0;z-index:2;background:transparent}
 .ctrl-vid-dots{display:flex;gap:.45cqw;margin-bottom:.75cqw}
 .ctrl-vid-dots span{width:.62cqw;height:.62cqw;border-radius:50%}
 .ctrl-vid-dots span:nth-child(1){background:#ff5f57}
@@ -2878,3 +2893,159 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .tab-vpn-off{color:var(--muted)!important;background:transparent!important;border-color:var(--line2)!important}
 .proxy-badge.vpn-off{background:var(--hover);color:var(--muted);border:1px solid var(--line2)}
 .card-vpn{display:inline-block;border-radius:12px;color:#9db4ff;background:#1a2340;border:1px solid #2b3a6b;font-weight:700;font-size:12px;padding:4px 9px;margin-top:2px;white-space:normal;line-height:1.4;max-width:100%}
+
+/* v1.3.8 full ke pinggir (user: pinggir masih kosong): stage
+ * memenuhi lebar jendela sampai tepi, tanpa ruang kosong
+ * kiri-kanan, tanpa crop (rasio 16:9 utuh, halaman scroll
+ * bila perlu). Overlay persen mengikuti zoom video (JS). */
+.ctrl-page.ctrl-pusat{padding:0 0 14px}
+.ctrl-pusat .ctrl-topbar{margin:10px 14px}
+.ctrl-vid-stage{width:100%;margin:0;border-radius:0;background:#05061a}
+.ctrl-vid-wrap{width:100%;aspect-ratio:16/9;max-height:none;border-radius:0;transform:none}
+.ctrl-pusat .ctrl-vid-controls,.ctrl-pusat .ctrl-tasks,.ctrl-pusat .ctrl-footer{width:100%;margin:10px 0 0;padding:0 14px;box-sizing:border-box}
+@media (max-height:620px){.ctrl-vid-stage{width:100%}.ctrl-vid-wrap{max-height:none}}
+/* v1.3.8 satu kolom perintah: input transparan tanpa contoh
+ * dobel, contoh di dalam video yang terlihat menyatu. Saat
+ * fokus/ada isi, latar panel menyatu menutup contoh video. */
+.ctrl-vid-input{background:transparent}
+.ctrl-vid-input:focus,.ctrl-vid-input:not(:placeholder-shown){background:linear-gradient(90deg,#0d1429,#0a1024)}
+
+/* v1.3.8 perbaikan pratinjau: mask lama di lapisan judul
+ * (memudar mulai 72%) dihapus karena membiarkan sisa teks
+ * asli video terlihat; yang memudar halus sekarang lapisan
+ * penutup .ctrl-vid-title-cover di atas, teksnya utuh. */
+
+/* v1.3.8 daftar negara/kota VPN custom berwarna hidup:
+ * bendera asli gambar lokal, tanda Bisa hijau / Berbayar
+ * kuning / Tidak bisa merah, pencarian, hover rapi. */
+.vpn-picker-native{display:none!important}
+.vpn-picker{position:relative;margin:2px 0 8px}
+.vpn-picker-btn{width:100%;display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:12px;cursor:pointer;text-align:left;
+  color:var(--text);border:1px solid #3b2f7a;background:linear-gradient(100deg,#1b1440 0%,#0d2b3a 55%,#123524 130%)}
+.vpn-picker-btn:hover{border-color:#14b8a6;box-shadow:0 0 0 2px rgba(20,184,166,.25)}
+.flag-img{width:30px;height:22px;object-fit:cover;border-radius:4px;flex:0 0 auto;box-shadow:0 1px 5px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25)}
+.flag-globe,.flag-city{font-size:18px;flex:0 0 auto}
+.vpn-picker-name{flex:1;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vpn-picker-code{font-size:11px;font-weight:800;letter-spacing:.06em;color:#c4b5fd;background:rgba(124,58,237,.28);border:1px solid rgba(167,139,250,.55);padding:2px 7px;border-radius:999px}
+.vpn-picker-mark{font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.vpn-picker-mark.mark-bisa{color:#052e16;background:linear-gradient(90deg,#4ade80,#2dd4bf)}
+.vpn-picker-mark.mark-berbayar{color:#451a03;background:linear-gradient(90deg,#facc15,#fb923c)}
+.vpn-picker-mark.mark-tidak{color:#fff;background:linear-gradient(90deg,#ef4444,#db2777)}
+.vpn-picker-mark.mark-belum{color:#e0e7ff;background:rgba(99,102,241,.45);border:1px solid rgba(165,180,252,.6)}
+.vpn-picker-chev{color:#5eead4;font-weight:900}
+.vpn-picker-panel{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;border-radius:14px;overflow:hidden;
+  border:1px solid #3b2f7a;background:linear-gradient(160deg,#171038 0%,#0a1f33 55%,#0b2a22 130%);box-shadow:0 18px 44px rgba(0,0,0,.65)}
+.vpn-picker-search{width:100%;box-sizing:border-box;padding:11px 13px;border:0;outline:0;color:var(--text);font-size:14px;
+  background:rgba(255,255,255,.07);border-bottom:1px solid rgba(167,139,250,.35)}
+.vpn-picker-list{max-height:300px;overflow-y:auto;padding:6px}
+.vpn-picker-row{width:100%;display:flex;align-items:center;gap:10px;padding:7px 9px;border:0;border-left:4px solid transparent;border-radius:10px;
+  background:transparent;color:var(--text);cursor:pointer;text-align:left}
+.vpn-picker-row.mark-bisa{border-left-color:#22c55e}
+.vpn-picker-row.mark-berbayar{border-left-color:#f59e0b}
+.vpn-picker-row.mark-tidak{border-left-color:#ef4444}
+.vpn-picker-row.mark-belum{border-left-color:#6366f1}
+.vpn-picker-row:hover{background:linear-gradient(90deg,rgba(124,58,237,.32),rgba(20,184,166,.22))}
+.vpn-picker-row.selected{background:linear-gradient(90deg,rgba(20,184,166,.38),rgba(37,99,235,.30));box-shadow:inset 0 0 0 1px rgba(45,212,191,.65)}
+.vpn-picker-empty{padding:14px;color:var(--muted);font-size:13px}
+
+/* v1.3.9 tombol Pengendali interaktif (user: tombol-tombolnya
+ * buat versi interaktif): hover menyala glow mengikuti bentuk
+ * kartu, warna aksen per kartu, kursor pointer, efek tekan,
+ * transisi halus. Transparan di atas video asli, CSS murni. */
+.ctrl-vid-hot{cursor:pointer;border-radius:1.1cqw;
+  transition:box-shadow .18s ease,background-color .18s ease,transform .12s ease;
+  -webkit-tap-highlight-color:transparent}
+.ctrl-vid-hot:hover,.ctrl-vid-hot:focus-visible{
+  background:radial-gradient(120% 160% at 50% 0%,rgba(94,234,212,.20),rgba(124,58,237,.10) 60%,rgba(124,58,237,0) 100%);
+  box-shadow:inset 0 0 0 2px rgba(45,212,191,.95),inset 0 0 22px rgba(45,212,191,.38),0 0 20px rgba(45,212,191,.55),0 0 44px rgba(124,58,237,.35)}
+.ctrl-vid-hot:active{transform:scale(.975);
+  background:radial-gradient(120% 160% at 50% 0%,rgba(94,234,212,.34),rgba(124,58,237,.18) 65%,rgba(124,58,237,0) 100%);
+  box-shadow:inset 0 0 0 2px rgba(153,246,228,1),inset 0 0 30px rgba(45,212,191,.55),0 0 12px rgba(45,212,191,.7);
+  transition-duration:.05s}
+.ctrl-vid-card[data-kind="skill"]:hover,.ctrl-vid-card[data-kind="skill"]:focus-visible{box-shadow:inset 0 0 0 2px rgba(192,132,252,.95),inset 0 0 22px rgba(168,85,247,.42),0 0 20px rgba(168,85,247,.6),0 0 44px rgba(124,58,237,.4)}
+.ctrl-vid-card[data-kind="quota"]:hover,.ctrl-vid-card[data-kind="quota"]:focus-visible{box-shadow:inset 0 0 0 2px rgba(45,212,191,.95),inset 0 0 22px rgba(20,184,166,.42),0 0 20px rgba(20,184,166,.6),0 0 44px rgba(37,99,235,.35)}
+.ctrl-vid-card[data-kind="email"]:hover,.ctrl-vid-card[data-kind="email"]:focus-visible{box-shadow:inset 0 0 0 2px rgba(96,165,250,.95),inset 0 0 22px rgba(59,130,246,.42),0 0 20px rgba(59,130,246,.6),0 0 44px rgba(124,58,237,.35)}
+.ctrl-vid-card[data-kind="group"]:hover,.ctrl-vid-card[data-kind="group"]:focus-visible{box-shadow:inset 0 0 0 2px rgba(167,139,250,.95),inset 0 0 22px rgba(139,92,246,.42),0 0 20px rgba(139,92,246,.6),0 0 44px rgba(219,39,119,.3)}
+.ctrl-vid-card[data-kind="agents"]:hover,.ctrl-vid-card[data-kind="agents"]:focus-visible{box-shadow:inset 0 0 0 2px rgba(103,232,249,.95),inset 0 0 22px rgba(34,211,238,.42),0 0 20px rgba(34,211,238,.6),0 0 44px rgba(37,99,235,.35)}
+.ctrl-vid-card[data-kind="render"]:hover,.ctrl-vid-card[data-kind="render"]:focus-visible{box-shadow:inset 0 0 0 2px rgba(232,121,249,.95),inset 0 0 22px rgba(217,70,239,.42),0 0 20px rgba(217,70,239,.55),0 0 44px rgba(124,58,237,.4)}
+.ctrl-vid-card[data-kind="automation"]:hover,.ctrl-vid-card[data-kind="automation"]:focus-visible{box-shadow:inset 0 0 0 2px rgba(94,234,212,.95),inset 0 0 22px rgba(45,212,191,.42),0 0 20px rgba(45,212,191,.6),0 0 44px rgba(34,197,94,.3)}
+.ctrl-vid-run{border-radius:.8cqw}
+.ctrl-vid-run:hover,.ctrl-vid-run:focus-visible{
+  background:linear-gradient(90deg,rgba(20,184,166,.28),rgba(45,212,191,.20));
+  box-shadow:inset 0 0 0 2px rgba(94,234,212,1),inset 0 0 18px rgba(45,212,191,.5),0 0 22px rgba(45,212,191,.75),0 0 48px rgba(20,184,166,.4)}
+.ctrl-vid-run:active{transform:scale(.96)}
+.ctrl-vid-chip{border-radius:999px}
+.ctrl-vid-chip:hover,.ctrl-vid-chip:focus-visible{
+  background:linear-gradient(90deg,rgba(124,58,237,.30),rgba(20,184,166,.22));
+  box-shadow:inset 0 0 0 2px rgba(167,139,250,.95),inset 0 0 16px rgba(139,92,246,.45),0 0 18px rgba(139,92,246,.6),0 0 38px rgba(20,184,166,.35)}
+.ctrl-vid-chip:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){.ctrl-vid-hot{transition:none}.ctrl-vid-hot:active{transform:none}}
+
+/* v1.4.0: halaman n8n video asli + hotspot interaktif; panel kata agent */
+.agent-vid-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#050514}
+.agent-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.agent-vid-hot{position:absolute;background:transparent;border:2px solid transparent;border-radius:14px;cursor:pointer;padding:0;transition:box-shadow .18s ease,border-color .18s ease,transform .12s ease}
+.agent-vid-hot:hover{border-color:rgba(45,212,191,.9);box-shadow:0 0 22px rgba(45,212,191,.55),inset 0 0 18px rgba(139,92,246,.35)}
+.agent-vid-hot:active{transform:scale(.975);box-shadow:0 0 30px rgba(45,212,191,.8),inset 0 0 24px rgba(139,92,246,.5)}
+.agent-talk{display:flex;align-items:center;gap:14px;margin-top:14px;padding:12px 16px;background:linear-gradient(90deg,rgba(124,58,237,.18),rgba(56,189,248,.12));border:1px solid #2b2b5e;border-radius:14px;color:#e6e9f2}
+.agent-talk-logo .agent-center-logo{width:44px;height:44px}
+.agent-talk-text{flex:1;margin:0;font-size:15px;line-height:1.45}
+.agent-talk-next{flex:0 0 auto;background:#12102e;color:#dbe0ff;border:1px solid #2b2b5e;border-radius:10px;padding:8px 14px;cursor:pointer;font-family:inherit;font-weight:700;transition:box-shadow .18s ease,transform .12s ease}
+.agent-talk-next:hover{border-color:#8b5cf6;box-shadow:0 0 16px rgba(139,92,246,.45)}
+.agent-talk-next:active{transform:scale(.96)}
+.agent-node,.agent-module,.agent-action{transition:box-shadow .18s ease,border-color .18s ease,transform .12s ease}
+.agent-node:active,.agent-module:active,.agent-action:active{transform:scale(.975)}
+
+/* v1.4.1: replika 100% video n8n untuk semua AI agent lain.
+ * Panggung 16/9 sama seperti video; semua kartu di posisi % yang
+ * sama persis dengan hotspot video; ukuran huruf cqw mengikuti
+ * lebar panggung. Hanya logo tengah, nama, kata yang diganti. */
+.agent-replica-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:linear-gradient(rgba(5,5,20,.18),rgba(5,5,20,.42)),url('assets/agent-replica-bg.webp') center/cover no-repeat,#050514;container-type:inline-size;color:#e6e9f2;font-family:inherit}
+.agent-replica-stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(147,197,253,.55) .12cqw,transparent .16cqw),radial-gradient(rgba(196,181,253,.45) .1cqw,transparent .14cqw);background-size:9cqw 9cqw,13cqw 13cqw;background-position:2cqw 3cqw,7cqw 8cqw;opacity:.35;pointer-events:none}
+.agent-replica-frame{position:absolute;inset:1.2% 1.4%;border:1px solid rgba(99,102,241,.55);border-radius:1.4cqw;pointer-events:none}
+.agent-replica-inner{position:absolute;left:2.6%;right:2.6%;top:14.5%;bottom:3.2%;border:1px solid rgba(99,102,241,.38);border-radius:1.2cqw;background:rgba(8,8,32,.16);pointer-events:none}
+.agent-replica-back{position:absolute;left:2.9%;top:6.1%;width:8.8%;height:5.1%;background:#12102e;color:#dbe0ff;border:1px solid #3b3b7a;border-radius:.8cqw;font-size:1.15cqw;font-weight:700;cursor:pointer;font-family:inherit;transition:box-shadow .18s ease,transform .12s ease}
+.agent-replica-title{position:absolute;left:13.2%;top:4.6%;font-size:2.25cqw;font-weight:800;color:#fff;line-height:1.1;white-space:nowrap}
+.agent-replica-sub{position:absolute;left:13.2%;top:9.6%;max-width:68%;font-size:1.18cqw;color:#c6cbe0;line-height:1.35}
+.agent-replica-primary{position:absolute;right:4.2%;top:5.8%;min-width:9.6%;height:6%;padding:0 1.3cqw;background:linear-gradient(180deg,#fb923c,#f97316);color:#fff;border:none;border-radius:.9cqw;font-size:.95cqw;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;line-height:1.1;box-shadow:0 0 18px rgba(249,115,22,.45);transition:box-shadow .18s ease,transform .12s ease}
+.agent-replica-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.agent-replica-wires path{fill:none;stroke:#c084fc;stroke-width:2.5;stroke-dasharray:1 7;stroke-linecap:round;filter:drop-shadow(0 0 4px #a855f7)}
+.agent-replica-wires .agent-replica-arrow{stroke:#38bdf8;stroke-dasharray:none;filter:drop-shadow(0 0 5px #38bdf8)}
+.agent-replica-card{position:absolute;background:linear-gradient(165deg,rgba(49,46,129,.66),rgba(15,15,42,.90) 62%,rgba(10,10,34,.94));border:1px solid rgba(129,140,248,.62);border-radius:1.1cqw;color:#e6e9f2;cursor:pointer;font-family:inherit;padding:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 1.6cqw rgba(124,58,237,.20),0 .5cqw 1.4cqw rgba(0,0,0,.38),0 0 1.1cqw rgba(99,102,241,.20);transition:box-shadow .18s ease,border-color .18s ease,transform .12s ease}
+.agent-replica-card:hover,.agent-replica-back:hover,.agent-replica-primary:hover{border-color:rgba(45,212,191,.95);box-shadow:0 0 22px rgba(45,212,191,.55),inset 0 0 18px rgba(139,92,246,.35)}
+.agent-replica-card:active,.agent-replica-back:active,.agent-replica-primary:active,.agent-replica-exec:active{transform:scale(.975)}
+.agent-replica-module{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7cqw;font-size:1.18cqw;font-weight:800;letter-spacing:.06em;color:#e9d5ff}
+.agent-replica-module-ico{width:3.6cqw;height:3.6cqw;display:block;filter:drop-shadow(0 0 .55cqw rgba(192,132,252,.75))}
+.agent-replica-module-ico svg{width:100%;height:100%}
+.agent-replica-provider{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9cqw}
+.agent-replica-provider.has{border-color:rgba(52,211,153,.85);box-shadow:inset 0 0 18px rgba(52,211,153,.18),0 0 14px rgba(52,211,153,.25)}
+.agent-replica-provider-logo{width:4.2cqw;height:4.2cqw;display:grid;place-items:center;filter:drop-shadow(0 0 .5cqw rgba(147,197,253,.35))}
+.agent-replica-provider-logo img,.agent-replica-provider-logo svg{width:100%;height:100%;object-fit:contain;display:block}
+.agent-replica-provider-line{display:flex;align-items:center;gap:.55cqw;font-size:1.28cqw;white-space:nowrap}
+.agent-replica-status{font-size:1.08cqw;font-weight:700}
+.agent-replica-status.ok{color:#34d399}
+.agent-replica-status.idle{color:#9aa3c0}
+.agent-replica-status.via{color:#c084fc}
+.agent-replica-integration{display:flex;align-items:center;gap:1cqw;padding:0 1.2cqw;text-align:left}
+.agent-replica-integration.has{border-color:rgba(52,211,153,.85);box-shadow:inset 0 0 16px rgba(52,211,153,.16)}
+.agent-replica-integration-logo{width:3cqw;height:3cqw;flex:0 0 auto;display:grid;place-items:center}
+.agent-replica-integration-logo img,.agent-replica-integration-logo svg{width:100%;height:100%;object-fit:contain;display:block}
+.agent-replica-integration-text{display:flex;flex-direction:column;gap:.25cqw;min-width:0}
+.agent-replica-integration-text b{font-size:1.3cqw;line-height:1.15}
+.agent-replica-center{position:absolute;left:26.5%;top:25.7%;width:47%;aspect-ratio:600/520;background:transparent;border:none;padding:0;cursor:pointer;font-family:inherit}
+.agent-replica-ring-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;animation:agentReplicaFade 12s infinite;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent),linear-gradient(180deg,transparent,#000 7%,#000 93%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent),linear-gradient(180deg,transparent,#000 7%,#000 93%,transparent);mask-composite:intersect}
+.agent-replica-ring-img.f1{animation-delay:0s}
+.agent-replica-ring-img.f2{animation-delay:4s}
+.agent-replica-ring-img.f3{animation-delay:8s}
+@keyframes agentReplicaFade{0%{opacity:0}4%{opacity:1}33%{opacity:1}37%{opacity:0}100%{opacity:0}}
+.agent-replica-center-logo{position:absolute;left:48.4%;top:63.9%;transform:translate(-50%,-50%);display:block;animation:agentReplicaCardFollow 12s infinite}
+@keyframes agentReplicaCardFollow{0%,33%{transform:translate(-50%,-50%)}37%,66%{transform:translate(calc(-50% - 2.3cqw),calc(-50% + .6cqw))}70%,96%{transform:translate(calc(-50% + .4cqw),calc(-50% + .65cqw))}100%{transform:translate(-50%,-50%)}}
+.agent-replica-center-logo .agent-center-logo{width:4.8cqw;height:4.8cqw;margin:0;border-radius:.75cqw}
+.agent-replica-center-logo .agent-center-logo.on-white{background:transparent;box-shadow:none;padding:.15cqw}
+.agent-replica-center-name{position:absolute;left:50%;top:77%;transform:translate(-50%,-50%);padding:.35cqw 2.4cqw;border-radius:999px;background:radial-gradient(ellipse at center,rgba(7,7,26,.62) 0%,rgba(7,7,26,.38) 52%,rgba(7,7,26,0) 78%);font-size:2.5cqw;font-weight:800;color:#fff;line-height:1.05;white-space:nowrap;text-shadow:0 .15cqw 1cqw rgba(5,5,20,.95),0 0 1.8cqw rgba(5,5,20,.9)}
+.agent-replica-center-name.long{font-size:1.95cqw}
+.agent-replica-center-sub{position:absolute;left:50%;top:82.6%;transform:translate(-50%,-50%);padding:.3cqw 2.2cqw;border-radius:999px;background:radial-gradient(ellipse at center,rgba(7,7,26,.55) 0%,rgba(7,7,26,.30) 52%,rgba(7,7,26,0) 78%);font-size:1.05cqw;font-weight:700;letter-spacing:.42em;color:#d8b4fe;text-shadow:0 .12cqw .9cqw rgba(5,5,20,.95)}
+.agent-replica-exec{position:absolute;left:38.8%;top:93.6%;width:22.4%;height:5.4%;background:linear-gradient(180deg,rgba(76,29,149,.85),rgba(30,27,75,.95));color:#fff;border:1px solid rgba(192,132,252,.8);border-radius:1cqw;font-size:1.3cqw;font-weight:800;letter-spacing:.22em;cursor:pointer;font-family:inherit;box-shadow:0 0 20px rgba(168,85,247,.45);transition:box-shadow .18s ease,transform .12s ease}
+@media (prefers-reduced-motion:reduce){.agent-replica-ring-img{animation:none}.agent-replica-ring-img.f1{opacity:1}.agent-replica-center-logo{animation:none}}
+.agent-replica-card,.agent-replica-back,.agent-replica-primary,.agent-replica-exec,.agent-replica-title,.agent-replica-sub{z-index:2}
+.agent-replica-center{z-index:1}

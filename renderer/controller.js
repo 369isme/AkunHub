@@ -2215,7 +2215,7 @@ function controllerHeaderHTML() {
       '<button type="button" class="ctrl-tab' + (controllerState.tab === id ? ' active' : '') + '" data-ctrl-act="tab" data-tab="' + id + '">' + label + '</button>').join('') + '</nav>'
     /* v1.1.87 (user 10:02-10:05): Admin, lonceng, avatar A
      * dihilangkan. Tombol suara tetap (semua tombol aktif). */
-    + '<div class="ctrl-top-right"><button type="button" class="ctrl-voice-btn' + (controllerVoice.on ? ' on' : '') + '" data-ctrl-act="voice" title="Suara pengendali ' + (controllerVoice.on ? 'nyala' : 'mati') + '">' + (controllerVoice.on ? '🔊' : '🔇') + '</button></div></header>';
+    + '</header>'; /* v1.3.8 tombol speaker dihapus user; suara video tetap bunyi otomatis/klik pertama */
 }
 function controllerAnalitikHTML() {
   const { ai, agents } = groupParticipants();

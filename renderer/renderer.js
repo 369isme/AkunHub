@@ -740,7 +740,7 @@ function proxyLabel(px) {
  *   user; negara/wilayah pilihan disimpan per provider di sini dan
  *   dipilih sama di aplikasi itu. Urban gratis tanpa akun di
  *   Windows/ekstensi; Proton/Windscribe butuh akun gratis + aplikasi. */
-/* v1.3.7: daftar negara gratis vs berbayar per provider, dicek
+/* v1.3.8: daftar negara gratis vs berbayar per provider, dicek
  * 17 Des 2026 dari halaman resmi/dokumentasi provider (Urban FAQ +
  * halaman produk, Proton support/plans, Windscribe pricing, Privado
  * freevpn, hide.me help, TunnelBear pricing, Hotspot Shield plans).
@@ -759,7 +759,7 @@ const VPN_PROVIDERS = {
   tunnelbear: { label: 'TunnelBear Gratis', url: 'https://www.tunnelbear.com/', installUrl: 'https://www.tunnelbear.com/', installHint: 'gratis, butuh akun (2 GB/bulan)', autoPick: true, free: [], paid: 'AR AU AT BE BG BR CA CL CO CR HR CZ DK FI FR DE GR HK HU ID IE IT JP KR LV LT LU MY MX NL NZ NO PH PL PT RO SG SK ES SE CH TW TH GB US VN KE NG ZA'.split(' '), note: 'TunnelBear Gratis: 2 GB/bulan, tapi <b>negara tidak bisa dipilih</b> di gratisan — aplikasi memilih server tercepat; memilih negara/kota \u{1F4B2} Berbayar (Unlimited). Jadi semua negara di daftar bertanda Berbayar untuk dipilih. Dicek ' + VPN_FREE_CHECKED + '. Tidak bisa dibundel: akun ini mode VPN Sistem.', apply: 'Pakai TunnelBear Gratis (mode VPN Sistem + buka situs resmi)' },
   hotspot: { label: 'Hotspot Shield Basic Gratis', url: 'https://www.hotspotshield.com/free-vpn/', installUrl: 'https://www.hotspotshield.com/free-vpn/', installHint: 'gratis beriklan, 1 perangkat', autoPick: true, free: ['US'], paid: 'GB SG DE HK AE ES FR BR CA AU JP NL CH IT MX IN KR TW'.split(' '), note: 'Hotspot Shield Basic Gratis: beriklan, 1 perangkat, hanya lokasi Amerika Serikat dan <b>tidak bisa memilih lokasi</b>; negara lain \u{1F4B2} Berbayar (Premium). Dicek ' + VPN_FREE_CHECKED + '. Tidak bisa dibundel: akun ini mode VPN Sistem.', apply: 'Pakai Hotspot Shield Basic Gratis (mode VPN Sistem + buka situs resmi)' },
 };
-/* Tanda negara per provider (v1.3.7): Bisa / Berbayar / Tidak bisa,
+/* Tanda negara per provider (v1.3.8): Bisa / Berbayar / Tidak bisa,
  * sereal daftar gratis provider itu — tidak dikarang. Bawaan memakai
  * hasil uji hidup (Available/Tidak bisa/Belum dicek). */
 function vpnCountryMark(provider, code) {
@@ -781,6 +781,17 @@ function vpnCountryUsable(provider, code) {
   if (p.autoPick) return true; /* aplikasi yang memilih; pilihan di sini hanya catatan */
   return (p.free || []).includes(code);
 }
+/* Tanda KOTA (perbaikan pratinjau v1.3.8): tanda Bisa/Berbayar/Tidak
+ * bisa pihak ketiga adalah tanda NEGARA dari daftar gratis provider,
+ * TIDAK boleh diwariskan ke tiap kota (Urban+Indonesia bukan berarti
+ * Aceh/Bali/dst gratis). Kota pihak ketiga hanya label keinginan
+ * user; kota akhir dipilih di aplikasi resmi provider, jadi tandanya
+ * netral ◐. "Kota mana saja" tetap tanda negara. Bawaan tidak berubah:
+ * tanda kota dari uji hidup per kota. */
+const VPN_CITY_MARK_THIRD = '◐ Kota dipilih di aplikasi VPN-nya';
+function vpnCityMark(provider, countryCode, r) {
+  return provider === 'bawaan' ? availMark(availOf(provider, countryCode, r)) : VPN_CITY_MARK_THIRD;
+}
 function vpnProviderOf(acc) {
   return (acc && VPN_PROVIDERS[acc.vpnProvider]) ? acc.vpnProvider : 'bawaan';
 }
@@ -800,7 +811,7 @@ function vpnPlaceOf(acc, provider) {
   const name = c ? c.name : entry.country;
   return name + (entry.region ? ' — ' + entry.region : '');
 }
-/* ---------------- VPN Semua Akun (v1.3.7) ----------------
+/* ---------------- VPN Semua Akun (v1.3.8) ----------------
  * User: VPN untuk KESELURUHAN akun, versi gratis, bisa memilih VPN
  * apa yang dipakai + negara dan kota/wilayah mana. Tiap negara
  * berbendera, ada tanda bisa/tidak: ● Available hanya yang terbukti
@@ -844,9 +855,106 @@ function countryNameOf(code) {
   return c ? c.name : (code || '');
 }
 function placeFlagLabel(country, region) {
-  if (!country) return '🌐 Semua negara' + (region ? ' — ' + region : '');
-  return flagEmoji(country) + ' ' + countryNameOf(country) + (region ? ' — ' + region : '');
+  if (!country) return 'Semua negara' + (region ? ' — ' + region : '');
+  return countryNameOf(country) + ' (' + country + ')' + (region ? ' — ' + region : '');
 }
+
+/* v1.3.8 daftar negara/kota VPN custom berwarna: bendera emoji
+ * tidak render di Windows (keluar huruf AF/ZA), jadi bendera
+ * asli gambar lokal (assets/flags, flag-icons MIT) + nama +
+ * kode + tanda berwarna + pencarian. Select asli disembunyikan
+ * sebagai penyimpan nilai, semua handler lama tetap jalan. */
+function flagImgHTML(code) {
+  const c = String(code || '').trim().toLowerCase();
+  if (!/^[a-z]{2}$/.test(c)) return '<span class="flag-globe" aria-hidden="true">🌐</span>';
+  return '<img class="flag-img" src="assets/flags/' + c + '.svg" alt="" loading="lazy" />';
+}
+function vpnMarkClass(mark) {
+  if (/✓ Bisa|● Available/.test(mark)) return 'mark-bisa';
+  if (/Berbayar/.test(mark)) return 'mark-berbayar';
+  if (/Tidak bisa/.test(mark)) return 'mark-tidak';
+  return 'mark-belum';
+}
+function pickerParseOption(o) {
+  const text = o.textContent || '';
+  const parts = text.split(' — ');
+  const mark = parts.length > 1 ? parts.slice(1).join(' — ') : '';
+  let name = parts[0].replace(/^[^A-Za-zÀ-ÿ]+/, '').trim();
+  const codeMatch = name.match(/\(([A-Z]{2})\)\s*$/);
+  const code = /^[A-Z]{2}$/.test(o.value) ? o.value : (codeMatch ? codeMatch[1] : '');
+  if (codeMatch) name = name.replace(/\s*\([A-Z]{2}\)\s*$/, '');
+  return { value: o.value, name: name || text, code, mark };
+}
+function refreshVpnPicker(sel) {
+  if (!sel) return;
+  let wrap = sel.parentElement.querySelector(':scope > .vpn-picker[data-for="' + sel.id + '"]');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.className = 'vpn-picker';
+    wrap.dataset.for = sel.id;
+    wrap.innerHTML = '<button type="button" class="vpn-picker-btn" aria-haspopup="listbox" aria-expanded="false"></button>'
+      + '<div class="vpn-picker-panel" hidden><input type="text" class="vpn-picker-search" placeholder="🔎 Cari negara / kota…" aria-label="Cari" />'
+      + '<div class="vpn-picker-list" role="listbox"></div></div>';
+    sel.after(wrap);
+    sel.classList.add('vpn-picker-native');
+    const btn = wrap.querySelector('.vpn-picker-btn');
+    const panel = wrap.querySelector('.vpn-picker-panel');
+    const search = wrap.querySelector('.vpn-picker-search');
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = panel.hidden;
+      document.querySelectorAll('.vpn-picker-panel').forEach((p) => { p.hidden = true; });
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) { search.value = ''; renderPickerList(); search.focus(); }
+    });
+    panel.addEventListener('click', (e) => e.stopPropagation());
+    search.addEventListener('input', () => renderPickerList());
+    document.addEventListener('click', () => { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); });
+    function renderPickerList() {
+      const q = search.value.trim().toLowerCase();
+      const list = wrap.querySelector('.vpn-picker-list');
+      list.innerHTML = '';
+      [...sel.options].forEach((o) => {
+        const it = pickerParseOption(o);
+        if (q && !(it.name.toLowerCase().includes(q) || it.code.toLowerCase().includes(q))) return;
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'vpn-picker-row ' + vpnMarkClass(it.mark) + (o.value === sel.value ? ' selected' : '');
+        row.innerHTML = (it.code ? flagImgHTML(it.code) : '<span class="flag-city" aria-hidden="true">🏙️</span>')
+          + '<span class="vpn-picker-name">' + esc(it.name) + '</span>'
+          + (it.code ? '<span class="vpn-picker-code">' + esc(it.code) + '</span>' : '')
+          + (it.mark ? '<span class="vpn-picker-mark ' + vpnMarkClass(it.mark) + '">' + esc(it.mark) + '</span>' : '');
+        row.addEventListener('click', () => {
+          sel.value = o.value;
+          panel.hidden = true;
+          btn.setAttribute('aria-expanded', 'false');
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          refreshVpnPicker(sel);
+        });
+        list.appendChild(row);
+      });
+      if (!list.children.length) list.innerHTML = '<div class="vpn-picker-empty">Tidak ketemu — coba kata lain.</div>';
+    }
+    wrap._renderPickerList = renderPickerList;
+  }
+  const cur = [...sel.options].find((o) => o.value === sel.value) || sel.options[0];
+  const btn = wrap.querySelector('.vpn-picker-btn');
+  if (cur) {
+    const it = pickerParseOption(cur);
+    btn.innerHTML = (it.code ? flagImgHTML(it.code) : '<span class="flag-city" aria-hidden="true">🏙️</span>')
+      + '<span class="vpn-picker-name">' + esc(it.name) + '</span>'
+      + (it.code ? '<span class="vpn-picker-code">' + esc(it.code) + '</span>' : '')
+      + (it.mark ? '<span class="vpn-picker-mark ' + vpnMarkClass(it.mark) + '">' + esc(it.mark) + '</span>' : '')
+      + '<span class="vpn-picker-chev" aria-hidden="true">▾</span>';
+  }
+  if (wrap._renderPickerList && !wrap.querySelector('.vpn-picker-panel').hidden) wrap._renderPickerList();
+}
+function refreshVpnPickers() {
+  ['vpnAllCountry', 'vpnAllRegion', 'menuVpnCountry', 'menuVpnRegion', 'fFreeCountry', 'fProxyCountry', 'fProxyRegion']
+    .forEach((id) => refreshVpnPicker(document.getElementById(id)));
+}
+
 function vpnAllEntry(provider) {
   const k = VPN_PROVIDERS[provider] ? provider : 'bawaan';
   if (!vpnAll.places[k]) vpnAll.places[k] = { country: '', region: '' };
@@ -880,7 +988,7 @@ function setAvail(provider, country, region, status, detail) {
 function vpnAllStatusLabel() {
   if (!vpnAll.active) return 'VPN MATI • Tanpa VPN';
   const entry = vpnAllEntry(vpnAll.provider);
-  return '⬢ VPN AKTIF [VPN-ON: ' + vpnAll.provider.toUpperCase() + '-' + (entry.country || 'ALL') + (entry.region ? '-' + entry.region : '') + '] ' + placeFlagLabel(entry.country, entry.region) + ' • ' + VPN_PROVIDERS[vpnAll.provider].label;
+  return '⬢ VPN AKTIF [VPN-ON: ' + vpnAll.provider.toUpperCase() + '-' + (entry.country || 'ALL') + (entry.region ? '-' + entry.region : '') + '] ' + placeFlagLabel(entry.country, entry.region) + ' • ' + VPN_PROVIDERS[vpnAll.provider].label + (vpnAll.provider !== 'bawaan' && entry.region ? ' • kota akhir di aplikasi VPN-nya' : '');
 }
 function updateVpnAllButton() {
   const btn = $('#vpnAllBtn');
@@ -907,7 +1015,7 @@ function accountVpnLabel(acc) {
   }
   if (connModeOf(acc) === 'vpn') {
     const entry = vpnPlaceEntry(acc, vpnProviderOf(acc));
-    return '⬢ VPN AKTIF [VPN-ON: ' + vpnProviderOf(acc).toUpperCase() + '-' + (entry.country || 'ALL') + (entry.region ? '-' + entry.region : '') + '] ' + placeFlagLabel(entry.country, entry.region) + ' • ' + VPN_PROVIDERS[vpnProviderOf(acc)].label + ' (VPN Sistem)';
+    return '⬢ VPN AKTIF [VPN-ON: ' + vpnProviderOf(acc).toUpperCase() + '-' + (entry.country || 'ALL') + (entry.region ? '-' + entry.region : '') + '] ' + placeFlagLabel(entry.country, entry.region) + ' • ' + VPN_PROVIDERS[vpnProviderOf(acc)].label + ' (VPN Sistem)' + (entry.region ? ' • kota akhir di aplikasi VPN-nya' : '');
   }
   return 'VPN MATI • Tanpa VPN';
 }
@@ -924,16 +1032,17 @@ function fillVpnAllRegions(countryCode, keepValue) {
   ((c && c.regions) || []).forEach((r) => {
     const o = document.createElement('option');
     o.value = r;
-    o.textContent = '🏙️ ' + r + ' — ' + (provider === 'bawaan' ? availMark(availOf(provider, countryCode, r)) : vpnCountryMark(provider, countryCode));
+    o.textContent = '🏙️ ' + r + ' — ' + vpnCityMark(provider, countryCode, r);
     sel.appendChild(o);
   });
   if (keepValue && ![...sel.options].some((o) => o.value === keepValue)) {
     const o = document.createElement('option');
     o.value = keepValue;
-    o.textContent = '🏙️ ' + keepValue + ' — ' + availMark(availOf(provider, countryCode, keepValue));
+    o.textContent = '🏙️ ' + keepValue + ' — ' + vpnCityMark(provider, countryCode, keepValue);
     sel.appendChild(o);
   }
   sel.value = keepValue || '';
+  refreshVpnPicker(sel);
 }
 function fillVpnAllModal() {
   const provider = VPN_PROVIDERS[vpnAll.provider] ? vpnAll.provider : 'bawaan';
@@ -942,7 +1051,7 @@ function fillVpnAllModal() {
   $('#vpnAllNote').innerHTML = VPN_PROVIDERS[provider].note.replace('untuk akun ini saja', 'untuk semua akun')
     + (provider === 'bawaan'
       ? ' Diterapkan ke <b>semua akun</b> sekaligus; negara + kota diverifikasi dari IP keluar. Kota spesifik bisa kosong kandidat proxy gratisnya — kalau kosong, gagal jujur dan ditandai ✕ Tidak bisa, tidak diganti diam-diam.'
-      : ' Semua akun masuk mode VPN Sistem; negara + kota yang sama dipilih di aplikasi ' + VPN_PROVIDERS[provider].label + '. Tanda negara sereal daftar gratis provider itu (dicek 17 Des 2026): ✓ Bisa = memang gratis, 💲 Berbayar = harus bayar, ✕ Tidak bisa = tidak ada gratis di provider itu. Ketersediaan akhir mengikuti aplikasi resminya.');
+      : ' Semua akun masuk mode VPN Sistem; negara yang sama dipilih di aplikasi ' + VPN_PROVIDERS[provider].label + '. Tanda ✓ Bisa/💲 Berbayar/✕ Tidak bisa adalah tanda <b>negara</b> sereal daftar gratis provider itu (dicek 17 Des 2026), bukan tanda kota: kota/wilayah di daftar hanya label keinginanmu (bertanda ◐), kota akhir dipilih di aplikasi resmi provider. Ketersediaan akhir mengikuti aplikasi resminya.');
   const sel = $('#vpnAllCountry');
   sel.innerHTML = '';
   const any = document.createElement('option');
@@ -961,6 +1070,7 @@ function fillVpnAllModal() {
   const rep = $('#vpnAllReport');
   if (rep) rep.textContent = vpnAll.lastReport || '';
   updateVpnAllButton();
+  refreshVpnPickers();
 }
 async function saveVpnAllChoice() {
   vpnAll.provider = $('#vpnAllProvider').value || 'bawaan';
@@ -994,7 +1104,7 @@ async function vpnAllCheckAvailable() {
   const entry = vpnAllEntry(provider);
   const place = placeFlagLabel(entry.country, entry.region);
   if (provider !== 'bawaan') {
-    vpnAllReport(vpnCountryMark(provider, entry.country) + ': ' + place + ' di ' + VPN_PROVIDERS[provider].label + ' — daftar gratis/berbayarnya dicek ' + VPN_FREE_CHECKED + ' dari provider, ketersediaan akhir mengikuti aplikasi resminya. Install/jalankan aplikasinya lalu pilih negara + kota yang sama di sana.');
+    vpnAllReport(vpnCountryMark(provider, entry.country) + ': ' + place + ' di ' + VPN_PROVIDERS[provider].label + ' — daftar gratis/berbayarnya dicek ' + VPN_FREE_CHECKED + ' dari provider, ketersediaan akhir mengikuti aplikasi resminya. Install/jalankan aplikasinya lalu pilih negara yang sama di sana; kota akhir mengikuti aplikasi resminya.');
     fillVpnAllModal();
     return;
   }
@@ -1034,7 +1144,7 @@ async function vpnAllApplyAll() {
     await persist(); render(); renderTabStrip(); updateVpnAllButton();
     await applyProxyToOpenTabs();
     try { await window.istana.openExternal(VPN_PROVIDERS[provider].url); } catch (e) { /* situs gagal dibuka, mode tetap tersimpan */ }
-    vpnAllReport('VPN AKTIF ' + place + ' • ' + VPN_PROVIDERS[provider].label + ': ' + ok + ' akun berhasil masuk mode VPN Sistem, 0 gagal. Install/jalankan aplikasi resminya lalu pilih negara + kota yang sama di sana — AkunHub tidak membundel VPN ini.');
+    vpnAllReport('VPN AKTIF ' + place + ' • ' + VPN_PROVIDERS[provider].label + ': ' + ok + ' akun berhasil masuk mode VPN Sistem, 0 gagal. Install/jalankan aplikasi resminya lalu pilih negara yang sama di sana; kota akhir mengikuti aplikasi resminya — AkunHub tidak membundel VPN ini.');
     fillVpnAllModal();
     return;
   }
@@ -2235,7 +2345,7 @@ function fillConnForm(acc) {
     sel.appendChild(all);
     (window.COUNTRIES || []).forEach((c) => {
       const o = document.createElement('option');
-      o.value = c.code; o.textContent = flagEmoji(c.code) + ' ' + c.name + ' (' + c.code + ') — ' + vpnCountryMark(provider, c.code);
+      o.value = c.code; o.textContent = flagEmoji(c.code) + ' ' + c.name + ' (' + c.code + ') — ' + vpnCountryMark('bawaan', c.code); /* proxy gratis = jalur bawaan, tanda dari uji hidup */
       sel.appendChild(o);
     });
     sel.value = cur;
@@ -2326,7 +2436,7 @@ function fillCountryOptions(filter) {
   sel.appendChild(ph);
   list.forEach((c) => {
     const o = document.createElement('option');
-    o.value = c.code; o.textContent = flagEmoji(c.code) + ' ' + c.name + ' (' + c.code + ') — ' + vpnCountryMark(provider, c.code);
+    o.value = c.code; o.textContent = flagEmoji(c.code) + ' ' + c.name + ' (' + c.code + ') — ◐ Label pilihan sendiri'; /* proxy sendiri: negara hanya label user, tidak dicek AkunHub */
     sel.appendChild(o);
   });
   if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
@@ -2341,7 +2451,7 @@ function fillRegionOptions(countryCode, keepValue) {
   sel.appendChild(ph);
   regions.forEach((r) => {
     const o = document.createElement('option');
-    o.value = r; o.textContent = r;
+    o.value = r; o.textContent = '🏙️ ' + r + ' — ◐ Label pilihan sendiri';
     sel.appendChild(o);
   });
   const custom = document.createElement('option');
@@ -2530,15 +2640,16 @@ function fillMenuVpnRegions(countryCode, keepValue) {
   sel.appendChild(any);
   ((c && c.regions) || []).forEach((r) => {
     const o = document.createElement('option');
-    o.value = r; o.textContent = '🏙️ ' + r + ' — ' + (provider === 'bawaan' ? availMark(availOf(provider, countryCode, r)) : vpnCountryMark(provider, countryCode));
+    o.value = r; o.textContent = '🏙️ ' + r + ' — ' + vpnCityMark(provider, countryCode, r);
     sel.appendChild(o);
   });
   if (keepValue && ![...sel.options].some((o) => o.value === keepValue)) {
     const o = document.createElement('option');
-    o.value = keepValue; o.textContent = keepValue;
+    o.value = keepValue; o.textContent = '🏙️ ' + keepValue + ' — ' + vpnCityMark(provider, countryCode, keepValue);
     sel.appendChild(o);
   }
   sel.value = keepValue || '';
+  refreshVpnPicker(sel);
 }
 function fillMenuVpnPlace(acc) {
   const sel = $('#menuVpnCountry');
@@ -2546,7 +2657,7 @@ function fillMenuVpnPlace(acc) {
   const provider = vpnProviderOf(acc);
   const entry = vpnPlaceEntry(acc, provider);
   $('#menuVpnProvider').value = provider;
-  $('#menuVpnNote').innerHTML = VPN_PROVIDERS[provider].note;
+  $('#menuVpnNote').innerHTML = VPN_PROVIDERS[provider].note + (provider === 'bawaan' ? '' : ' Tanda ✓ Bisa/💲 Berbayar/✕ Tidak bisa adalah tanda <b>negara</b>, bukan kota: kota/wilayah pilihanmu hanya label keinginan (bertanda ◐), kota akhir dipilih di aplikasi resmi provider.');
   $('#menuVpnApply').textContent = VPN_PROVIDERS[provider].apply;
   document.querySelectorAll('[data-vpn-install]').forEach((b) => b.classList.toggle('active', b.dataset.vpnInstall === provider));
   sel.innerHTML = '';
@@ -2560,6 +2671,7 @@ function fillMenuVpnPlace(acc) {
   });
   sel.value = entry.country || '';
   fillMenuVpnRegions(sel.value, entry.region || '');
+  refreshVpnPickers();
 }
 async function saveMenuVpnPlace() {
   if (!menuCtx) return;
@@ -2885,7 +2997,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.3.7 — running',
+    'side.running': 'AkunHub v1.4.2 — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -3026,7 +3138,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.3.7 — berjalan',
+    'side.running': 'AkunHub v1.4.2 — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -4219,7 +4331,7 @@ function agentServiceByNames(names) {
 }
 function agentIconSVG(icon, color) {
   const paths = {
-    brain: '<path d="M12 5.5A4.5 4.5 0 0 1 16.5 10c1.4.5 2 1.8 1.6 3.2-.3 1.2-1.3 2-2.6 2.1A3.8 3.8 0 0 1 12 19a3.8 3.8 0 0 1-3.5-3.7c-1.3-.1-2.3-.9-2.6-2.1-.4-1.4.2-2.7 1.6-3.2A4.5 4.5 0 0 1 12 5.5z"/><path d="M12 5.5v13.5M9.5 8.5c.9.8.9 1.8 0 2.6M14.5 8.5c-.9.8-.9 1.8 0 2.6"/>',
+    brain: '<path fill="rgba(192,132,252,.18)" d="M12 4.4c-1-.9-2.6-.8-3.5.3-1.5.3-2.6 1.6-2.4 3.1C4.9 8.7 4.5 10.4 5.3 11.7c-.8 1.3-.3 3 1 3.7.1 1.7 1.5 2.9 3.1 2.7.8.8 1.7 1 2.6.7z"/><path fill="rgba(192,132,252,.18)" d="M12 4.4c1-.9 2.6-.8 3.5.3 1.5.3 2.6 1.6 2.4 3.1 1.2.9 1.6 2.6.8 3.9.8 1.3.3 3-1 3.7-.1 1.7-1.5 2.9-3.1 2.7-.8.8-1.7 1-2.6.7z"/><path d="M8.7 7.3c.9-.4 1.9.2 2 1.1M7.2 10.8c.9-.6 2.1-.2 2.4.8M8.7 14.4c.8-.5 1.9-.1 2.1.8M15.3 7.3c-.9-.4-1.9.2-2 1.1M16.8 10.8c-.9-.6-2.1-.2-2.4.8M15.3 14.4c-.8-.5-1.9-.1-2.1.8"/><circle cx="10.7" cy="8.6" r=".55" fill="currentColor" stroke="none"/><circle cx="13.3" cy="8.6" r=".55" fill="currentColor" stroke="none"/><circle cx="9.7" cy="11.8" r=".55" fill="currentColor" stroke="none"/><circle cx="14.3" cy="11.8" r=".55" fill="currentColor" stroke="none"/>',
     tools: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     vector: '<ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-13"/><path d="M5 12c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8"/>',
     database: '<ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-13"/><path d="M5 12c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8"/>',
@@ -4374,6 +4486,122 @@ function agentIntegrationHTML(a, g, i) {
     + '<span class="agent-node-text"><span class="agent-node-name">' + esc(g.label) + '</span>' + status + '</span>'
     + '</div>';
 }
+
+/* v1.4.0: kata-kata khas tiap agent (window.AGENT_TALK) — panel ucapan
+ * di bawah diagram/video, tombol ganti ucapan. */
+function agentTalkHTML(a) {
+  const lines = (window.AGENT_TALK || {})[a.id] || [];
+  if (!lines.length) return '';
+  return '<div class="agent-talk" data-agent-talk="' + esc(a.id) + '"><span class="agent-talk-logo">' + agentCenterLogoHTML(a) + '</span>'
+    + '<p class="agent-talk-text" id="agentTalkText">“' + esc(lines[0]) + '”</p>'
+    + '<button type="button" class="agent-talk-next" data-prov-act="agent-talk-next" data-agent="' + esc(a.id) + '" data-idx="0" title="Ucapan berikutnya">💬 Lagi</button></div>';
+}
+/* v1.4.0: halaman n8n = video asli kiriman user (assets/agent-n8n.mp4,
+ * checksum identik, tidak diubah) + lapisan klik transparan persis di
+ * tiap tombol/kartu video. Layout video statis (robot bergerak, tanpa
+ * zoom), koordinat % dari frame 1280x720. Semua klik ke fungsi nyata
+ * yang sama seperti diagram lama. */
+const N8N_VIDEO_HOTSPOTS = [
+  { act: 'agent-back', label: '← AI Agent', x: 2.9, y: 6.1, w: 8.8, h: 5.1 },
+  { act: 'agent-primary', label: 'Buka n8n', x: 86.2, y: 5.8, w: 9.6, h: 6.0 },
+  { act: 'agent-module', idx: 0, label: 'MEMORY', x: 28.6, y: 16.3, w: 12.7, h: 11.4 },
+  { act: 'agent-module', idx: 1, label: 'TOOLS', x: 42.8, y: 16.3, w: 12.7, h: 11.4 },
+  { act: 'agent-module', idx: 2, label: 'VECTOR STORE', x: 57.1, y: 16.3, w: 12.7, h: 11.4 },
+  { act: 'agent-provider', idx: 0, label: 'OpenAI', x: 4.0, y: 30.2, w: 19.1, h: 13.6 },
+  { act: 'agent-provider', idx: 1, label: 'Claude', x: 4.0, y: 45.7, w: 19.1, h: 13.6 },
+  { act: 'agent-provider', idx: 2, label: 'Gemini', x: 4.0, y: 61.2, w: 19.1, h: 14.3 },
+  { act: 'agent-provider', idx: 3, label: 'DeepSeek', x: 4.0, y: 77.2, w: 19.1, h: 13.7 },
+  { act: 'agent-integration', idx: 0, label: 'Slack', x: 75.2, y: 32.1, w: 19.0, h: 8.5 },
+  { act: 'agent-integration', idx: 1, label: 'CRM', x: 75.2, y: 42.0, w: 19.0, h: 8.5 },
+  { act: 'agent-integration', idx: 2, label: 'Database', x: 75.2, y: 51.9, w: 19.0, h: 8.5 },
+  { act: 'agent-integration', idx: 3, label: 'Email', x: 75.2, y: 61.7, w: 19.0, h: 8.5 },
+  { act: 'agent-integration', idx: 4, label: 'API', x: 75.2, y: 71.6, w: 19.0, h: 8.5 },
+  { act: 'agent-integration', idx: 5, label: 'Docs', x: 75.2, y: 81.4, w: 19.0, h: 8.5 },
+  { act: 'agent-action', label: 'EXECUTE ACTIONS', x: 38.8, y: 95.8, w: 22.4, h: 4.2 },
+];
+function agentN8nVideoHTML(a) {
+  const hot = N8N_VIDEO_HOTSPOTS.map((h) => '<button type="button" class="agent-vid-hot" data-prov-act="' + h.act + '" data-agent="' + esc(a.id) + '"'
+    + (h.idx != null ? ' data-idx="' + h.idx + '"' : '') + ' data-label="' + esc(h.label) + '" aria-label="' + esc(h.label) + '" title="' + esc(h.label) + '"'
+    + ' style="left:' + h.x + '%;top:' + h.y + '%;width:' + h.w + '%;height:' + h.h + '%"></button>').join('');
+  return '<div class="agent-vid-stage"><video class="agent-vid" src="assets/agent-n8n.mp4" autoplay loop muted playsinline></video>' + hot + '</div>';
+}
+
+/* v1.4.2: perbaikan visual replika — latar nebula dari frame video
+ * n8n sendiri (agent-replica-bg.webp, blur+gelap), tepi robot
+ * feather, kartu putih robot polos (logo+nama n8n terhapus dari
+ * frame turunan, MP4 asli utuh), logo agent kecil mengikuti kartu,
+ * nama tanpa pelat, label integrasi jujur "Buka layanan".
+ * v1.4.1: semua halaman AI agent replika 100% video n8n user —
+ * susunan, ukuran, kartu modul/provider/integrasi, robot lingkar,
+ * judul, EXECUTE ACTIONS persis video. Yang diganti hanya logo
+ * tengah, nama agent, dan kata-kata khas agent (subtitle = ucapan
+ * agent, klik robot ganti ucapan). n8n sendiri tetap video asli.
+ * Kartu provider/integrasi memakai templat video yang sama persis;
+ * jumlah akun dihitung nyata dari store. */
+const AGENT_REPLICA_MODULES = [
+  { icon: 'brain', label: 'MEMORY', x: 28.6, y: 16.3, w: 12.7, h: 11.4 },
+  { icon: 'tools', label: 'TOOLS', x: 42.8, y: 16.3, w: 12.7, h: 11.4 },
+  { icon: 'vector', label: 'VECTOR STORE', x: 57.1, y: 16.3, w: 12.7, h: 11.4 },
+];
+const AGENT_REPLICA_PROVIDERS = [
+  { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf', x: 4.0, y: 30.2, w: 19.1, h: 13.6 },
+  { label: 'Claude', names: ['Claude', 'Anthropic'], logo: { kind: 'claude' }, color: '#fb923c', x: 4.0, y: 45.7, w: 19.1, h: 13.6 },
+  { label: 'Gemini', names: ['Gemini', 'Google AI Studio'], logo: { kind: 'gemini' }, color: '#3b82f6', x: 4.0, y: 61.2, w: 19.1, h: 14.3 },
+  { label: 'DeepSeek', names: ['DeepSeek'], logo: { kind: 'file', src: 'assets/providers/deepseek.svg' }, color: '#5786FE', preset: 'DeepSeek', x: 4.0, y: 77.2, w: 19.1, h: 13.7 },
+];
+const AGENT_REPLICA_INTEGRATIONS = [
+  { label: 'Slack', logo: { kind: 'file', src: 'assets/slack.svg' }, url: 'https://slack.com/', x: 75.2, y: 32.1, w: 19.0, h: 8.5 },
+  { label: 'CRM', logo: { kind: 'file', src: 'assets/salesforce.svg' }, url: 'https://www.salesforce.com/', x: 75.2, y: 42.0, w: 19.0, h: 8.5 },
+  { label: 'Database', logo: { kind: 'generic', icon: 'database' }, module: 'VECTOR STORE', openLabel: 'Lihat detail', x: 75.2, y: 51.9, w: 19.0, h: 8.5 },
+  { label: 'Email', logo: { kind: 'file', src: 'assets/gmail.svg' }, svcNames: ['Gmail'], x: 75.2, y: 61.7, w: 19.0, h: 8.5 },
+  { label: 'API', logo: { kind: 'generic', icon: 'gear' }, docs: true, x: 75.2, y: 71.6, w: 19.0, h: 8.5 },
+  { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, docs: true, x: 75.2, y: 81.4, w: 19.0, h: 8.5 },
+];
+function agentReplicaStageHTML(a) {
+  const pos = (c) => 'left:' + c.x + '%;top:' + c.y + '%;width:' + c.w + '%;height:' + c.h + '%';
+  const lines = (window.AGENT_TALK || {})[a.id] || [a.sub];
+  let out = '<div class="agent-replica-stage" data-agent-replica="' + esc(a.id) + '">';
+  out += '<div class="agent-replica-frame"></div><div class="agent-replica-inner"></div>';
+  out += '<button type="button" class="agent-replica-back" data-prov-act="agent-back">← AI Agent</button>';
+  out += '<div class="agent-replica-title">' + esc(a.center.title + ' AI Agent') + '</div>';
+  out += '<div class="agent-replica-sub" id="agentTalkText">' + esc(lines[0]) + '</div>';
+  out += '<button type="button" class="agent-replica-primary" data-prov-act="agent-primary" data-agent="' + esc(a.id) + '">' + esc(a.primary.label) + '</button>';
+  /* garis putus modul -> lingkar, persis video */
+  out += '<svg class="agent-replica-wires" viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true">'
+    + '<path d="M445 205 C470 245 540 250 590 262" /><path d="M640 205 L640 258" /><path d="M835 205 C810 245 740 250 690 262" />'
+    + '<path class="agent-replica-arrow" d="M640 655 L640 692 M628 680 L640 694 L652 680" /></svg>';
+  out += AGENT_REPLICA_MODULES.map((m, i) => '<button type="button" class="agent-replica-card agent-replica-module" style="' + pos(m) + '" data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" data-label="' + esc(m.label) + '" title="' + esc(m.label) + '">'
+    + '<span class="agent-replica-module-ico">' + agentIconSVG(m.icon, '#c084fc') + '</span><span>' + esc(m.label) + '</span></button>').join('');
+  out += AGENT_REPLICA_PROVIDERS.map((p, i) => {
+    const n = agentAccountCount(p.names);
+    const st = n > 0 ? '<span class="agent-replica-status ok">● ' + n + (n === 1 ? ' account' : ' accounts') + '</span>'
+      : '<span class="agent-replica-status idle">○ No accounts yet</span>';
+    return '<button type="button" class="agent-replica-card agent-replica-provider' + (n > 0 ? ' has' : '') + '" style="' + pos(p) + ';--rep-color:' + esc(p.color) + '" data-prov-act="agent-replica-provider" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(p.label) + '">'
+      + '<span class="agent-replica-provider-logo">' + agentLogoHTML(p.logo) + '</span>'
+      + '<span class="agent-replica-provider-line"><b>' + esc(p.label) + '</b>' + st + '</span></button>';
+  }).join('');
+  out += AGENT_REPLICA_INTEGRATIONS.map((g, i) => {
+    const n = g.svcNames ? agentAccountCount(g.svcNames) : 0;
+    const st = g.svcNames
+      ? (n > 0 ? '<span class="agent-replica-status ok">● ' + n + (n === 1 ? ' account' : ' accounts') + '</span>' : '<span class="agent-replica-status idle">○ No accounts yet</span>')
+      : '<span class="agent-replica-status via">' + esc(g.openLabel || 'Buka layanan') + '</span>';
+    return '<button type="button" class="agent-replica-card agent-replica-integration' + (n > 0 ? ' has' : '') + '" style="' + pos(g) + '" data-prov-act="agent-replica-integration" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(g.label) + '">'
+      + '<span class="agent-replica-integration-logo">' + agentLogoHTML(g.logo) + '</span>'
+      + '<span class="agent-replica-integration-text"><b>' + esc(g.label) + '</b>' + st + '</span></button>';
+  }).join('');
+  /* robot lingkar persis video: 3 frame asli video bergantian halus */
+  out += '<button type="button" class="agent-replica-center" data-prov-act="agent-talk-next" data-agent="' + esc(a.id) + '" data-idx="0" title="Klik robot — ucapan berikutnya">'
+    + '<img class="agent-replica-ring-img f1" src="assets/agent-robot-ring-1.webp" alt="" />'
+    + '<img class="agent-replica-ring-img f2" src="assets/agent-robot-ring-2.webp" alt="" />'
+    + '<img class="agent-replica-ring-img f3" src="assets/agent-robot-ring-3.webp" alt="" />'
+    + '<span class="agent-replica-center-logo">' + agentCenterLogoHTML(a) + '</span>'
+    + '<span class="agent-replica-center-name' + (a.center.title.length > 10 ? ' long' : '') + '">' + esc(a.center.title) + '</span>'
+    + '<span class="agent-replica-center-sub">AI AGENT</span></button>';
+  out += '<button type="button" class="agent-replica-exec" data-prov-act="agent-action" data-agent="' + esc(a.id) + '">EXECUTE ACTIONS</button>';
+  out += '</div>';
+  return out;
+}
+
 function renderAgentHubPage(id) {
   const a = window.agentById(id) || window.agentById('n8n');
   const el = $('#page-agent');
@@ -4381,30 +4609,24 @@ function renderAgentHubPage(id) {
   const execKey = a.execTarget === 'n8n' ? 'agent.execN8n' : a.execTarget === 'cli' ? 'agent.execCli' : 'agent.execPreset';
   const execNote = execKey === 'agent.execPreset' ? t(execKey).replace('{name}', a.name) : t(execKey);
   let out = '<div class="agent-hub" style="--ag-accent:' + esc(a.accent) + '">';
-  out += '<div class="agent-head">'
-    + '<button type="button" class="prov-btn" data-prov-act="agent-back">' + esc(t('agent.back')) + '</button>'
-    + '<div class="agent-head-text"><h2>' + esc(a.title) + '</h2><p>' + esc(a.sub) + '</p></div>'
-    + '<button type="button" class="prov-add-btn" data-prov-act="agent-primary" data-agent="' + esc(a.id) + '">' + esc(a.primary.label) + '</button>'
-    + '</div>';
-  out += '<div class="agent-diagram" id="agentDiagram">';
-  out += '<svg class="agent-wires" id="agentWires" aria-hidden="true"></svg>';
-  out += '<div class="agent-top">' + a.modules.map((m, i) => '<button type="button" class="agent-module" data-wire-top data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(m.label) + ' — klik untuk melihat isi"><span class="agent-module-ico">' + agentIconSVG(m.icon, '#c084fc') + '</span><span>' + esc(m.label) + '</span></button>').join('') + '</div>';
-  out += '<div class="agent-mid">';
-  out += '<div class="agent-col agent-col-left">' + a.providers.map((p, i) => agentProviderHTML(a, p, i)).join('') + '</div>';
-  const nameCls = a.center.title.length > 13 ? ' long' : a.center.title.length > 10 ? ' medium' : '';
-  out += '<div class="agent-center"><div class="agent-ring" id="agentRing">'
-    + '<div class="agent-robot">' + agentRobotHTML(a) + '</div>'
-    + agentCenterLogoHTML(a)
-    + '<div class="agent-center-name' + nameCls + '">' + esc(a.center.title) + '</div>'
-    + '<div class="agent-center-sub">' + esc(a.center.sub) + '</div>'
-    + '</div></div>';
-  out += '<div class="agent-col agent-col-right">' + a.integrations.map((g, i) => agentIntegrationHTML(a, g, i)).join('') + '</div>';
-  out += '</div>';
-  out += '<div class="agent-actions" data-wire-bottom><div class="agent-actions-title">EXECUTE ACTIONS</div><div class="agent-actions-row">'
-    + a.actions.map((ac) => '<button type="button" class="agent-action" data-prov-act="agent-action" data-agent="' + esc(a.id) + '"><span class="agent-action-ico">' + agentIconSVG(ac.icon, '#7dd3fc') + '</span><span>' + esc(ac.label) + '</span></button>').join('')
-    + '</div><div class="agent-note">' + esc(execNote) + '</div></div>';
-  out += '<div class="agent-add-row"><button type="button" class="prov-btn" data-prov-act="agent-add-provider" data-agent="' + esc(a.id) + '">' + esc(t('agent.addProvider')) + '</button>'
-    + '<span class="agent-note">' + esc(t('agent.addNote')) + '</span></div>';
+  if (a.id === 'n8n') {
+    /* v1.4.0: n8n memakai video asli user sebagai halamannya. */
+    out += agentN8nVideoHTML(a);
+    out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
+      + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
+      + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
+      + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
+    if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
+    if (typeof automationListHTML === 'function') out += automationListHTML();
+    out += '</div>';
+    el.innerHTML = out;
+    bindCustomLogoFallbacks();
+    const nv = el.querySelector('.agent-vid');
+    if (nv) { const unmute = () => { nv.muted = false; nv.play().catch(() => {}); }; nv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
+    return;
+  }
+  /* v1.4.1: replika 100% video n8n untuk semua agent lain. */
+  out += agentReplicaStageHTML(a);
   /* v1.1.33: detail modul — modal diisi showAgentModule() saat modul
    * atas diklik; disembunyikan (hidden) sampai ada yang diklik. */
   out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
@@ -4486,13 +4708,13 @@ function agentModuleDetailHTML(a, m) {
       const n = agentAccountCount(p.names);
       return { logo: agentLogoHTML(p.logo), name: p.label, sub: n > 0 ? fmtAccounts(n) + ' — memori & konteks tersimpan di layanan ini' : 'Belum ada akun — tambahkan akun untuk memakai memorinya', btn: openBtn('agent-provider', 'data-agent="' + esc(a.id) + '" data-idx="' + i + '"', n > 0 ? 'Buka' : 'Tambah akun') };
     });
-    return agentModuleNote('AkunHub tidak menyimpan memori agen sendiri — memori & konteks workflow tersimpan di layanan yang terhubung / model AI. Di bawah ini akun nyata yang memegang datanya:')
+    return agentModuleNote('AkunHub tidak menyimpan memori agen sendiri — memori & konteks tersimpan di layanan yang terhubung / model AI. Di bawah ini akun nyata yang memegang datanya:')
       + agentModuleRows(rows) + '<p style="margin-top:12px">' + primaryBtn + '</p>';
   }
   if (label === 'TOOLS') {
     const rows = a.integrations.map((g, i) => {
       const n = g.svcNames ? agentAccountCount(g.svcNames) : 0;
-      const sub = g.via ? 'Via ' + g.via + ' (diatur di dalam n8n, bukan di AkunHub)'
+      const sub = g.via ? 'Via ' + g.via + ' (diatur di dalam ' + g.via + ', bukan di AkunHub)'
         : g.svcNames ? (n > 0 ? fmtAccounts(n) + ' — akun AkunHub' : 'Belum ada akun') : 'Dibuka dari situs resminya';
       return { logo: agentLogoHTML(g.logo), name: g.label, sub, btn: openBtn('agent-integration', 'data-agent="' + esc(a.id) + '" data-idx="' + i + '"', 'Buka') };
     });
@@ -4501,7 +4723,7 @@ function agentModuleDetailHTML(a, m) {
   }
   if (label === 'VECTOR STORE') {
     const db = a.integrations.findIndex((g) => g.label === 'Database');
-    return agentModuleNote('AkunHub tidak punya vector store sendiri. Data vektor tersimpan di database / layanan yang terhubung ke n8n — bukan di aplikasi ini, jadi tidak ada daftar isi yang bisa ditampilkan di sini.')
+    return agentModuleNote('AkunHub tidak punya vector store sendiri. Data vektor tersimpan di database / layanan yang terhubung ke agen ini — bukan di aplikasi ini, jadi tidak ada daftar isi yang bisa ditampilkan di sini.')
       + (db >= 0 ? agentModuleRows([{ logo: agentLogoHTML(a.integrations[db].logo), name: 'Database', sub: 'Via n8n (diatur di dalam workflow n8n)', btn: openBtn('agent-integration', 'data-agent="' + esc(a.id) + '" data-idx="' + db + '"', 'Buka n8n') }]) : '')
       + '<p style="margin-top:12px">' + primaryBtn + '</p>';
   }
@@ -4547,11 +4769,11 @@ function agentModuleDetailHTML(a, m) {
   return agentModuleNote('Modul "' + label + '" belum punya tampilan isi sendiri di AkunHub — tidak ada data palsu yang ditampilkan. Buka agennya untuk memakai modul ini di layanan aslinya.')
     + '<p>' + primaryBtn + '</p>';
 }
-function showAgentModule(agentId, idx) {
+function showAgentModule(agentId, idx, labelOverride) {
   const a = window.agentById(agentId);
   const modal = document.getElementById('agentModuleModal');
-  if (!a || !modal || !a.modules[idx]) return;
-  const m = a.modules[idx];
+  if (!a || !modal || (!a.modules[idx] && !labelOverride)) return;
+  const m = labelOverride ? { label: labelOverride } : a.modules[idx];
   document.getElementById('agentModuleTitle').textContent = a.name + ' — ' + m.label;
   document.getElementById('agentModuleBody').innerHTML = agentModuleDetailHTML(a, m);
   modal.hidden = false;
@@ -4856,8 +5078,11 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-integration') { const a = window.agentById(el.dataset.agent); if (a) await openAgentIntegration(a, Number(el.dataset.idx)); return; }
   if (act === 'agent-action') { const a = window.agentById(el.dataset.agent); if (a) await openAgentAction(a); return; }
   /* v1.1.33: modul atas halaman agen bisa diklik — buka detail isinya. */
-  if (act === 'agent-module') { showAgentModule(el.dataset.agent, Number(el.dataset.idx)); return; }
+  if (act === 'agent-module') { showAgentModule(el.dataset.agent, Number(el.dataset.idx), el.dataset.label || ''); return; }
   if (act === 'agent-module-close') { closeAgentModule(); return; }
+  if (act === 'agent-replica-provider') { const t = window.agentById('n8n'); const p = AGENT_REPLICA_PROVIDERS[Number(el.dataset.idx)]; if (t && p) { const svc = agentServiceByNames(p.names); if (!svc && p.preset) await addPresetService(p.preset); else if (svc) await openAgentProvider(t, Number(el.dataset.idx)); } return; }
+  if (act === 'agent-replica-integration') { const a = window.agentById(el.dataset.agent); const g = AGENT_REPLICA_INTEGRATIONS[Number(el.dataset.idx)]; if (a && g) { if (g.module) showAgentModule(a.id, 2, g.module); else if (g.svcNames) await openAgentIntegration(window.agentById('n8n'), Number(el.dataset.idx)); else await openBrowserTabInternal({ url: g.docs ? (AGENT_DOCS_URL[a.id] || g.url || 'https://docs.n8n.io/') : g.url, partition: 'persist:browser', name: g.label, serviceId: 'browser', accountId: 'browser' }); } return; }
+  if (act === 'agent-talk-next') { const lines = (window.AGENT_TALK || {})[el.dataset.agent] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); const tx = document.getElementById('agentTalkText'); if (tx) tx.textContent = lines[i]; } return; }
   if (act === 'toggle-provider') {
     e.stopPropagation();
     const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);
