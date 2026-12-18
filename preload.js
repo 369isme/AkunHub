@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('istana', {
   toggleMaximize: () => ipcRenderer.invoke('window:maximize-toggle'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
   findFreeProxy: (payload) => ipcRenderer.invoke('free-proxy:find', payload),
+  testFreeProxy: (payload) => ipcRenderer.invoke('free-proxy:test', payload),
   listFreeProxies: (payload) => ipcRenderer.invoke('free-proxy:list', payload),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', { url }),
   /* v1.1.28: layar Providers — tes keterjangkauan, tes endpoint

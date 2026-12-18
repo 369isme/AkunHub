@@ -3097,3 +3097,161 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .ctrl-vid-card[data-kind="agents"]:active{box-shadow:0 0 0 2px rgba(165,243,252,1),0 0 16px rgba(34,211,238,.85),0 0 38px rgba(37,99,235,.45),inset 0 0 24px rgba(34,211,238,.36)}
 .ctrl-vid-card[data-kind="render"]:active{box-shadow:0 0 0 2px rgba(245,208,254,1),0 0 16px rgba(217,70,239,.8),0 0 38px rgba(124,58,237,.5),inset 0 0 24px rgba(217,70,239,.36)}
 .ctrl-vid-card[data-kind="automation"]:active{box-shadow:0 0 0 2px rgba(153,246,228,1),0 0 16px rgba(45,212,191,.85),0 0 38px rgba(34,197,94,.4),inset 0 0 24px rgba(45,212,191,.36)}
+
+/* v1.4.5 status asli kanan atas Pengendali (user: tulisan
+ * "Server: Online • Latensi 18ms • Online" bawaan video
+ * diganti status asli; pas VPN nyala kasih apa gitu biar
+ * menarik dilihat): penutup menyatu natural di sudut kanan
+ * atas (gradasi gelap ungu sama seperti latar video, memudar
+ * ke kiri/bawah tanpa kotak tempelan) menutup tulisan bawaan
+ * di semua 9 video + semua detik zoom; pill status di atasnya
+ * sewarna pill bawaan video. VPN MATI = redup tenang. VPN
+ * AKTIF = menyala menarik: glow teal-hijau berdenyut, titik
+ * hijau berdenyut dengan cincin menyebar, bendera negara asli.
+ * Klik membuka menu VPN Semua Akun. Karakter/warna/bentuk
+ * robot tidak berubah; ini lapisan aplikasi, MP4 utuh. */
+.ctrl-vid-status-cover{position:absolute;left:62%;top:0;width:38%;height:10.5%;box-sizing:border-box;
+  pointer-events:none;z-index:2;
+  background:radial-gradient(90% 160% at 88% 0%,#14104a 0%,#0a0d38 46%,#060824 100%);
+  -webkit-mask-image:linear-gradient(270deg,#000 68%,transparent 99%),linear-gradient(180deg,#000 72%,transparent 99%);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.ctrl-vid-status{position:absolute;right:6.6%;top:1.4%;z-index:4;max-width:54%;overflow:hidden;text-overflow:ellipsis;
+  display:inline-flex;align-items:center;gap:.55cqw;box-sizing:border-box;
+  padding:.42cqw .95cqw;border-radius:999px;cursor:pointer;white-space:nowrap;
+  font-family:inherit;font-size:1.02cqw;font-weight:600;line-height:1.25;color:#dbeafe;
+  background:linear-gradient(90deg,rgba(13,18,48,.82),rgba(9,12,38,.78));
+  border:1px solid rgba(125,145,255,.38);
+  box-shadow:0 0 0 1px rgba(6,8,36,.35),0 .3cqw 1.2cqw rgba(3,4,20,.45);
+  transition:box-shadow .2s ease,border-color .2s ease,color .2s ease,background-color .2s ease}
+.ctrl-vid-status:hover,.ctrl-vid-status:focus-visible{outline:none;border-color:rgba(94,234,212,.85);
+  box-shadow:0 0 0 1.5px rgba(45,212,191,.75),0 0 18px rgba(45,212,191,.5),0 0 40px rgba(124,58,237,.32)}
+.ctrl-vid-status:active{transform:none;border-color:rgba(153,246,228,1);
+  box-shadow:0 0 0 2px rgba(153,246,228,.95),0 0 22px rgba(45,212,191,.8),0 0 46px rgba(20,184,166,.45)}
+.ctrl-vid-status-dot{position:relative;flex:0 0 auto;width:.62cqw;height:.62cqw;border-radius:50%;
+  background:#8b93b8;box-shadow:0 0 .4cqw rgba(139,147,184,.6)}
+.ctrl-vid-status-flag{width:1.55cqw;height:1.05cqw;object-fit:cover;border-radius:.18cqw;
+  box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 .7cqw rgba(94,234,212,.55)}
+.ctrl-vid-status.is-on{color:#ecfdf5;border-color:rgba(45,212,191,.9);
+  background:linear-gradient(90deg,rgba(6,46,40,.88),rgba(10,20,54,.85));
+  animation:ctrlVidStatusGlow 2.2s ease-in-out infinite}
+.ctrl-vid-status.is-on .ctrl-vid-status-dot{background:#4ade80;
+  box-shadow:0 0 .8cqw rgba(74,222,128,.95),0 0 1.6cqw rgba(45,212,191,.8);
+  animation:ctrlVidStatusDot 1.6s ease-in-out infinite}
+.ctrl-vid-status.is-on .ctrl-vid-status-dot::after{content:"";position:absolute;inset:-.34cqw;border-radius:50%;
+  border:1.5px solid rgba(74,222,128,.75);animation:ctrlVidStatusRing 1.6s ease-out infinite}
+@keyframes ctrlVidStatusGlow{0%,100%{box-shadow:0 0 0 1.5px rgba(45,212,191,.8),0 0 14px rgba(45,212,191,.55),0 0 34px rgba(20,184,166,.35)}
+  50%{box-shadow:0 0 0 1.5px rgba(94,234,212,1),0 0 24px rgba(45,212,191,.9),0 0 52px rgba(34,197,94,.5),0 0 72px rgba(124,58,237,.35)}}
+@keyframes ctrlVidStatusDot{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+@keyframes ctrlVidStatusRing{0%{transform:scale(.55);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ctrl-vid-status,.ctrl-vid-status.is-on,.ctrl-vid-status.is-on .ctrl-vid-status-dot,.ctrl-vid-status.is-on .ctrl-vid-status-dot::after{animation:none;transition:none}}
+
+/* v1.4.5 tombol layar penuh Pengendali di bekas tempat tombol
+ * speaker (kanan atas topbar, menyatu gaya tab Pengendali).
+ * Pencet full satu layar, pencet lagi/Esc balik; suara tetap. */
+.ctrl-fullscreen-btn{justify-self:end;display:inline-flex;align-items:center;gap:8px;
+  border:1px solid rgba(45,212,191,.45);background:rgba(13,60,72,.55);color:#c7f5ec;
+  font:inherit;font-size:14px;font-weight:700;padding:9px 16px;border-radius:10px;cursor:pointer;
+  transition:box-shadow .18s ease,border-color .18s ease,background-color .18s ease}
+.ctrl-fullscreen-btn svg{width:17px;height:17px;fill:none;stroke:#2dd4bf;stroke-width:2.2;
+  stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(45,212,191,.7))}
+.ctrl-fullscreen-btn:hover,.ctrl-fullscreen-btn:focus-visible{outline:none;border-color:rgba(94,234,212,.95);
+  box-shadow:0 0 0 1.5px rgba(45,212,191,.8),0 0 18px rgba(45,212,191,.5),0 0 40px rgba(124,58,237,.3)}
+.ctrl-fullscreen-btn:active{transform:none;border-color:rgba(153,246,228,1);
+  box-shadow:0 0 0 2px rgba(153,246,228,.95),0 0 22px rgba(45,212,191,.8)}
+.ctrl-fullscreen-btn.is-on{background:rgba(6,46,40,.9);color:#ecfdf5;
+  box-shadow:0 0 0 1.5px rgba(45,212,191,.9),0 0 20px rgba(45,212,191,.65),0 0 44px rgba(34,197,94,.4)}
+@media (prefers-reduced-motion:reduce){.ctrl-fullscreen-btn{transition:none}}
+
+/* v1.4.5 kotak perintah saat zoom: contoh overlay memudar
+ * hilang (placeholder transparan + latar kolom sewarna kotak
+ * perintah asli menutup contoh bawaan video), tidak ada contoh
+ * dobel/misah tempelan. Kolom tetap bisa diketik, teks ketikan
+ * user tetap terlihat. Di bawah ambang zoom kembali transparan
+ * seperti semula (contoh bawaan video yang terlihat natural). */
+.ctrl-vid-input{transition:background-color .35s ease}
+.ctrl-vid-input-zoomed:not(.ctrl-vid-input-below){background-color:#0b1229;
+  box-shadow:inset 0 0 0 1px rgba(45,212,191,.28)}
+.ctrl-vid-input-zoomed::placeholder{color:transparent}
+@media (prefers-reduced-motion:reduce){.ctrl-vid-input{transition:none}}
+
+/* v1.4.6 segmen Proxy gratis di pill status kanan atas
+ * Pengendali: dua segmen menyatu satu pill (VPN | Proxy),
+ * Proxy AKTIF menyala ungu-cyan berdenyut + bendera negara
+ * IP keluar, MATI redup, mengecek berdenyut pelan. */
+.ctrl-vid-status{padding:0;gap:0}
+.ctrl-vid-status-seg{display:inline-flex;align-items:center;gap:.55cqw;box-sizing:border-box;
+  padding:.42cqw .95cqw;border:0;background:transparent;color:inherit;font:inherit;
+  font-weight:600;line-height:1.25;cursor:pointer;white-space:nowrap;border-radius:999px}
+.ctrl-vid-status-seg:hover,.ctrl-vid-status-seg:focus-visible{outline:none;
+  box-shadow:0 0 0 1.5px rgba(94,234,212,.8),0 0 16px rgba(45,212,191,.45)}
+.ctrl-vid-status-seg:active{transform:none;box-shadow:0 0 0 2px rgba(153,246,228,.95),0 0 20px rgba(45,212,191,.7)}
+.ctrl-vid-status-sep{flex:0 0 auto;width:1px;align-self:stretch;margin:.35cqw 0;
+  background:linear-gradient(180deg,transparent,rgba(148,163,255,.55),transparent)}
+.ctrl-vid-status-proxy-dot{position:relative;flex:0 0 auto;width:.62cqw;height:.62cqw;border-radius:50%;
+  background:#8b93b8;box-shadow:0 0 .4cqw rgba(139,147,184,.6)}
+.ctrl-vid-status.is-proxy-on{color:#f5f3ff;border-color:rgba(167,139,250,.95);
+  background:linear-gradient(90deg,rgba(46,16,101,.88),rgba(8,47,73,.85));
+  animation:ctrlVidProxyGlow 2.2s ease-in-out infinite}
+.ctrl-vid-status-proxy.is-proxy-on .ctrl-vid-status-proxy-dot{background:#c4b5fd;
+  box-shadow:0 0 .8cqw rgba(167,139,250,.95),0 0 1.6cqw rgba(34,211,238,.8);
+  animation:ctrlVidStatusDot 1.6s ease-in-out infinite}
+.ctrl-vid-status-proxy.is-proxy-on .ctrl-vid-status-proxy-dot::after{content:"";position:absolute;inset:-.34cqw;border-radius:50%;
+  border:1.5px solid rgba(167,139,250,.8);animation:ctrlVidStatusRing 1.6s ease-out infinite}
+.ctrl-vid-status-proxy.is-busy{color:#e0e7ff}
+.ctrl-vid-status-proxy.is-busy .ctrl-vid-status-proxy-dot{background:#facc15;
+  box-shadow:0 0 .8cqw rgba(250,204,21,.9);animation:ctrlVidStatusDot .8s ease-in-out infinite}
+@keyframes ctrlVidProxyGlow{0%,100%{box-shadow:0 0 0 1.5px rgba(167,139,250,.85),0 0 14px rgba(139,92,246,.55),0 0 34px rgba(34,211,238,.35)}
+  50%{box-shadow:0 0 0 1.5px rgba(196,181,253,1),0 0 24px rgba(139,92,246,.9),0 0 52px rgba(34,211,238,.5),0 0 72px rgba(217,70,239,.3)}}
+@media (prefers-reduced-motion:reduce){.ctrl-vid-status.is-proxy-on,.ctrl-vid-status-proxy.is-proxy-on .ctrl-vid-status-proxy-dot,.ctrl-vid-status-proxy.is-proxy-on .ctrl-vid-status-proxy-dot::after,.ctrl-vid-status-proxy.is-busy .ctrl-vid-status-proxy-dot{animation:none}}
+
+/* v1.4.7 status + angka kartu ringkas bersih (user: terlalu
+ * rame): pill lebih kecil, glow lebih tenang, angka Email/
+ * Kuota satu baris pendek menyatu di kartunya. */
+.ctrl-vid-status{font-size:.92cqw}
+.ctrl-vid-status-seg{padding:.34cqw .72cqw;gap:.45cqw}
+.ctrl-vid-status-flag{width:1.3cqw;height:.9cqw}
+.ctrl-vid-stat{position:absolute;z-index:3;pointer-events:none;box-sizing:border-box;
+  display:flex;align-items:center;white-space:nowrap;overflow:hidden;
+  padding:0 .35cqw;border-radius:.45cqw;font-family:inherit;font-weight:600;
+  line-height:1.2;color:#dbeafe;background:linear-gradient(90deg,rgba(10,14,42,.96),rgba(10,14,42,.94) 92%,transparent)}
+
+/* v1.4.8 pilihan B logo+tulisan kecil, klik panel timbul A +
+ * tanda nyala jelas: titik hijau berdenyut + glow logo saat
+ * aktif (VPN teal-hijau, Proxy ungu-cyan), redup saat mati. */
+.ctrl-vid-status-logo{flex:0 0 auto;width:1.35cqw;height:1.35cqw;fill:none;stroke:#8b93b8;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;transition:stroke .2s ease,filter .2s ease}
+.ctrl-vid-status.is-on .ctrl-vid-status-seg:first-child .ctrl-vid-status-logo{stroke:#4ade80;filter:drop-shadow(0 0 .55cqw rgba(74,222,128,.95)) drop-shadow(0 0 1.2cqw rgba(45,212,191,.8))}
+.ctrl-vid-status-proxy.is-proxy-on .ctrl-vid-status-logo{stroke:#c4b5fd;filter:drop-shadow(0 0 .55cqw rgba(167,139,250,.95)) drop-shadow(0 0 1.2cqw rgba(34,211,238,.8))}
+.ctrl-vid-status-proxy.is-busy .ctrl-vid-status-logo{stroke:#facc15;filter:drop-shadow(0 0 .55cqw rgba(250,204,21,.9))}
+.ctrl-vid-panel{position:absolute;right:1.2%;top:7.5%;z-index:6;width:21cqw;box-sizing:border-box;
+  background:linear-gradient(160deg,rgba(16,20,56,.97),rgba(8,12,40,.97));
+  border:1px solid rgba(94,234,212,.55);border-radius:1.1cqw;padding:1cqw 1.1cqw;color:#dbeafe;
+  font-family:inherit;font-weight:600;line-height:1.3;
+  box-shadow:0 1.2cqw 3cqw rgba(0,0,0,.65),0 0 1.8cqw rgba(45,212,191,.28);
+  animation:ctrlVidPanelIn .18s ease-out}
+.ctrl-vid-panel[hidden]{display:none}
+@keyframes ctrlVidPanelIn{from{opacity:0;transform:translateY(-.5cqw)}to{opacity:1;transform:none}}
+.ctrl-vid-panel-head{display:flex;align-items:center;gap:.6cqw;padding-bottom:.6cqw;border-bottom:1px solid rgba(148,163,255,.2)}
+.ctrl-vid-panel-head b{color:#fff;font-size:1.12em}
+.ctrl-vid-panel-head span{color:#8b93b8;font-size:.82em;white-space:nowrap}
+.ctrl-vid-panel-x{margin-left:auto;border:0;background:transparent;color:#c7d2fe;font:inherit;font-size:1.25em;line-height:1;cursor:pointer;padding:.1cqw .4cqw;border-radius:.5cqw}
+.ctrl-vid-panel-x:hover{color:#fff;box-shadow:0 0 0 1.5px rgba(94,234,212,.8)}
+.ctrl-vid-panel-row{display:flex;justify-content:space-between;align-items:center;gap:.7cqw;padding:.65cqw 0 .35cqw}
+.ctrl-vid-panel-name{display:inline-flex;align-items:center;gap:.5cqw;color:#fff;white-space:nowrap}
+.ctrl-vid-panel-name .ctrl-vid-status-logo{width:1.5cqw;height:1.5cqw}
+.ctrl-vid-panel-state{display:inline-flex;align-items:center;gap:.45cqw;color:#8b93b8;font-size:.9em;text-align:right}
+.ctrl-vid-panel-state::before{content:"";flex:0 0 auto;width:.62cqw;height:.62cqw;border-radius:50%;background:#8b93b8;box-shadow:0 0 .35cqw rgba(139,147,184,.6)}
+.ctrl-vid-panel-state.is-on{color:#4ade80;font-weight:800}
+.ctrl-vid-panel-state.is-on::before{background:#4ade80;box-shadow:0 0 .8cqw rgba(74,222,128,.95),0 0 1.5cqw rgba(45,212,191,.8);animation:ctrlVidStatusDot 1.6s ease-in-out infinite}
+.ctrl-vid-panel-state.is-proxy-on{color:#c4b5fd;font-weight:800}
+.ctrl-vid-panel-state.is-proxy-on::before{background:#4ade80;box-shadow:0 0 .8cqw rgba(74,222,128,.95),0 0 1.5cqw rgba(167,139,250,.85);animation:ctrlVidStatusDot 1.6s ease-in-out infinite}
+.ctrl-vid-panel-row:has(.is-on) .ctrl-vid-status-logo{stroke:#4ade80;filter:drop-shadow(0 0 .55cqw rgba(74,222,128,.95))}
+.ctrl-vid-panel-row:has(.is-proxy-on) .ctrl-vid-status-logo{stroke:#c4b5fd;filter:drop-shadow(0 0 .55cqw rgba(167,139,250,.95))}
+.ctrl-vid-panel-flag{width:1.45cqw;height:1cqw;object-fit:cover;border-radius:.18cqw;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.ctrl-vid-panel-btns{display:flex;gap:.55cqw;padding:.25cqw 0 .55cqw}
+.ctrl-vid-panel-btn{flex:1;border-radius:.7cqw;border:1px solid rgba(148,163,255,.45);background:rgba(30,41,90,.55);color:#dbeafe;font:inherit;font-size:.88em;font-weight:700;padding:.55cqw .6cqw;cursor:pointer;white-space:nowrap;transition:box-shadow .18s ease,border-color .18s ease}
+.ctrl-vid-panel-btn:hover,.ctrl-vid-panel-btn:focus-visible{outline:none;border-color:rgba(94,234,212,.9);box-shadow:0 0 0 1.5px rgba(94,234,212,.75),0 0 14px rgba(45,212,191,.45)}
+.ctrl-vid-panel-btn:active{transform:none;box-shadow:0 0 0 2px rgba(153,246,228,.95),0 0 18px rgba(45,212,191,.7)}
+.ctrl-vid-panel-btn.is-vpn{border-color:rgba(45,212,191,.65);background:rgba(6,60,52,.55);color:#ccfbf1}
+.ctrl-vid-panel-btn.is-proxy{border-color:rgba(167,139,250,.7);background:rgba(76,29,149,.5);color:#f5f3ff}
+.ctrl-vid-panel-note{color:#8b93b8;font-size:.78em;padding-top:.35cqw;border-top:1px solid rgba(148,163,255,.16)}
+@media (prefers-reduced-motion:reduce){.ctrl-vid-panel,.ctrl-vid-panel-state.is-on::before,.ctrl-vid-panel-state.is-proxy-on::before{animation:none}}

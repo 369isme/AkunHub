@@ -566,16 +566,38 @@ function groupSleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
  * setelah indikator generating hilang DAN teksnya stabil dua
  * polling berturut-turut. Batas tunggu jelas: lewat 120 detik =
  * gagal jujur + tombol Kirim Otomatis untuk coba lagi, tidak mentok. */
-function groupNewReply(baselineTexts, texts, prompt) {
-  const base = new Map();
-  for (const t of baselineTexts || []) base.set(t, (base.get(t) || 0) + 1);
+function groupIsDisclaimerOnly(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  return s.length > 0 && s.length <= 220 && /(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat)/i.test(s);
+}
+/* Panen bersih: hanya jawaban BARU tugas ini. Disclaimer saja,
+ * teks lama persis/terkandung baseline, gema prompt = ditolak
+ * dengan alasan, tidak pernah diteruskan ke peserta lain. */
+function groupClassifyHarvest(baselineTexts, baselineMain, text, prompt) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return { ok: false, reason: 'kosong' };
+  if (groupIsDisclaimerOnly(s)) return { ok: false, reason: 'disclaimer' };
   const needle = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (needle && s.includes(needle)) return { ok: false, reason: 'gema-prompt' };
+  for (const b of baselineTexts || []) {
+    const base = String(b || '').replace(/\s+/g, ' ').trim();
+    if (!base) continue;
+    if (s === base) return { ok: false, reason: 'teks-lama' };
+    if (s.startsWith(base) && s.length > base.length + 2) {
+      const tail = s.slice(base.length).trim();
+      if (tail && !groupIsDisclaimerOnly(tail)) return { ok: true, text: tail };
+      return { ok: false, reason: 'teks-lama' };
+    }
+  }
+  const main = String(baselineMain || '').replace(/\s+/g, ' ').trim();
+  if (main && s.length >= 40 && main.includes(s.slice(0, 160))) return { ok: false, reason: 'teks-lama' };
+  return { ok: true, text: s };
+}
+function groupNewReply(baselineTexts, texts, prompt) {
   let found = '';
   for (const t of texts || []) {
-    const n = base.get(t) || 0;
-    if (n > 0) { base.set(t, n - 1); continue; }
-    if (needle && t.includes(needle)) continue;
-    found = t;
+    const c = groupClassifyHarvest(baselineTexts, '', t, prompt);
+    if (c.ok) found = c.text;
   }
   return found;
 }
@@ -609,6 +631,8 @@ async function groupSendWeb(p, text, ctx) {
   let last = '';
   let stablePolls = 0;
   let writingShown = false;
+  let sawDisclaimer = false;
+  let sawOld = false;
   while (Date.now() < deadline) {
     if (ctx && ctx.stopped) throw groupStoppedError();
     /* v1.1.60: panen membaca cache MutationObserver di halaman
@@ -621,28 +645,27 @@ async function groupSendWeb(p, text, ctx) {
     if (ctx && ctx.stopped) throw groupStoppedError();
     const h = await window.istana.groupHarvestAccount({ serviceId: svc.id, accountId: acc.id, serviceName: svc.name }).catch(() => null);
     if (!h || !h.ok) continue;
-    let freshText = String(h.text || '');
-    /* v1.1.72 diff teks main: balasan streaming yang tidak
-     * tertangkap selector tetap terlihat sebagai teks BARU
-     * sesudah baseline sebelum kirim. */
-    const mainNow = String(h.mainTail || '');
-    if ((!freshText || baselineTexts.includes(freshText)) && baselineMain && mainNow.length > baselineMain.length + 2) {
-      let added = mainNow.startsWith(baselineMain.slice(0, 400)) ? mainNow.slice(baselineMain.length) : '';
-      if (!added) {
-        const anchor = baselineMain.slice(-160);
-        const ai = anchor ? mainNow.lastIndexOf(anchor) : -1;
-        if (ai >= 0) added = mainNow.slice(ai + anchor.length);
-      }
-      added = added.replace(/\s+/g, ' ').trim();
-      if (needle && added.includes(needle)) added = added.split(needle).join(' ').replace(/\s+/g, ' ').trim();
-      if (added.length > 2) freshText = added.slice(-12000);
-    }
-    const isNew = freshText && (h.count > baselineCount || !baselineTexts.includes(freshText)) && !(needle && freshText.includes(needle));
-    if (!isNew) {
+    /* Panen bersih: TANPA diff mainTail (itu yang membawa teks
+     * lama/sidebar/disclaimer masuk). Hanya teks elemen balasan
+     * yang lolos klasifikasi jawaban-baru. */
+    const cls = groupClassifyHarvest(baselineTexts, baselineMain, String(h.text || ''), text);
+    if (!cls.ok) {
       stablePolls = 0;
+      if (cls.reason === 'disclaimer') sawDisclaimer = true;
+      if (cls.reason === 'teks-lama') sawOld = true;
       if (h.generating && !writingShown) { writingShown = true; groupSet(p, { status: 'writing', error: '' }, ctx); }
+      /* Disclaimer/teks lama stabil + tidak generating sesudah
+       * masa tunggu wajar = gagal alasan asli, bukan hasil. */
+      if (!h.generating && elapsed > 20000 && (sawDisclaimer || sawOld)) {
+        const err = new Error(sawDisclaimer
+          ? 'Balasan yang terpanen hanya disclaimer layanan, bukan jawaban tugas ini. Buka akun untuk memeriksa, lalu Simpan Hasil manual.'
+          : 'Balasan yang terpanen teks lama dari percakapan sebelumnya, bukan jawaban tugas ini. Buka akun untuk memeriksa, lalu Simpan Hasil manual.');
+        err.sentVerified = true; /* sudah terkirim: jangan kirim ulang */
+        throw err;
+      }
       continue;
     }
+    const freshText = cls.text;
     if (freshText !== last) {
       last = freshText;
       stablePolls = 0;
@@ -659,7 +682,9 @@ async function groupSendWeb(p, text, ctx) {
     if ((!h.generating && stablePolls >= 2) || stablePolls >= 5) return freshText;
   }
   if (last) return last;
-  throw new Error('Tidak ada balasan baru yang bisa dipanen dalam 120 detik. Buka akun untuk memeriksa, tekan Kirim Otomatis untuk coba lagi, atau Simpan Hasil manual.');
+  const timeoutErr = new Error('Tidak ada balasan baru yang bisa dipanen dalam 120 detik. Buka akun untuk memeriksa, tekan Kirim Otomatis untuk coba lagi, atau Simpan Hasil manual.');
+  timeoutErr.sentVerified = true; /* terkirim terverifikasi: retry tidak boleh mengirim ulang */
+  throw timeoutErr;
 }
 /* v1.1.61: tanpa antrean juga untuk agent CLI — semua berangkat bersamaan. */
 async function groupSendParticipant(p, text, ctx) {
@@ -714,7 +739,7 @@ async function groupSendParticipant(p, text, ctx) {
       : /tidak terverifikasi/i.test(raw) ? 'Pengiriman tidak terverifikasi. '
       : /tidak berhasil masuk/i.test(raw) ? 'Teks tidak masuk ke kolom chat. ' : '';
     groupSet(p, { status: 'failed', error: reason + raw }, run);
-    return { ok: false, error: reason + raw };
+    return { ok: false, error: reason + raw, sentVerified: !!e.sentVerified };
   }
 }
 /* v1.1.72 RETRY CERDAS chat-all (user 17:18 "dikhususkan
@@ -724,8 +749,9 @@ async function groupSendParticipant(p, text, ctx) {
  * percobaan 3 prompt dipadatkan. Gagal permanen (belum login,
  * belum ada akun, tidak ada jalur otomatis) TIDAK di-retry.
  * Status kartu jujur menampilkan percobaan ke berapa. */
-function groupRetryable(error) {
-  return !/belum login|halaman login|belum ada akun|tidak punya jalur|folder proyek|dihentikan/i.test(String(error || ''));
+function groupRetryable(error, result) {
+  if (result && result.sentVerified) return false; /* sudah terkirim: satu kiriman per peserta per ronde */
+  return !/belum login|halaman login|belum ada akun|tidak punya jalur|folder proyek|dihentikan|hanya disclaimer|teks lama dari percakapan/i.test(String(error || ''));
 }
 async function groupSendWithRetry(p, prompt, ctx, maxAttempts) {
   const max = Math.max(1, maxAttempts || 3);
@@ -736,7 +762,7 @@ async function groupSendWithRetry(p, prompt, ctx, maxAttempts) {
       ? String(prompt).slice(0, 900) + '\n\nJawab langsung dan ringkas.'
       : prompt;
     r = await groupSendParticipant(p, text, ctx);
-    if (r.ok || r.stopped || attempt === max || !groupRetryable(r.error)) return r;
+    if (r.ok || r.stopped || attempt === max || !groupRetryable(r.error, r)) return r;
     groupSay(p.name + ' gagal (' + r.error + ') — percobaan ulang ' + (attempt + 1) + '/' + max + '…');
     groupSet(p, { status: 'sending', error: 'Percobaan ulang ' + (attempt + 1) + '/' + max + ' — ' + r.error }, ctx);
     await groupSleep(1500 * attempt);
@@ -831,9 +857,13 @@ async function groupRun(task, sessionId) {
   groupSay('Orchestrator mengirim ke ' + participants.length + ' peserta SIAP (' + GROUP_MODES.find((m) => m[0] === groupMode)[1] + ') — semua berangkat bersamaan seketika, tanpa antre gelombang.' + (skipped.length ? ' ' + skipped.length + ' tidak siap tidak dikirimi.' : ''));
   groupUpdateButtonsUI();
   const replies = new Map();
+  ctx.roundsDone = ctx.roundsDone || new Set();
+  ctx.failoverDone = ctx.failoverDone || new Set();
   const rounds = groupAutoRelay ? groupRounds : 1;
   for (let round = 1; round <= rounds; round += 1) {
     if (ctx.stopped) break;
+    if (ctx.roundsDone.has(round)) continue; /* satu ronde sekali per tugas */
+    ctx.roundsDone.add(round);
     groupSay('Ronde ' + round + ' dari ' + rounds + ' dimulai.');
     const digest = [...replies.entries()].map(([name, text]) => '[' + name + '] ' + String(text).slice(0, 1500)).join('\n\n');
     /* v1.1.57 DISPATCH SEKETIKA (target user: "respon all chat
@@ -857,9 +887,11 @@ async function groupRun(task, sessionId) {
     const failures = results.filter((x) => x && !x.r.ok && !x.r.stopped && x.p.kind !== 'support');
     const reserves = participants.filter((p) => p.kind !== 'support' && replies.has(p.name));
     if (failures.length && reserves.length) {
-      const assignments = failures.slice(0, reserves.length).map((f, i) => ({ failed: f.p, error: f.r.error, reserve: reserves[i] }));
+      const freshFailures = failures.filter((f) => !ctx.failoverDone.has(f.p.id));
+      freshFailures.forEach((f) => ctx.failoverDone.add(f.p.id)); /* failover sekali per peserta gagal */
+      const assignments = freshFailures.slice(0, reserves.length).map((f, i) => ({ failed: f.p, error: f.r.error, reserve: reserves[i] }));
       for (const a of assignments) groupSay(a.failed.name + ' gagal (' + a.error + ') — failover: bagian kerjanya dialihkan ke ' + a.reserve.name + '.');
-      if (failures.length > assignments.length) groupSay((failures.length - assignments.length) + ' peserta gagal lain tidak ada cadangan tersisa.');
+      if (freshFailures.length > assignments.length) groupSay((freshFailures.length - assignments.length) + ' peserta gagal lain tidak ada cadangan tersisa.');
       await groupPool(assignments, assignments.length, ctx, async (a) => {
         const fr = await groupSendWithRetry(a.reserve, 'Failover Group Room: peserta ' + a.failed.name + ' gagal/tidak merespons. Ambil alih bagian kerjanya.\n\nTugas user:\n' + task + '\n\nPeran yang diambil alih: ' + groupRole(a.failed), ctx, 2);
         if (fr.ok && !fr.support) replies.set(a.reserve.name, fr.text);

@@ -1,4 +1,36 @@
-/* v1.4.4 (user: tombol bagian-bagian ini satuin, saat diklik
+/* v1.4.8 (user pilih B logo+tulisan kecil, pas diklik tampil
+ * panel timbul kayak A): pill status logo perisai VPN + logo
+ * segi enam Proxy dengan tulisan kecil; klik salah satu membuka
+ * panel timbul VPN & Proxy (nyala/mati + negara/kota + atur
+ * negara), klik luar/Esc menutup. Ringkas tidak rame, versi
+ * tidak tampil, karakter/warna/bentuk robot tidak berubah.
+ * v1.4.7 (user: boleh ide proxy otomatis ganti kandidat +
+ * angka kartu Email/Kuota asli; tapi terlalu rame, tampilan
+ * status/kartu ringkas bersih): status kanan atas ringkas
+ * (angka AI + VPN/Proxy + kode negara saja, detail lengkap di
+ * aria-label), angka Email/Kuota asli ringkas menyatu di
+ * kartunya mengikuti zoom. Karakter/warna/robot utuh.
+ * v1.4.6 (user: ada proxy juga yang beneran nyala versi
+ * gratisan di status kanan atas): segmen Proxy gratis
+ * terverifikasi di pill status yang sama, klik = nyala/mati
+ * proxy gratis semua akun (cek hidup + IP keluar dulu,
+ * gagal jujur status tetap MATI + alasan). Karakter/warna/
+ * bentuk robot tidak berubah, MP4 utuh.
+ * v1.4.5 (user: tulisan "Server: Online • Latensi 18ms •
+ * Online" bawaan video di kanan atas diganti status asli; pas
+ * VPN nyala kasih apa gitu biar menarik dilihat): lapisan status
+ * asli di semua 9 video — jumlah akun AI siap dihitung nyata
+ * dari store (accounts) + VPN AKTIF/MATI negara/kota nyata dari
+ * pengaturan VPN Semua Akun (vpnAll), tidak mengarang. Klik
+ * status membuka menu VPN Semua Akun (nyala/mati dari situ).
+ * Saat VPN aktif status menyala menarik: glow berdenyut, titik
+ * berdenyut, bendera negara asli (assets/flags). Lapisan penutup
+ * menyatu natural menutup tulisan bawaan video di semua detik
+ * (termasuk saat zoom bawaan menggesernya), status mengikuti
+ * zoom (ukuran + posisi, dijepit tetap di dalam frame supaya
+ * tidak kepotong). Karakter/warna/bentuk robot tidak berubah,
+ * file MP4 tidak diubah (checksum sama).
+ * v1.4.4 (user: tombol bagian-bagian ini satuin, saat diklik
  * tidak muncul kolom lain, satukan jadi kayak kartunya; jangan
  * ubah karakter, jangan ubah warna): overlay klik menyatu persis
  * bentuk kartu asli — garis hover/klik menempel di tepi kartu
@@ -253,6 +285,140 @@ function controllerVideoAdvanceOnOpen() {
   return controllerVideoIndex;
 }
 
+/* v1.4.5 status asli kanan atas Pengendali. Angka akun = jumlah
+ * akun nyata di store; VPN = pengaturan VPN Semua Akun yang ada
+ * (vpnAll.active + provider/negara/kota tersimpan). Kota pihak
+ * ketiga jujur: label keinginan, kota akhir di aplikasi VPN-nya. */
+function controllerVideoStatusData() {
+  const count = (typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts.length : 0;
+  const on = typeof vpnAll !== 'undefined' && !!vpnAll.active;
+  let country = '', region = '', provider = 'bawaan';
+  if (on && typeof vpnAllEntry === 'function') {
+    provider = vpnAll.provider || 'bawaan';
+    const entry = vpnAllEntry(provider);
+    country = entry.country || ''; region = entry.region || '';
+  }
+  const place = country
+    ? ((typeof countryNameOf === 'function' ? countryNameOf(country) : country) + (region ? ' \u2014 ' + region : ''))
+    : 'Semua negara';
+  const cityNote = on && provider !== 'bawaan' && region ? ' \u2022 kota akhir di aplikasi VPN-nya' : '';
+  const vpnText = 'VPN ' + (on ? (country || 'ON') : '\u2014');
+  const vpnFull = count + ' akun AI siap \u2022 ' + (on ? 'VPN AKTIF ' + place : 'VPN MATI');
+  /* v1.4.6 segmen Proxy gratis beneran nyala di status yang
+   * sama: keadaan diturunkan dari proxyAllDerived (akun yang
+   * benar-benar memakai proxy gratis terverifikasi), bukan
+   * label. Klik segmen = nyala/mati proxy gratis semua akun. */
+  const px = typeof proxyAllDerived === 'function' ? proxyAllDerived() : { on: false, busy: false, country: '', city: '', exitIp: '' };
+  const pxPlace = px.country
+    ? ((typeof countryNameOf === 'function' ? countryNameOf(px.country) : px.country) + (px.city ? ' \u2014 ' + px.city : ''))
+    : '';
+  const proxyText = px.swapping ? 'Proxy ganti\u2026' : px.busy ? 'Proxy \u2026' : (px.on ? 'Proxy ' + (px.country || 'ON') : 'Proxy \u2014');
+  const proxyFull = px.swapping ? 'Proxy mengganti kandidat otomatis' : px.busy ? 'Proxy mengecek' : (px.on ? 'Proxy AKTIF ' + pxPlace : 'Proxy MATI');
+  const text = vpnText + ' \u2022 ' + proxyText;
+  return { count, on, country, region, provider, place, vpnText, pxPlace, proxyOn: !!px.on, proxyBusy: !!px.busy || !!px.swapping,
+    proxyCountry: px.country || '', proxyText, text,
+    aria: vpnFull + cityNote, proxyAria: proxyFull + (px.on && px.exitIp ? ', IP keluar ' + px.exitIp : '') + ' (proxy gratis terverifikasi, bukan tunnel VPN)',
+    sig: text + cityNote + '|' + country + '|' + (px.country || '') + '|' + (px.busy ? 'busy' : '') + '|' + (px.swapping ? 'swap' : '') };
+}
+const CTRL_VID_SHIELD = '<svg class="ctrl-vid-status-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/></svg>';
+const CTRL_VID_HEX = '<svg class="ctrl-vid-status-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+let controllerVideoPanelOpen = false;
+function controllerVideoStatusInner(d) {
+  const flag = d.on && d.country && typeof flagImgHTML === 'function'
+    ? flagImgHTML(d.country).replace('class="flag-img"', 'class="flag-img ctrl-vid-status-flag"') : '';
+  const pxFlag = d.proxyOn && d.proxyCountry && typeof flagImgHTML === 'function'
+    ? flagImgHTML(d.proxyCountry).replace('class="flag-img"', 'class="flag-img ctrl-vid-status-flag"') : '';
+  const exp = controllerVideoPanelOpen ? 'true' : 'false';
+  return '<button type="button" class="ctrl-vid-status-seg" data-ctrl-act="net-panel" aria-haspopup="dialog" aria-expanded="' + exp + '"'
+    + ' aria-label="' + esc(d.aria + '. Klik untuk membuka panel VPN dan Proxy.') + '">'
+    + '<span class="ctrl-vid-status-dot" aria-hidden="true"></span>' + CTRL_VID_SHIELD + flag
+    + '<span class="ctrl-vid-status-text">' + esc(d.vpnText) + '</span></button>'
+    + '<span class="ctrl-vid-status-sep" aria-hidden="true"></span>'
+    + '<button type="button" class="ctrl-vid-status-seg ctrl-vid-status-proxy' + (d.proxyOn ? ' is-proxy-on' : '') + (d.proxyBusy ? ' is-busy' : '') + '" data-ctrl-act="net-panel" aria-haspopup="dialog" aria-expanded="' + exp + '"'
+    + ' aria-label="' + esc(d.proxyAria + '. Klik untuk membuka panel VPN dan Proxy.') + '">'
+    + '<span class="ctrl-vid-status-proxy-dot" aria-hidden="true"></span>' + CTRL_VID_HEX + pxFlag
+    + '<span class="ctrl-vid-status-text">' + esc(d.proxyText) + '</span></button>';
+}
+function controllerVideoPanelInner(d) {
+  const flag = d.on && d.country && typeof flagImgHTML === 'function'
+    ? flagImgHTML(d.country).replace('class="flag-img"', 'class="flag-img ctrl-vid-panel-flag"') : '';
+  const pxFlag = d.proxyOn && d.proxyCountry && typeof flagImgHTML === 'function'
+    ? flagImgHTML(d.proxyCountry).replace('class="flag-img"', 'class="flag-img ctrl-vid-panel-flag"') : '';
+  return '<div class="ctrl-vid-panel-head"><b>VPN &amp; Proxy</b><span>' + d.count + ' akun AI siap</span>'
+    + '<button type="button" class="ctrl-vid-panel-x" data-ctrl-act="net-panel-close" aria-label="Tutup panel VPN dan Proxy">\u00d7</button></div>'
+    + '<div class="ctrl-vid-panel-row"><span class="ctrl-vid-panel-name">' + CTRL_VID_SHIELD + 'VPN</span>'
+    + '<span class="ctrl-vid-panel-state' + (d.on ? ' is-on' : '') + '">' + flag + (d.on ? esc(d.place) : 'Mati') + '</span></div>'
+    + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-vpn" data-ctrl-act="vpn-panel-toggle">' + (d.on ? 'Matikan VPN' : 'Nyalakan VPN') + '</button>'
+    + '<button type="button" class="ctrl-vid-panel-btn" data-ctrl-act="vpn-all">Atur negara</button></div>'
+    + '<div class="ctrl-vid-panel-row"><span class="ctrl-vid-panel-name">' + CTRL_VID_HEX + 'Proxy gratis</span>'
+    + '<span class="ctrl-vid-panel-state' + (d.proxyOn ? ' is-proxy-on' : '') + '">' + pxFlag + esc(d.proxyOn ? (d.pxPlace || 'Aktif') : (d.proxyBusy ? 'Mengecek\u2026' : 'Mati')) + '</span></div>'
+    + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-proxy" data-ctrl-act="proxy-toggle">' + (d.proxyOn ? 'Matikan Proxy' : 'Nyalakan Proxy') + '</button></div>'
+    + '<div class="ctrl-vid-panel-note">Proxy gratis terverifikasi, bukan tunnel VPN.</div>';
+}
+function controllerVideoPanelHTML() {
+  const d = controllerVideoStatusData();
+  return '<div class="ctrl-vid-panel" role="dialog" aria-label="Panel VPN dan Proxy" data-sig="' + esc(d.sig) + '"'
+    + (controllerVideoPanelOpen ? '' : ' hidden') + '>' + controllerVideoPanelInner(d) + '</div>';
+}
+function controllerVideoPanelSet(open) {
+  controllerVideoPanelOpen = !!open;
+  const panel = document.querySelector('.ctrl-vid-panel');
+  if (panel) {
+    panel.hidden = !controllerVideoPanelOpen;
+    if (controllerVideoPanelOpen) { const d = controllerVideoStatusData(); panel.dataset.sig = d.sig; panel.innerHTML = controllerVideoPanelInner(d); }
+  }
+  document.querySelectorAll('.ctrl-vid-status-seg').forEach((b) => b.setAttribute('aria-expanded', controllerVideoPanelOpen ? 'true' : 'false'));
+}
+function controllerVideoStatusHTML() {
+  const d = controllerVideoStatusData();
+  return '<div class="ctrl-vid-status-cover" aria-hidden="true"></div>'
+    + '<div class="ctrl-vid-status' + (d.on ? ' is-on' : '') + (d.proxyOn ? ' is-proxy-on' : '') + '" data-sig="' + esc(d.sig) + '">'
+    + controllerVideoStatusInner(d) + '</div>' + controllerVideoPanelHTML();
+}
+/* Segarkan status di tempat (dipanggil updateVpnAllButton +
+ * tiap frame zoom dengan cek tanda, jadi angka/status tidak
+ * pernah basi dan tidak mengarang). */
+function controllerVideoStatusRefresh() {
+  const el = document.querySelector('.ctrl-vid-status');
+  if (!el) return;
+  const d = controllerVideoStatusData();
+  if (el.dataset.sig === d.sig) return;
+  el.dataset.sig = d.sig;
+  el.classList.toggle('is-on', d.on);
+  el.classList.toggle('is-proxy-on', d.proxyOn);
+  el.innerHTML = controllerVideoStatusInner(d);
+  const panel = document.querySelector('.ctrl-vid-panel');
+  if (panel && panel.dataset.sig !== d.sig) { panel.dataset.sig = d.sig; panel.innerHTML = controllerVideoPanelInner(d); }
+}
+
+
+/* v1.4.7 angka kartu Email/Kuota asli ringkas: Email = akun
+ * email nyata + belum dibaca nyata; Kuota = endpoint API yang
+ * benar-benar terhubung (sisa kuota provider tidak terbaca
+ * tanpa API key, tidak dikarang). Satu baris pendek saja. */
+function controllerVideoCardStatsData() {
+  const emailAccounts = (typeof accounts !== 'undefined' && Array.isArray(accounts))
+    ? accounts.filter((a) => ['gmail', 'outlook', 'proton'].includes(a.serviceId)).length : 0;
+  const unread = typeof emailUnreadCount === 'function' ? emailUnreadCount() : 0;
+  const connected = (typeof compatConfigs !== 'undefined' && Array.isArray(compatConfigs))
+    ? compatConfigs.filter((c) => c.status === 'connected').length : 0;
+  return {
+    email: emailAccounts ? emailAccounts + ' akun • ' + unread + ' baru' : 'Belum ada akun',
+    quota: connected ? connected + ' API terhubung' : 'API belum terhubung',
+  };
+}
+function controllerVideoCardStatsHTML() {
+  const d = controllerVideoCardStatsData();
+  return '<span class="ctrl-vid-stat" data-stat="quota" aria-hidden="true">' + esc(d.quota) + '</span>'
+    + '<span class="ctrl-vid-stat" data-stat="email" aria-hidden="true">' + esc(d.email) + '</span>';
+}
+function controllerVideoCardStatsRefresh() {
+  const d = controllerVideoCardStatsData();
+  document.querySelectorAll('.ctrl-vid-stat').forEach((el) => {
+    const v = d[el.dataset.stat] || '';
+    if (el.textContent !== v) el.textContent = v;
+  });
+}
 function controllerVideoHTML() {
   const cfg = CONTROLLER_VIDEOS[controllerVideoIndex];
   if (!cfg) return '';
@@ -269,9 +435,10 @@ function controllerVideoHTML() {
         + '<div class="ctrl-vid-title-repair" aria-hidden="true"><div class="ctrl-vid-dots"><span></span><span></span><span></span></div>'
         + '<div class="ctrl-vid-title">Pengendali Pusat</div>'
         + '<div class="ctrl-vid-subtitle">Pusat kendali AI — pantau, atur, dan jalankan otomatsasi<br />dari satu tempat</div></div>'
-        + '<div class="ctrl-vid-server-repair" aria-hidden="true">Server: Online • Latensi 18ms • <span class="ctrl-vid-online">Online</span></div>'
         + '<div class="ctrl-vid-bottom-fade" aria-hidden="true"></div>'
       : '')
+    + controllerVideoStatusHTML()
+    + controllerVideoCardStatsHTML()
     + hot
     + CONTROLLER_VIDEO_CHIPS.map((c) =>
       '<button type="button" class="ctrl-vid-hot ctrl-vid-chip" data-ctrl-act="example" data-text="' + esc(c.text) + '"'
@@ -325,8 +492,33 @@ function controllerVideoZoomApply() {
   wrap.dataset.zoomTrack = tr.map((n) => n.toFixed(3)).join(',');
   wrap.querySelectorAll('.ctrl-vid-card').forEach((el, i) => controllerVideoPlace(el, cfg.overlay[i], tr));
   wrap.querySelectorAll('.ctrl-vid-chip').forEach((el, i) => controllerVideoPlace(el, CONTROLLER_VIDEO_CHIPS[i], tr));
+  controllerVideoCardStatsRefresh();
+  wrap.querySelectorAll('.ctrl-vid-stat').forEach((el) => {
+    const card = cfg.overlay.find((o) => o.kind === el.dataset.stat);
+    if (!card) return;
+    controllerVideoPlace(el, { x: card.x + 4.55, y: card.y + 5.55, w: card.w - 4.75, h: 3.6 }, tr);
+    el.style.fontSize = (0.92 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+  });
   const repair = cfg && cfg.titleRepair ? Math.max(0, Math.min(1, (t - cfg.titleRepair.from) / (cfg.titleRepair.to - cfg.titleRepair.from))) : 0;
-  wrap.querySelectorAll('.ctrl-vid-title-cover,.ctrl-vid-title-repair,.ctrl-vid-subtitle-repair,.ctrl-vid-server-repair').forEach((el) => { el.style.opacity = repair.toFixed(3); });
+  wrap.querySelectorAll('.ctrl-vid-title-cover,.ctrl-vid-title-repair,.ctrl-vid-subtitle-repair').forEach((el) => { el.style.opacity = repair.toFixed(3); });
+  /* v1.4.5 status asli mengikuti zoom bawaan: ukuran membesar
+   * seiring zoom, tepi kanan/atas mengikuti pill bawaan video
+   * (kanan 93,4%, atas 1,4% frame awal terukur) tapi dijepit
+   * tetap di dalam frame supaya tulisan tidak kepotong saat
+   * zoom video 1/7 mendorong pill bawaan keluar frame. */
+  controllerVideoStatusRefresh();
+  const statusEl = wrap.querySelector('.ctrl-vid-status');
+  if (statusEl) {
+    statusEl.style.right = Math.max(1.2, 100 - (tr[0] * 93.4 + tr[1])).toFixed(2) + '%';
+    statusEl.style.top = Math.max(1.0, tr[2] * 1.4 + tr[3]).toFixed(2) + '%';
+    statusEl.style.fontSize = (1.02 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+  }
+  const panelEl = wrap.querySelector('.ctrl-vid-panel');
+  if (panelEl && statusEl) {
+    panelEl.style.right = statusEl.style.right;
+    panelEl.style.top = 'calc(' + statusEl.style.top + ' + 4.6cqw)';
+    panelEl.style.fontSize = (1.05 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+  }
   const fade = wrap.querySelector('.ctrl-vid-bottom-fade');
   if (fade) fade.style.opacity = (0.55 + repair * 0.45).toFixed(3);
   wrap.dataset.titleRepair = repair.toFixed(3);
@@ -347,6 +539,15 @@ function controllerVideoZoomApply() {
       controllerVideoPlace(input, cfg.command, tr);
       input.style.fontSize = (1.08 * tr[0]).toFixed(3) + 'cqw';
     }
+    /* v1.4.5 (user: kotak perintah misah lagi saat zoom, tulisan
+     * contoh overlay dihilangkan biar tidak kelihatan tempelan):
+     * zoom bawaan melewati ambang 1,02 -> contoh perintah
+     * (placeholder overlay + contoh bawaan video di bawahnya)
+     * memudar hilang tertutup latar kolom sewarna kotak aslinya,
+     * jadi tidak ada contoh dobel/misah. Kolom tetap aktif
+     * diketik dan teks ketikan user tetap terlihat jelas.
+     * Berlaku semua 9 video (zoomTrack masing-masing). */
+    input.classList.toggle('ctrl-vid-input-zoomed', tr[0] > 1.02 || tr[2] > 1.02);
     if (runBtn) {
       controllerVideoPlace(runBtn, cfg.run, tr);
       runBtn.style.display = exited ? 'none' : '';
@@ -387,3 +588,14 @@ document.addEventListener('pointerdown', function ctrlVidUnlock() {
   if (v && v.muted) controllerVideoSync();
 }, true);
 document.addEventListener('visibilitychange', () => controllerVideoSync());
+
+/* v1.4.8 panel timbul VPN & Proxy: klik di luar panel/pill
+ * atau Esc menutup, tanpa mengubah video/karakter. */
+document.addEventListener('pointerdown', (e) => {
+  if (!controllerVideoPanelOpen) return;
+  if (e.target.closest('.ctrl-vid-panel,.ctrl-vid-status')) return;
+  controllerVideoPanelSet(false);
+}, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && controllerVideoPanelOpen) controllerVideoPanelSet(false);
+});

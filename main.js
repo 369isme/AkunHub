@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.4.4';
+const APP_VERSION = '1.4.9';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -489,7 +489,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.4.4' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.4.9' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2193,6 +2193,15 @@ ipcMain.handle('free-proxy:find', async (_event, payload) => {
   if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
   return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '', payload.region || '');
 });
+/* v1.4.8: uji ulang proxy gratis yang sedang aktif (watchdog
+ * auto-ganti kandidat). Hanya host:port IP publik yang diterima. */
+ipcMain.handle('free-proxy:test', async (_event, payload) => {
+  const host = String((payload && payload.host) || '').trim();
+  const port = Number(payload && payload.port);
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || !(port >= 1 && port <= 65535)) throw new Error('Alamat proxy tidak valid.');
+  const hit = await testFreeProxyCandidate(host + ':' + port);
+  return hit ? { ok: true, ...hit } : { ok: false };
+});
 
 ipcMain.handle('shell:open-external', async (_event, payload) => {
   const url = String((payload && payload.url) || '');
@@ -2825,11 +2834,14 @@ ipcMain.handle('group:send-to-account', async (_event, payload) => {
   const tabId = tabIdFor(String(payload && payload.serviceId || ''), String(payload && payload.accountId || ''));
   return groupWithTabLock(tabId, () => groupSendToAccount(payload || {}));
 });
+const groupSentKeys = new Map(); /* idempotensi: run+akun+isi sama tidak terkirim dua kali */
 async function groupSendToAccount(payload) {
   const text = String((payload && payload.text) || '').trim().slice(0, 20000);
   if (!text) return { ok: false, error: 'Pesan kosong.' };
   const runId = String(payload.runId || '');
   if (groupRunCancelled(runId)) return { ok: false, cancelled: true, error: 'Dihentikan user.' };
+  const sentKey = runId ? runId + '|' + String(payload.serviceId || '') + '|' + String(payload.accountId || '') + '|' + require('node:crypto').createHash('sha256').update(text).digest('hex') : '';
+  if (sentKey && groupSentKeys.has(sentKey)) return { ...groupSentKeys.get(sentKey), alreadySent: true };
   const ensured = await ensureGroupTab(payload || {});
   if (!ensured.ok) return ensured;
   const tab = ensured.tab;
@@ -2854,8 +2866,8 @@ async function groupSendToAccount(payload) {
       return { ok: false, tabId: ensured.tabId, error: 'Kolom chat tidak ditemukan setelah menunggu halaman termuat.' + loginHint + ' Lalu pakai Buka Akun + Simpan Hasil manual. ' + groupHelpers.diagText(d), diag: d || null };
     }
     await groupEval(tab, groupHelpers.unwatchScript(adapter)).catch(() => null); /* cache run lama jangan jadi baseline */
-    const baseline = await groupEval(tab, groupHelpers.harvestScript(adapter)).catch(() => ({ count: 0, text: '', texts: [] }));
-    const baselineTexts = baseline && baseline.text ? [baseline.text] : [];
+    const baseline = await groupEval(tab, groupHelpers.snapshotScript(adapter)).catch(() => ({ count: 0, text: '', texts: [] }));
+    const baselineTexts = baseline && Array.isArray(baseline.texts) && baseline.texts.length ? baseline.texts : (baseline && baseline.text ? [baseline.text] : []);
     const baselineMain = (baseline && baseline.mainTail) || ''; /* v1.1.72 diff panen */
     const baselineCount = (baseline && baseline.count) || 0;
     /* Isi teks: fokus + insertText terpercaya dulu (memicu framework
@@ -2913,7 +2925,7 @@ async function groupSendToAccount(payload) {
     /* v1.1.60: pasang MutationObserver SEGERA sesudah terkirim —
      * token pertama balasan langsung ter-cache di halaman. */
     await groupEval(tab, groupHelpers.watchScript(adapter, text)).catch(() => null);
-    return {
+    const sentResult = {
       ok: true, tabId: ensured.tabId, sent: true, reused: !!ensured.reused,
       note: 'Kolom chat diisi, terkirim, dan terverifikasi di halaman akun.',
       baselineCount,
@@ -2921,6 +2933,8 @@ async function groupSendToAccount(payload) {
       baselineTexts, baselineMain,
       diag: (verdict.state && verdict.state.diag) || probe.diag,
     };
+    if (sentKey) { groupSentKeys.set(sentKey, sentResult); if (groupSentKeys.size > 500) groupSentKeys.delete(groupSentKeys.keys().next().value); }
+    return sentResult;
   } catch (err) { return { ok: false, tabId: ensured.tabId, error: err.message }; }
 }
 ipcMain.handle('group:harvest-account', async (_event, payload) => {

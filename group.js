@@ -373,6 +373,12 @@ function pageRuntime(cfg) {
     var t = norm(m ? (m.innerText || m.textContent || '') : '');
     return t.slice(-24000);
   }
+  function isDisclaimerOnly(t) {
+    var s = norm(t);
+    if (s.length > 220) return false;
+    return /^(gemini|claude|chatgpt|muse|deepseek|ai|model ini|asisten ini)?\s*(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat|double-check|periksa kembali|verify important|verifikasi informasi penting)/i.test(s)
+      || /(can make mistakes|dapat membuat kesalahan|bisa membuat kesalahan)[^.]*\.?\s*(double-check|periksa kembali|verify|verifikasi)?/i.test(s) && s.length < 160;
+  }
   function replyLast() {
     /* v1.1.72 (bukti user 17:15: Siap + Menulis lalu timeout
      * 120 detik, 1-12 Muse): selector pertama yang cocok bisa
@@ -387,7 +393,8 @@ function pageRuntime(cfg) {
     function consider(e, leafOnly) {
       if (!e || seenEl.has(e)) return; seenEl.add(e);
       if (e.hidden || (e.getAttribute && e.getAttribute('aria-hidden') === 'true')) return;
-      if (e.closest && e.closest('header,nav,aside,form')) return;
+      if (e.closest && e.closest('header,nav,aside,form,[class*="sidebar" i],[class*="chat-list" i],[class*="conversation-list" i],[class*="history" i],[role="navigation"],[role="listbox"]')) return;
+      if (e.closest && e.closest('a')) return; /* judul chat di daftar = tautan, bukan balasan */
       if (leafOnly && e.children && e.children.length > 3) return;
       /* Blok berisi kolom chat/tombol adalah UI, bukan balasan
        * (smoke v1.1.72: panen mengambil teks tombol "Send"). */
@@ -395,6 +402,7 @@ function pageRuntime(cfg) {
       var t = norm(e.innerText || e.textContent || '');
       if (!t || t.length < 2 || t.length >= 30000) return;
       if (needle && t.includes(needle) && t.length < needle.length + 120) return;
+      if (isDisclaimerOnly(t)) return; /* disclaimer layanan bukan balasan */
       cands.push({ el: e, text: t });
     }
     cfg.replies.forEach(function (sel) {
@@ -551,6 +559,11 @@ function pageRuntime(cfg) {
         diag: null,
       };
     },
+    snapshot: function () {
+      var texts = replyTexts().filter(function (t) { return !isDisclaimerOnly(t); });
+      var last = replyLast();
+      return { count: last.count, text: last.text, texts: texts, mainTail: last.mainTail || '' };
+    },
     harvest: function () {
       /* Cache MutationObserver (watch) bila segar: panen = baca
        * cache, nol pindai DOM. Cadangan: balasan terakhir saja. */
@@ -607,6 +620,7 @@ function fillScript(text, adapterName) { return pageScript(adapterName, 'fill', 
 function clickSendScript(adapterName) { return pageScript(adapterName, 'clickSend'); }
 function stateScript(text, adapterName) { return pageScript(adapterName, 'state', text); }
 function harvestScript(adapterName) { return pageScript(adapterName, 'harvest'); }
+function snapshotScript(adapterName) { return pageScript(adapterName, 'snapshot'); }
 function watchScript(adapterName, text) { return pageScript(adapterName, 'watch', text); }
 function unwatchScript(adapterName) { return pageScript(adapterName, 'unwatch'); }
 function diagScript(adapterName) { return pageScript(adapterName, 'diagFull'); }
@@ -626,16 +640,41 @@ function sendScript(text, adapterName) {
  * baselineTexts = teks balasan yang sudah ada sebelum kirim;
  * teks lama (termasuk yang muncul lagi) dan gema prompt sendiri
  * tidak pernah dihitung balasan. Murni, dites di verify.js. */
-function newReply(baselineTexts, texts, prompt) {
-  const base = new Map();
-  for (const t of baselineTexts || []) base.set(t, (base.get(t) || 0) + 1);
+const DISCLAIMER_RE = /(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat)/i;
+function isDisclaimerOnly(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  return s.length > 0 && s.length <= 220 && DISCLAIMER_RE.test(s);
+}
+/* Klasifikasi panen: hanya jawaban BARU tugas ini yang lolos.
+ * Disclaimer saja, teks lama (persis/terkandung di baseline),
+ * dan gema prompt = bukan balasan, dengan alasan asli. */
+function classifyHarvest(baselineTexts, baselineMain, text, prompt) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return { ok: false, reason: 'kosong' };
+  if (isDisclaimerOnly(s)) return { ok: false, reason: 'disclaimer' };
   const needle = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (needle && s.includes(needle)) return { ok: false, reason: 'gema-prompt' };
+  for (const b of baselineTexts || []) {
+    const base = String(b || '').replace(/\s+/g, ' ').trim();
+    if (!base) continue;
+    if (s === base) return { ok: false, reason: 'teks-lama' };
+    /* Elemen sama bertambah (streaming menempel): yang baru
+     * hanya ekornya sesudah teks lama. */
+    if (s.startsWith(base) && s.length > base.length + 2) {
+      const tail = s.slice(base.length).trim();
+      if (tail && !isDisclaimerOnly(tail)) return { ok: true, text: tail };
+      return { ok: false, reason: 'teks-lama' };
+    }
+  }
+  const main = String(baselineMain || '').replace(/\s+/g, ' ').trim();
+  if (main && s.length >= 40 && main.includes(s.slice(0, 160))) return { ok: false, reason: 'teks-lama' };
+  return { ok: true, text: s };
+}
+function newReply(baselineTexts, texts, prompt) {
   let found = '';
   for (const t of texts || []) {
-    const n = base.get(t) || 0;
-    if (n > 0) { base.set(t, n - 1); continue; }
-    if (needle && t.includes(needle)) continue;
-    found = t;
+    const c = classifyHarvest(baselineTexts, '', t, prompt);
+    if (c.ok) found = c.text;
   }
   return found;
 }
@@ -699,4 +738,4 @@ function createBridge(opts) {
     running() { return !!server; },
   };
 }
-module.exports = { ADAPTERS, adapterFor, sendScript, harvestScript, probeScript, focusScript, fillScript, clickSendScript, stateScript, watchScript, unwatchScript, diagScript, newReply, diagText, createBridge, tokenOk };
+module.exports = { ADAPTERS, adapterFor, sendScript, harvestScript, snapshotScript, classifyHarvest, isDisclaimerOnly, probeScript, focusScript, fillScript, clickSendScript, stateScript, watchScript, unwatchScript, diagScript, newReply, diagText, createBridge, tokenOk };

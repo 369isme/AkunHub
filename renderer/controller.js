@@ -2206,6 +2206,39 @@ function controllerBgHTML() {
     + '<video class="ctrl-greet-video" muted playsinline preload="none"></video>'
     + '</span>';
 }
+/* v1.4.5 ikon expand/compress tombol layar penuh. */
+function controllerFullscreenIconHTML() {
+  const on = !!document.fullscreenElement;
+  return '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + (on
+      ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'
+      : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')
+    + '</svg>';
+}
+function controllerFullscreenSync() {
+  const btn = document.querySelector('.ctrl-fullscreen-btn');
+  if (!btn) return;
+  const on = !!document.fullscreenElement;
+  btn.innerHTML = controllerFullscreenIconHTML() + '<span>' + (on ? 'Keluar Layar Penuh' : 'Layar Penuh') + '</span>';
+  btn.setAttribute('aria-pressed', String(on));
+  btn.setAttribute('aria-label', on ? 'Keluar layar penuh Pengendali' : 'Layar penuh Pengendali');
+  btn.classList.toggle('is-on', on);
+}
+/* Full satu layar: seluruh aplikasi (bukan hanya elemen
+ * Pengendali) supaya modal VPN Semua Akun tetap bisa dibuka
+ * dari status kanan atas saat layar penuh. Esc bawaan browser/
+ * Electron keluar; suara video tetap bunyi. */
+async function controllerFullscreenToggle() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (e) {
+    toast('Layar penuh tidak bisa dimulai di jendela ini — coba F11.');
+  }
+  controllerFullscreenSync();
+}
+document.addEventListener('fullscreenchange', controllerFullscreenSync);
+
 function controllerHeaderHTML() {
   const tabs = [['pusat', 'Pengendali Pusat'], ['analitik', 'Analitik'], ['riwayat', 'Riwayat'], ['pengaturan', 'Pengaturan']];
   return '<header class="ctrl-topbar">'
@@ -2214,8 +2247,14 @@ function controllerHeaderHTML() {
     + '<nav class="ctrl-tabs" aria-label="Tab Pengendali">' + tabs.map(([id, label]) =>
       '<button type="button" class="ctrl-tab' + (controllerState.tab === id ? ' active' : '') + '" data-ctrl-act="tab" data-tab="' + id + '">' + label + '</button>').join('') + '</nav>'
     /* v1.1.87 (user 10:02-10:05): Admin, lonceng, avatar A
-     * dihilangkan. Tombol suara tetap (semua tombol aktif). */
-    + '</header>'; /* v1.3.8 tombol speaker dihapus user; suara video tetap bunyi otomatis/klik pertama */
+     * dihilangkan. */
+    /* v1.4.5 (user: tombol speaker diganti tombol layar penuh
+     * Pengendali): di tempat bekas tombol speaker (kanan atas
+     * topbar). Pencet = full satu layar, pencet lagi/Esc balik.
+     * Suara tetap bunyi (video tidak disentuh). */
+    + '<button type="button" class="ctrl-fullscreen-btn" data-ctrl-act="fullscreen" aria-label="Layar penuh Pengendali" aria-pressed="false">'
+    + controllerFullscreenIconHTML() + '<span>Layar Penuh</span></button>'
+    + '</header>';
 }
 function controllerAnalitikHTML() {
   const { ai, agents } = groupParticipants();
@@ -2824,6 +2863,17 @@ document.addEventListener('click', async (e) => {
     try { rec.start(); } catch (e) { controllerState.listening = false; renderControllerPage(); }
     return;
   }
+  if (act === 'fullscreen') { await controllerFullscreenToggle(); return; }
+  if (act === 'net-panel') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(!controllerVideoPanelOpen); return; }
+  if (act === 'net-panel-close') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); return; }
+  if (act === 'vpn-panel-toggle') {
+    if (typeof vpnAll !== 'undefined' && vpnAll.active) { if (typeof vpnAllOffAll === 'function') await vpnAllOffAll(); }
+    else if (typeof vpnAllApplyAll === 'function') { if (typeof fillVpnAllModal === 'function') fillVpnAllModal(); await vpnAllApplyAll(); }
+    if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh();
+    return;
+  }
+  if (act === 'vpn-all') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); if (typeof openVpnAllModal === 'function') openVpnAllModal(); return; }
+  if (act === 'proxy-toggle') { if (typeof proxyAllToggle === 'function') await proxyAllToggle(); if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh(); return; }
   if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
   if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on && !controllerPlayFixed('tetap', 0, 'Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume())) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume()); renderControllerPage(); return; }
   if (act === 'voice-test') { if (!controllerVoice.on) controllerSetVoice(true); if (!controllerPlayFixed('tetap', 1, 'Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.')) controllerSpeak('Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.'); return; }

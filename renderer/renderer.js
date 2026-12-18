@@ -828,9 +828,9 @@ function vpnPlaceOf(acc, provider) {
  *   resmi, negara+kota yang sama dipilih di aplikasi itu. Ketersediaan
  *   negara di aplikasi pihak ketiga tidak bisa diuji dari AkunHub,
  *   jadi tandanya tetap ◐ Belum dicek — tidak dikarang Available. */
-let vpnAll = { provider: 'bawaan', places: {}, active: false, availability: {}, lastReport: '', appliedAt: '' };
+let vpnAll = { provider: 'bawaan', places: {}, active: false, availability: {}, lastReport: '', appliedAt: '', proxy: { active: false, busy: false, swapping: false, country: '', region: '', city: '', exitIp: '', lastReport: '', lastCheckAt: 0 } };
 function vpnAllNormalize(raw) {
-  const out = { provider: 'bawaan', places: {}, active: false, availability: {}, lastReport: '', appliedAt: '' };
+  const out = { provider: 'bawaan', places: {}, active: false, availability: {}, lastReport: '', appliedAt: '', proxy: { active: false, busy: false, swapping: false, country: '', region: '', city: '', exitIp: '', lastReport: '', lastCheckAt: 0 } };
   if (!raw || typeof raw !== 'object') return out;
   if (VPN_PROVIDERS[raw.provider]) out.provider = raw.provider;
   if (raw.places && typeof raw.places === 'object') {
@@ -843,6 +843,14 @@ function vpnAllNormalize(raw) {
   if (raw.availability && typeof raw.availability === 'object') out.availability = raw.availability;
   out.lastReport = String(raw.lastReport || '').slice(0, 500);
   out.appliedAt = String(raw.appliedAt || '');
+  if (raw.proxy && typeof raw.proxy === 'object') {
+    out.proxy.active = raw.proxy.active === true;
+    out.proxy.country = String(raw.proxy.country || '').slice(0, 2).toUpperCase();
+    out.proxy.region = String(raw.proxy.region || '').slice(0, 80);
+    out.proxy.city = String(raw.proxy.city || '').slice(0, 80);
+    out.proxy.exitIp = String(raw.proxy.exitIp || '').slice(0, 60);
+    out.proxy.lastReport = String(raw.proxy.lastReport || '').slice(0, 500);
+  }
   return out;
 }
 function flagEmoji(code) {
@@ -1003,6 +1011,8 @@ function updateVpnAllButton() {
     st.textContent = vpnAllStatusLabel();
     st.classList.toggle('on', !!vpnAll.active);
   }
+  /* v1.4.5 status kanan atas Pengendali ikut berubah seketika. */
+  if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh();
 }
 /* Status VPN satu akun untuk kartu/tab/address bar: selalu jelas
  * AKTIF (bendera + negara + kota) atau MATI • Tanpa VPN. */
@@ -1191,6 +1201,141 @@ async function vpnAllOffAll() {
   await applyProxyToOpenTabs();
   vpnAllReport('VPN MATI • Tanpa VPN: ' + off + ' akun dimatikan VPN/proxy gratisnya, ' + kept + ' akun proxy sendiri tidak disentuh. Semua akun kembali koneksi langsung.');
   fillVpnAllModal();
+}
+
+/* v1.4.6 (user: ada proxy juga yang beneran nyala, versi
+ * gratisan, di status kanan atas Pengendali): proxy gratis
+ * Bawaan terverifikasi untuk semua akun, dinyalakan/dimatikan
+ * langsung dari segmen Proxy di status Pengendali. Nyalakan =
+ * findFreeProxy menguji kandidat hidup + IP keluar negara
+ * (kota bila ketemu) dulu; hanya kalau terbukti hidup proxy
+ * diterapkan ke semua akun (connMode 'free') dan status jadi
+ * Proxy AKTIF negara/kota. Gagal = status tetap Proxy MATI,
+ * alasan asli ditampilkan, akun tidak diubah. Matikan =
+ * akun proxy gratis kembali langsung; proxy sendiri user
+ * tidak disentuh. Jujur: ini proxy gratis terverifikasi,
+ * bukan tunnel VPN. */
+function proxyAllState() {
+  if (!vpnAll.proxy || typeof vpnAll.proxy !== 'object') vpnAll.proxy = { active: false, busy: false, swapping: false, country: '', region: '', city: '', exitIp: '', lastReport: '', lastCheckAt: 0 };
+  return vpnAll.proxy;
+}
+function proxyAllDerived() {
+  const st = proxyAllState();
+  const live = accounts.filter((a) => connModeOf(a) === 'free' && a.freeProxy && a.freeProxy.host);
+  const on = !!st.active && live.length > 0;
+  const px = live.length ? live[0].freeProxy : null;
+  return {
+    on, busy: !!st.busy, swapping: !!st.swapping, count: live.length,
+    country: on ? (px.country || st.country || '') : '',
+    city: on ? (px.city || px.region || st.city || st.region || '') : '',
+    exitIp: on ? (px.exitIp || st.exitIp || '') : '',
+    lastReport: st.lastReport || '',
+  };
+}
+async function proxyAllToggle() {
+  const st = proxyAllState();
+  if (st.busy) { toast('Proxy gratis lagi dicek — tunggu sebentar ya.'); return; }
+  if (proxyAllDerived().on) {
+    let off = 0; let kept = 0;
+    accounts.forEach((acc) => {
+      if (connModeOf(acc) === 'custom') { kept += 1; return; }
+      if (connModeOf(acc) === 'free') { acc.connMode = 'direct'; acc.freeProxy = null; off += 1; }
+    });
+    st.active = false; st.country = ''; st.region = ''; st.city = ''; st.exitIp = '';
+    st.lastReport = 'Proxy MATI: ' + off + ' akun proxy gratis dimatikan, ' + kept + ' akun proxy sendiri tidak disentuh.';
+    await persist(); render(); renderTabStrip(); updateVpnAllButton();
+    await applyProxyToOpenTabs();
+    toast(st.lastReport);
+    return;
+  }
+  if (!accounts.length) { toast('Proxy gagal dinyalakan: belum ada akun sama sekali.'); return; }
+  const entry = vpnAllEntry('bawaan');
+  st.busy = true; updateVpnAllButton();
+  toast('Mengecek proxy gratis yang beneran hidup + IP keluarnya…');
+  try {
+    const found = await window.istana.findFreeProxy({ serviceId: 'proxy-all', accountId: 'check', country: entry.country || '', region: entry.region || '' });
+    let ok = 0; let kept = 0;
+    accounts.forEach((acc) => {
+      if (connModeOf(acc) === 'custom') { kept += 1; return; }
+      acc.connMode = 'free'; acc.freeProxy = found; acc.vpnProvider = 'bawaan';
+      const e = vpnPlaceEntry(acc, 'bawaan');
+      e.country = entry.country || found.country || ''; e.region = entry.region || '';
+      acc.vpnCountry = e.country; acc.vpnRegion = e.region; acc.freeCountry = e.country;
+      ok += 1;
+    });
+    st.active = ok > 0;
+    st.country = found.country || entry.country || '';
+    st.city = found.city || found.region || '';
+    st.region = entry.region || '';
+    st.exitIp = found.exitIp || '';
+    const place = placeFlagLabel(st.country, st.city);
+    st.lastReport = 'Proxy AKTIF ' + place + ' \u2022 ' + ok + ' akun' + (kept ? ' \u2022 ' + kept + ' proxy sendiri utuh' : '');
+    setAvail('bawaan', entry.country, entry.region, 'available', place + (st.exitIp ? ' IP ' + st.exitIp : ''));
+    await persist(); render(); renderTabStrip(); updateVpnAllButton();
+    await applyProxyToOpenTabs();
+    toast(st.lastReport);
+  } catch (err) {
+    st.active = false;
+    const reason = err && err.message ? err.message : 'tidak ada kandidat proxy gratis yang hidup';
+    st.lastReport = 'Proxy MATI — gagal dinyalakan: ' + reason + ' Akun tidak diubah. Coba lagi atau pilih negara/kota lain di menu VPN.';
+    setAvail('bawaan', entry.country, entry.region, 'unavailable', reason);
+    await persist(); updateVpnAllButton();
+    toast(st.lastReport);
+  } finally {
+    st.busy = false; updateVpnAllButton();
+  }
+}
+
+/* v1.4.7 proxy otomatis ganti kandidat sendiri kalau yang
+ * aktif mati di tengah jalan: watchdog ringan menguji ulang
+ * proxy aktif tiap 90 detik (hanya saat Proxy AKTIF). Mati =
+ * status jujur "Proxy ganti…" selama mencari kandidat baru
+ * terverifikasi negara/wilayah yang sama, lalu diterapkan ke
+ * akun proxy gratis (proxy sendiri tidak disentuh). Tidak ada
+ * kandidat hidup = status jujur Proxy MATI + alasan, akun
+ * kembali koneksi langsung, tidak pura-pura aktif. */
+let proxyAllWatchTimer = 0;
+async function proxyAllCheckNow() {
+  const st = proxyAllState();
+  const cur = proxyAllDerived();
+  if (!cur.on || st.busy || st.swapping) return { checked: false };
+  const live = accounts.filter((a) => connModeOf(a) === 'free' && a.freeProxy && a.freeProxy.host);
+  const px = live.length ? live[0].freeProxy : null;
+  if (!px) return { checked: false };
+  let alive = false;
+  try {
+    const r = await window.istana.testFreeProxy({ host: px.host, port: px.port });
+    alive = !!(r && r.ok);
+    if (alive && r.exitIp) { st.exitIp = r.exitIp; st.country = r.country || st.country; st.city = r.city || r.region || st.city; }
+  } catch (e) { alive = false; }
+  if (alive) { st.lastCheckAt = Date.now(); return { checked: true, alive: true }; }
+  st.swapping = true; updateVpnAllButton();
+  try {
+    const entry = vpnAllEntry('bawaan');
+    const found = await window.istana.findFreeProxy({ serviceId: 'proxy-all', accountId: 'check', country: entry.country || st.country || '', region: entry.region || '' });
+    let ok = 0;
+    accounts.forEach((acc) => { if (connModeOf(acc) === 'free') { acc.freeProxy = found; ok += 1; } });
+    st.active = ok > 0; st.country = found.country || st.country; st.city = found.city || found.region || '';
+    st.exitIp = found.exitIp || ''; st.lastCheckAt = Date.now();
+    st.lastReport = 'Proxy diganti otomatis • ' + placeFlagLabel(st.country, st.city);
+    await persist(); render(); renderTabStrip(); updateVpnAllButton();
+    await applyProxyToOpenTabs();
+    toast(st.lastReport);
+    return { checked: true, alive: false, swapped: true, country: st.country, city: st.city };
+  } catch (err) {
+    const reason = err && err.message ? err.message : 'tidak ada kandidat proxy gratis yang hidup';
+    accounts.forEach((acc) => { if (connModeOf(acc) === 'free') { acc.connMode = 'direct'; acc.freeProxy = null; } });
+    st.active = false; st.country = ''; st.city = ''; st.exitIp = '';
+    st.lastReport = 'Proxy MATI — kandidat lama mati, pengganti tidak ketemu: ' + reason;
+    await persist(); render(); renderTabStrip(); updateVpnAllButton();
+    await applyProxyToOpenTabs();
+    toast(st.lastReport);
+    return { checked: true, alive: false, swapped: false, reason };
+  } finally { st.swapping = false; updateVpnAllButton(); }
+}
+function proxyAllWatchStart() {
+  if (proxyAllWatchTimer) return;
+  proxyAllWatchTimer = setInterval(() => { proxyAllCheckNow().catch(() => {}); }, 90000);
 }
 function openVpnAllModal() {
   fillVpnAllModal();
@@ -5304,6 +5449,7 @@ document.addEventListener('keydown', (e) => {
   if (window.istana.onRouterStatus) {
     window.istana.onRouterStatus((d) => { if (d && d.msg) logEvent(d.msg); });
   }
+  proxyAllWatchStart();
   logEvent('Aplikasi dimulai');
   render();
 })();
