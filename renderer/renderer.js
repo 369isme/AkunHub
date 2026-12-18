@@ -1960,17 +1960,17 @@ function setUpdateUI(state, data) {
     st.textContent = 'Mengecek pembaruan…';
     btn.textContent = 'Mengecek…'; btn.disabled = true; updateAction = 'check';
   } else if (state === 'available') {
-    st.textContent = 'Update tersedia v' + (data.version || '') + ' — klik Update untuk mengunduh.';
+    st.textContent = 'Update tersedia — klik Update untuk mengunduh.';
     btn.textContent = 'Update'; updateAction = 'download';
   } else if (state === 'downloading') {
     st.textContent = 'Mengunduh update… ' + (data.percent || 0) + '%';
     btn.textContent = 'Mengunduh…'; btn.disabled = true; updateAction = 'download';
   } else if (state === 'downloaded') {
-    st.textContent = 'Update v' + (data.version || '') + ' sudah diunduh, siap di-install.';
+    st.textContent = 'Update sudah diunduh, siap di-install.';
     btn.textContent = 'Restart & Install'; updateAction = 'install';
   } else if (state === 'up-to-date') {
     st.textContent = '';
-    if (updateCheckByUser) toast('AkunHub sudah versi terbaru (v' + (data.version || appVersion) + ').');
+    if (updateCheckByUser) toast('AkunHub sudah versi terbaru.');
     btn.textContent = 'Cek Pembaruan'; updateAction = 'check';
   } else if (state === 'error') {
     st.textContent = '';
@@ -1979,9 +1979,9 @@ function setUpdateUI(state, data) {
   }
   if (state !== 'checking') updateCheckByUser = false;
   /* v1.1.28: hasil cek update masuk Console Log (event nyata). */
-  if (state === 'available') { logEvent('Cek update: tersedia v' + (data.version || '')); if (typeof notifyEvent === 'function') notifyEvent('update', 'Pembaruan tersedia', 'AkunHub v' + (data.version || '') + ' tersedia — klik Cek Pembaruan di Dashboard untuk mengunduh.', 'dashboard', 'update:' + (data.version || '')); }
+  if (state === 'available') { logEvent('Cek update: pembaruan tersedia'); if (typeof notifyEvent === 'function') notifyEvent('update', 'Pembaruan tersedia', 'Pembaruan AkunHub tersedia — klik Cek Pembaruan di Dashboard untuk mengunduh.', 'dashboard', 'update:' + (data.version || '')); }
   else if (state === 'up-to-date') logEvent('Cek update: sudah versi terbaru');
-  else if (state === 'downloaded') { logEvent('Update v' + (data.version || '') + ' sudah diunduh'); if (typeof notifyEvent === 'function') notifyEvent('update', 'Pembaruan sudah diunduh', 'AkunHub v' + (data.version || '') + ' siap di-install — klik Restart & Install di Dashboard.', 'dashboard', 'update-downloaded:' + (data.version || '')); }
+  else if (state === 'downloaded') { logEvent('Update sudah diunduh'); if (typeof notifyEvent === 'function') notifyEvent('update', 'Pembaruan sudah diunduh', 'Pembaruan AkunHub siap di-install — klik Restart & Install di Dashboard.', 'dashboard', 'update-downloaded:' + (data.version || '')); }
   else if (state === 'error') logEvent('Cek update gagal: ' + (data.message || ''));
 }
 $('#checkUpdateBtn').addEventListener('click', async () => {
@@ -2937,7 +2937,7 @@ $('#closeDrawer').addEventListener('click', closeDrawerFn);
 scrim.addEventListener('click', closeDrawerFn);
 $('#checkUpdate').addEventListener('click', async () => {
   const info = await window.istana.appInfo();
-  toast('AkunHub versi ' + info.version + ' (Windows). Tidak ada server update — periksa manual bila ada rilis baru.');
+  toast('AkunHub (Windows). Tidak ada server update — periksa manual bila ada rilis baru.');
 });
 
 document.addEventListener('keydown', (e) => {
@@ -2997,7 +2997,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
     'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.4.2 — running',
+    'side.running': 'AkunHub — running',
     'side.services': 'services', 'side.accounts': 'accounts',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Official API base URLs for each provider — and a real reachability test.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Manage your AI provider connections',
@@ -3138,7 +3138,7 @@ const I18N = {
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
     'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
-    'side.running': 'AkunHub v1.4.2 — berjalan',
+    'side.running': 'AkunHub — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
     'page.endpoint.title': 'Endpoint', 'page.endpoint.sub': 'Base URL API resmi tiap provider — plus tes keterjangkauan nyata.',
     'page.providers.title': 'Providers', 'page.providers.sub': 'Kelola koneksi provider AI kamu',
@@ -3393,8 +3393,6 @@ function applySidebarLabels() {
   document.querySelectorAll('#sideNav .side-label').forEach((el) => {
     el.textContent = t(el.dataset.i18n || 'nav.system');
   });
-  const sv = $('#sideVer');
-  if (sv) sv.textContent = 'v' + (appVersion || '1.1.32');
   updateSideStatus();
 }
 function updateSideStatus() {
@@ -4526,7 +4524,7 @@ function agentN8nVideoHTML(a) {
   return '<div class="agent-vid-stage"><video class="agent-vid" src="assets/agent-n8n.mp4" autoplay loop muted playsinline></video>' + hot + '</div>';
 }
 
-/* v1.4.2: perbaikan visual replika — latar nebula dari frame video
+/* v1.4.3: perbaikan visual replika — latar nebula dari frame video
  * n8n sendiri (agent-replica-bg.webp, blur+gelap), tepi robot
  * feather, kartu putih robot polos (logo+nama n8n terhapus dari
  * frame turunan, MP4 asli utuh), logo agent kecil mengikuti kartu,
@@ -5286,7 +5284,6 @@ document.addEventListener('keydown', (e) => {
 (async function init() {
   const info = await window.istana.appInfo();
   appVersion = info.version || '';
-  $('#appVersion').textContent = 'Windows v' + info.version;
   const pathEl = $('#statPath');
   if (info.userDataPath) { pathEl.textContent = info.userDataPath; pathEl.title = info.userDataPath; }
   await loadAccounts();
@@ -5307,6 +5304,6 @@ document.addEventListener('keydown', (e) => {
   if (window.istana.onRouterStatus) {
     window.istana.onRouterStatus((d) => { if (d && d.msg) logEvent(d.msg); });
   }
-  logEvent('Aplikasi dimulai (v' + (info.version || '') + ')');
+  logEvent('Aplikasi dimulai');
   render();
 })();

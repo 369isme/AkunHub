@@ -1,4 +1,11 @@
-/* v1.3.9 (user: tombol-tombolnya buat versi interaktif):
+/* v1.4.4 (user: tombol bagian-bagian ini satuin, saat diklik
+ * tidak muncul kolom lain, satukan jadi kayak kartunya; jangan
+ * ubah karakter, jangan ubah warna): overlay klik menyatu persis
+ * bentuk kartu asli — garis hover/klik menempel di tepi kartu
+ * (bukan kotak kedua di dalamnya), tanpa efek mengecil yang
+ * memisahkan kolom, tanpa tooltip title yang muncul sebagai
+ * kolom lain. Karakter + warna video tidak diubah sama sekali.
+ * v1.3.9 (user: tombol-tombolnya buat versi interaktif):
  * kartu + Jalankan + 4 chip contoh interaktif: hover glow
  * mengikuti bentuk kartu + warna aksen, pointer, efek tekan,
  * transisi halus (CSS murni). Chip lapisan klik di atas chip
@@ -251,7 +258,7 @@ function controllerVideoHTML() {
   if (!cfg) return '';
   const hot = cfg.overlay.map((o) =>
     '<button type="button" class="ctrl-vid-hot ctrl-vid-card" data-ctrl-act="' + o.act + '" data-page="' + esc(o.page) + '" data-kind="' + esc(o.kind) + '"'
-    + ' title="Buka ' + esc(o.label) + '" aria-label="Buka ' + esc(o.label) + '"'
+    + ' aria-label="Buka ' + esc(o.label) + '"'
     + ' style="left:' + o.x + '%;top:' + o.y + '%;width:' + o.w + '%;height:' + o.h + '%"></button>').join('');
   return '<section class="ctrl-vid-stage" data-video-index="' + controllerVideoIndex + '" aria-label="Pengendali Pusat video asli ' + (controllerVideoIndex + 1) + ' dari ' + CONTROLLER_VIDEO_COUNT + '">'
     + '<div class="ctrl-vid-wrap">'
@@ -268,14 +275,14 @@ function controllerVideoHTML() {
     + hot
     + CONTROLLER_VIDEO_CHIPS.map((c) =>
       '<button type="button" class="ctrl-vid-hot ctrl-vid-chip" data-ctrl-act="example" data-text="' + esc(c.text) + '"'
-      + ' title="' + esc(c.text) + '" aria-label="Contoh perintah: ' + esc(c.text) + '"'
+      + ' aria-label="Jalankan perintah: ' + esc(c.text) + '"'
       + ' style="left:' + c.x + '%;top:' + c.y + '%;width:' + c.w + '%;height:' + c.h + '%"></button>').join('')
     + '<input type="text" id="ctrlInput" class="ctrl-vid-input" value="' + esc(controllerState.text) + '"'
     + ' placeholder=" " autocomplete="off" aria-label="Kotak Perintah"'
     + ' style="left:' + cfg.command.x + '%;top:' + cfg.command.y + '%;width:' + cfg.command.w + '%;height:' + cfg.command.h + '%" />'
     + (controllerState.running
-      ? '<button type="button" class="ctrl-vid-hot ctrl-vid-run" data-ctrl-act="stop" title="Stop" aria-label="Stop"'
-      : '<button type="button" class="ctrl-vid-hot ctrl-vid-run" data-ctrl-act="run" title="Jalankan" aria-label="Jalankan"')
+      ? '<button type="button" class="ctrl-vid-hot ctrl-vid-run" data-ctrl-act="stop" aria-label="Stop"'
+      : '<button type="button" class="ctrl-vid-hot ctrl-vid-run" data-ctrl-act="run" aria-label="Jalankan"')
     + ' style="left:' + cfg.run.x + '%;top:' + cfg.run.y + '%;width:' + cfg.run.w + '%;height:' + cfg.run.h + '%"></button>'
     + '</div></section>';
 }

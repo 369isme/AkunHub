@@ -2835,10 +2835,17 @@ document.addEventListener('click', async (e) => {
   if (act === 'set-lang') { providersLang = el.dataset.lang === 'id' ? 'id' : 'en'; applySidebarLabels(); await persist(); renderControllerPage(); return; }
   if (act === 'set-email-auto') { emailState.autoCheck = !emailState.autoCheck; await persist(); if (typeof emailScheduleAuto === 'function') emailScheduleAuto(); renderControllerPage(); return; }
   if (act === 'example') {
+    /* v1.4.3 (user: aktifkan tombol chip ini juga): klik chip
+     * langsung menjalankan perintahnya ke fungsi nyata lewat
+     * mesin Pengendali yang sama (Group Room / Render / Email /
+     * n8n), bukan hanya mengisi kotak. Gerbang persetujuan
+     * kirim/posting tetap berlaku di controllerPlan: chip email
+     * berhenti di draf + persetujuan, tidak pernah terkirim
+     * otomatis. */
+    if (controllerState.running) { toast('Pengendali masih menjalankan perintah sebelumnya — tunggu selesai atau tekan Stop.'); return; }
     controllerState.text = el.dataset.text || '';
     renderControllerPage();
-    const input = document.getElementById('ctrlInput');
-    if (input) input.focus();
+    await controllerRun();
     return;
   }
   if (act === 'run') {

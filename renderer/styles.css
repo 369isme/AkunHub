@@ -3049,3 +3049,51 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 @media (prefers-reduced-motion:reduce){.agent-replica-ring-img{animation:none}.agent-replica-ring-img.f1{opacity:1}.agent-replica-center-logo{animation:none}}
 .agent-replica-card,.agent-replica-back,.agent-replica-primary,.agent-replica-exec,.agent-replica-title,.agent-replica-sub{z-index:2}
 .agent-replica-center{z-index:1}
+
+/* v1.4.4 overlay Pengendali menyatu jadi satu dengan kartunya
+ * (user: tombol bagian-bagian ini satuin, saat diklik tidak
+ * muncul kolom lain, satukan jadi kayak kartu itu; jangan ubah
+ * karakter, jangan ubah warna): tidak ada lagi kotak/garis kedua
+ * di dalam kartu dan tidak ada efek mengecil saat ditekan yang
+ * memisahkan kolom dari kartunya. Garis hover/klik menempel
+ * persis di tepi kartu asli (radius sama dengan kartu), glow
+ * menyebar keluar dari tepi itu, isi kartu hanya disinari lembut
+ * tanpa garis. Warna aksen tiap kartu tetap sama seperti
+ * sebelumnya, karakter + warna video tidak diubah. */
+.ctrl-vid-hot{border-radius:.95cqw;outline:none;
+  transition:box-shadow .18s ease,background-color .18s ease}
+.ctrl-vid-hot:hover,.ctrl-vid-hot:focus-visible{outline:none;
+  background:radial-gradient(120% 160% at 50% 0%,rgba(94,234,212,.14),rgba(124,58,237,.06) 60%,rgba(124,58,237,0) 100%);
+  box-shadow:0 0 0 1.5px rgba(45,212,191,.9),0 0 18px rgba(45,212,191,.55),0 0 40px rgba(124,58,237,.32),inset 0 0 18px rgba(45,212,191,.22)}
+.ctrl-vid-hot:active{transform:none;
+  background:radial-gradient(120% 160% at 50% 0%,rgba(94,234,212,.24),rgba(124,58,237,.12) 65%,rgba(124,58,237,0) 100%);
+  box-shadow:0 0 0 2px rgba(153,246,228,1),0 0 14px rgba(45,212,191,.8),0 0 34px rgba(45,212,191,.45),inset 0 0 24px rgba(45,212,191,.34);
+  transition-duration:.05s}
+.ctrl-vid-card[data-kind="skill"]:hover,.ctrl-vid-card[data-kind="skill"]:focus-visible{box-shadow:0 0 0 1.5px rgba(192,132,252,.95),0 0 18px rgba(168,85,247,.6),0 0 40px rgba(124,58,237,.4),inset 0 0 18px rgba(168,85,247,.24)}
+.ctrl-vid-card[data-kind="quota"]:hover,.ctrl-vid-card[data-kind="quota"]:focus-visible{box-shadow:0 0 0 1.5px rgba(45,212,191,.95),0 0 18px rgba(20,184,166,.6),0 0 40px rgba(37,99,235,.35),inset 0 0 18px rgba(20,184,166,.24)}
+.ctrl-vid-card[data-kind="email"]:hover,.ctrl-vid-card[data-kind="email"]:focus-visible{box-shadow:0 0 0 1.5px rgba(96,165,250,.95),0 0 18px rgba(59,130,246,.6),0 0 40px rgba(124,58,237,.35),inset 0 0 18px rgba(59,130,246,.24)}
+.ctrl-vid-card[data-kind="group"]:hover,.ctrl-vid-card[data-kind="group"]:focus-visible{box-shadow:0 0 0 1.5px rgba(167,139,250,.95),0 0 18px rgba(139,92,246,.6),0 0 40px rgba(219,39,119,.3),inset 0 0 18px rgba(139,92,246,.24)}
+.ctrl-vid-card[data-kind="agents"]:hover,.ctrl-vid-card[data-kind="agents"]:focus-visible{box-shadow:0 0 0 1.5px rgba(103,232,249,.95),0 0 18px rgba(34,211,238,.6),0 0 40px rgba(37,99,235,.35),inset 0 0 18px rgba(34,211,238,.24)}
+.ctrl-vid-card[data-kind="render"]:hover,.ctrl-vid-card[data-kind="render"]:focus-visible{box-shadow:0 0 0 1.5px rgba(232,121,249,.95),0 0 18px rgba(217,70,239,.55),0 0 40px rgba(124,58,237,.4),inset 0 0 18px rgba(217,70,239,.24)}
+.ctrl-vid-card[data-kind="automation"]:hover,.ctrl-vid-card[data-kind="automation"]:focus-visible{box-shadow:0 0 0 1.5px rgba(94,234,212,.95),0 0 18px rgba(45,212,191,.6),0 0 40px rgba(34,197,94,.3),inset 0 0 18px rgba(45,212,191,.24)}
+.ctrl-vid-run{border-radius:.65cqw}
+.ctrl-vid-run:hover,.ctrl-vid-run:focus-visible{
+  background:linear-gradient(90deg,rgba(20,184,166,.20),rgba(45,212,191,.14));
+  box-shadow:0 0 0 1.5px rgba(94,234,212,1),0 0 20px rgba(45,212,191,.75),0 0 44px rgba(20,184,166,.4),inset 0 0 14px rgba(45,212,191,.28)}
+.ctrl-vid-run:active{transform:none}
+.ctrl-vid-chip{border-radius:999px}
+.ctrl-vid-chip:hover,.ctrl-vid-chip:focus-visible{
+  background:linear-gradient(90deg,rgba(124,58,237,.22),rgba(20,184,166,.16));
+  box-shadow:0 0 0 1.5px rgba(167,139,250,.95),0 0 16px rgba(139,92,246,.6),0 0 34px rgba(20,184,166,.35),inset 0 0 12px rgba(139,92,246,.26)}
+.ctrl-vid-chip:active{transform:none}
+@media (prefers-reduced-motion:reduce){.ctrl-vid-hot{transition:none}}
+
+/* Tekan per kartu: garis tepi yang sama menyala lebih kuat,
+ * tetap menempel di tepi kartu, tidak mengecil/memisah. */
+.ctrl-vid-card[data-kind="skill"]:active{box-shadow:0 0 0 2px rgba(216,180,254,1),0 0 16px rgba(168,85,247,.85),0 0 38px rgba(124,58,237,.5),inset 0 0 24px rgba(168,85,247,.36)}
+.ctrl-vid-card[data-kind="quota"]:active{box-shadow:0 0 0 2px rgba(153,246,228,1),0 0 16px rgba(20,184,166,.85),0 0 38px rgba(37,99,235,.45),inset 0 0 24px rgba(20,184,166,.36)}
+.ctrl-vid-card[data-kind="email"]:active{box-shadow:0 0 0 2px rgba(147,197,253,1),0 0 16px rgba(59,130,246,.85),0 0 38px rgba(124,58,237,.45),inset 0 0 24px rgba(59,130,246,.36)}
+.ctrl-vid-card[data-kind="group"]:active{box-shadow:0 0 0 2px rgba(196,181,253,1),0 0 16px rgba(139,92,246,.85),0 0 38px rgba(219,39,119,.4),inset 0 0 24px rgba(139,92,246,.36)}
+.ctrl-vid-card[data-kind="agents"]:active{box-shadow:0 0 0 2px rgba(165,243,252,1),0 0 16px rgba(34,211,238,.85),0 0 38px rgba(37,99,235,.45),inset 0 0 24px rgba(34,211,238,.36)}
+.ctrl-vid-card[data-kind="render"]:active{box-shadow:0 0 0 2px rgba(245,208,254,1),0 0 16px rgba(217,70,239,.8),0 0 38px rgba(124,58,237,.5),inset 0 0 24px rgba(217,70,239,.36)}
+.ctrl-vid-card[data-kind="automation"]:active{box-shadow:0 0 0 2px rgba(153,246,228,1),0 0 16px rgba(45,212,191,.85),0 0 38px rgba(34,197,94,.4),inset 0 0 24px rgba(45,212,191,.36)}
