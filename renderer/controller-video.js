@@ -302,7 +302,7 @@ function controllerVideoAdvanceOnOpen() {
  * ketiga jujur: label keinginan, kota akhir di aplikasi VPN-nya. */
 function controllerVideoStatusData() {
   const count = (typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts.length : 0;
-  const on = typeof vpnAll !== 'undefined' && !!vpnAll.active;
+  const on = typeof vpnAll !== 'undefined' && typeof vpnAllVerified === 'function' && vpnAllVerified();
   let country = '', region = '', provider = 'bawaan';
   if (on && typeof vpnAllEntry === 'function') {
     provider = vpnAll.provider || 'bawaan';

@@ -79,12 +79,19 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.6';
+const APP_VERSION = '1.5.8';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
 // %APPDATA%\AkunHub\accounts.json dan ...\Partitions\...).
 app.setName('AkunHub');
+/* v1.5.8: logo luar (shortcut desktop, installer, taskbar) ikut logo
+ * baru robot pusat. AppUserModelId disamakan dengan appId installer
+ * supaya taskbar/pin Windows memakai identitas + ikon AkunHub yang
+ * sama, bukan ikon lama. Di Windows ikon jendela memakai .ico
+ * multi-ukuran (16-256px) yang sama dengan ikon exe/installer. */
+if (process.platform === 'win32') app.setAppUserModelId('id.akunhub.app');
+const APP_ICON = path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 
 /* v1.1.94: klip sambutan Pengendali diputar bersuara saat
  * halaman dibuka (seperti TTS sambutan sebelumnya yang
@@ -354,6 +361,30 @@ async function testFreeProxyCandidate(cand) {
     return { host, port: Number(port), type: 'http', exitIp: String(ipData.ip), country, countryName, region, city, free: true, ms: Date.now() - started };
   } catch (err) { return null; }
 }
+/* v1.5.8 (user: "suruh beneran aktif", whoer masih Indonesia
+ * padahal pill ON Filipina): bukti IP keluar lewat partisi akun
+ * itu sendiri, dengan proxy akun diterapkan dulu persis seperti
+ * tabnya. Mode VPN Sistem = direct, jadi yang terbaca adalah
+ * jalur Windows saat itu — kalau aplikasi VPN belum terhubung,
+ * IP keluar tetap Indonesia dan hasilnya jujur tidak cocok.
+ * Negara dibaca dari IP keluar (ip-api), bukan label pilihan. */
+async function verifyExitIp(partition, proxy) {
+  const applied = await applyProxy(partition, proxy || null);
+  if (!applied.ok) return { ok: false, error: 'proxy akun gagal diterapkan: ' + (applied.error || 'tidak diketahui') };
+  const ses = session.fromPartition(partition);
+  try {
+    const ipRes = await ses.net.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(6000) });
+    if (!ipRes.ok) return { ok: false, error: 'IP keluar tidak terbaca (HTTP ' + ipRes.status + ')' };
+    const ipData = await ipRes.json();
+    if (!ipData || !ipData.ip) return { ok: false, error: 'IP keluar tidak terbaca' };
+    const geoRes = await ses.net.fetch('http://ip-api.com/json/' + encodeURIComponent(ipData.ip) + '?fields=status,country,countryCode,regionName,city', { signal: AbortSignal.timeout(5000) });
+    const g = geoRes.ok ? await geoRes.json() : null;
+    if (!g || g.status !== 'success' || !g.countryCode) return { ok: false, exitIp: String(ipData.ip), error: 'negara IP keluar ' + ipData.ip + ' tidak terbaca' };
+    return { ok: true, exitIp: String(ipData.ip), country: g.countryCode, countryName: g.country || '', region: g.regionName || '', city: g.city || '' };
+  } catch (err) {
+    return { ok: false, error: 'cek IP keluar gagal: ' + String((err && err.message) || err).slice(0, 120) };
+  }
+}
 /* v1.3.0: cocok wilayah pilihan user ("New South Wales — Sydney",
  * "Jakarta", dst.) dengan regionName/city hasil deteksi IP keluar.
  * Satu bagian nama yang cocok (saling mengandung, tanpa peduli
@@ -490,7 +521,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.6' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.8' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1153,7 +1184,7 @@ function createMainWindow() {
     minWidth: 1024,
     minHeight: 640,
     title: 'AkunHub',
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: APP_ICON,
     /* v1.1.12: frameless — bar judul Windows (yang bertuliskan AkunHub
      * di atas tab strip) dihapus supaya tampilannya penuh seperti
      * Chrome: tab strip jadi elemen paling atas. Nama AkunHub tetap
@@ -1466,6 +1497,7 @@ function popupBrowserWindowOptions(partition, features) {
     center: true,
     ...(mainWindow ? { parent: mainWindow } : {}),
     title: 'AkunHub',
+    icon: APP_ICON,
     autoHideMenuBar: true,
     webPreferences: {
       partition,
@@ -2204,6 +2236,12 @@ ipcMain.handle('free-proxy:test', async (_event, payload) => {
   return hit ? { ok: true, ...hit } : { ok: false };
 });
 
+ipcMain.handle('vpn:verify-exit', async (_event, payload) => {
+  const serviceId = String((payload && payload.serviceId) || '').replace(/[^a-zA-Z0-9_-]/g, '-');
+  const accountId = String((payload && payload.accountId) || '').replace(/[^a-zA-Z0-9_-]/g, '-');
+  if (!serviceId || !accountId) throw new Error('Data akun tidak lengkap.');
+  return verifyExitIp('persist:' + serviceId + '-' + accountId, payload && payload.proxy ? payload.proxy : null);
+});
 ipcMain.handle('shell:open-external', async (_event, payload) => {
   const url = String((payload && payload.url) || '');
   const allowed = (list) => list.some((u) => url === u || url.startsWith(u.split('/').slice(0, 3).join('/') + '/'));

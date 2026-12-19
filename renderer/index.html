@@ -218,16 +218,16 @@
 
   <!-- Menu konteks -->
   <div class="menu" id="menu" role="menu">
-    <button data-act="open">Buka di dalam aplikasi</button>
-    <button data-act="newtab">Buka di Tab Baru</button>
-    <button data-act="closetab">✕ Tutup tab akun ini</button>
-    <button data-act="sleep">☾ Tidurkan tab ini</button>
-    <button data-act="edit">Edit akun</button>
-    <button data-act="fav">Tandai favorit</button>
-    <button data-act="proxy">Nyalakan proxy</button>
-    <button data-act="freeproxy">Proxy Gratis: OFF</button>
-    <button data-act="vpn">VPN Sistem: OFF</button>
-    <button data-act="vpnplace">Negara &amp; wilayah VPN ▸</button>
+    <button data-act="open"><span class="mi mi-teal">▶</span><span class="ml">Buka di dalam aplikasi</span></button>
+    <button data-act="newtab"><span class="mi mi-blue">＋</span><span class="ml">Buka di Tab Baru</span></button>
+    <button data-act="closetab"><span class="mi mi-rose">✕</span><span class="ml">Tutup tab akun ini</span></button>
+    <button data-act="sleep"><span class="mi mi-violet">☾</span><span class="ml">Tidurkan tab ini</span></button>
+    <div class="msep"></div><button data-act="edit"><span class="mi mi-amber">✎</span><span class="ml">Edit akun</span></button>
+    <button data-act="fav"><span class="mi mi-gold">★</span><span class="ml">Tandai favorit</span></button>
+    <div class="msep"></div><button data-act="proxy"><span class="mi mi-cyan">⬡</span><span class="ml">Nyalakan proxy</span></button>
+    <button data-act="freeproxy"><span class="mi mi-cyan">⬡</span><span class="ml">Proxy Gratis</span><span class="mpill off">OFF</span></button>
+    <button data-act="vpn"><span class="mi mi-green">🛡</span><span class="ml">VPN Sistem</span><span class="mpill off">OFF</span></button>
+    <button data-act="vpnplace"><span class="mi mi-teal">🌐</span><span class="ml">VPN gratis</span></button>
     <div class="menu-vpn-place" id="menuVpnPlace" hidden>
       <label for="menuVpnProvider">VPN gratis yang dipakai</label>
       <select id="menuVpnProvider" aria-label="VPN gratis yang dipakai">
@@ -259,9 +259,9 @@
       <p class="menu-vpn-note">Bisa dipasang: tombol di atas membuka halaman download resmi VPN itu di browser Windows. AkunHub tidak memasang apa pun diam-diam — kamu yang download dan install aplikasinya, lalu pilih negara yang sama di sana dan pakai mode VPN Sistem di sini.</p>
       <button type="button" id="menuVpnApply" class="menu-vpn-apply">Pakai negara ini (proxy gratis terverifikasi)</button>
     </div>
-    <button data-act="repair">Perbaiki halaman akun ini</button>
-    <button data-act="logout">Logout sesi akun ini</button>
-    <button data-act="delete" class="danger">Hapus</button>
+    <div class="msep"></div><button data-act="repair"><span class="mi mi-orange">🔧</span><span class="ml">Perbaiki halaman akun ini</span></button>
+    <button data-act="logout"><span class="mi mi-rose">⏻</span><span class="ml">Logout sesi akun ini</span></button>
+    <button data-act="delete" class="danger"><span class="mi mi-red">🗑</span><span class="ml">Hapus</span></button>
   </div>
 
   <!-- Modal tambah layanan (v1.1.17) -->
