@@ -2874,6 +2874,17 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'vpn-all') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); if (typeof openVpnAllModal === 'function') openVpnAllModal(); return; }
+  if (act === 'vpn-provider') {
+    /* Pilihan provider di panel Pengendali = pengaturan VPN
+     * Semua Akun yang sama, tersimpan, modal ikut sinkron. */
+    if (typeof vpnAll !== 'undefined' && typeof VPN_PROVIDERS !== 'undefined' && VPN_PROVIDERS[el.dataset.provider]) {
+      vpnAll.provider = el.dataset.provider;
+      await persist();
+      if (typeof fillVpnAllModal === 'function') fillVpnAllModal();
+      if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(true);
+    }
+    return;
+  }
   if (act === 'proxy-test') { if (typeof proxyAllTestNow === 'function') await proxyAllTestNow(); if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh(); return; }
   if (act === 'proxy-toggle') { if (typeof proxyAllToggle === 'function') await proxyAllToggle(); if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh(); return; }
   if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
@@ -2949,8 +2960,17 @@ document.addEventListener('input', (e) => {
   const box = document.getElementById('ctrlPlanPreview');
   if (box) box.innerHTML = controllerPlanPreviewHTML(controllerState.text);
 });
-document.addEventListener('change', (e) => {
+document.addEventListener('change', async (e) => {
   if (e.target.id === 'ctrlMode') controllerState.mode = e.target.value;
+  if ((e.target.id === 'ctrlVpnCountry' || e.target.id === 'ctrlVpnRegion')
+    && typeof vpnAll !== 'undefined' && typeof vpnAllEntry === 'function') {
+    const entry = vpnAllEntry(vpnAll.provider || 'bawaan');
+    if (e.target.id === 'ctrlVpnCountry') { entry.country = e.target.value || ''; entry.region = ''; }
+    else entry.region = entry.country ? (e.target.value || '') : '';
+    await persist();
+    if (typeof fillVpnAllModal === 'function') fillVpnAllModal();
+    if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(true);
+  }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.target.id !== 'ctrlInput') return;

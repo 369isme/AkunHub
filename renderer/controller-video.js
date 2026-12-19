@@ -304,7 +304,9 @@ function controllerVideoStatusData() {
   const count = (typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts.length : 0;
   const on = typeof vpnAll !== 'undefined' && typeof vpnAllVerified === 'function' && vpnAllVerified();
   let country = '', region = '', provider = 'bawaan';
-  if (on && typeof vpnAllEntry === 'function') {
+  if (typeof vpnAllEntry === 'function' && typeof vpnAll !== 'undefined') {
+    /* Pilihan provider/negara/wilayah selalu terbaca (juga saat
+     * mati) supaya panel langsung menampilkan pilihan VPN-nya. */
     provider = vpnAll.provider || 'bawaan';
     const entry = vpnAllEntry(provider);
     country = entry.country || ''; region = entry.region || '';
@@ -329,7 +331,7 @@ function controllerVideoStatusData() {
   return { count, on, country, region, provider, place, vpnText, pxPlace, proxyOn: !!px.on, proxyBusy: !!px.busy || !!px.swapping,
     proxyCountry: px.country || '', proxyText, proxyTest: px.lastReport || '', text,
     aria: vpnFull + cityNote, proxyAria: proxyFull + (px.on && px.exitIp ? ', IP keluar ' + px.exitIp : '') + ' (proxy gratis terverifikasi, bukan tunnel VPN)',
-    sig: text + (px.lastReport || '') + cityNote + '|' + country + '|' + (px.country || '') + '|' + (px.busy ? 'busy' : '') + '|' + (px.swapping ? 'swap' : '') };
+    sig: text + (px.lastReport || '') + cityNote + '|' + provider + '|' + country + '|' + region + '|' + (px.country || '') + '|' + (px.busy ? 'busy' : '') + '|' + (px.swapping ? 'swap' : '') };
 }
 const CTRL_VID_SHIELD = '<svg class="ctrl-vid-status-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/></svg>';
 const CTRL_VID_HEX = '<svg class="ctrl-vid-status-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="2.6"/></svg>';
@@ -350,6 +352,38 @@ function controllerVideoStatusInner(d) {
     + '<span class="ctrl-vid-status-proxy-dot" aria-hidden="true"></span>' + CTRL_VID_HEX + pxFlag
     + '<span class="ctrl-vid-status-text">' + esc(d.proxyText) + '</span></button>';
 }
+/* v1.5.9 (user: tambahin pilihan vpn, langsung kelihatan di
+ * panel, tidak dilipat sembunyi): grid provider berlogo asli +
+ * negara/wilayah bertanda Bisa/Berbayar/Tidak bisa sereal daftar
+ * gratis provider, memakai pengaturan VPN Semua Akun yang sama
+ * (vpnAll) — bukan salinan terpisah. */
+function controllerVideoVpnChoiceHTML(d) {
+  if (typeof VPN_PROVIDERS === 'undefined' || typeof VPN_PROVIDER_LOGOS === 'undefined') return '';
+  const provider = VPN_PROVIDERS[d.provider] ? d.provider : 'bawaan';
+  const tiles = Object.keys(VPN_PROVIDERS).map((k) => {
+    const logo = VPN_PROVIDER_LOGOS[k] || VPN_PROVIDER_LOGOS.bawaan;
+    return '<button type="button" class="vpn-provider-tile' + (k === provider ? ' selected' : '') + '" data-ctrl-act="vpn-provider" data-provider="' + k + '" aria-label="' + esc(VPN_PROVIDERS[k].label) + '">'
+      + '<span class="vpn-provider-logo ' + logo.tile + '"><img src="' + logo.src + '" alt="" /></span>'
+      + '<span class="vpn-provider-name">' + esc(VPN_PROVIDERS[k].label.replace(/ Gratis$/, '').replace(/ Basic$/, '')) + '</span></button>';
+  }).join('');
+  const countryOpts = '<option value="">Semua negara (yang ketemu saja)</option>'
+    + (window.COUNTRIES || []).map((c) => '<option value="' + c.code + '"' + (c.code === d.country ? ' selected' : '') + '>'
+      + esc(c.name + ' (' + c.code + ') \u2014 ' + vpnCountryMark(provider, c.code)) + '</option>').join('');
+  const ctry = (window.COUNTRIES || []).find((x) => x.code === d.country);
+  const regionOpts = '<option value="">Kota mana saja \u2014 ' + esc(provider === 'bawaan' ? availMark(availOf(provider, d.country, '')) : vpnCountryMark(provider, d.country)) + '</option>'
+    + ((ctry && ctry.regions) || []).map((r) => '<option value="' + esc(r) + '"' + (r === d.region ? ' selected' : '') + '>'
+      + esc(r + ' \u2014 ' + vpnCityMark(provider, d.country, r)) + '</option>').join('');
+  const countryMark = d.country ? vpnCountryMark(provider, d.country) : '\u25d0 Belum dicek';
+  const regionMark = d.region ? vpnCityMark(provider, d.country, d.region) : countryMark;
+  return '<div class="ctrl-vid-vpn-choice"><span class="vpn-panel-label">Pilihan VPN gratis</span>'
+    + '<div class="vpn-provider-grid">' + tiles + '</div>'
+    + '<label class="vpn-panel-label" for="ctrlVpnCountry">Negara</label>'
+    + '<select id="ctrlVpnCountry" class="vpn-panel-select" aria-label="Negara VPN semua akun">' + countryOpts + '</select>'
+    + '<label class="vpn-panel-label" for="ctrlVpnRegion">Wilayah / kota</label>'
+    + '<select id="ctrlVpnRegion" class="vpn-panel-select" aria-label="Wilayah VPN semua akun">' + regionOpts + '</select>'
+    + '<div class="vpn-panel-marks"><span class="vpn-mark-chip ' + vpnMarkClass(countryMark) + '">Negara: ' + esc(countryMark) + '</span>'
+    + '<span class="vpn-mark-chip ' + vpnMarkClass(regionMark) + '">Wilayah: ' + esc(d.region ? regionMark : 'kota mana saja') + '</span></div></div>';
+}
 function controllerVideoPanelInner(d) {
   const flag = d.on && d.country && typeof flagImgHTML === 'function'
     ? flagImgHTML(d.country).replace('class="flag-img"', 'class="flag-img ctrl-vid-panel-flag"') : '';
@@ -361,6 +395,7 @@ function controllerVideoPanelInner(d) {
     + '<span class="ctrl-vid-panel-state' + (d.on ? ' is-on' : '') + '">' + flag + (d.on ? esc(d.place) : 'Mati') + '</span></div>'
     + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-vpn" data-ctrl-act="vpn-panel-toggle">' + (d.on ? 'Matikan VPN' : 'Nyalakan VPN') + '</button>'
     + '<button type="button" class="ctrl-vid-panel-btn" data-ctrl-act="vpn-all">Atur negara</button></div>'
+    + controllerVideoVpnChoiceHTML(d)
     + '<div class="ctrl-vid-panel-row"><span class="ctrl-vid-panel-name">' + CTRL_VID_HEX + 'Proxy gratis</span>'
     + '<span class="ctrl-vid-panel-state' + (d.proxyOn ? ' is-proxy-on' : '') + '">' + pxFlag + esc(d.proxyOn ? (d.pxPlace || 'Aktif') : (d.proxyBusy ? 'Mengecek\u2026' : 'Mati')) + '</span></div>'
     + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-proxy" data-ctrl-act="proxy-toggle">' + (d.proxyOn ? 'Matikan Proxy' : 'Nyalakan Proxy') + '</button>'

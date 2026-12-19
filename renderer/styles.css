@@ -148,11 +148,10 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 .width-handle{position:fixed;top:50%;transform:translateY(-50%);width:14px;height:120px;z-index:40;cursor:ew-resize;border-radius:999px;background:transparent;display:none;touch-action:none}
 .width-handle::after{content:"";position:absolute;inset:0;margin:auto;width:5px;height:72px;border-radius:999px;background:var(--line2);transition:background .15s,height .15s}
 .width-handle:hover::after,.width-handle.dragging::after{background:#2dd4bf;height:120px}
-.brand{display:flex;align-items:center;gap:14px;padding:6px 2px 2px}
-.mascot{width:64px;height:64px;flex:0 0 auto;filter:drop-shadow(0 6px 16px rgba(59,130,246,.35))}
-.mascot svg{width:100%;height:100%}
-.brand h1{margin:0;font-size:clamp(24px,5.4vw,34px);letter-spacing:.06em;font-weight:800;line-height:1.05}
-.brand .tag{margin:3px 0 0;color:var(--soft);font-size:clamp(13px,3vw,16px)}
+.brand{display:flex;align-items:center;gap:16px;padding:2px 2px 0}
+.brand-logo{width:clamp(58px,10vw,80px);height:clamp(58px,10vw,80px);flex:0 0 auto;object-fit:cover;border-radius:18px;display:block}
+.brand h1{margin:0;font-size:clamp(32px,6vw,46px);letter-spacing:.04em;font-weight:800;line-height:1.05}
+.brand .tag{margin:5px 0 0;color:var(--soft);font-size:clamp(15px,3.4vw,20px)}
 .license{margin:10px 2px 0;color:var(--muted);font-size:clamp(15px,3.4vw,19px)}
 .license b{color:var(--soft);font-weight:600}
 .tabs-btn{flex:0 0 auto;padding:10px 14px;border-radius:12px;background:var(--hover);border:1px solid var(--line2);color:var(--teal);font-size:14px;font-weight:700;white-space:nowrap}
@@ -338,6 +337,14 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .nav-btn:active:not(:disabled){background:var(--hover3,var(--hover2))}
 .nav-btn:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
 .nav-btn:disabled{opacity:.32;cursor:default}
+/* v1.5.9: Refresh saja yang tampil; Back/Forward muncul saat
+ * area navigasi disentuh kursor / fokus keyboard, jadi address
+ * bar tidak makan tempat. Lebar animasi halus, tombol tetap
+ * berfungsi nyata dan redup jujur tanpa riwayat. */
+.nav-cluster{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto}
+.nav-btn-extra{width:0;min-width:0;padding:0;opacity:0;overflow:hidden;pointer-events:none;transition:width .18s ease,opacity .18s ease}
+.nav-cluster:hover .nav-btn-extra,.nav-cluster:focus-within .nav-btn-extra{width:34px;opacity:1;pointer-events:auto}
+.nav-cluster:hover .nav-btn-extra:disabled,.nav-cluster:focus-within .nav-btn-extra:disabled{opacity:.32}
 #urlInput{flex:1;min-width:0;background:var(--input);border:1px solid var(--line2);border-radius:999px;color:var(--text);padding:9px 16px;font-size:14px;outline:none}
 #urlInput:focus{border-color:var(--teal)}
 #urlInput:disabled{opacity:.55}
@@ -501,8 +508,8 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
  * Semua warna pakai variabel tema supaya mode gelap & terang benar. */
 #homeView{display:flex;align-items:stretch;min-height:0}
 #mainSidebar{flex:0 0 232px;display:flex;flex-direction:column;background:var(--tabstrip-bg);border-right:1px solid var(--line);height:100%;overflow-y:auto;overscroll-behavior:contain}
-.side-brand{display:flex;align-items:center;gap:10px;padding:16px 14px 12px}
-.side-mascot{width:40px;height:40px;flex:0 0 auto;display:block}
+.side-brand{display:flex;align-items:center;gap:9px;padding:12px 14px 10px}
+.side-mascot{width:36px;height:36px;flex:0 0 auto;display:block}
 .side-mascot svg{width:100%;height:100%;display:block}
 .side-brand-text{min-width:0}
 .side-name{font-size:16px;font-weight:800;letter-spacing:.02em;color:var(--text);line-height:1.15}
@@ -2266,7 +2273,7 @@ body.ctrl-full .width-handle{display:none}
 .ctrl-page:not(.ctrl-speaking):not(.ctrl-running) .ctrl-auto-ico{animation-play-state:paused !important}
 .ctrl-wires line:not(.hot),.ctrl-wires circle{animation:none !important}
 .ctrl-node:hover::after,.ctrl-node:focus-visible::after{animation-play-state:running !important}
-.side-item svg,.mascot,.ctrl-brand svg{filter:none}
+.side-item svg,.ctrl-brand svg{filter:none}
 
 /* v1.1.83 perintah terkunci user: robot utuh seperti video
  * semalam (lingkar + tangan terbuka + cahaya persis),
@@ -3246,7 +3253,7 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .ctrl-vid-status.is-on .ctrl-vid-status-seg:first-child .ctrl-vid-status-logo{stroke:#4ade80;filter:drop-shadow(0 0 .55cqw rgba(74,222,128,.95)) drop-shadow(0 0 1.2cqw rgba(45,212,191,.8))}
 .ctrl-vid-status-proxy.is-proxy-on .ctrl-vid-status-logo{stroke:#c4b5fd;filter:drop-shadow(0 0 .55cqw rgba(167,139,250,.95)) drop-shadow(0 0 1.2cqw rgba(34,211,238,.8))}
 .ctrl-vid-status-proxy.is-busy .ctrl-vid-status-logo{stroke:#facc15;filter:drop-shadow(0 0 .55cqw rgba(250,204,21,.9))}
-.ctrl-vid-panel{position:absolute;right:1.2%;top:7.5%;z-index:6;width:21cqw;box-sizing:border-box;
+.ctrl-vid-panel{position:absolute;right:1.2%;top:7.5%;z-index:6;width:23cqw;max-height:90%;overflow-y:auto;box-sizing:border-box;
   background:linear-gradient(160deg,rgba(16,20,56,.97),rgba(8,12,40,.97));
   border:1px solid rgba(94,234,212,.55);border-radius:1.1cqw;padding:1cqw 1.1cqw;color:#dbeafe;
   font-family:inherit;font-weight:600;line-height:1.3;
@@ -3369,7 +3376,7 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .ctrl-vid,.agent-n8n-video{filter:contrast(1.07) saturate(1.2) brightness(1.02);transform:none}
 
 /* v1.5.4 logo baru tanpa tulisan, tajam ukuran kecil */
-.app-logo{width:42px;height:42px;object-fit:cover;border-radius:11px;display:block;image-rendering:auto}
+.app-logo{width:36px;height:36px;object-fit:cover;border-radius:10px;display:block;image-rendering:auto}
 .ctrl-brand .app-logo{width:40px;height:40px;border-radius:10px;box-shadow:0 0 14px rgba(168,85,247,.45)}
 
 /* Pill VPN tiap akun: titik hijau menyala, ON, bendera, nama negara; OFF redup */
@@ -3394,17 +3401,36 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
  * CEK amber, BELUM AKTIF + OFF merah lembut. */
 button.vpn-pill{font:inherit;cursor:pointer}
 button.vpn-pill:hover{filter:brightness(1.15)}
+/* v1.5.9: SATU pill, dua zona klik — titik+ON/OFF nyalakan/
+ * matikan langsung, bendera+negara+▾ panel pilihan provider. */
+.vpn-pill-toggle,.vpn-pill-pick{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;padding:2px 1px;border-radius:999px;min-width:0}
+.vpn-pill-toggle:hover,.vpn-pill-pick:hover{filter:brightness(1.25)}
+.vpn-pill-toggle:focus-visible,.vpn-pill-pick:focus-visible{outline:2px solid #2dd4bf;outline-offset:1px}
+.vpn-pill-chev{font-size:10px;opacity:.75;flex:0 0 auto}
 .vpn-pill-check{background:linear-gradient(180deg,#3a2f10,#27200a);border-color:#f59e0b;color:#fde68a;box-shadow:0 0 12px rgba(245,158,11,.35)}
 .vpn-pill-check .vpn-pill-dot{background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.22),0 0 10px #f59e0b}
 .vpn-pill-failed,.vpn-pill-off{background:linear-gradient(180deg,#33161a,#221014);border-color:#e0656f;color:#fda4af;box-shadow:none}
 .vpn-pill-failed .vpn-pill-dot,.vpn-pill-off .vpn-pill-dot{background:#e0656f;box-shadow:0 0 8px rgba(224,101,111,.55);animation:none}
-.vpn-pill-check .vpn-pill-state,.vpn-pill-failed .vpn-pill-state{margin-right:7px}
+.vpn-pill-off .vpn-pill-state{margin-right:7px}
 .tab-vpn-dot.is-checking{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.22),0 0 8px #f59e0b}
 .tab-vpn-dot.is-failed{background:#e0656f;box-shadow:0 0 8px rgba(224,101,111,.55);animation:none}
 .menu .mpill.off{background:rgba(224,101,111,.16);color:#fda4af}
 .card-proxy-sub.is-failed{color:#fda4af}
 .card-proxy-sub.is-checking{color:#fcd34d}
-.vpn-pill-panel{position:fixed;z-index:400;width:320px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:14px;border-radius:16px;background:linear-gradient(180deg,#10181d,#0a0f13);border:1.5px solid rgba(45,212,191,.55);box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 24px rgba(45,212,191,.18);color:#e8f4f2}
+.vpn-pill-panel{position:fixed;z-index:400;width:340px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;padding:16px;border-radius:18px;background:linear-gradient(180deg,#0b1026,#070b1a);border:1.5px solid rgba(45,212,191,.65);box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 24px rgba(45,212,191,.18);color:#e8f4f2}
+.vpn-panel-head b{color:#fff;font-size:17px}.vpn-panel-head span{color:#8b93b8;font-size:12.5px;margin-left:8px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vpn-panel-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0 5px}
+.vpn-panel-name{display:inline-flex;align-items:center;gap:8px;color:#fff;font-weight:800;white-space:nowrap}
+.vpn-panel-ico{width:22px;height:22px;fill:none;stroke:#8b93b8;stroke-width:1.7;stroke-linejoin:round}
+.vpn-panel-state{display:inline-flex;align-items:center;gap:7px;color:#8b93b8;font-size:13px;text-align:right}
+.vpn-panel-state::before{content:"";width:9px;height:9px;border-radius:50%;background:#8b93b8;box-shadow:0 0 6px rgba(139,147,184,.6)}
+.vpn-panel-state.is-on{color:#4ade80;font-weight:800}.vpn-panel-state.is-on::before{background:#4ade80;box-shadow:0 0 10px rgba(74,222,128,.95)}
+.vpn-panel-state.is-proxy-on{color:#c4b5fd;font-weight:800}.vpn-panel-state.is-proxy-on::before{background:#4ade80;box-shadow:0 0 10px rgba(167,139,250,.95)}
+.vpn-panel-btns{display:flex;gap:8px;padding:4px 0 8px}
+.vpn-panel-btn{flex:1;border-radius:11px;border:1px solid rgba(148,163,255,.45);background:rgba(30,41,90,.55);color:#dbeafe;font:inherit;font-size:13px;font-weight:700;padding:9px 8px;cursor:pointer;white-space:nowrap}
+.vpn-panel-btn:hover{border-color:rgba(94,234,212,.9);box-shadow:0 0 0 1.5px rgba(94,234,212,.6)}
+.vpn-panel-btn.is-vpn{border-color:rgba(45,212,191,.65);background:rgba(6,60,52,.55);color:#ccfbf1}
+.vpn-panel-btn.is-proxy{border-color:rgba(167,139,250,.7);background:rgba(76,29,149,.5);color:#f5f3ff}
 .vpn-pill-panel[hidden]{display:none}
 .vpn-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 .vpn-panel-x{border:0;background:rgba(255,255,255,.08);color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:16px}
@@ -3430,3 +3456,23 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-mark-chip.mark-berbayar{background:rgba(251,191,36,.16);color:#fbbf24}
 .vpn-mark-chip.mark-tidak{background:rgba(248,113,113,.16);color:#f87171}
 .vpn-mark-chip.mark-belum{background:rgba(167,139,250,.16);color:#a78bfa}
+
+/* v1.5.9 pilihan VPN langsung kelihatan di panel (tidak dilipat):
+ * tile provider + negara/wilayah bertanda di panel Pengendali
+ * diskalakan cqw mengikuti panggung, picker panel akun ringkas. */
+.ctrl-vid-vpn-choice{padding:.2cqw 0 .4cqw;border-bottom:1px solid rgba(148,163,255,.16)}
+.ctrl-vid-vpn-choice .vpn-panel-label{font-size:.62cqw;margin:.45cqw 0 .25cqw}
+.ctrl-vid-vpn-choice .vpn-provider-grid{gap:.35cqw}
+.ctrl-vid-vpn-choice .vpn-provider-tile{padding:.45cqw .1cqw .4cqw;border-radius:.65cqw;gap:.3cqw}
+.ctrl-vid-vpn-choice .vpn-provider-logo{width:1.9cqw;height:1.9cqw;border-radius:.55cqw}
+.ctrl-vid-vpn-choice .vpn-provider-logo img{width:1.45cqw;height:1.45cqw;border-radius:.35cqw}
+.ctrl-vid-vpn-choice .vpn-provider-name{font-size:.58cqw}
+.ctrl-vid-vpn-choice .vpn-panel-select{padding:.45cqw .55cqw;font-size:.72cqw;border-radius:.55cqw}
+.ctrl-vid-vpn-choice .vpn-panel-marks{margin-top:.45cqw;gap:.35cqw}
+.ctrl-vid-vpn-choice .vpn-mark-chip{font-size:.6cqw;padding:.22cqw .5cqw}
+.vpn-pill-panel .vpn-picker{margin:2px 0 4px}
+.vpn-pill-panel .vpn-picker-btn{padding:8px 10px;border-radius:10px}
+.vpn-pill-panel .vpn-picker-name{font-size:13px}
+.vpn-pill-panel .flag-img{width:26px;height:19px}
+.vpn-pill-panel .vpn-picker-name{min-width:0}
+.vpn-pill-panel .vpn-picker-mark{white-space:normal;max-width:52%;font-size:10.5px;line-height:1.15;text-align:center}

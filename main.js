@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.8';
+const APP_VERSION = '1.5.9';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -346,13 +346,13 @@ async function testFreeProxyCandidate(cand) {
   const tmp = session.fromPartition('tmp-proxy-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
   try {
     await tmp.setProxy({ proxyRules: `http://${host}:${port}` });
-    const ipRes = await tmp.net.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(4000) });
+    const ipRes = await tmp.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(4000) });
     if (!ipRes.ok) return null;
     const ipData = await ipRes.json();
     if (!ipData || !ipData.ip) return null;
     let country = ''; let countryName = ''; let region = ''; let city = '';
     try {
-      const geoRes = await tmp.net.fetch(`http://ip-api.com/json/${encodeURIComponent(ipData.ip)}?fields=status,country,countryCode,regionName,city`, { signal: AbortSignal.timeout(5000) });
+      const geoRes = await tmp.fetch(`http://ip-api.com/json/${encodeURIComponent(ipData.ip)}?fields=status,country,countryCode,regionName,city`, { signal: AbortSignal.timeout(5000) });
       if (geoRes.ok) {
         const g = await geoRes.json();
         if (g && g.status === 'success') { country = g.countryCode || ''; countryName = g.country || ''; region = g.regionName || ''; city = g.city || ''; }
@@ -373,11 +373,11 @@ async function verifyExitIp(partition, proxy) {
   if (!applied.ok) return { ok: false, error: 'proxy akun gagal diterapkan: ' + (applied.error || 'tidak diketahui') };
   const ses = session.fromPartition(partition);
   try {
-    const ipRes = await ses.net.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(6000) });
+    const ipRes = await ses.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(6000) });
     if (!ipRes.ok) return { ok: false, error: 'IP keluar tidak terbaca (HTTP ' + ipRes.status + ')' };
     const ipData = await ipRes.json();
     if (!ipData || !ipData.ip) return { ok: false, error: 'IP keluar tidak terbaca' };
-    const geoRes = await ses.net.fetch('http://ip-api.com/json/' + encodeURIComponent(ipData.ip) + '?fields=status,country,countryCode,regionName,city', { signal: AbortSignal.timeout(5000) });
+    const geoRes = await ses.fetch('http://ip-api.com/json/' + encodeURIComponent(ipData.ip) + '?fields=status,country,countryCode,regionName,city', { signal: AbortSignal.timeout(5000) });
     const g = geoRes.ok ? await geoRes.json() : null;
     if (!g || g.status !== 'success' || !g.countryCode) return { ok: false, exitIp: String(ipData.ip), error: 'negara IP keluar ' + ipData.ip + ' tidak terbaca' };
     return { ok: true, exitIp: String(ipData.ip), country: g.countryCode, countryName: g.country || '', region: g.regionName || '', city: g.city || '' };
@@ -521,7 +521,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.8' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.9' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };

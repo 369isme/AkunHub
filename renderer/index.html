@@ -29,10 +29,7 @@
        sidebar). ============ -->
   <div id="homeView">
     <aside id="mainSidebar" aria-label="Menu utama">
-      <div class="side-brand">
-        <span class="side-mascot" id="sideMascot"><img class="app-logo" src="assets/akunhub-logo.png" alt="Logo AkunHub" /></span>
-        <div class="side-brand-text"><div class="side-name">AkunHub</div></div>
-      </div>
+      <!-- v1.5.9: tanpa brand di sidebar, logo hanya satu di header dashboard -->
       <nav class="side-nav" id="sideNav">
         <div class="side-label" data-i18n="nav.main">MENU UTAMA</div>
         <button class="side-item active" data-page="dashboard"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>Dashboard</span></button>
@@ -82,7 +79,8 @@
   <!-- ============ DASHBOARD ============ -->
   <div class="wrap" id="dashboard">
     <header class="brand">
-      <span class="mascot" id="mascot"></span>
+      <!-- v1.5.9: logo hanya satu, besar seperti header kanan screenshot user -->
+      <img class="brand-logo" src="assets/akunhub-logo.png" alt="Logo AkunHub" />
       <div>
         <h1>AKUNHUB</h1>
         <p class="tag">Semua Akun, Satu Tempat.</p>
@@ -174,10 +172,15 @@
   <!-- ============ VIEWER (tab seperti Chrome) ============ -->
   <div id="viewer" style="display:none">
     <div id="addressBar">
-      <!-- v1.5.6: Back / Forward / Refresh di kiri address bar seperti Chrome -->
-      <button type="button" class="abtn nav-btn" id="navBack" title="Kembali (Back)" aria-label="Kembali">←</button>
-      <button type="button" class="abtn nav-btn" id="navForward" title="Maju (Forward)" aria-label="Maju">→</button>
-      <button type="button" class="abtn nav-btn" id="navRefresh" title="Muat ulang (Refresh)" aria-label="Muat ulang">⟳</button>
+      <!-- v1.5.9 (user: tampil Refresh saja biar tidak makan
+           tempat, pas disentuh muncul semua): Back/Forward
+           tersembunyi sampai kursor menyentuh area navigasi
+           atau fokus keyboard masuk ke dalamnya. -->
+      <span class="nav-cluster" id="navCluster">
+        <button type="button" class="abtn nav-btn nav-btn-extra" id="navBack" title="Kembali (Back)" aria-label="Kembali">←</button>
+        <button type="button" class="abtn nav-btn nav-btn-extra" id="navForward" title="Maju (Forward)" aria-label="Maju">→</button>
+        <button type="button" class="abtn nav-btn" id="navRefresh" title="Muat ulang (Refresh)" aria-label="Muat ulang">⟳</button>
+      </span>
       <input id="urlInput" type="text" placeholder="https://..." autocomplete="off" spellcheck="false" aria-label="Alamat URL" />
       <span class="proxy-badge" id="proxyBadge" style="display:none" title="Proxy aktif untuk akun ini"></span>
       <!-- v1.1.27: pill zoom — selalu terlihat saat tab akun aktif, di samping badge proxy -->
