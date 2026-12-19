@@ -571,9 +571,12 @@ function render() {
     const restList = list.filter((a) => !a.fav);
     const cardHTML = (a) => {
         const effPx = effectiveProxyOf(a);
+        /* v1.5.5 (user: kotak detail VPN terlalu rame): kartu cukup
+         * nama provider ringkas, detail lengkap (kode VPN-ON, kota,
+         * host/IP keluar) hanya di tooltip pill + baris ini. */
         const proxyRow = '<div class="card-vpn-row">' + vpnPillHTML(a) + '</div>'
-          + (effPx ? '<div class="card-proxy-sub">' + esc(proxyStatusText(effPx)) + ' • ' + esc(effPx.type || 'http') + '://' + esc(effPx.host) + ':' + esc(String(effPx.port || '')) + (effPx.exitIp ? ' • IP keluar: ' + esc(effPx.exitIp) : '') + '</div>'
-            : (connModeOf(a) === 'vpn' ? '<div class="card-proxy-sub">' + esc(accountVpnLabel(a)) + ' (pilih negara + kota sama di aplikasinya)</div>' : ''));
+          + (effPx ? '<div class="card-proxy-sub" title="' + esc(proxyStatusText(effPx) + ' • ' + (effPx.type || 'http') + '://' + effPx.host + ':' + String(effPx.port || '') + (effPx.exitIp ? ' • IP keluar: ' + effPx.exitIp : '')) + '">' + esc(effPx.free ? 'Bawaan AkunHub' : 'Proxy sendiri') + '</div>'
+            : (connModeOf(a) === 'vpn' ? '<div class="card-proxy-sub" title="' + esc(accountVpnLabel(a) + ' (pilih negara + kota sama di aplikasinya)') + '">' + esc(VPN_PROVIDERS[vpnProviderOf(a)].label) + '</div>' : ''));
         const noteRow = a.note ? '<div title="' + esc(a.note) + '" class="card-note">' + esc(a.note) + '</div>' : '';
         const lastRow = a.lastOpened ? '<div class="card-last">Terakhir dibuka: ' + esc(fmtLast(a.lastOpened)) + '</div>' : '';
         /* v1.1.37: nama akun polos seperti semula (tanpa pill

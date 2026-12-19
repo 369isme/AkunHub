@@ -1,4 +1,4 @@
-**v1.5.4: new AkunHub logo.** The interconnected AI-agent robot mark (without wordmark) is now the app icon and in-app logo everywhere, sharp at small sizes.
+**v1.5.5: cleaner VPN pill and account cards.** A little more space between ON and the flag, and the busy VPN detail box on account cards is now one short provider line, with full details in the tooltip. v1.5.4: new AkunHub logo. The interconnected AI-agent robot mark (without wordmark) is now the app icon and in-app logo everywhere, sharp at small sizes.
 
 # AkunHub — Windows
 
