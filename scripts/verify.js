@@ -178,7 +178,7 @@ check('maximize: klik ganda tab strip = maximize/restore', renderer.includes("db
 /* --- Tanda proxy langsung berubah v1.1.12 --- */
 check('proxy v1.1.12+v1.3.6: kartu menampilkan status besar VPN AKTIF bendera negara — kota', renderer.includes('proxyStatusText') && renderer.includes("'⬢ VPN AKTIF ' + place") && renderer.includes('placeFlagLabel(px.country, px.city || px.region'));
 check('proxy v1.1.12: negara belum dipilih ditampilkan, bukan ditebak', renderer.includes('Negara belum dipilih'));
-check('proxy v1.1.12+v1.3.6: pill ON bendera nama negara / OFF tanpa negara', renderer.includes("'ON'") && renderer.includes('countryNameOf(country)') && renderer.includes("'OFF'") && renderer.includes('vpn-pill-flag'));
+check('proxy v1.1.12+v1.3.6: pill urutan titik hijau, ON kiri bendera, bendera, nama negara / OFF tanpa negara', (function(){ const i=renderer.indexOf('function vpnPillHTML(acc)'); const seg=renderer.slice(i,i+1400); const a=seg.indexOf('vpn-pill-dot'), b=seg.indexOf('vpn-pill-state'), c=seg.indexOf('+ flag +'), d=seg.indexOf('+ countryName +'); return a>-1 && a<b && b<c && c<d && seg.includes("(on ? 'ON' : 'OFF')") && seg.includes('countryNameOf(country)') && !seg.includes('vpn-pill-shield'); })());
 check('proxy v1.1.12: toggle proxy dari menu ••• langsung perbarui tab + address bar (renderTabStrip)', renderer.includes('tanpa renderTabStrip'));
 check('proxy v1.1.12: negara proxy SENDIRI dari label pilihan user (countryName); deteksi IP hanya untuk proxy GRATIS di main', renderer.includes('px.countryName') && !/fetch\(/.test(renderer) && main.includes('ip-api.com'));
 /* --- Zoom dashboard v1.1.12 --- */
@@ -1517,7 +1517,7 @@ check('v1.5.2: tab Pengendali seragam aktif teal menyala hover menyala', css.inc
 check('v1.5.3: penutup angka pekat penuh anti-bayang, memudar hanya tepi terluar', css.includes('v1.5.3 (user screenshot PC asli') && css.includes('linear-gradient(90deg,#0a0d2a 0%,#0e123a 55%,#141a44 100%)') && css.includes('#000 20%,#000 80%') && !css.slice(css.indexOf('v1.5.3 (user screenshot')).includes('rgba(8,12,38,.92)'));
 check('v1.5.3: teks angka tajam glow kecil warna kuat, filter video ringan anti-halo', css.includes('.ctrl-vid-stat[data-stat="automation"]{color:#6ee7b7') && css.includes('filter:contrast(1.07) saturate(1.2) brightness(1.02);transform:none'));
 check('v1.5.3: README changelog English ghost-free real numbers', read('README.md').includes('**v1.5.3: real card numbers no longer ghost.**'));
-check('v1.5.4: pill VPN ON bendera nama negara OFF redup semua tempat akun', renderer.includes('vpn-pill-dot') && styles.includes('.vpn-pill-on') || styles.includes('.vpn-pill{'));
+check('v1.5.4: pill VPN titik hijau menyala, ON kiri bendera, bendera, nama negara; OFF redup tidak hijau, semua tempat akun', styles.includes('.vpn-pill-dot{') && styles.includes('animation:vpnPulse') && styles.includes('.vpn-pill-off .vpn-pill-dot{background:#5b6b6b;box-shadow:none;animation:none}') && renderer.includes('vpnPillHTML(a)') && renderer.includes('vpnPillHTML(tabAcc)') && renderer.includes('pb.innerHTML = vpnPillHTML(addrAcc)'));
 check('v1.5.4: logo baru ikon aplikasi dan semua tempat', read('renderer/index.html').includes('assets/akunhub-logo.png') && read('renderer/controller.js').includes('assets/akunhub-logo.png') && fs.existsSync(path.join(root,'build/icon.ico')) && fs.existsSync(path.join(root,'renderer/assets/akunhub-logo.png')));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);

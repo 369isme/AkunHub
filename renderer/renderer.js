@@ -1028,19 +1028,20 @@ function accountVpnLabel(acc) {
   return 'VPN MATI • Tanpa VPN';
 }
 
-/* Pill VPN seperti referensi user: gelap teal, titik hijau menyala,
- * perisai, bendera negara asli, tulisan VPN + kode negara. Mati =
- * redup jujur. Detail lengkap tetap di title/tooltip. */
+/* Pill VPN tiap akun, urutan terkunci user: titik hijau menyala,
+ * ON di kiri bendera, bendera negara asli, nama negara. Nama akun
+ * (mis. Muse AI 1) tetap di posisi kartu semula, tidak masuk pill.
+ * Mati = OFF redup tanpa negara, titik abu-abu tidak hijau. Detail
+ * lengkap tetap di title/tooltip. */
 function vpnPillHTML(acc) {
   const px = acc ? effectiveProxyOf(acc) : null;
   const on = !!px || (acc && connModeOf(acc) === 'vpn');
   let country = '';
   if (px) country = px.country || '';
   else if (on) country = vpnPlaceEntry(acc, vpnProviderOf(acc)).country || '';
-  const shield = '<svg class="vpn-pill-shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
   const flag = on && country ? flagImgHTML(country).replace('class="flag-img"', 'class="flag-img vpn-pill-flag"') : '';
-  const label = on ? 'ON' + (country ? ' ' + esc(countryNameOf(country)) : '') : 'OFF';
-  return '<span class="vpn-pill' + (on ? ' vpn-pill-on' : ' vpn-pill-off') + '" title="' + esc(accountVpnLabel(acc)) + '"><span class="vpn-pill-dot"></span>' + shield + flag + '<span class="vpn-pill-text">' + label + '</span></span>';
+  const countryName = on && country ? '<span class="vpn-pill-country">' + esc(countryNameOf(country)) + '</span>' : '';
+  return '<span class="vpn-pill' + (on ? ' vpn-pill-on' : ' vpn-pill-off') + '" title="' + esc(accountVpnLabel(acc)) + '"><span class="vpn-pill-dot"></span><span class="vpn-pill-state">' + (on ? 'ON' : 'OFF') + '</span>' + flag + countryName + '</span>';
 }
 function fillVpnAllRegions(countryCode, keepValue) {
   const sel = $('#vpnAllRegion');
