@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.10';
+const APP_VERSION = '1.5.11';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -224,6 +224,25 @@ function tabIdFor(serviceId, accountId) {
 
 const hardenedSessions = new Set();
 const DANGEROUS_DOWNLOAD = /\.(exe|msi|bat|cmd|ps1|psm1|vbs|js|scr|com|dll|sys|reg)$/i;
+/* v1.5.11: installer aplikasi Windows VPN resmi (.exe/.msi) boleh
+ * diunduh HANYA bila halaman tab asalnya situs resmi provider VPN
+ * gratis itu (atau URL unduhannya dari domain resmi itu) — user
+ * tetap memilih folder+nama sendiri lewat dialog Simpan. File
+ * berbahaya lain, dan .exe dari situs mana pun selain itu, tetap
+ * diblokir. Tanpa ini tombol Install VPN tidak akan pernah bisa
+ * mengunduh aplikasinya di dalam AkunHub. */
+const VPN_OFFICIAL_HOSTS = ['urban-vpn.com', 'protonvpn.com', 'proton.me', 'windscribe.com', 'privadovpn.com', 'hide.me', 'tunnelbear.com', 'hotspotshield.com'];
+function isOfficialVpnHost(host) {
+  const h = String(host || '').toLowerCase();
+  return VPN_OFFICIAL_HOSTS.some((d) => h === d || h.endsWith('.' + d));
+}
+function isOfficialVpnInstaller(item, webContents) {
+  const urls = [];
+  try { urls.push(item.getURL()); } catch (err) {}
+  try { (item.getURLChain ? item.getURLChain() : []).forEach((u) => urls.push(u)); } catch (err) {}
+  try { if (webContents && !webContents.isDestroyed()) urls.push(webContents.getURL()); } catch (err) {}
+  return urls.some((u) => { try { return isOfficialVpnHost(new URL(u).hostname); } catch (err) { return false; } });
+}
 /* v1.1.41: unduhan dari tab akun masuk folder Media Vault aplikasi
  * (userData/MediaVault) supaya tercatat otomatis di menu Media
  * Vault dengan layanan+akun asalnya. File berbahaya tetap diblokir. */
@@ -247,9 +266,10 @@ function hardenSession(partition) {
   try { if (typeof ses.setPermissionCheckHandler === 'function') ses.setPermissionCheckHandler(() => false); } catch (err) { /* abaikan */ }
   ses.on('will-download', (_event, item, webContents) => {
     const name = String(item.getFilename() || '');
-    if (DANGEROUS_DOWNLOAD.test(name)) {
+    if (DANGEROUS_DOWNLOAD.test(name) && !(/\.(exe|msi)$/i.test(name) && isOfficialVpnInstaller(item, webContents))) {
       console.warn('[keamanan] Download berbahaya diblokir:', name);
       item.cancel();
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('media:download-progress', { filename: name, state: 'blocked', percent: 0, path: '' });
       return;
     }
     /* v1.3.0 seperti Chrome: pilih folder+nama dulu sebelum jalan. */
@@ -521,7 +541,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.10' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.11' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };

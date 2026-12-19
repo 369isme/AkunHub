@@ -745,12 +745,12 @@ function proxyLabel(px) {
 const VPN_FREE_CHECKED = '17 Des 2026';
 const VPN_PROVIDERS = {
   bawaan: { label: 'Bawaan AkunHub', url: '', note: 'Bawaan AkunHub: langsung jalan tanpa akun lewat <b>proxy gratis terverifikasi</b> (diuji hidup, negara/wilayah dicek dari IP keluar) untuk akun ini saja. Jujur: ini jalur bawaan aplikasi, bukan tunnel VPN dan AkunHub tidak punya server VPN sendiri. Tanda negara: \u2713 Bisa = terbukti hidup saat dicek, \u2715 Tidak bisa = teruji gagal/tidak ada kandidat, \u25d0 Belum dicek = belum diuji.', apply: 'Pakai negara ini (bawaan, proxy gratis terverifikasi)' },
-  urban: { label: 'Urban VPN Gratis', url: 'https://www.urban-vpn.com/', installUrl: 'https://www.urban-vpn.com/free-products/free-windows-vpn/', installHint: 'gratis tanpa akun — baca kebijakan privasinya dulu', free: 'DZ AR AU AT BY BE BO BR BG CA CL CN CO CR HR CY CZ DK EC EG EE FI FR DE GR GT HN HK HU IS IN ID IE IL IT JP JO KZ KG LV LT LU MY MT MX MN MA NL NZ NI NO PK PA PY PE PH PL PT PR QA RO RU SA RS SG SK SI ZA KR ES SE CH TW TH TR AE UA GB US UY VE VN'.split(' '), paid: [], note: 'Urban VPN Gratis (Windows/ekstensi): gratis tanpa akun, negara bertanda \u2713 Bisa di daftar ini memang gratis di Urban (82 negara, dicek ' + VPN_FREE_CHECKED + '); di luar daftar itu \u2715 Tidak bisa gratis di Urban. Tidak bisa dibundel ke AkunHub: akun ini mode VPN Sistem, negara yang sama dipilih di aplikasi Urban. Baca kebijakan privasinya — model gratisnya terkait pengumpulan data/peer.', apply: 'Pakai Urban VPN Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
+  urban: { label: 'Urban VPN Gratis', url: 'https://www.urban-vpn.com/', installUrl: 'https://www.urban-vpn.com/free-products/free-windows-vpn/', installHint: 'gratis tanpa akun — baca kebijakan privasinya dulu', free: 'DZ AR AU AT BY BE BO BR BG CA CL CN CO CR HR CY CZ DK EC EG EE FI FR DE GR GT HN HK HU IS IN ID IE IL IT JP JO KZ KG LV LT LU MY MT MX MN MA NL NZ NI NO PK PA PY PE PH PL PT PR QA RO RU SA RS SG SK SI ZA KR ES SE CH TW TH TR AE UA GB US UY VE VN'.split(' '), paid: [], note: 'Urban VPN Gratis (aplikasi Windows, bukan ekstensi Chrome): gratis tanpa akun, negara bertanda \u2713 Bisa di daftar ini memang gratis di Urban (82 negara, dicek ' + VPN_FREE_CHECKED + '); di luar daftar itu \u2715 Tidak bisa gratis di Urban. Tidak bisa dibundel ke AkunHub: akun ini mode VPN Sistem, negara yang sama dipilih di aplikasi Urban. Baca kebijakan privasinya — model gratisnya terkait pengumpulan data/peer.', apply: 'Pakai Urban VPN Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
   proton: { label: 'Proton VPN Gratis', url: 'https://protonvpn.com/free-vpn', installUrl: 'https://protonvpn.com/free-vpn/windows', installHint: 'gratis, butuh akun Proton gratis', autoPick: true, free: 'US CA MX NL PL RO NO CH JP SG'.split(' '), paid: 'AF AL DZ AD AO AR AU AT AZ BH BD BY BE BZ BO BA BR BG KH CM CL CO CR HR CY CZ DK DO EC EG EE FI FR GE DE GH GR GT HK HU IS IN ID IQ IE IL IT JM JO KZ KE LV LB LT LU MY MT MU MD ME MA MM NP NZ NG MK OM PK PA PY PE PH PT QA RS SK SI ZA ES LK SE TW TH TN TR AE GB UY UZ VE VN'.split(' '), note: 'Proton VPN Gratis: butuh akun gratis + aplikasi Proton. Negara gratisnya 10 (\u2713 Bisa) tapi <b>negara tidak bisa dipilih sendiri</b> — aplikasi Proton yang memilih server gratisnya; negara lain di jaringannya \u{1F4B2} Berbayar (Plus). Dicek ' + VPN_FREE_CHECKED + '. Tidak bisa dibundel: akun ini mode VPN Sistem.', apply: 'Pakai Proton VPN Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
   windscribe: { label: 'Windscribe Gratis', url: 'https://windscribe.com/', installUrl: 'https://windscribe.com/features/windows', installHint: 'gratis, butuh akun Windscribe', free: 'US CA GB HK FR DE NL CH NO RO'.split(' '), paid: 'IE JP KR SG AU NZ IN BR ZA AL MD MK TN AZ VN DK IT ES PT BE AT CZ SK HU PL FI SE IS EE LV LT HR SI RS BG GR TR IL AE MX AR CL CO PE'.split(' '), note: 'Windscribe Gratis: butuh akun gratis (2 GB/bulan, 10 GB kalau email dikonfirmasi) + aplikasi Windscribe. Negara \u2713 Bisa = 10 negara gratis yang bisa dipilih; negara lain di jaringannya \u{1F4B2} Berbayar. Dicek ' + VPN_FREE_CHECKED + '. Tidak bisa dibundel: akun ini mode VPN Sistem, negara/kota yang sama dipilih di aplikasi Windscribe.', apply: 'Pakai Windscribe Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
   privado: { label: 'PrivadoVPN Gratis', url: 'https://privadovpn.com/freevpn/', installUrl: 'https://privadovpn.com/freevpn/', installHint: 'gratis, butuh akun (10 GB/30 hari)', free: 'AR BR CA FR DE MX NL CH GB US'.split(' '), paid: 'AL AT AU BE BG CZ DK ES FI GR HK HU ID IE IL IN IS IT JP KR LV MY NO NZ PH PL PT RO RS RU SE SG SI SK TH TR TW UA ZA'.split(' '), note: 'PrivadoVPN Gratis: butuh akun gratis, 10 GB/30 hari, 1 perangkat. Negara \u2713 Bisa = 10 negara gratisnya (13 lokasi); negara lain di jaringannya \u{1F4B2} Berbayar. Dicek ' + VPN_FREE_CHECKED + ' dari privadovpn.com/freevpn. Tidak bisa dibundel: akun ini mode VPN Sistem, negara yang sama dipilih di aplikasi PrivadoVPN.', apply: 'Pakai PrivadoVPN Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
-  hideme: { label: 'hide.me Gratis', url: 'https://hide.me/', installUrl: 'https://hide.me/', installHint: 'gratis tanpa daftar, 1 perangkat', free: 'FI CH US GB FR NL DE'.split(' '), paid: 'AL AR AT BE BR BG CA HR CY CZ DK EE GR HU IS IE IT LV LT LU MD NO PL PT RO RS SK SI ES SE TR UA AU NZ HK JP MY PH SG KR TW TH AE VN ZA MA BD KH ID'.split(' '), note: 'hide.me Gratis: tanpa daftar, data tidak dibatasi, 1 perangkat. Negara \u2713 Bisa = lokasi gratisnya; negara lain di jaringannya \u{1F4B2} Berbayar. Dicek ' + VPN_FREE_CHECKED + ' dari dokumentasi hide.me. Tidak bisa dibundel: akun ini mode VPN Sistem, negara yang sama dipilih di aplikasi hide.me.', apply: 'Pakai hide.me Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
-  tunnelbear: { label: 'TunnelBear Gratis', url: 'https://www.tunnelbear.com/', installUrl: 'https://www.tunnelbear.com/', installHint: 'gratis, butuh akun (2 GB/bulan)', autoPick: true, free: [], paid: 'AR AU AT BE BG BR CA CL CO CR HR CZ DK FI FR DE GR HK HU ID IE IT JP KR LV LT LU MY MX NL NZ NO PH PL PT RO SG SK ES SE CH TW TH GB US VN KE NG ZA'.split(' '), note: 'TunnelBear Gratis: 2 GB/bulan, tapi <b>negara tidak bisa dipilih</b> di gratisan — aplikasi memilih server tercepat; memilih negara/kota \u{1F4B2} Berbayar (Unlimited). Jadi semua negara di daftar bertanda Berbayar untuk dipilih. Dicek ' + VPN_FREE_CHECKED + '. Tidak bisa dibundel: akun ini mode VPN Sistem.', apply: 'Pakai TunnelBear Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
+  hideme: { label: 'hide.me Gratis', url: 'https://hide.me/', installUrl: 'https://hide.me/en/latest/windows', installHint: 'gratis tanpa daftar, 1 perangkat', free: 'FI CH US GB FR NL DE'.split(' '), paid: 'AL AR AT BE BR BG CA HR CY CZ DK EE GR HU IS IE IT LV LT LU MD NO PL PT RO RS SK SI ES SE TR UA AU NZ HK JP MY PH SG KR TW TH AE VN ZA MA BD KH ID'.split(' '), note: 'hide.me Gratis: tanpa daftar, data tidak dibatasi, 1 perangkat. Negara \u2713 Bisa = lokasi gratisnya; negara lain di jaringannya \u{1F4B2} Berbayar. Dicek ' + VPN_FREE_CHECKED + ' dari dokumentasi hide.me. Tidak bisa dibundel: akun ini mode VPN Sistem, negara yang sama dipilih di aplikasi hide.me.', apply: 'Pakai hide.me Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
+  tunnelbear: { label: 'TunnelBear Gratis', url: 'https://www.tunnelbear.com/', installUrl: 'https://www.tunnelbear.com/download', installHint: 'gratis, butuh akun (2 GB/bulan)', autoPick: true, free: [], paid: 'AR AU AT BE BG BR CA CL CO CR HR CZ DK FI FR DE GR HK HU ID IE IT JP KR LV LT LU MY MX NL NZ NO PH PL PT RO SG SK ES SE CH TW TH GB US VN KE NG ZA'.split(' '), note: 'TunnelBear Gratis: 2 GB/bulan, tapi <b>negara tidak bisa dipilih</b> di gratisan — aplikasi memilih server tercepat; memilih negara/kota \u{1F4B2} Berbayar (Unlimited). Jadi semua negara di daftar bertanda Berbayar untuk dipilih. Dicek ' + VPN_FREE_CHECKED + '. Tidak bisa dibundel: akun ini mode VPN Sistem.', apply: 'Pakai TunnelBear Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
   hotspot: { label: 'Hotspot Shield Basic Gratis', url: 'https://www.hotspotshield.com/free-vpn/', installUrl: 'https://www.hotspotshield.com/free-vpn/', installHint: 'gratis beriklan, 1 perangkat', autoPick: true, free: ['US'], paid: 'GB SG DE HK AE ES FR BR CA AU JP NL CH IT MX IN KR TW'.split(' '), note: 'Hotspot Shield Basic Gratis: beriklan, 1 perangkat, hanya lokasi Amerika Serikat dan <b>tidak bisa memilih lokasi</b>; negara lain \u{1F4B2} Berbayar (Premium). Dicek ' + VPN_FREE_CHECKED + '. Tidak bisa dibundel: akun ini mode VPN Sistem.', apply: 'Pakai Hotspot Shield Basic Gratis (mode VPN Sistem + situs resmi di tab akun ini)' },
 };
 /* Tanda negara per provider (v1.3.8): Bisa / Berbayar / Tidak bisa,
@@ -1241,6 +1241,8 @@ function vpnPanelEl() {
     + '<span class="vpn-panel-state" id="vpnPanelProxyState">Mati</span></div>'
     + '<div class="vpn-panel-btns"><button type="button" class="vpn-panel-btn is-proxy" data-vpn-panel="proxy">Nyalakan Proxy</button>'
     + '<button type="button" class="vpn-panel-btn" data-vpn-panel="proxy-test">Tes proxy sekarang</button></div>'
+    + '<div class="vpn-panel-install" id="vpnPanelInstall" hidden><button type="button" class="vpn-panel-btn is-install" data-vpn-panel="install" id="vpnPanelInstallBtn">Unduh aplikasi Windows resmi</button>'
+    + '<ol class="vpn-panel-steps" id="vpnPanelSteps"></ol></div>'
     + '<div class="vpn-panel-status" id="vpnPanelStatus"></div>'
     + '<div class="vpn-panel-note" id="vpnPanelNote"></div>'
     + '<div class="vpn-panel-note">Proxy gratis terverifikasi, bukan tunnel VPN.</div>';
@@ -1284,6 +1286,14 @@ function vpnPanelEl() {
       return;
     }
     if (b.dataset.vpnPanel === 'proxy-test') { await testAccountProxyNow(acc); return; }
+    if (b.dataset.vpnPanel === 'install') {
+      const provKey = el.querySelector('#vpnPanelProvider').value || 'bawaan';
+      const prov = VPN_PROVIDERS[provKey];
+      if (!prov || !prov.installUrl) return;
+      await openVpnSiteInApp(acc, prov.installUrl, prov.label);
+      toast('Halaman unduhan aplikasi Windows resmi ' + prov.label + ' dibuka di tab ' + acc.name + ' — bukan ekstensi Chrome. Unduh, pasang, pilih negara yang sama, Connect, lalu balik ke sini klik Nyalakan VPN.');
+      return;
+    }
     await activateAccountVpnFromPanel(acc);
   });
   document.addEventListener('click', (e) => {
@@ -1354,6 +1364,22 @@ function fillVpnPanel(keepChoice) {
     ? 'Bawaan AkunHub jalan per akun ini saja lewat proxy gratis terverifikasi; ON hijau hanya sesudah IP keluar terbukti negara pilihan.'
     : VPN_PROVIDERS[provider].label + ' adalah VPN seluruh Windows dari aplikasi resminya. AkunHub mengecek IP keluar akun ini; kalau masih negara asal, dicoba jalur Bawaan negara yang sama, kalau tetap gagal tetap OFF dengan alasannya di sini.';
   el.querySelector('[data-vpn-panel="on"]').textContent = st.kind === 'on' ? 'Matikan VPN' : 'Nyalakan VPN';
+  /* v1.5.11 (user nyasar ke ekstensi Chrome yang tidak bisa
+   * dipasang di AkunHub): panel pihak ketiga menampilkan tombol
+   * unduh aplikasi Windows resmi + panduan aktifkan langkah demi
+   * langkah, negara pilihan disebut namanya. */
+  const installBox = el.querySelector('#vpnPanelInstall');
+  if (provider === 'bawaan') { installBox.hidden = true; } else {
+    installBox.hidden = false;
+    const provLabel = VPN_PROVIDERS[provider].label;
+    const wantedCountry = countrySel.value ? countryNameOf(countrySel.value) : 'negara pilihanmu';
+    el.querySelector('#vpnPanelInstallBtn').textContent = '\u2B07 Unduh aplikasi Windows resmi ' + provLabel.replace(/ Gratis$/, '');
+    el.querySelector('#vpnPanelSteps').innerHTML =
+      '<li>Klik tombol di atas \u2014 yang dibuka halaman unduhan <b>aplikasi Windows</b> resmi, <b>bukan ekstensi Chrome</b> (ekstensi tidak bisa dipasang di AkunHub).</li>'
+      + '<li>Unduh lalu pasang aplikasinya di Windows (' + esc(VPN_PROVIDERS[provider].installHint) + '). AkunHub tidak memasang apa pun diam-diam.</li>'
+      + '<li>Buka aplikasi ' + esc(provLabel.replace(/ Gratis$/, '')) + ', pilih <b>' + esc(wantedCountry) + '</b>, klik <b>Connect</b> sampai tertulis Connected.</li>'
+      + '<li>Balik ke AkunHub, klik <b>Nyalakan VPN</b> di panel ini \u2014 pill jadi ON hijau hanya sesudah IP keluar terbukti ' + esc(wantedCountry) + '.</li>';
+  }
   const vpnPlace = st.kind === 'on' ? countryNameOf(st.exitCountry || countrySel.value || '') : '';
   const vpnStateEl = el.querySelector('#vpnPanelVpnState');
   vpnStateEl.textContent = st.kind === 'on' ? (vpnPlace || 'Aktif') : 'Mati';
@@ -1480,7 +1506,7 @@ async function activateAccountVpn(acc, provider, country, region) {
   const st = await verifyAccountVpn(acc, { fallback: true });
   refreshVpnPanelIfOpen(acc);
   if (st.kind !== 'on') {
-    await openVpnSiteInApp(acc, VPN_PROVIDERS[provider].url, VPN_PROVIDERS[provider].label);
+    await openVpnSiteInApp(acc, VPN_PROVIDERS[provider].installUrl || VPN_PROVIDERS[provider].url, VPN_PROVIDERS[provider].label);
     toast('VPN BELUM AKTIF — ' + vpnFailReason(acc) + '. Hubungkan ' + VPN_PROVIDERS[provider].label + ' ke ' + (country ? countryNameOf(country) : 'negara pilihan') + '; AkunHub mengecek ulang otomatis.');
   }
 }
@@ -1713,7 +1739,7 @@ async function vpnAllApplyAll() {
     } catch (err) {
       markAllFailed(reason + '; jalur Bawaan juga gagal: ' + String((err && err.message) || err), r);
       await persist(); render(); renderTabStrip(); updateVpnAllButton();
-      await openVpnSiteInApp(sample, VPN_PROVIDERS[provider].url, VPN_PROVIDERS[provider].label);
+      await openVpnSiteInApp(sample, VPN_PROVIDERS[provider].installUrl || VPN_PROVIDERS[provider].url, VPN_PROVIDERS[provider].label);
       vpnAllReport('VPN BELUM AKTIF — ' + reason + '; jalur Bawaan juga gagal: ' + String((err && err.message) || err) + '. Hubungkan ' + VPN_PROVIDERS[provider].label + ' ke ' + place + ', lalu terapkan lagi.');
     }
     fillVpnAllModal();
@@ -1923,7 +1949,7 @@ document.querySelectorAll('[data-vpn-all-install]').forEach((b) => b.addEventLis
   if (!prov || !prov.installUrl) return;
   try {
     await openVpnSiteInApp(null, prov.installUrl, prov.label);
-    toast('Halaman download resmi ' + prov.label + ' dibuka di tab dalam AkunHub (' + prov.installHint + '). Download dan install aplikasinya, lalu pilih negara + kota yang sama di sana.');
+    toast('Halaman unduhan aplikasi Windows resmi ' + prov.label + ' dibuka di tab dalam AkunHub — bukan ekstensi Chrome. Unduh, pasang, pilih negara + kota yang sama, Connect, lalu nyalakan VPN di sini.');
   } catch (err) {
     toast('Gagal membuka situs resmi ' + prov.label + ': ' + (err && err.message ? err.message : 'tidak diketahui'));
   }
@@ -3470,7 +3496,7 @@ document.querySelectorAll('[data-vpn-install]').forEach((b) => b.addEventListene
   if (!prov || !prov.installUrl) return;
   try {
     await openVpnSiteInApp((typeof menuCtx !== 'undefined' && menuCtx) || (typeof modalCtx !== 'undefined' && modalCtx && modalCtx.account) || null, prov.installUrl, prov.label);
-    toast('Halaman download resmi ' + prov.label + ' dibuka di tab dalam AkunHub (' + prov.installHint + '). Download dan install aplikasinya, lalu pilih negara yang sama di sana.');
+    toast('Halaman unduhan aplikasi Windows resmi ' + prov.label + ' dibuka di tab dalam AkunHub — bukan ekstensi Chrome. Unduh, pasang, pilih negara yang sama, Connect, lalu nyalakan VPN di sini.');
   } catch (err) {
     toast('Gagal membuka situs resmi ' + prov.label + ': ' + (err && err.message ? err.message : 'tidak diketahui'));
   }
