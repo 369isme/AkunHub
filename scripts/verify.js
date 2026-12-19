@@ -12,7 +12,7 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 let failures = 0;
 function check(name, ok, detail) {
-  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
   if (!ok) failures += 1;
 }
 function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
@@ -148,7 +148,7 @@ check('keamanan: CSP sudah ada di renderer/index.html', read('renderer/index.htm
 const renderer = read('renderer/renderer.js');
 const html = read('renderer/index.html');
 /* --- Pembeda proxy v1.1.12: tanda SAMA di mana-mana + negara proxy --- */
-check('proxy: tab akun ber-proxy punya lencana PROXY + class tab-proxy', renderer.includes('tab-proxy-badge') && renderer.includes("el.className += ' tab-proxy'"));
+check('proxy: tab akun ber-proxy pill VPN ON bendera negara + class tab-proxy', renderer.includes('vpnPillHTML(tabAcc)') && renderer.includes("el.className += ' tab-proxy'"));
 check('proxy: kartu akun ber-proxy punya class card-proxy-on + lencana pill', renderer.includes('card-proxy-on') && read('renderer/styles.css').includes('.card-proxy-on'));
 check('proxy: address bar punya lencana proxy (#proxyBadge)', html.includes('id="proxyBadge"') && renderer.includes("$('#proxyBadge')"));
 check('proxy: lencana menampilkan negara proxy (proxyLabel pakai countryName/region)', renderer.includes('proxyLabel') && renderer.includes('countryName') && renderer.includes('region'));
@@ -178,7 +178,7 @@ check('maximize: klik ganda tab strip = maximize/restore', renderer.includes("db
 /* --- Tanda proxy langsung berubah v1.1.12 --- */
 check('proxy v1.1.12+v1.3.6: kartu menampilkan status besar VPN AKTIF bendera negara — kota', renderer.includes('proxyStatusText') && renderer.includes("'⬢ VPN AKTIF ' + place") && renderer.includes('placeFlagLabel(px.country, px.city || px.region'));
 check('proxy v1.1.12: negara belum dipilih ditampilkan, bukan ditebak', renderer.includes('Negara belum dipilih'));
-check('proxy v1.1.12+v1.3.6: tab menampilkan lencana VPN AKTIF + bendera negara kota', renderer.includes('⬢ VPN AKTIF') && renderer.includes('flagEmoji(px.country)') && renderer.includes('px.country'));
+check('proxy v1.1.12+v1.3.6: pill ON bendera nama negara / OFF tanpa negara', renderer.includes("'ON'") && renderer.includes('countryNameOf(country)') && renderer.includes("'OFF'") && renderer.includes('vpn-pill-flag'));
 check('proxy v1.1.12: toggle proxy dari menu ••• langsung perbarui tab + address bar (renderTabStrip)', renderer.includes('tanpa renderTabStrip'));
 check('proxy v1.1.12: negara proxy SENDIRI dari label pilihan user (countryName); deteksi IP hanya untuk proxy GRATIS di main', renderer.includes('px.countryName') && !/fetch\(/.test(renderer) && main.includes('ip-api.com'));
 /* --- Zoom dashboard v1.1.12 --- */
@@ -486,8 +486,8 @@ check('tema v1.1.28: permukaan UI memakai variabel (bukan hex hardcode di luar b
 check('tema v1.1.28: tidak ada suntikan tema ke view akun (tanpa insertCSS / setBackgroundColor di view)', !main.includes('insertCSS') && !/webContents\.setBackgroundColor/.test(main));
 check('tema v1.1.28: warna latar jendela mengikuti tema tersimpan (tanpa kilatan gelap)', main.includes("startTheme === 'light' ? '#e9eef2' : '#070b10'") && main.includes("prev.settings.theme === 'light'"));
 
-check('versi package.json = 1.4.9', JSON.parse(read('package.json')).version === '1.5.3');
-check('APP_VERSION di main.js = 1.4.9', /APP_VERSION = '1.5.3'/.test(main));
+check('versi package.json = 1.4.9', JSON.parse(read('package.json')).version === '1.5.4');
+check('APP_VERSION di main.js = 1.4.9', /APP_VERSION = '1.5.4'/.test(main));
 check('main memakai Map untuk banyak view (bukan satu view global)', /const views = new Map\(\)/.test(main) && !/let accountView = null/.test(main));
 check('main punya IPC activate-tab', main.includes("'viewer:activate-tab'"));
 check('main punya IPC close-tab', main.includes("'viewer:close-tab'"));
@@ -613,8 +613,8 @@ check('v1.1.36: palet netral MuseHub Pro (bukan kontras vivid lama)', css133.inc
 check('v1.1.33 vivid: status provider tetap jujur (tidak ada "1 Terhubung" palsu)', !renderer.includes('1 Terhubung') && !read('renderer/agents.js').includes('1 Terhubung') && !read('renderer/index.html').includes('1 Terhubung'));
 check('v1.1.37: gradasi brand teal/tosca untuk tombol utama (kembali seperti tampilan lama)', css133.includes('.open-btn{flex:1;background:var(--accent-grad);color:var(--accent-text)') && css133.includes('.btn-ok{background:var(--accent-grad);color:var(--accent-text)}') && css133.includes('--accent-grad:linear-gradient(135deg,#14b8a6,#2dd4bf)'));
 check('v1.1.33: modul agen bisa diklik + detail jujur (agent-module)', renderer.includes('data-prov-act="agent-module"') && renderer.includes('function showAgentModule') && renderer.includes('function agentModuleDetailHTML') && renderer.includes("act === 'agent-module'"));
-check('v1.4.9: versi package.json + package-lock = 1.4.9', pkg.version === '1.5.3' && (function(){ try { const l=JSON.parse(read('package-lock.json')); return l.version === '1.5.3' && l.packages[''].version === '1.5.3'; } catch (e) { return false; } })());
-check('v1.4.9: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.5.3';") && read('main.js').includes("'User-Agent': 'AkunHub/1.5.3'"));
+check('v1.4.9: versi package.json + package-lock = 1.4.9', pkg.version === '1.5.4' && (function(){ try { const l=JSON.parse(read('package-lock.json')); return l.version === '1.5.4' && l.packages[''].version === '1.5.4'; } catch (e) { return false; } })());
+check('v1.4.9: APP_VERSION di main.js sama dengan package.json (anti-drift)', read('main.js').includes("const APP_VERSION = '1.5.4';") && read('main.js').includes("'User-Agent': 'AkunHub/1.5.4'"));
 check('v1.2.1: favorit terkelompok satu area di bawah header layanan', renderer.includes('fav-area') && renderer.includes('favList') && renderer.includes('★ Favorit'));
 check('v1.2.1: tombol saran per menu sidebar tersimpan, Pengendali tanpa tombol mati', read('renderer/controller.js').includes('akunhub-saran-menu-v1') && read('renderer/controller.js').includes("kind === 'pengendali') return true") && renderer.includes('data-idea-toggle'));
 check('v1.2.1: klik kartu Central Controller tetap bicara (tidak digerbang tombol saran)', /function controllerCardSpeak\(kind\) \{[\s\S]{0,600}controllerScriptSpeak\(kind/.test(read('renderer/controller.js')) && !/function controllerCardSpeak\(kind\) \{[\s\S]{0,600}controllerIdeaEnabled/.test(read('renderer/controller.js')));
@@ -1422,7 +1422,7 @@ check('v1.3.6: pilihan provider bawaan default + Urban/Proton/Windscribe gratis,
 check('v1.3.6: tiap negara berbendera, kota mengikuti negara, tanda Available/Tidak bisa/Belum dicek', renderer.includes('function flagEmoji(code)') && renderer.includes("flagEmoji(c.code) + ' ' + c.name") && renderer.includes('Bisa (terbukti hidup)') && renderer.includes("'✕ Tidak bisa'") && renderer.includes("'◐ Belum dicek'") && renderer.includes('function fillVpnAllRegions') && renderer.includes('availMark(availOf(provider, countryCode, r))'));
 check('v1.3.6: Available hanya terbukti hidup IP keluar cocok, gagal ditandai Tidak bisa, pihak ketiga tetap Belum dicek', renderer.includes('async function vpnAllCheckAvailable()') && renderer.includes("setAvail(provider, entry.country, entry.region, 'available'") && renderer.includes("setAvail(provider, entry.country, entry.region, 'unavailable'") && renderer.includes('tidak bisa diuji dari AkunHub'));
 check('v1.3.6: terapkan ke semua akun + matikan ke semua akun + laporan berhasil/gagal jujur', renderer.includes('async function vpnAllApplyAll()') && renderer.includes('async function vpnAllOffAll()') && renderer.includes('akun berhasil') && renderer.includes('0 akun berhasil') && renderer.includes('settings: { zoom: zoomLevel') && renderer.includes('vpnAll }'));
-check('v1.3.6: status VPN AKTIF bendera negara kota / VPN MATI Tanpa VPN di tombol atas, kartu, tab, address bar', renderer.includes("return 'VPN MATI • Tanpa VPN'") && renderer.includes('VPN AKTIF [VPN-ON: ') && renderer.includes('placeFlagLabel(entry.country, entry.region)') && renderer.includes('function accountVpnLabel(acc)') && renderer.includes('card-vpn-off') && renderer.includes('tab-vpn-off') && renderer.includes("pb.textContent = '⬢ ' + accountVpnLabel(addrAcc)"));
+check('v1.3.6+v1.5.4: pill ON bendera nama negara / OFF redup di kartu, tab, address bar', renderer.includes('function vpnPillHTML(acc)') && renderer.includes('vpnPillHTML(a)') && renderer.includes('vpnPillHTML(tabAcc)') && renderer.includes('pb.innerHTML = vpnPillHTML(addrAcc)') && renderer.includes('vpn-pill-off'));
 check('v1.3.6: menu VPN per akun tetap jalan dengan bendera + tanda Bisa/Berbayar/Tidak bisa', renderer.includes("flagEmoji(c.code) + ' ' + c.name + ' (' + c.code + ') — ' + vpnCountryMark(provider, c.code)") && read('renderer/index.html').includes('id="menuVpnPlace"'));
 check('v1.3.6: README changelog English VPN for all accounts flags availability on/off', read('README.md').includes('**v1.3.6: free VPN for all accounts at once, with flags, availability marks, and a clear on/off status.**'));
 check('v1.3.7: semua VPN gratis nyata di list per akun + semua akun (Bawaan awal, Urban/Proton/Windscribe/Privado/hide.me/TunnelBear/Hotspot, Atlas mati tidak dimasukkan)', read('renderer/index.html').includes('value="privado"') && read('renderer/index.html').includes('value="hideme"') && read('renderer/index.html').includes('value="tunnelbear"') && read('renderer/index.html').includes('value="hotspot"') && renderer.includes('Atlas VPN') && renderer.includes('tutup 24 Apr 2024'));
@@ -1467,7 +1467,7 @@ check('v1.4.4: overlay menyatu tepi kartu, tanpa kotak kedua di dalam + tanpa ef
 check('v1.4.4: warna aksen per kartu tetap, radius chip pill + Jalankan mengikuti tombol aslinya', (function(){ const seg=css.slice(css.indexOf('v1.4.4 overlay Pengendali menyatu')); return ['skill','quota','email','group','agents','render','automation'].every((k)=>seg.includes('.ctrl-vid-card[data-kind="'+k+'"]:hover')) && seg.includes('.ctrl-vid-chip{border-radius:999px}') && seg.includes('.ctrl-vid-run{border-radius:.65cqw}'); })());
 check('v1.4.4: tidak ada tooltip title kolom lain di hotspot Pengendali, aria-label tetap', (function(){ const v=read('renderer/controller-video.js'); return !v.includes('title="Buka ') && !v.includes('title="Jalankan') && !v.includes('title="Stop"') && v.includes('aria-label="Buka ') && v.includes('Jalankan perintah: '); })());
 check('v1.4.4: README changelog English overlays one with cards', read('README.md').includes('**v1.4.4: controller click overlays are one with their cards.**'));
-check('v1.4.4: tulisan versi aplikasi hilang dari semua tampilan (sidebar/status/lisensi/update/notifikasi/log), versi internal updater tetap', (function(){ const h=read('renderer/index.html'); return !h.includes('sideVer') && !h.includes('appVersion') && !h.includes('AkunHub v1.') && !renderer.includes('AkunHub v1.4.9') && !renderer.includes("'Windows v' + info.version") && !renderer.includes("'Update tersedia v'") && !renderer.includes("'AkunHub versi ' + info.version") && renderer.includes("'Update tersedia — klik Update untuk mengunduh.'") && main.includes("const APP_VERSION = '1.5.3';"); })());
+check('v1.4.4: tulisan versi aplikasi hilang dari semua tampilan (sidebar/status/lisensi/update/notifikasi/log), versi internal updater tetap', (function(){ const h=read('renderer/index.html'); return !h.includes('sideVer') && !h.includes('appVersion') && !h.includes('AkunHub v1.') && !renderer.includes('AkunHub v1.4.9') && !renderer.includes("'Windows v' + info.version") && !renderer.includes("'Update tersedia v'") && !renderer.includes("'AkunHub versi ' + info.version") && renderer.includes("'Update tersedia — klik Update untuk mengunduh.'") && main.includes("const APP_VERSION = '1.5.4';"); })());
 check('v1.4.4: tekan per kartu garis tepi sama menyala lebih kuat tanpa mengecil', (function(){ const seg=css.slice(css.indexOf('Tekan per kartu'),css.indexOf('v1.4.5 status asli')); return ['skill','quota','email','group','agents','render','automation'].every((k)=>seg.includes('.ctrl-vid-card[data-kind="'+k+'"]:active')) && seg.includes('box-shadow:0 0 0 2px') && !seg.includes('scale('); })());
 
 check('v1.4.5: status kanan atas asli semua video, tulisan bawaan Server/Latensi tidak dirender lagi', (function(){ const v=read('renderer/controller-video.js'); return v.includes('controllerVideoStatusHTML()') && v.includes('ctrl-vid-status-cover') && !v.includes('>Server: Online') && !v.includes('Latensi 18ms • <span') && !v.includes('ctrl-vid-server-repair'); })());
@@ -1517,6 +1517,8 @@ check('v1.5.2: tab Pengendali seragam aktif teal menyala hover menyala', css.inc
 check('v1.5.3: penutup angka pekat penuh anti-bayang, memudar hanya tepi terluar', css.includes('v1.5.3 (user screenshot PC asli') && css.includes('linear-gradient(90deg,#0a0d2a 0%,#0e123a 55%,#141a44 100%)') && css.includes('#000 20%,#000 80%') && !css.slice(css.indexOf('v1.5.3 (user screenshot')).includes('rgba(8,12,38,.92)'));
 check('v1.5.3: teks angka tajam glow kecil warna kuat, filter video ringan anti-halo', css.includes('.ctrl-vid-stat[data-stat="automation"]{color:#6ee7b7') && css.includes('filter:contrast(1.07) saturate(1.2) brightness(1.02);transform:none'));
 check('v1.5.3: README changelog English ghost-free real numbers', read('README.md').includes('**v1.5.3: real card numbers no longer ghost.**'));
+check('v1.5.4: pill VPN ON bendera nama negara OFF redup semua tempat akun', renderer.includes('vpn-pill-dot') && styles.includes('.vpn-pill-on') || styles.includes('.vpn-pill{'));
+check('v1.5.4: logo baru ikon aplikasi dan semua tempat', read('renderer/index.html').includes('assets/akunhub-logo.png') && read('renderer/controller.js').includes('assets/akunhub-logo.png') && fs.existsSync(path.join(root,'build/icon.ico')) && fs.existsSync(path.join(root,'renderer/assets/akunhub-logo.png')));
 console.log(failures === 0 ? '\nSemua pemeriksaan lolos.' : `\n${failures} pemeriksaan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);
 

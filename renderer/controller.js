@@ -2243,7 +2243,7 @@ function controllerHeaderHTML() {
   const tabs = [['pusat', 'Pengendali Pusat'], ['analitik', 'Analitik'], ['riwayat', 'Riwayat'], ['pengaturan', 'Pengaturan']];
   return '<header class="ctrl-topbar">'
     + '<button type="button" class="ctrl-brand" data-ctrl-act="goto" data-page="dashboard" title="Ke Dashboard">'
-    + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7z"/><path d="M12 7.5 16 9.8v4.4L12 16.5 8 14.2V9.8z"/></svg><b>AkunHub</b></button>'
+    + '<img class="app-logo" src="assets/akunhub-logo.png" alt="" /><b>AkunHub</b></button>'
     + '<nav class="ctrl-tabs" aria-label="Tab Pengendali">' + tabs.map(([id, label]) =>
       '<button type="button" class="ctrl-tab' + (controllerState.tab === id ? ' active' : '') + '" data-ctrl-act="tab" data-tab="' + id + '">' + label + '</button>').join('') + '</nav>'
     /* v1.1.87 (user 10:02-10:05): Admin, lonceng, avatar A

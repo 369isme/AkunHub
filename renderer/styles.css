@@ -3347,3 +3347,23 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .ctrl-vid-stat[data-stat="render"]{color:#f0abfc;text-shadow:0 0 .16cqw rgba(232,121,249,.7),0 1px 1px rgba(0,0,0,.95)}
 .ctrl-vid-stat[data-stat="automation"]{color:#6ee7b7;text-shadow:0 0 .16cqw rgba(52,211,153,.75),0 1px 1px rgba(0,0,0,.95)}
 .ctrl-vid,.agent-n8n-video{filter:contrast(1.07) saturate(1.2) brightness(1.02);transform:none}
+
+/* v1.5.4 logo baru tanpa tulisan, tajam ukuran kecil */
+.app-logo{width:42px;height:42px;object-fit:cover;border-radius:11px;display:block;image-rendering:auto}
+.ctrl-brand .app-logo{width:40px;height:40px;border-radius:10px;box-shadow:0 0 14px rgba(168,85,247,.45)}
+
+/* Pill VPN referensi user: gelap teal, titik hijau menyala, perisai, bendera, VPN */
+.vpn-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 9px;border-radius:999px;background:linear-gradient(180deg,#123c3a,#0a2726);border:1.5px solid #2dd4bf;color:#fff;font-weight:800;font-size:12.5px;letter-spacing:.6px;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(45,212,191,.35),0 0 14px rgba(45,212,191,.55),0 0 28px rgba(74,222,128,.35);vertical-align:middle}
+.vpn-pill-dot{width:11px;height:11px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.25),0 0 12px #4ade80;animation:vpnPulse 1.6s ease-in-out infinite;flex:0 0 auto}
+@keyframes vpnPulse{0%,100%{box-shadow:0 0 0 3px rgba(74,222,128,.25),0 0 8px #4ade80}50%{box-shadow:0 0 0 6px rgba(74,222,128,.18),0 0 16px #4ade80}}
+.vpn-pill-shield{width:17px;height:17px;color:#5eead4;flex:0 0 auto}
+.vpn-pill-flag{width:24px;height:17px;object-fit:cover;border-radius:4px;border:1px solid rgba(255,255,255,.55);flex:0 0 auto}
+.vpn-pill-off{background:#151a1a;border-color:#3a4444;color:#8a9696;box-shadow:none}
+.vpn-pill-off .vpn-pill-dot{background:#5b6b6b;box-shadow:none;animation:none}
+.vpn-pill-off .vpn-pill-shield{color:#6b7a7a}
+.card-vpn-row{margin-top:3px}
+.chrome-tab .vpn-pill{padding:2px 8px 2px 6px;font-size:10.5px;gap:5px}
+.chrome-tab .vpn-pill-dot{width:8px;height:8px}
+.chrome-tab .vpn-pill-shield{width:13px;height:13px}
+.chrome-tab .vpn-pill-flag{width:18px;height:13px}
+.proxy-badge{background:transparent!important;border:0!important;padding:0!important}

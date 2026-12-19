@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.3';
+const APP_VERSION = '1.5.4';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -387,7 +387,7 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName) {
    * percaya label daftar. */
   const countryParam = String(countryCode || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'all';
   const wantedRegion = String(regionName || '').trim().slice(0, 80);
-  /* v1.5.3 (user: proxy gak bisa, 30 kandidat gagal semua):
+  /* v1.5.4 (user: proxy gak bisa, 30 kandidat gagal semua):
    * sumber lama sebagian mati (Geonode 403, daftar mentah
    * basi). Sekarang SEMUA sumber digabung selalu: Geonode,
    * ProxyScrape, monosans, proxifly, TheSpeedX — segar dari
@@ -490,7 +490,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.3' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.4' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };

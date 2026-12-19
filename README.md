@@ -1,3 +1,5 @@
+**v1.5.4: new AkunHub logo.** The interconnected AI-agent robot mark (without wordmark) is now the app icon and in-app logo everywhere, sharp at small sizes.
+
 # AkunHub — Windows
 
 > Previously named **Istana Virtual**. The new name started in v1.1; account data and login sessions from v1.0.0 are migrated automatically (see "How to update from v1.0.0 to v1.1"). The project folder in the VM is still `istana-virtual-windows/` — only the display / product name changed.
@@ -422,7 +424,7 @@ npm run lint     # node --check all JS files
 - **Two-step login / passkey** may need an authenticator app on your phone; complete it inside the viewer as usual.
 - **No sync between devices.** Account data exists only on this PC (userData folder). Moving to another PC = adding the accounts again and logging in again.
 - **No update server.** The **Cek Update** button only shows the local version and says there is no update server. Check for new releases manually.
-- **App icon** has been changed to the user's chosen AkunHub logo (Gradient A, teal to blue): `build/icon.png` (512×512) and `build/icon.ico` (16–256px), used as the window icon and the Windows installer icon.
+- **App icon** is the user's chosen AkunHub logo (central robot with four interconnected agent robots, no wordmark): `build/icon.png` (1024×1024) and `build/icon.ico` (16–256px), used as the window icon, the Windows installer icon, and the in-app logo (`renderer/assets/akunhub-logo.png`).
 - The `.exe` build **can only be built fully on Windows**. On Linux (this development VM) only logic and dependencies can be verified; the Windows installer is not tested end-to-end here.
 
 ## What has / has not been verified (2026-12-10, Linux VM — v1.1.0)

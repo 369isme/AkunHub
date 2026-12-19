@@ -571,11 +571,9 @@ function render() {
     const restList = list.filter((a) => !a.fav);
     const cardHTML = (a) => {
         const effPx = effectiveProxyOf(a);
-        const proxyRow = effPx ? '<div class="card-proxy">' + esc(proxyStatusText(effPx)) + '</div>'
-          + '<div class="card-proxy-sub">' + esc(effPx.type || 'http') + '://' + esc(effPx.host) + ':' + esc(String(effPx.port || '')) + (effPx.exitIp ? ' • IP keluar: ' + esc(effPx.exitIp) : '') + '</div>'
-          : (connModeOf(a) === 'vpn'
-            ? '<div class="card-vpn">⬢ ' + esc(accountVpnLabel(a)) + ' (pilih negara + kota sama di aplikasinya)</div>'
-            : '<div class="card-vpn card-vpn-off">⬢ VPN MATI • Tanpa VPN</div>');
+        const proxyRow = '<div class="card-vpn-row">' + vpnPillHTML(a) + '</div>'
+          + (effPx ? '<div class="card-proxy-sub">' + esc(proxyStatusText(effPx)) + ' • ' + esc(effPx.type || 'http') + '://' + esc(effPx.host) + ':' + esc(String(effPx.port || '')) + (effPx.exitIp ? ' • IP keluar: ' + esc(effPx.exitIp) : '') + '</div>'
+            : (connModeOf(a) === 'vpn' ? '<div class="card-proxy-sub">' + esc(accountVpnLabel(a)) + ' (pilih negara + kota sama di aplikasinya)</div>' : ''));
         const noteRow = a.note ? '<div title="' + esc(a.note) + '" class="card-note">' + esc(a.note) + '</div>' : '';
         const lastRow = a.lastOpened ? '<div class="card-last">Terakhir dibuka: ' + esc(fmtLast(a.lastOpened)) + '</div>' : '';
         /* v1.1.37: nama akun polos seperti semula (tanpa pill
@@ -1029,6 +1027,21 @@ function accountVpnLabel(acc) {
   }
   return 'VPN MATI • Tanpa VPN';
 }
+
+/* Pill VPN seperti referensi user: gelap teal, titik hijau menyala,
+ * perisai, bendera negara asli, tulisan VPN + kode negara. Mati =
+ * redup jujur. Detail lengkap tetap di title/tooltip. */
+function vpnPillHTML(acc) {
+  const px = acc ? effectiveProxyOf(acc) : null;
+  const on = !!px || (acc && connModeOf(acc) === 'vpn');
+  let country = '';
+  if (px) country = px.country || '';
+  else if (on) country = vpnPlaceEntry(acc, vpnProviderOf(acc)).country || '';
+  const shield = '<svg class="vpn-pill-shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  const flag = on && country ? flagImgHTML(country).replace('class="flag-img"', 'class="flag-img vpn-pill-flag"') : '';
+  const label = on ? 'ON' + (country ? ' ' + esc(countryNameOf(country)) : '') : 'OFF';
+  return '<span class="vpn-pill' + (on ? ' vpn-pill-on' : ' vpn-pill-off') + '" title="' + esc(accountVpnLabel(acc)) + '"><span class="vpn-pill-dot"></span>' + shield + flag + '<span class="vpn-pill-text">' + label + '</span></span>';
+}
 function fillVpnAllRegions(countryCode, keepValue) {
   const sel = $('#vpnAllRegion');
   if (!sel) return;
@@ -1445,12 +1458,8 @@ function renderTabStrip() {
     const isSleeping = sleepingTabs.has(t.tabId);
     if (isSleeping) el.className += ' tab-sleeping';
     const sleepMark = isSleeping ? '<span class="tab-sleep-mark" title="Tab tidur — klik untuk membangunkan (sesi tetap login)">☾</span>' : '';
-    const pxBadge = px ? '<span class="tab-proxy-badge" title="' + esc(proxyStatusText(px)) + '">⬢ VPN AKTIF' + (px.country ? ' ' + flagEmoji(px.country) + ' ' + esc(countryNameOf(px.country)) + ((px.city || px.region) ? ' — ' + esc(px.city || px.region) : '') : '') + '</span>' : '';
-    const vpnBadge = (!px && tabAcc)
-      ? (connModeOf(tabAcc) === 'vpn'
-        ? '<span class="tab-vpn-badge" title="' + esc(accountVpnLabel(tabAcc)) + ' — aktifkan di aplikasi VPN kamu (AkunHub tidak punya server VPN sendiri)">⬢ ' + esc(accountVpnLabel(tabAcc)) + '</span>'
-        : '<span class="tab-vpn-badge tab-vpn-off" title="VPN mati untuk akun ini">⬢ VPN MATI • Tanpa VPN</span>')
-      : '';
+    const pxBadge = '';
+    const vpnBadge = tabAcc ? vpnPillHTML(tabAcc) : '';
     el.innerHTML = logo + '<span class="tab-label">' + labelHtml + '</span>' + sleepMark + pxBadge + vpnBadge
       + '<button class="tab-close" data-close-tab="' + t.tabId + '" aria-label="Tutup tab">×</button>';
     row.appendChild(el);
@@ -1555,10 +1564,10 @@ function updateAddressBar() {
     const addrAcc = t ? accounts.find((a) => a.id === t.accountId) : null;
     if (t && addrAcc) {
       pb.style.display = 'inline-flex';
-      pb.textContent = '⬢ ' + accountVpnLabel(addrAcc);
+      pb.innerHTML = vpnPillHTML(addrAcc);
       pb.classList.toggle('vpn-off', !px && connModeOf(addrAcc) !== 'vpn');
       pb.title = px ? 'VPN AKTIF untuk akun ini (' + (px.type || 'http') + '://' + px.host + ':' + (px.port || '') + ')' : accountVpnLabel(addrAcc);
-    } else { pb.style.display = 'none'; pb.textContent = ''; }
+    } else { pb.style.display = 'none'; pb.innerHTML = ''; }
   }
   /* v1.1.8: semua tombol address bar dihapus (← → ⟳, —, ⏻, ↗) —
    * address bar tinggal kotak URL + lencana proxy. Fungsinya tetap ada:
