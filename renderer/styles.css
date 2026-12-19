@@ -286,14 +286,15 @@ footer{margin-top:26px;color:var(--muted2);font-size:13px;line-height:1.6;paddin
 #tabStrip .chrome-tab,#tabStrip .new-tab-btn,#tabStrip .home-menu-btn,#tabStrip .win-controls,#tabStrip .win-btn{-webkit-app-region:no-drag}
 body.maximized #tabStrip{padding-top:0;border-radius:0}
 #tabsRow{display:flex;align-items:flex-end;gap:4px;flex:0 1 auto;max-width:calc(100% - 240px);min-width:0;overflow-x:auto;scrollbar-width:thin}
-.chrome-tab{flex:0 1 200px;min-width:96px;max-width:220px;display:flex;align-items:center;gap:7px;padding:8px 8px 8px 10px;background:var(--tab-bg);border:1px solid var(--tab-line);border-bottom:none;border-radius:10px 10px 0 0;color:var(--tab-text);font-size:13.5px;cursor:pointer;white-space:nowrap;overflow:hidden}
+/* v1.5.6 (user: tombol x close tab ilang ketutup pill VPN): tab cukup lebar nama akun kebaca, label yang menyusut elipsis, x tidak pernah ketutup/terdorong keluar */
+.chrome-tab{flex:0 1 200px;min-width:168px;max-width:220px;display:flex;align-items:center;gap:6px;padding:8px 6px 8px 10px;background:var(--tab-bg);border:1px solid var(--tab-line);border-bottom:none;border-radius:10px 10px 0 0;color:var(--tab-text);font-size:13.5px;cursor:pointer;white-space:nowrap;overflow:hidden}
 .chrome-tab:hover{background:var(--hover3);color:var(--text)}
 .chrome-tab.active{background:var(--tab-active);color:var(--text);border-color:var(--tab-active-line);box-shadow:inset 0 2px 0 var(--teal)}
 .chrome-tab .tab-logo{width:18px;height:18px;flex:0 0 auto;border-radius:4px;overflow:hidden;display:grid;place-items:center;background:#fff;font-size:12px;color:#0b2b33}
 .chrome-tab .tab-logo svg{width:100%;height:100%;display:block}
 .chrome-tab .tab-logo img{width:100%;height:100%;object-fit:contain;display:block}
-.chrome-tab .tab-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.chrome-tab .tab-close{flex:0 0 auto;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--soft);background:var(--tab-close-bg);font-size:18px;line-height:1}
+.chrome-tab .tab-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.chrome-tab .tab-close{flex:0 0 28px;width:28px;min-width:28px;height:28px;margin-left:auto;position:relative;z-index:2;pointer-events:auto;opacity:1;visibility:visible;border-radius:50%;display:grid;place-items:center;color:var(--soft);background:var(--tab-close-bg);font-size:18px;line-height:1}
 .chrome-tab .tab-close:hover{background:#e81123;color:#fff}
 .tab-vpn-badge{flex:0 0 auto;font-size:10.5px;font-weight:700;letter-spacing:.4px;color:#9db4ff;background:#1a2340;border:1px solid #2b3a6b;border-radius:20px;padding:3px 7px;white-space:nowrap}
 .conn-box{display:flex;flex-direction:column;gap:8px;background:var(--bar);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
@@ -324,6 +325,12 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
 .abtn{width:36px;height:36px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;color:var(--text);font-size:17px}
 .abtn:hover:not(:disabled){background:var(--hover2)}
 .abtn:disabled{opacity:.75;cursor:default}
+/* v1.5.6: Back/Forward/Refresh kiri address bar seperti Chrome */
+.nav-btn{width:34px;height:34px;font-size:18px;line-height:1;transition:background .15s,opacity .15s}
+.nav-btn:hover:not(:disabled){background:var(--hover2)}
+.nav-btn:active:not(:disabled){background:var(--hover3,var(--hover2))}
+.nav-btn:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.nav-btn:disabled{opacity:.32;cursor:default}
 #urlInput{flex:1;min-width:0;background:var(--input);border:1px solid var(--line2);border-radius:999px;color:var(--text);padding:9px 16px;font-size:14px;outline:none}
 #urlInput:focus{border-color:var(--teal)}
 #urlInput:disabled{opacity:.55}
@@ -332,7 +339,7 @@ body.maximized #tabStrip{padding-top:0;border-radius:0}
  * wrap di zoom besar (media query lama membaca viewport CSS
  * ter-zoom sehingga bar jadi dua baris di 150%). */
 @media (max-width:900px){
-  .chrome-tab{min-width:96px}
+  .chrome-tab{min-width:168px}
 }
 .viewer-bar{height:64px;flex:0 0 64px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--line)}
 .viewer-title{font-weight:700;font-size:16px;white-space:nowrap}
@@ -3363,10 +3370,9 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 /* v1.5.5 (user: kasi spasi agak renggang): jarak ON ke bendera
  * lebih lega dari gap dasar pill; OFF tanpa bendera tidak bergeser. */
 .vpn-pill-on .vpn-pill-state{margin-right:7px}
-.chrome-tab .vpn-pill-on .vpn-pill-state{margin-right:5px}
 .vpn-pill-country{overflow:hidden;text-overflow:ellipsis}
 .card-vpn-row{margin-top:3px;min-width:0}
-.chrome-tab .vpn-pill{padding:2px 8px 2px 6px;font-size:10.5px;gap:5px}
-.chrome-tab .vpn-pill-dot{width:8px;height:8px}
-.chrome-tab .vpn-pill-flag{width:18px;height:13px}
+/* v1.5.6: tab tanpa pill VPN (nama akun harus kebaca) — cukup
+ * titik hijau menyala kecil kalau VPN/proxy akun nyala. */
+.tab-vpn-dot{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.25),0 0 10px #4ade80;animation:vpnPulse 1.6s ease-in-out infinite;flex:0 0 auto}
 .proxy-badge{background:transparent!important;border:0!important;padding:0!important}

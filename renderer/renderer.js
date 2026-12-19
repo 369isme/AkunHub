@@ -1418,12 +1418,18 @@ function renderTabStrip() {
     el.className = 'chrome-tab' + (t.tabId === activeTabId ? ' active' : '');
     el.setAttribute('role', 'tab');
     el.dataset.tab = t.tabId;
-    /* v1.1.45: judul tab membedakan tab utama dan tab riset —
-     * utama: nama akun ("10 Muse AI") + logo asli layanan;
-     * turunan/riset: "Judul Situs • Nama Akun" ("Instagram •
-     * 11 Muse") + favicon situs bila ada, kalau tidak logo
-     * layanan akun; tab baru kosong: "Tab baru • Nama Akun";
-     * internal tanpa akun: judul halaman biasa. Nama akun diambil
+    /* v1.1.45+v1.5.6: judul tab membedakan tab utama dan tab riset —
+     * nama akun SELALU paling depan dan kebaca ("1 Muse AI",
+     * "2 Muse AI"), karena itu yang dicari user di tab strip.
+     * utama: nama akun + logo asli layanan; turunan/riset:
+     * "Nama Akun • Judul Situs" + favicon situs bila ada, kalau
+     * tidak logo layanan akun; tab baru kosong: "Nama Akun •
+     * Tab baru"; internal tanpa akun: judul halaman biasa.
+     * Pill VPN TIDAK lagi di dalam tab (memenuhi tab, nama akun
+     * tidak kebaca — screenshot user): tab cukup titik hijau
+     * kecil kalau VPN/proxy akun nyala, pill ringkas ON +
+     * bendera + nama negara tetap di address bar dan kartu,
+     * detail lengkap di tooltip tab. Nama akun diambil
      * langsung dari daftar akun, jadi ganti nama di Edit Akun
      * memperbarui tab utama DAN semua tab turunannya. Tooltip:
      * nama akun + judul halaman + URL. */
@@ -1436,11 +1442,11 @@ function renderTabStrip() {
     }
     let label; let labelHtml;
     if (t.isBlank) {
-      label = accName ? 'Tab baru • ' + accName : 'Tab baru';
-      labelHtml = 'Tab baru' + (accName ? ' <span class="tab-acc">• ' + esc(accName) + '</span>' : '');
+      label = accName ? accName + ' • Tab baru' : 'Tab baru';
+      labelHtml = accName ? esc(accName) + ' <span class="tab-acc">• Tab baru</span>' : 'Tab baru';
     } else if (kind === 'child' && accName) {
-      label = siteTitle + ' • ' + accName;
-      labelHtml = esc(siteTitle) + ' <span class="tab-acc">• ' + esc(accName) + '</span>';
+      label = accName + ' • ' + siteTitle;
+      labelHtml = esc(accName) + ' <span class="tab-acc">• ' + esc(siteTitle) + '</span>';
     } else if (kind === 'browser') {
       label = siteTitle;
       labelHtml = esc(siteTitle);
@@ -1449,22 +1455,26 @@ function renderTabStrip() {
       labelHtml = esc(label);
     }
     const pageTitle = (t.title && t.title !== label) ? t.title : '';
-    el.title = [accName, pageTitle, t.currentUrl || t.url || ''].filter(Boolean).join('\n') || label;
+    el.title = [accName, pageTitle, t.currentUrl || t.url || '', tabAcc ? accountVpnLabel(tabAcc) : ''].filter(Boolean).join('\n') || label;
     const logo = (!t.isBlank && kind !== 'main' && t.favicon)
       ? '<span class="tab-logo"><img src="' + esc(t.favicon) + '" alt="" /></span>'
       : (kind === 'browser'
         ? '<span class="tab-logo">🌐</span>'
         : '<span class="tab-logo">' + window.logoForService(svcById(t.serviceId)) + '</span>');
     const px = proxyOfAccount(t.accountId);
-    if (px) el.className += ' tab-proxy';
+    if (px || (tabAcc && connModeOf(tabAcc) === 'vpn')) el.className += ' tab-proxy';
     /* v1.1.32: Tab Tidur — tab yang sedang tidur bertanda ☾ (view
      * di-destroy, partition tetap; klik = bangun lagi, tetap login). */
     const isSleeping = sleepingTabs.has(t.tabId);
     if (isSleeping) el.className += ' tab-sleeping';
     const sleepMark = isSleeping ? '<span class="tab-sleep-mark" title="Tab tidur — klik untuk membangunkan (sesi tetap login)">☾</span>' : '';
     const pxBadge = '';
-    const vpnBadge = tabAcc ? vpnPillHTML(tabAcc) : '';
-    el.innerHTML = logo + '<span class="tab-label">' + labelHtml + '</span>' + sleepMark + pxBadge + vpnBadge
+    /* v1.5.6: bukan pill di tab — cukup titik hijau menyala
+     * kecil penanda VPN/proxy akun ini nyala; mati = tidak ada
+     * titik. Pill ON + bendera + nama negara di address bar. */
+    const vpnDot = (tabAcc && (px || connModeOf(tabAcc) === 'vpn'))
+      ? '<span class="tab-vpn-dot" title="' + esc(accountVpnLabel(tabAcc)) + '"></span>' : '';
+    el.innerHTML = logo + '<span class="tab-label">' + labelHtml + '</span>' + sleepMark + pxBadge + vpnDot
       + '<button class="tab-close" data-close-tab="' + t.tabId + '" aria-label="Tutup tab">×</button>';
     row.appendChild(el);
   });
@@ -1573,11 +1583,18 @@ function updateAddressBar() {
       pb.title = px ? 'VPN AKTIF untuk akun ini (' + (px.type || 'http') + '://' + px.host + ':' + (px.port || '') + ')' : accountVpnLabel(addrAcc);
     } else { pb.style.display = 'none'; pb.innerHTML = ''; }
   }
-  /* v1.1.8: semua tombol address bar dihapus (← → ⟳, —, ⏻, ↗) —
-   * address bar tinggal kotak URL + lencana proxy. Fungsinya tetap ada:
-   * minimize tab = klik tab lain / tombol ⌂ Menu (tab lama tetap jalan),
-   * logout & buka di tab baru = lewat menu ••• tiap akun. */
-  void t;
+  updateNavButtons(t);
+}
+
+/* v1.5.6: Back / Forward / Refresh di kiri address bar seperti Chrome.
+ * Back/Forward hanya menyala kalau riwayat tab aktif memang ada
+ * (canGoBack/canGoForward dari main process); tab kosong = semua mati. */
+function updateNavButtons(t) {
+  const tab = t === undefined ? activeTab() : t;
+  const live = !!(tab && !tab.isBlank);
+  const back = $('#navBack'); if (back) back.disabled = !live || !tab.canGoBack;
+  const fwd = $('#navForward'); if (fwd) fwd.disabled = !live || !tab.canGoForward;
+  const ref = $('#navRefresh'); if (ref) ref.disabled = !live;
 }
 
 function showViewer() {
@@ -1862,6 +1879,9 @@ if (window.istana && window.istana.onTabUpdated) {
     if (data.url && data.url !== t.currentUrl) { t.currentUrl = data.url; changed = true; }
     if (data.title && data.title !== t.title) { t.title = data.title; changed = true; }
     if (data.favicon && data.favicon !== t.favicon) { t.favicon = data.favicon; changed = true; }
+    if (typeof data.canGoBack === 'boolean') t.canGoBack = data.canGoBack;
+    if (typeof data.canGoForward === 'boolean') t.canGoForward = data.canGoForward;
+    if (t.tabId === activeTabId) updateNavButtons(t);
     if (changed) renderTabStrip();
   });
 }
@@ -2074,6 +2094,12 @@ if (window.istana && window.istana.onTabShortcut) {
   });
 }
 $('#urlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') navigateFromAddressBar(); });
+/* v1.5.6: klik Back/Forward/Refresh — jalur IPC viewer yang sudah ada
+ * (viewer:back / viewer:go-forward / viewer:refresh di main process),
+ * selalu tab aktif dan sesi akunnya sendiri. */
+$('#navBack').addEventListener('click', () => { const t = activeTab(); if (t && !t.isBlank) window.istana.backViewer({ tabId: t.tabId }); });
+$('#navForward').addEventListener('click', () => { const t = activeTab(); if (t && !t.isBlank) window.istana.goForwardViewer({ tabId: t.tabId }); });
+$('#navRefresh').addEventListener('click', () => { const t = activeTab(); if (t && !t.isBlank) window.istana.refreshViewer({ tabId: t.tabId }); });
 /* Kontrol zoom dashboard: tombol − / + / label (klik = reset 100%). */
 $('#zoomOutBtn').addEventListener('click', () => setZoom(zoomLevel - ZOOM_STEP));
 $('#zoomInBtn').addEventListener('click', () => setZoom(zoomLevel + ZOOM_STEP));

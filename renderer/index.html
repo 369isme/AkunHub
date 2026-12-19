@@ -174,6 +174,10 @@
   <!-- ============ VIEWER (tab seperti Chrome) ============ -->
   <div id="viewer" style="display:none">
     <div id="addressBar">
+      <!-- v1.5.6: Back / Forward / Refresh di kiri address bar seperti Chrome -->
+      <button type="button" class="abtn nav-btn" id="navBack" title="Kembali (Back)" aria-label="Kembali">←</button>
+      <button type="button" class="abtn nav-btn" id="navForward" title="Maju (Forward)" aria-label="Maju">→</button>
+      <button type="button" class="abtn nav-btn" id="navRefresh" title="Muat ulang (Refresh)" aria-label="Muat ulang">⟳</button>
       <input id="urlInput" type="text" placeholder="https://..." autocomplete="off" spellcheck="false" aria-label="Alamat URL" />
       <span class="proxy-badge" id="proxyBadge" style="display:none" title="Proxy aktif untuk akun ini"></span>
       <!-- v1.1.27: pill zoom — selalu terlihat saat tab akun aktif, di samping badge proxy -->
