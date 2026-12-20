@@ -2868,25 +2868,15 @@ document.addEventListener('click', async (e) => {
   if (act === 'net-panel') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(!controllerVideoPanelOpen); return; }
   if (act === 'net-panel-close') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); return; }
   if (act === 'vpn-panel-toggle') {
-    if (typeof vpnAll !== 'undefined' && vpnAll.active) { if (typeof vpnAllOffAll === 'function') await vpnAllOffAll(); }
-    else if (typeof vpnAllApplyAll === 'function') { if (typeof fillVpnAllModal === 'function') fillVpnAllModal(); await vpnAllApplyAll(); }
-    if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh();
+    /* v1.5.12: tidak ada nyalakan semua akun; arahkan ke cara per akun. */
+    if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false);
+    if (typeof openVpnAllModal === 'function') openVpnAllModal();
     return;
   }
   if (act === 'vpn-all') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); if (typeof openVpnAllModal === 'function') openVpnAllModal(); return; }
-  if (act === 'vpn-provider') {
-    /* Pilihan provider di panel Pengendali = pengaturan VPN
-     * Semua Akun yang sama, tersimpan, modal ikut sinkron. */
-    if (typeof vpnAll !== 'undefined' && typeof VPN_PROVIDERS !== 'undefined' && VPN_PROVIDERS[el.dataset.provider]) {
-      vpnAll.provider = el.dataset.provider;
-      await persist();
-      if (typeof fillVpnAllModal === 'function') fillVpnAllModal();
-      if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(true);
-    }
-    return;
-  }
+  if (act === 'vpn-provider') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); if (typeof openVpnAllModal === 'function') openVpnAllModal(); return; }
   if (act === 'proxy-test') { if (typeof proxyAllTestNow === 'function') await proxyAllTestNow(); if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh(); return; }
-  if (act === 'proxy-toggle') { if (typeof proxyAllToggle === 'function') await proxyAllToggle(); if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh(); return; }
+  if (act === 'proxy-toggle') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); if (typeof openVpnAllModal === 'function') openVpnAllModal(); return; }
   if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
   if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on && !controllerPlayFixed('tetap', 0, 'Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume())) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume()); renderControllerPage(); return; }
   if (act === 'voice-test') { if (!controllerVoice.on) controllerSetVoice(true); if (!controllerPlayFixed('tetap', 1, 'Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.')) controllerSpeak('Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.'); return; }

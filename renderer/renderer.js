@@ -993,24 +993,35 @@ function vpnAllVerified() {
   const v = vpnAll.verified;
   return !!(vpnAll.active && v && v.at && (Date.now() - v.at) < VPN_VERIFY_FRESH_MS && (!entry.country || v.exitCountry === entry.country));
 }
+function vpnCountsPerAccount() {
+  /* Semua layanan AI (Muse, ChatGPT, Gemini, Claude, Flow,
+   * Suno, ElevenLabs, Dola, Manus, n8n, layanan AI custom),
+   * bukan Muse saja. */
+  const list = ((typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts : [])
+    .filter((acc) => { const svc = svcById(acc.serviceId); return !svc || svc.tab === 'ai'; });
+  let on = 0;
+  list.forEach((acc) => { if (vpnStateOf(acc).kind === 'on') on += 1; });
+  return { on, off: list.length - on, total: list.length };
+}
 function vpnAllStatusLabel() {
-  if (!vpnAll.active) return 'VPN MATI • Tanpa VPN';
-  if (!vpnAllVerified()) return 'VPN BELUM AKTIF • IP keluar belum terbukti ' + placeFlagLabel(vpnAllEntry(vpnAll.provider).country, vpnAllEntry(vpnAll.provider).region);
-  const entry = vpnAllEntry(vpnAll.provider);
-  return '⬢ VPN AKTIF [VPN-ON: ' + vpnAll.provider.toUpperCase() + '-' + (entry.country || 'ALL') + (entry.region ? '-' + entry.region : '') + '] ' + placeFlagLabel(entry.country, entry.region) + ' • ' + VPN_PROVIDERS[vpnAll.provider].label + (vpnAll.provider !== 'bawaan' && entry.region ? ' • kota akhir di aplikasi VPN-nya' : '');
+  /* v1.5.12 (user: hilangkan BELUM AKTIF di banner atas, ON/OFF
+   * saja; koreksi: sekali nyala hanya satu akun, tiap akun VPN
+   * sendiri-sendiri): banner hanya hitungan ON/OFF per akun.
+   * ON dihitung dari akun yang IP keluarnya terbukti negara
+   * pilihannya sendiri; alasan gagal ada di pill/panel akun itu. */
+  const c = vpnCountsPerAccount();
+  return 'ON ' + c.on + ' • OFF ' + c.off;
 }
 function updateVpnAllButton() {
   const btn = $('#vpnAllBtn');
   if (!btn) return;
-  btn.textContent = '⬢ VPN Semua Akun • ' + vpnAllStatusLabel();
-  btn.classList.toggle('vpn-on', vpnAllVerified());
-  btn.title = vpnAll.active
-    ? 'VPN untuk keseluruhan akun sedang AKTIF. Klik untuk ganti VPN/negara/kota atau mematikan ke semua akun.'
-    : 'VPN keseluruhan akun MATI (Tanpa VPN). Klik untuk memilih VPN gratis, negara berbendera, dan kota/wilayah.';
+  btn.textContent = '⬢ VPN per akun • ' + vpnAllStatusLabel();
+  btn.classList.toggle('vpn-on', vpnCountsPerAccount().on > 0);
+  btn.title = 'VPN tiap akun sendiri-sendiri di latar belakang AkunHub. Klik pill OFF di kartu akun untuk menyalakan akun itu saja lewat Bawaan (tanpa unduh aplikasi VPN); klik benderanya untuk memilih provider/negara/wilayah akun itu — boleh beda-beda tiap akun.';
   const st = $('#vpnAllStatus');
   if (st) {
     st.textContent = vpnAllStatusLabel();
-    st.classList.toggle('on', vpnAllVerified());
+    st.classList.toggle('on', vpnCountsPerAccount().on > 0);
   }
   /* v1.4.5 status kanan atas Pengendali ikut berubah seketika. */
   if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh();
@@ -1057,23 +1068,23 @@ function vpnFailReason(acc) {
 /* Status VPN satu akun untuk kartu/tab/address bar: AKTIF hanya
  * yang terbukti; belum terbukti disebut apa adanya + alasannya. */
 function accountVpnLabel(acc) {
-  if (!acc) return 'VPN MATI • Tanpa VPN';
+  if (!acc) return 'OFF • Tanpa VPN';
   const st = vpnStateOf(acc);
-  if (st.kind === 'off') return 'VPN MATI • Tanpa VPN';
+  if (st.kind === 'off') return 'OFF • Tanpa VPN';
   const px = effectiveProxyOf(acc);
   const providerLabel = px ? (px.free ? 'Bawaan AkunHub (proxy gratis terverifikasi)' : 'Proxy sendiri') : (VPN_PROVIDERS[vpnProviderOf(acc)].label + ' (VPN Sistem)');
   if (st.kind === 'on') {
     const v = st.verify || {};
     const code = px ? (px.free ? 'BAWAAN' : 'PROXY') : vpnProviderOf(acc).toUpperCase();
-    return '⬢ VPN AKTIF [VPN-ON: ' + code + '-' + (v.exitCountry || st.wanted || 'ALL') + '] '
+    return 'ON [VPN-ON: ' + code + '-' + (v.exitCountry || st.wanted || 'ALL') + '] '
       + placeFlagLabel(v.exitCountry || st.wanted, v.city || v.region || '')
       + ' • ' + providerLabel + (v.exitIp ? ' • IP keluar terverifikasi ' + v.exitIp : '')
       + (acc.vpnFallbackFrom ? ' • pengganti karena ' + VPN_PROVIDERS[acc.vpnFallbackFrom].label + ' belum terhubung' : '');
   }
   if (st.kind === 'checking') {
-    return 'VPN MENGECEK IP keluar… pilihan ' + (st.wanted ? placeFlagLabel(st.wanted, '') : 'negara mana saja') + ' • ' + providerLabel + ' — belum disebut aktif sebelum terbukti';
+    return 'OFF — mengecek IP keluar… pilihan ' + (st.wanted ? placeFlagLabel(st.wanted, '') : 'negara mana saja') + ' • ' + providerLabel + ' — belum disebut aktif sebelum terbukti';
   }
-  return 'VPN BELUM AKTIF — ' + vpnFailReason(acc) + ' • ' + providerLabel
+  return 'OFF — ' + vpnFailReason(acc) + ' • ' + providerLabel
     + (connModeOf(acc) === 'vpn' ? ' • hubungkan aplikasi VPN-nya ke negara pilihan, AkunHub mengecek ulang otomatis' : '');
 }
 /* Cek IP keluar akun ini sekarang. fallback=true (jalur aktivasi):
@@ -1102,31 +1113,17 @@ async function verifyAccountVpn(acc, opts) {
       : ((r && r.error) || 'IP keluar tidak terbaca');
     if (opts && opts.fallback && connModeOf(acc) === 'vpn' && wanted) {
       const fromProvider = vpnProviderOf(acc);
-      toast(VPN_PROVIDERS[fromProvider].label + ' belum terhubung (' + reason + '). Mencoba jalur Bawaan AkunHub ' + countryNameOf(wanted) + ' untuk akun ini…');
-      try {
-        const entry = vpnPlaceEntry(acc, fromProvider);
-        const found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country: wanted, region: entry.region || '' });
-        if (found && found.country === wanted) {
-          acc.connMode = 'free'; acc.freeProxy = found; acc.vpnFallbackFrom = fromProvider;
-          const bEntry = vpnPlaceEntry(acc, 'bawaan');
-          bEntry.country = wanted; bEntry.region = entry.region || '';
-          acc.vpnCountry = wanted; acc.freeCountry = wanted;
-          const r2 = await window.istana.verifyVpnExit({ serviceId: acc.serviceId, accountId: acc.id, proxy: effectiveProxyOf(acc) })
-            .catch((err) => ({ ok: false, error: String((err && err.message) || err) }));
-          if (r2 && r2.ok && r2.country === wanted) {
-            acc.vpnVerify = { status: 'verified', at: Date.now(), wanted, exitIp: r2.exitIp || '', exitCountry: r2.country, exitCountryName: r2.countryName || '', region: r2.region || '', city: r2.city || '' };
-            await persist(); render(); renderTabStrip(); updateAddressBar();
-            toast('VPN benar-benar aktif → ' + countryNameOf(wanted) + ' lewat Bawaan AkunHub (IP keluar terverifikasi ' + (r2.exitIp || '') + '), karena ' + VPN_PROVIDERS[fromProvider].label + ' belum terhubung.');
-            return vpnStateOf(acc);
-          }
-          acc.connMode = 'vpn'; acc.freeProxy = null; delete acc.vpnFallbackFrom;
-          reason += '; jalur Bawaan juga belum terbukti (' + ((r2 && r2.ok) ? 'IP keluar ' + (r2.countryName || r2.country) : ((r2 && r2.error) || 'gagal')) + ')';
-        } else {
-          reason += '; jalur Bawaan tidak ada kandidat ' + countryNameOf(wanted) + ' yang hidup' + (found && found.country ? ' (yang hidup ' + (found.countryName || found.country) + ', tidak dipakai diam-diam)' : '');
-        }
-      } catch (err) {
-        reason += '; jalur Bawaan gagal: ' + String((err && err.message) || err);
+      toast(VPN_PROVIDERS[fromProvider].label + ' belum terhubung (' + reason + '). Mencoba jalur Bawaan AkunHub ' + countryNameOf(wanted) + ' untuk akun ini saja, tanpa unduh aplikasi…');
+      const entry = vpnPlaceEntry(acc, fromProvider);
+      const r = await activateBawaanWithRetry(acc, wanted, entry.region || '');
+      if (r.ok) {
+        acc.vpnFallbackFrom = fromProvider;
+        await persist(); render(); renderTabStrip(); updateAddressBar();
+        toast('ON — ' + acc.name + ' aktif lewat Bawaan AkunHub → ' + countryNameOf(wanted) + ' (IP keluar terverifikasi), karena ' + VPN_PROVIDERS[fromProvider].label + ' belum terhubung.');
+        return vpnStateOf(acc);
       }
+      acc.connMode = 'vpn'; acc.freeProxy = null; delete acc.vpnFallbackFrom;
+      reason += '; jalur Bawaan juga belum terbukti (' + r.reason + ')';
     }
     acc.vpnVerify = { status: 'failed', at: Date.now(), wanted, exitIp: (r && r.exitIp) || '', exitCountry: (r && r.country) || '', exitCountryName: (r && r.countryName) || '', region: (r && r.region) || '', city: (r && r.city) || '', reason };
     await persist(); render(); renderTabStrip(); updateAddressBar();
@@ -1168,6 +1165,19 @@ function cleanNetError(err) {
   m = m.replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/i, '');
   return m;
 }
+/* v1.5.12 (user: "tampilin jg itu vpn apa proxy", patokan model
+ * screenshot kartu user): pill selalu menulis jalurnya jelas —
+ * "VPN" hanya untuk VPN Sistem pihak ketiga (Urban dll, aplikasi
+ * laptop), "Proxy" untuk Bawaan AkunHub/proxy sendiri yang jalan
+ * di latar belakang AkunHub. OFF yang mati menulis jalur klik
+ * berikutnya: satu klik OFF menyalakan Proxy Bawaan akun itu
+ * saja, jadi labelnya Proxy — tidak pura-pura VPN. */
+function vpnPillKindOf(acc) {
+  if (!acc) return 'Proxy';
+  if (effectiveProxyOf(acc)) return 'Proxy';
+  if (connModeOf(acc) === 'vpn') return 'VPN';
+  return 'Proxy';
+}
 function vpnPillHTML(acc) {
   const st = vpnStateOf(acc);
   /* OFF yang benar-benar mati tetap menampilkan negara pilihan
@@ -1183,12 +1193,16 @@ function vpnPillHTML(acc) {
    * tetap OFF merah lembut), bendera+negara+▾ = panel pilih
    * provider/negara/wilayah. Bukti IP + alasan asli di tooltip. */
   const stateText = st.kind === 'on' ? 'ON' : 'OFF';
+  const kindText = vpnPillKindOf(acc);
+  const kindCls = kindText === 'VPN' ? ' vpn-pill-kind-vpn' : ' vpn-pill-kind-proxy';
   const cls = st.kind === 'on' ? ' vpn-pill-on' : ' vpn-pill-off';
   const id = esc(acc ? acc.id : '');
-  const toggleTitle = st.kind === 'on' ? 'Klik untuk matikan VPN akun ini' : 'Klik untuk nyalakan VPN akun ini' + (country ? ' ke ' + countryNameOf(country) : '') + ' — ON hijau hanya sesudah IP keluar terbukti';
-  return '<span class="vpn-pill' + cls + '" title="' + esc(accountVpnLabel(acc)) + '">'
-    + '<button type="button" class="vpn-pill-toggle" data-vpn-pill-toggle="' + id + '" title="' + esc(toggleTitle) + '" aria-label="' + esc(toggleTitle) + '"><span class="vpn-pill-dot"></span><span class="vpn-pill-state">' + stateText + '</span></button>'
-    + '<button type="button" class="vpn-pill-pick" data-vpn-pill="' + id + '" title="Pilih VPN, negara, dan wilayah akun ini" aria-label="Pilih VPN, negara, dan wilayah akun ini">' + flag + countryName + '<span class="vpn-pill-chev">▾</span></button></span>';
+  const toggleTitle = st.kind === 'on'
+    ? 'Klik untuk matikan ' + kindText + ' akun ini'
+    : 'Klik untuk nyalakan Proxy Bawaan akun ini saja' + (country ? ' ke ' + countryNameOf(country) : '') + ' di latar belakang AkunHub — ON hijau hanya sesudah IP keluar terbukti';
+  return '<span class="vpn-pill' + cls + '" title="' + esc(kindText + ' • ' + accountVpnLabel(acc)) + '">'
+    + '<button type="button" class="vpn-pill-toggle" data-vpn-pill-toggle="' + id + '" title="' + esc(toggleTitle) + '" aria-label="' + esc(toggleTitle) + '"><span class="vpn-pill-dot"></span><span class="vpn-pill-state">' + stateText + '</span><span class="vpn-pill-kind' + kindCls + '">' + kindText + '</span></button>'
+    + '<button type="button" class="vpn-pill-pick" data-vpn-pill="' + id + '" title="Pilih VPN atau Proxy, negara, dan wilayah akun ini" aria-label="Pilih VPN atau Proxy, negara, dan wilayah akun ini">' + flag + countryName + '<span class="vpn-pill-chev">▾</span></button></span>';
 }
 
 /* v1.5.8: pill ON/OFF + bendera negara bisa diklik di SEMUA
@@ -1233,7 +1247,7 @@ function vpnPanelEl() {
     + '<div class="vpn-panel-btns"><button type="button" class="vpn-panel-btn is-vpn" data-vpn-panel="on">Nyalakan VPN</button>'
     + '<button type="button" class="vpn-panel-btn" data-vpn-panel="country">Atur negara</button></div>'
     + '<div id="vpnPanelCountryArea">'
-    + '<label class="vpn-panel-label">Pilihan VPN gratis</label><div class="vpn-provider-grid" id="vpnPanelProviders"></div><select id="vpnPanelProvider" class="vpn-panel-select" hidden></select>'
+    + '<label class="vpn-panel-label">VPN &amp; proxy per akun ini — semua layanan AI</label><div class="vpn-provider-grid" id="vpnPanelProviders"></div><select id="vpnPanelProvider" class="vpn-panel-select" hidden></select>'
     + '<label class="vpn-panel-label">Negara</label><select id="vpnPanelCountry" class="vpn-panel-select"></select>'
     + '<label class="vpn-panel-label">Wilayah / kota</label><select id="vpnPanelRegion" class="vpn-panel-select"></select>'
     + '<div class="vpn-panel-marks" id="vpnPanelMarks"></div></div>'
@@ -1327,7 +1341,15 @@ function fillVpnPanel(keepChoice) {
   const acc = accounts.find((a) => a.id === vpnPanelAccId);
   if (!acc) return;
   const providerSel = el.querySelector('#vpnPanelProvider');
-  if (!keepChoice) providerSel.value = vpnProviderOf(acc);
+  if (!keepChoice) {
+    /* Panel dibuka = Bawaan utama dulu (tanpa unduh), negara
+     * pilihan terakhir akun ini ikut; provider laptop hanya
+     * kalau user sendiri mengklik tile-nya. */
+    providerSel.value = 'bawaan';
+    const saved = savedPlaceOf(acc);
+    const bEntry = vpnPlaceEntry(acc, 'bawaan');
+    if (!bEntry.country && saved.country) { bEntry.country = saved.country; bEntry.region = saved.region || ''; }
+  }
   const provider = providerSel.value || 'bawaan';
   const entry = vpnPlaceEntry(acc, provider);
   const countrySel = el.querySelector('#vpnPanelCountry');
@@ -1347,7 +1369,8 @@ function fillVpnPanel(keepChoice) {
     const logo = VPN_PROVIDER_LOGOS[k] || VPN_PROVIDER_LOGOS.bawaan;
     return '<button type="button" class="vpn-provider-tile' + (k === provider ? ' selected' : '') + '" data-vpn-provider="' + k + '" title="' + esc(VPN_PROVIDERS[k].label) + '">'
       + '<span class="vpn-provider-logo ' + logo.tile + '"><img src="' + logo.src + '" alt="" /></span>'
-      + '<span class="vpn-provider-name">' + esc(VPN_PROVIDERS[k].label.replace(/ Gratis$/, '').replace(/ Basic$/, '')) + '</span></button>';
+      + '<span class="vpn-provider-name">' + esc(VPN_PROVIDERS[k].label.replace(/ Gratis$/, '').replace(/ Basic$/, '')) + '</span>'
+      + (k === 'bawaan' ? '<span class="vpn-provider-badge">Utama • tanpa unduh</span>' : '<span class="vpn-provider-badge is-laptop">aplikasi laptop</span>') + '</button>';
   }).join('');
   const countryMark = countrySel.value ? vpnCountryMark(provider, countrySel.value) : '◐ Belum dicek';
   const regionVal = el.querySelector('#vpnPanelRegion').value || '';
@@ -1361,9 +1384,9 @@ function fillVpnPanel(keepChoice) {
   statusEl.textContent = accountVpnLabel(acc);
   statusEl.className = 'vpn-panel-status is-' + st.kind;
   el.querySelector('#vpnPanelNote').textContent = provider === 'bawaan'
-    ? 'Bawaan AkunHub jalan per akun ini saja lewat proxy gratis terverifikasi; ON hijau hanya sesudah IP keluar terbukti negara pilihan.'
+    ? 'Coba proxy dulu, simpel: Bawaan AkunHub jalan di latar belakang untuk akun ini saja (semua layanan AI, bukan Muse saja), tanpa unduh aplikasi VPN. VPN provider lain tetap ada di pilihan atas. Negara/provider akun lain tidak berubah. ON hijau hanya sesudah IP keluar terbukti negara pilihan. Jujur: proxy gratis terverifikasi, bukan tunnel VPN.'
     : VPN_PROVIDERS[provider].label + ' adalah VPN seluruh Windows dari aplikasi resminya. AkunHub mengecek IP keluar akun ini; kalau masih negara asal, dicoba jalur Bawaan negara yang sama, kalau tetap gagal tetap OFF dengan alasannya di sini.';
-  el.querySelector('[data-vpn-panel="on"]').textContent = st.kind === 'on' ? 'Matikan VPN' : 'Nyalakan VPN';
+  el.querySelector('[data-vpn-panel="on"]').textContent = st.kind === 'on' ? 'Matikan' : (provider === 'bawaan' ? 'Coba Proxy Bawaan Dulu' : 'Nyalakan VPN');
   /* v1.5.11 (user nyasar ke ekstensi Chrome yang tidak bisa
    * dipasang di AkunHub): panel pihak ketiga menampilkan tombol
    * unduh aplikasi Windows resmi + panduan aktifkan langkah demi
@@ -1388,7 +1411,7 @@ function fillVpnPanel(keepChoice) {
   const proxyStateEl = el.querySelector('#vpnPanelProxyState');
   proxyStateEl.textContent = vpnPanelProxyBusy ? 'Mengecek\u2026' : (proxyOn ? (countryNameOf(st.exitCountry || '') || 'Aktif') : 'Mati');
   proxyStateEl.className = 'vpn-panel-state' + (proxyOn ? ' is-proxy-on' : '');
-  el.querySelector('[data-vpn-panel="proxy"]').textContent = connModeOf(acc) === 'free' ? 'Matikan Proxy' : 'Nyalakan Proxy';
+  el.querySelector('[data-vpn-panel="proxy"]').textContent = connModeOf(acc) === 'free' ? 'Matikan Proxy' : 'Nyalakan Proxy Bawaan';
   /* Negara/wilayah tampil bendera asli + tanda berwarna
    * Bisa/Berbayar/Tidak bisa, sama seperti menu VPN lain. */
   refreshVpnPicker(countrySel);
@@ -1441,7 +1464,7 @@ async function openVpnSiteInApp(acc, url, label) {
     serviceId: 'browser', accountId: 'browser',
   });
 }
-async function turnOffAccountVpn(acc) {
+async function turnOffAccountVpn(acc, opts) {
   /* Ingat mode yang dimatikan supaya satu klik OFF berikutnya
    * menyalakan jalur yang sama (proxy sendiri tetap proxy sendiri). */
   if (connModeOf(acc) === 'custom') acc.vpnToggleRestore = 'custom'; else delete acc.vpnToggleRestore;
@@ -1449,9 +1472,61 @@ async function turnOffAccountVpn(acc) {
   await persist(); render(); renderTabStrip(); updateAddressBar();
   const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
   if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
-  toast('VPN dimatikan untuk ' + acc.name + ' (kembali langsung).');
+  if (!(opts && opts.quiet)) toast('VPN dimatikan untuk ' + acc.name + ' (kembali langsung).');
 }
 function refreshVpnPanelIfOpen(acc) { if (vpnPanelAccId === acc.id) fillVpnPanel(false); }
+
+/* v1.5.12 (user: tidak mau VPN aplikasi laptop; koreksi: sekali
+ * nyala HANYA satu akun, tiap akun VPN sendiri-sendiri di latar
+ * belakang AkunHub, negara/provider per akun boleh beda-beda):
+ * jalur utama = Bawaan AkunHub per akun, tanpa unduh provider.
+ * Kandidat diuji hidup + IP keluar diverifikasi; gagal/wrong
+ * negara = alasan asli dicatat lalu kandidat bersih BERIKUTNYA
+ * dicoba (yang gagal di-exclude), sampai 3 kandidat. ON hanya
+ * sesudah IP keluar terbukti negara pilihan akun itu. Jujur:
+ * proxy gratis terverifikasi, bukan tunnel VPN. Akun lain tidak
+ * disentuh sama sekali. */
+async function activateBawaanWithRetry(acc, country, region, opts) {
+  const exclude = [...((opts && opts.exclude) || [])];
+  const reasons = [];
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    let found = null;
+    try {
+      found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country, region, exclude });
+    } catch (err) {
+      reasons.push(cleanNetError(err));
+      break;
+    }
+    if (country && found.country !== country) {
+      reasons.push('tidak ada kandidat ' + countryNameOf(country) + ' yang hidup (yang hidup ' + (found.countryName || found.country) + ', tidak dipakai diam-diam)');
+      break;
+    }
+    acc.connMode = 'free'; acc.freeProxy = found; acc.vpnProvider = 'bawaan';
+    const entry = vpnPlaceEntry(acc, 'bawaan');
+    entry.country = country || found.country || ''; entry.region = region || '';
+    acc.vpnCountry = entry.country; acc.vpnRegion = entry.region; acc.freeCountry = entry.country;
+    await persist();
+    const st = await verifyAccountVpn(acc);
+    if (st.kind === 'on') return { ok: true, found, attempt, state: st };
+    reasons.push(vpnFailReason(acc));
+    exclude.push(found.host + ':' + found.port);
+    if (attempt < 3 && !(opts && opts.quiet)) toast('Kandidat Bawaan ' + attempt + ' belum terbukti (' + reasons[reasons.length - 1] + '). Mencoba kandidat bersih berikutnya untuk ' + acc.name + ' saja…');
+  }
+  acc.connMode = 'direct'; acc.freeProxy = null;
+  acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: country || '', reason: reasons.join('; ') || 'IP keluar belum terbukti negara pilihan' };
+  await persist(); render(); renderTabStrip(); updateAddressBar();
+  return { ok: false, reason: acc.vpnVerify.reason };
+}
+/* Negara/wilayah pilihan terakhir akun ini dari provider mana pun,
+ * supaya satu klik OFF langsung menyala Bawaan ke negara itu tanpa
+ * unduh aplikasi laptop. Pilihan per akun tetap milik akun itu. */
+function savedPlaceOf(acc) {
+  const provider = vpnProviderOf(acc);
+  const entry = vpnPlaceEntry(acc, provider);
+  if (entry.country) return { country: entry.country, region: entry.region || '' };
+  const b = vpnPlaceEntry(acc, 'bawaan');
+  return { country: b.country || acc.freeCountry || acc.vpnCountry || '', region: b.region || '' };
+}
 async function activateAccountVpnFromPanel(acc) {
   const el = vpnPanelEl();
   const provider = el.querySelector('#vpnPanelProvider').value || 'bawaan';
@@ -1477,27 +1552,10 @@ async function activateAccountVpn(acc, provider, country, region) {
   delete acc.vpnFallbackFrom;
   if (provider === 'bawaan') {
     acc.vpnCountry = country; acc.vpnRegion = region; acc.freeCountry = country;
-    toast('Mencari jalur Bawaan ' + (country ? countryNameOf(country) : 'negara mana saja') + ' yang hidup, lalu mengecek IP keluarnya…');
-    try {
-      const found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country, region });
-      if (country && found.country !== country) {
-        acc.connMode = 'direct'; acc.freeProxy = null;
-        acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: country, exitCountry: found.country || '', exitCountryName: found.countryName || '', reason: 'tidak ada kandidat ' + countryNameOf(country) + ' yang hidup (yang hidup ' + (found.countryName || found.country) + ', tidak dipakai diam-diam)' };
-        await persist(); render(); renderTabStrip(); updateAddressBar(); refreshVpnPanelIfOpen(acc);
-        toast('VPN BELUM AKTIF — ' + acc.vpnVerify.reason + '.');
-        return;
-      }
-      acc.connMode = 'free'; acc.freeProxy = found;
-      if (!country && found.country) { entry.country = found.country; acc.vpnCountry = found.country; acc.freeCountry = found.country; }
-      await persist();
-      const st = await verifyAccountVpn(acc);
-      refreshVpnPanelIfOpen(acc);
-      toast(st.kind === 'on' ? 'VPN benar-benar aktif → ' + countryNameOf(st.exitCountry) + ' (IP keluar terverifikasi).' : 'VPN BELUM AKTIF — ' + vpnFailReason(acc) + '.');
-    } catch (err) {
-      acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: country, reason: cleanNetError(err) };
-      await persist(); render(); renderTabStrip(); refreshVpnPanelIfOpen(acc);
-      toast('VPN BELUM AKTIF — ' + acc.vpnVerify.reason + '.');
-    }
+    toast('Mencari jalur Bawaan ' + (country ? countryNameOf(country) : 'negara mana saja') + ' untuk ' + acc.name + ' saja di latar belakang AkunHub (tanpa unduh aplikasi VPN), lalu mengecek IP keluarnya…');
+    const r = await activateBawaanWithRetry(acc, country, region);
+    refreshVpnPanelIfOpen(acc);
+    toast(r.ok ? 'ON — ' + acc.name + ' aktif lewat Bawaan AkunHub → ' + countryNameOf(r.state.exitCountry) + ' (IP keluar terverifikasi, proxy terverifikasi bukan tunnel VPN).' : 'OFF — ' + r.reason + '.');
     return;
   }
   acc.connMode = 'vpn'; acc.freeProxy = null;
@@ -1507,7 +1565,7 @@ async function activateAccountVpn(acc, provider, country, region) {
   refreshVpnPanelIfOpen(acc);
   if (st.kind !== 'on') {
     await openVpnSiteInApp(acc, VPN_PROVIDERS[provider].installUrl || VPN_PROVIDERS[provider].url, VPN_PROVIDERS[provider].label);
-    toast('VPN BELUM AKTIF — ' + vpnFailReason(acc) + '. Hubungkan ' + VPN_PROVIDERS[provider].label + ' ke ' + (country ? countryNameOf(country) : 'negara pilihan') + '; AkunHub mengecek ulang otomatis.');
+    toast('OFF — ' + vpnFailReason(acc) + '. Hubungkan ' + VPN_PROVIDERS[provider].label + ' ke ' + (country ? countryNameOf(country) : 'negara pilihan') + '; AkunHub mengecek ulang otomatis.');
   }
 }
 /* v1.5.9 (user: pas diklik saat OFF jadi ON): satu klik titik+
@@ -1532,10 +1590,12 @@ async function toggleAccountVpn(acc, anchorEl) {
       toast(st.kind === 'on' ? 'Proxy sendiri aktif lagi → ' + countryNameOf(st.exitCountry) + ' (IP keluar terverifikasi).' : 'Proxy sendiri belum terbukti — ' + vpnFailReason(acc) + '.');
       return;
     }
-    const provider = vpnProviderOf(acc);
-    const entry = vpnPlaceEntry(acc, provider);
-    const result = await activateAccountVpn(acc, provider, entry.country || '', entry.country ? (entry.region || '') : '');
-    if (result === 'need-country') openVpnPillPanel(acc, anchorEl);
+    /* v1.5.12: satu klik OFF = Bawaan AkunHub akun ini saja di
+     * latar belakang, tanpa unduh aplikasi laptop, ke negara
+     * pilihan terakhir akun ini. Provider lain hanya kalau user
+     * sendiri memilihnya di panel bendera. */
+    const place = savedPlaceOf(acc);
+    await activateAccountVpn(acc, 'bawaan', place.country || '', place.country ? (place.region || '') : '');
   } finally { vpnToggleBusy.delete(acc.id); }
 }
 document.addEventListener('click', (e) => {
@@ -1555,66 +1615,143 @@ document.addEventListener('click', (e) => {
   openVpnPillPanel(acc, pill.closest('.vpn-pill') || pill);
 });
 
-function fillVpnAllRegions(countryCode, keepValue) {
-  const sel = $('#vpnAllRegion');
-  if (!sel) return;
-  const provider = $('#vpnAllProvider') ? $('#vpnAllProvider').value : vpnAll.provider;
-  const c = (window.COUNTRIES || []).find((x) => x.code === countryCode);
-  sel.innerHTML = '';
-  const any = document.createElement('option');
-  any.value = '';
-  any.textContent = '🏙️ Kota mana saja — ' + (provider === 'bawaan' ? availMark(availOf(provider, countryCode, '')) : vpnCountryMark(provider, countryCode));
-  sel.appendChild(any);
-  ((c && c.regions) || []).forEach((r) => {
-    const o = document.createElement('option');
-    o.value = r;
-    o.textContent = '🏙️ ' + r + ' — ' + vpnCityMark(provider, countryCode, r);
-    sel.appendChild(o);
+/* v1.5.12 (user: "proxy bisa nyalain satuan dan semua kan?
+ * misal ada 40 akun, yg di nyalain 39 akun"): satuan tetap dari
+ * pill kartu; banyak sekaligus = centang pilihan user di modal
+ * ini (mis. 39 dari 40), yang tidak dicentang TIDAK disentuh
+ * sama sekali. Tiap akun terpilih dinyalakan Proxy Bawaan di
+ * latar belakang ke negara pilihan terakhir akun itu, dicek IP
+ * keluarnya sendiri-sendiri; laporan ON/OFF jujur per akun. */
+const vpnBulkSelected = new Set();
+let vpnBulkBusy = false;
+let vpnBulkQuery = '';
+function aiAccountsForVpn() {
+  return ((typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts : [])
+    .filter((acc) => { const svc = svcById(acc.serviceId); return !svc || svc.tab === 'ai'; });
+}
+function vpnBulkVisible() {
+  const q = vpnBulkQuery.trim().toLowerCase();
+  const list = aiAccountsForVpn();
+  if (!q) return list;
+  return list.filter((acc) => {
+    const svc = svcById(acc.serviceId);
+    return (acc.name + ' ' + (svc ? svc.name : acc.serviceId)).toLowerCase().includes(q);
   });
-  if (keepValue && ![...sel.options].some((o) => o.value === keepValue)) {
-    const o = document.createElement('option');
-    o.value = keepValue;
-    o.textContent = '🏙️ ' + keepValue + ' — ' + vpnCityMark(provider, countryCode, keepValue);
-    sel.appendChild(o);
+}
+function renderVpnBulkList() {
+  const box = $('#vpnBulkList');
+  if (!box) return;
+  const all = aiAccountsForVpn();
+  /* Buang pilihan akun yang sudah tidak ada. */
+  const ids = new Set(all.map((a) => a.id));
+  [...vpnBulkSelected].forEach((id) => { if (!ids.has(id)) vpnBulkSelected.delete(id); });
+  const visible = vpnBulkVisible();
+  box.innerHTML = visible.length ? visible.map((acc) => {
+    const svc = svcById(acc.serviceId);
+    const st = vpnStateOf(acc);
+    const on = st.kind === 'on';
+    const place = savedPlaceOf(acc);
+    const country = on ? (st.exitCountry || place.country) : place.country;
+    return '<label class="vpn-bulk-row' + (on ? ' is-on' : '') + '">'
+      + '<input type="checkbox" data-vpn-bulk-id="' + esc(acc.id) + '"' + (vpnBulkSelected.has(acc.id) ? ' checked' : '') + (vpnBulkBusy ? ' disabled' : '') + '>'
+      + '<span class="vpn-bulk-name"><b>' + esc(acc.name) + '</b><small>' + esc(svc ? svc.name : acc.serviceId) + '</small></span>'
+      + '<span class="vpn-bulk-state ' + (on ? 'on' : 'off') + '">' + (on ? '● ON' : '● OFF') + ' ' + esc(vpnPillKindOf(acc)) + (country ? ' ' + esc(countryNameOf(country)) : '') + '</span>'
+      + '</label>';
+  }).join('') : '<p class="field-note">Tidak ada akun AI yang cocok.</p>';
+  const sum = $('#vpnBulkSummary');
+  if (sum) {
+    const sel = vpnBulkSelected.size;
+    sum.textContent = 'Terpilih ' + sel + ' dari ' + all.length + ' akun'
+      + (sel && sel < all.length ? ' • ' + (all.length - sel) + ' tidak dipilih tetap OFF/tidak diubah' : '');
   }
-  sel.value = keepValue || '';
-  refreshVpnPicker(sel);
+  const onBtn = $('#vpnBulkOn'); const offBtn = $('#vpnBulkOff');
+  if (onBtn) { onBtn.disabled = vpnBulkBusy || !vpnBulkSelected.size; onBtn.textContent = vpnBulkBusy ? 'Menyalakan terpilih…' : 'Nyalakan terpilih (Proxy Bawaan)'; }
+  if (offBtn) offBtn.disabled = vpnBulkBusy || !vpnBulkSelected.size;
+  const allBtn = $('#vpnBulkSelectAll'); const clearBtn = $('#vpnBulkClear');
+  if (allBtn) allBtn.disabled = vpnBulkBusy;
+  if (clearBtn) clearBtn.disabled = vpnBulkBusy;
 }
 function fillVpnAllModal() {
-  const provider = VPN_PROVIDERS[vpnAll.provider] ? vpnAll.provider : 'bawaan';
-  const entry = vpnAllEntry(provider);
-  $('#vpnAllProvider').value = provider;
-  $('#vpnAllNote').innerHTML = VPN_PROVIDERS[provider].note.replace('untuk akun ini saja', 'untuk semua akun')
-    + (provider === 'bawaan'
-      ? ' Diterapkan ke <b>semua akun</b> sekaligus; negara + kota diverifikasi dari IP keluar. Kota spesifik bisa kosong kandidat proxy gratisnya — kalau kosong, gagal jujur dan ditandai ✕ Tidak bisa, tidak diganti diam-diam.'
-      : ' Semua akun masuk mode VPN Sistem; negara yang sama dipilih di aplikasi ' + VPN_PROVIDERS[provider].label + '. Tanda ✓ Bisa/💲 Berbayar/✕ Tidak bisa adalah tanda <b>negara</b> sereal daftar gratis provider itu (dicek 17 Des 2026), bukan tanda kota: kota/wilayah di daftar hanya label keinginanmu (bertanda ◐), kota akhir dipilih di aplikasi resmi provider. Ketersediaan akhir mengikuti aplikasi resminya.');
-  const sel = $('#vpnAllCountry');
-  sel.innerHTML = '';
-  const any = document.createElement('option');
-  any.value = '';
-  any.textContent = '🌐 Semua negara (yang ketemu saja) — ' + availMark(availOf(provider, '', ''));
-  sel.appendChild(any);
-  (window.COUNTRIES || []).forEach((c) => {
-    const o = document.createElement('option');
-    o.value = c.code;
-    o.textContent = flagEmoji(c.code) + ' ' + c.name + ' (' + c.code + ') — ' + vpnCountryMark(provider, c.code);
-    sel.appendChild(o);
-  });
-  sel.value = entry.country || '';
-  fillVpnAllRegions(sel.value, entry.region || '');
-  document.querySelectorAll('[data-vpn-all-install]').forEach((b) => b.classList.toggle('active', b.dataset.vpnAllInstall === provider));
+  const c = vpnCountsPerAccount();
+  const st = $('#vpnAllStatus');
+  if (st) { st.textContent = 'ON ' + c.on + ' • OFF ' + c.off + ' dari ' + c.total + ' akun'; st.classList.toggle('on', c.on > 0); }
   const rep = $('#vpnAllReport');
-  if (rep) rep.textContent = vpnAll.lastReport || '';
+  if (rep && !vpnBulkBusy) rep.textContent = vpnAll.lastReport || '';
+  renderVpnBulkList();
   updateVpnAllButton();
-  refreshVpnPickers();
 }
-async function saveVpnAllChoice() {
-  vpnAll.provider = $('#vpnAllProvider').value || 'bawaan';
-  const entry = vpnAllEntry(vpnAll.provider);
-  entry.country = $('#vpnAllCountry').value || '';
-  entry.region = entry.country ? ($('#vpnAllRegion').value || '') : '';
+async function vpnBulkActivateSelected() {
+  if (vpnBulkBusy) return;
+  const all = aiAccountsForVpn();
+  const selected = all.filter((acc) => vpnBulkSelected.has(acc.id));
+  if (!selected.length) { toast('Centang dulu akun yang mau dinyalakan proxy-nya.'); return; }
+  const untouched = all.length - selected.length;
+  vpnBulkBusy = true;
+  let done = 0; let onCount = 0; let alreadyOn = 0;
+  const failures = [];
+  const rep = $('#vpnAllReport');
+  const progress = () => {
+    const text = 'Menyalakan Proxy Bawaan terpilih di latar belakang: ' + done + '/' + selected.length
+      + ' selesai • ON ' + onCount + ' • OFF/gagal ' + failures.length
+      + (untouched ? ' • ' + untouched + ' akun tidak dipilih tidak diubah' : '') + '…';
+    if (rep) rep.textContent = text;
+  };
+  renderVpnBulkList(); progress();
+  /* 4 akun jalan bareng di latar belakang biar 39 akun tidak
+   * antre satu-satu kelamaan; tiap akun tetap partition +
+   * negara pilihannya sendiri, akun lain tidak disentuh. */
+  let next = 0;
+  async function worker() {
+    while (next < selected.length) {
+      const acc = selected[next]; next += 1;
+      if (vpnStateOf(acc).kind === 'on') { alreadyOn += 1; onCount += 1; }
+      else if (vpnToggleBusy.has(acc.id)) { failures.push(acc.name + ': lagi diproses dari pill kartunya'); }
+      else {
+        vpnToggleBusy.add(acc.id);
+        try {
+          const place = savedPlaceOf(acc);
+          const r = await activateBawaanWithRetry(acc, place.country || '', place.country ? (place.region || '') : '', { quiet: true });
+          if (r.ok) onCount += 1; else failures.push(acc.name + ': ' + r.reason);
+        } catch (err) { failures.push(acc.name + ': ' + cleanNetError(err)); }
+        finally { vpnToggleBusy.delete(acc.id); }
+      }
+      done += 1; progress(); renderVpnBulkList();
+    }
+  }
+  try {
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    await applyProxyToOpenTabs();
+  } finally { vpnBulkBusy = false; }
+  const offCount = selected.length - onCount;
+  let text = 'Selesai: ON ' + onCount + ' • OFF ' + offCount + ' dari ' + selected.length + ' akun terpilih'
+    + (alreadyOn ? ' (' + alreadyOn + ' sudah ON sebelumnya)' : '')
+    + (untouched ? '. ' + untouched + ' akun tidak dipilih tidak diubah.' : '.');
+  if (failures.length) text += ' Gagal: ' + failures.slice(0, 5).join('; ') + (failures.length > 5 ? '; dan ' + (failures.length - 5) + ' lagi (alasan di pill/panel akunnya)' : '') + '.';
+  vpnAll.lastReport = text;
   await persist();
-  updateVpnAllButton();
+  fillVpnAllModal(); render(); renderTabStrip(); updateAddressBar();
+  toast(text);
+}
+async function vpnBulkDeactivateSelected() {
+  if (vpnBulkBusy) return;
+  const all = aiAccountsForVpn();
+  const selected = all.filter((acc) => vpnBulkSelected.has(acc.id));
+  if (!selected.length) { toast('Centang dulu akun yang mau dimatikan proxy/VPN-nya.'); return; }
+  const untouched = all.length - selected.length;
+  vpnBulkBusy = true; renderVpnBulkList();
+  let offCount = 0;
+  try {
+    for (const acc of selected) {
+      if (vpnStateOf(acc).kind === 'on' || connModeOf(acc) !== 'direct') { await turnOffAccountVpn(acc, { quiet: true }); offCount += 1; }
+    }
+    await applyProxyToOpenTabs();
+  } finally { vpnBulkBusy = false; }
+  const text = 'Dimatikan ' + offCount + ' dari ' + selected.length + ' akun terpilih (kembali langsung)'
+    + (untouched ? '. ' + untouched + ' akun tidak dipilih tidak diubah.' : '.');
+  vpnAll.lastReport = text;
+  await persist();
+  fillVpnAllModal(); render(); renderTabStrip(); updateAddressBar();
+  toast(text);
 }
 function vpnAllReport(text) {
   vpnAll.lastReport = text;
@@ -1634,156 +1771,18 @@ async function applyProxyToOpenTabs() {
  * Bawaan = cari proxy gratis terverifikasi negara+kota (partisi uji
  * terpisah, akun tidak disentuh). Pihak ketiga tidak bisa diuji dari
  * AkunHub — tandanya tetap ◐ Belum dicek, dinyatakan jujur. */
-async function vpnAllCheckAvailable() {
-  await saveVpnAllChoice();
-  const provider = vpnAll.provider;
-  const entry = vpnAllEntry(provider);
-  const place = placeFlagLabel(entry.country, entry.region);
-  if (provider !== 'bawaan') {
-    vpnAllReport(vpnCountryMark(provider, entry.country) + ': ' + place + ' di ' + VPN_PROVIDERS[provider].label + ' — daftar gratis/berbayarnya dicek ' + VPN_FREE_CHECKED + ' dari provider, ketersediaan akhir mengikuti aplikasi resminya. Install/jalankan aplikasinya lalu pilih negara yang sama di sana; kota akhir mengikuti aplikasi resminya.');
-    fillVpnAllModal();
-    return;
-  }
-  vpnAllReport('Mengecek ' + place + ' — menguji proxy gratis yang hidup dan IP keluarnya cocok negara/kota…');
-  try {
-    const found = await window.istana.findFreeProxy({ serviceId: 'vpn-all', accountId: 'check', country: entry.country || '', region: entry.region || '' });
-    const exitPlace = placeFlagLabel(found.country || entry.country, found.city || found.region || entry.region);
-    setAvail(provider, entry.country, entry.region, 'available', exitPlace + (found.exitIp ? ' IP ' + found.exitIp : ''));
-    if (entry.country) setAvail(provider, entry.country, '', 'available', exitPlace);
-    await persist();
-    vpnAllReport('✓ Bisa: ' + place + ' terbukti bisa — IP keluar ' + exitPlace + (found.exitIp ? ' (' + found.exitIp + ')' : '') + '. Tekan Terapkan ke Semua Akun untuk memakai.');
-  } catch (err) {
-    setAvail(provider, entry.country, entry.region, 'unavailable', err && err.message ? err.message : '');
-    await persist();
-    vpnAllReport('✕ Tidak bisa: ' + place + ' — ' + (err && err.message ? err.message : 'tidak ada kandidat yang hidup') + ' Coba kota mana saja atau negara lain.');
-  }
-  fillVpnAllModal();
-}
 async function vpnAllApplyAll() {
-  await saveVpnAllChoice();
-  const provider = vpnAll.provider;
-  const entry = vpnAllEntry(provider);
-  const place = placeFlagLabel(entry.country, entry.region);
-  if (!accounts.length) { vpnAllReport('Gagal: belum ada akun sama sekali (0 berhasil, 0 gagal).'); return; }
-  /* v1.5.8: aktif HANYA sesudah IP keluar terbukti negara pilihan.
-   * Pihak ketiga belum terhubung (IP masih negara asal) -> jalur
-   * bersih berikutnya Bawaan untuk semua akun; tetap gagal =
-   * BELUM AKTIF + alasan asli, tidak ada label ON palsu. */
-  const markAllVerified = (exit) => {
-    accounts.forEach((acc) => {
-      acc.vpnVerify = { status: 'verified', at: Date.now(), wanted: entry.country || exit.country || '', exitIp: exit.exitIp || '', exitCountry: exit.country || '', exitCountryName: exit.countryName || '', region: exit.region || '', city: exit.city || '' };
-    });
-    vpnAll.verified = { at: Date.now(), exitIp: exit.exitIp || '', exitCountry: exit.country || '' };
-    vpnAll.active = true;
-    vpnAll.appliedAt = new Date().toISOString();
-  };
-  const markAllFailed = (reason, exit) => {
-    accounts.forEach((acc) => {
-      acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: entry.country || '', exitIp: (exit && exit.exitIp) || '', exitCountry: (exit && exit.country) || '', exitCountryName: (exit && exit.countryName) || '', city: (exit && exit.city) || '', reason };
-    });
-    vpnAll.verified = null;
-    vpnAll.active = false;
-  };
-  const applyBawaanAll = async (note) => {
-    const found = await window.istana.findFreeProxy({ serviceId: 'vpn-all', accountId: 'check', country: entry.country || '', region: entry.region || '' });
-    if (entry.country && found.country !== entry.country) {
-      throw new Error('tidak ada kandidat ' + countryNameOf(entry.country) + ' yang hidup (yang hidup ' + (found.countryName || found.country) + ', tidak dipakai diam-diam)');
-    }
-    accounts.forEach((acc) => {
-      acc.connMode = 'free'; acc.freeProxy = found; acc.vpnProvider = 'bawaan';
-      if (provider !== 'bawaan') acc.vpnFallbackFrom = provider; else delete acc.vpnFallbackFrom;
-      const e = vpnPlaceEntry(acc, 'bawaan');
-      e.country = entry.country || found.country || ''; e.region = entry.region || '';
-      acc.vpnCountry = e.country; acc.vpnRegion = e.region; acc.freeCountry = e.country;
-    });
-    await applyProxyToOpenTabs();
-    const sample = accounts[0];
-    const r = await window.istana.verifyVpnExit({ serviceId: sample.serviceId, accountId: sample.id, proxy: effectiveProxyOf(sample) })
-      .catch((err) => ({ ok: false, error: String((err && err.message) || err) }));
-    if (!r || !r.ok || (entry.country && r.country !== entry.country)) {
-      throw new Error('IP keluar belum terbukti ' + place + ' (' + ((r && r.ok) ? 'masih ' + (r.countryName || r.country) : ((r && r.error) || 'gagal')) + ')');
-    }
-    markAllVerified(r);
-    setAvail('bawaan', entry.country, entry.region, 'available', placeFlagLabel(r.country, r.city || r.region || '') + (r.exitIp ? ' IP ' + r.exitIp : ''));
-    await persist(); render(); renderTabStrip(); updateVpnAllButton();
-    vpnAllReport('VPN benar-benar AKTIF ' + placeFlagLabel(r.country, r.city || r.region || '') + ' • Bawaan AkunHub: ' + accounts.length + ' akun berhasil, 0 gagal. IP keluar terverifikasi ' + (r.exitIp || '') + '.' + (note || ''));
-  };
-  if (provider !== 'bawaan') {
-    if (!vpnCountryUsable(provider, entry.country)) { vpnAllReport(vpnCountryMark(provider, entry.country) + ': ' + place + ' tidak gratis di ' + VPN_PROVIDERS[provider].label + ' — 0 akun diubah. Pilih negara bertanda ✓ Bisa.'); fillVpnAllModal(); return; }
-    accounts.forEach((acc) => {
-      acc.connMode = 'vpn'; acc.freeProxy = null; acc.vpnProvider = provider; delete acc.vpnFallbackFrom;
-      const e = vpnPlaceEntry(acc, provider);
-      e.country = entry.country; e.region = entry.region;
-      acc.vpnVerify = { status: 'checking', at: Date.now(), wanted: entry.country || '' };
-    });
-    vpnAll.active = false; vpnAll.verified = null;
-    await persist(); render(); renderTabStrip(); updateVpnAllButton();
-    await applyProxyToOpenTabs();
-    vpnAllReport('Mengecek IP keluar — ON hanya kalau terbukti ' + place + '…');
-    const sample = accounts[0];
-    const r = await window.istana.verifyVpnExit({ serviceId: sample.serviceId, accountId: sample.id, proxy: null })
-      .catch((err) => ({ ok: false, error: String((err && err.message) || err) }));
-    if (r && r.ok && (!entry.country || r.country === entry.country)) {
-      markAllVerified(r);
-      await persist(); render(); renderTabStrip(); updateVpnAllButton();
-      vpnAllReport('VPN benar-benar AKTIF ' + placeFlagLabel(r.country, r.city || r.region || '') + ' • ' + VPN_PROVIDERS[provider].label + ': ' + accounts.length + ' akun berhasil, 0 gagal. IP keluar terverifikasi ' + (r.exitIp || '') + '.');
-      fillVpnAllModal();
-      return;
-    }
-    const reason = (r && r.ok)
-      ? 'IP keluar masih ' + (r.countryName || countryNameOf(r.country)) + (r.city ? ' (' + r.city + ')' : '') + ', pilihan ' + place + ' — ' + VPN_PROVIDERS[provider].label + ' belum terhubung'
-      : ((r && r.error) || 'IP keluar tidak terbaca');
-    vpnAllReport(reason + '. Mencoba jalur Bawaan AkunHub ' + place + ' untuk semua akun…');
-    try {
-      await applyBawaanAll(' Jalur pengganti karena ' + VPN_PROVIDERS[provider].label + ' belum terhubung.');
-    } catch (err) {
-      markAllFailed(reason + '; jalur Bawaan juga gagal: ' + String((err && err.message) || err), r);
-      await persist(); render(); renderTabStrip(); updateVpnAllButton();
-      await openVpnSiteInApp(sample, VPN_PROVIDERS[provider].installUrl || VPN_PROVIDERS[provider].url, VPN_PROVIDERS[provider].label);
-      vpnAllReport('VPN BELUM AKTIF — ' + reason + '; jalur Bawaan juga gagal: ' + String((err && err.message) || err) + '. Hubungkan ' + VPN_PROVIDERS[provider].label + ' ke ' + place + ', lalu terapkan lagi.');
-    }
-    fillVpnAllModal();
-    return;
-  }
-  vpnAllReport('Menerapkan ke semua akun: mencari jalur Bawaan ' + place + ' yang hidup, lalu mengecek IP keluarnya…');
-  try {
-    await applyBawaanAll('');
-  } catch (err) {
-    setAvail(provider, entry.country, entry.region, 'unavailable', err && err.message ? err.message : '');
-    markAllFailed(String((err && err.message) || err), null);
-    await persist(); render(); renderTabStrip(); updateVpnAllButton();
-    vpnAllReport('VPN BELUM AKTIF — ' + place + ': ' + String((err && err.message) || err) + ' Coba kota mana saja atau negara lain.');
-  }
-  fillVpnAllModal();
+  /* v1.5.12 koreksi user: jangan semua akun sekaligus. Jalur
+   * lama ini sengaja dimatikan; nyalakan dari pill kartu akun
+   * yang mau dinyalakan saja, satu akun sekali nyala. */
+  toast('VPN sekarang per akun: klik pill OFF di kartu akun yang mau dinyalakan saja. Tiap akun negara/provider-nya sendiri-sendiri, Bawaan tanpa unduh aplikasi.');
 }
 async function vpnAllOffAll() {
-  let off = 0; let kept = 0;
-  accounts.forEach((acc) => {
-    if (connModeOf(acc) === 'custom') { kept += 1; return; }
-    if (connModeOf(acc) !== 'direct') off += 1;
-    acc.connMode = 'direct';
-    acc.freeProxy = null;
-    delete acc.vpnVerify; delete acc.vpnFallbackFrom;
-  });
-  vpnAll.active = false; vpnAll.verified = null;
-  await persist(); render(); renderTabStrip(); updateVpnAllButton();
-  await applyProxyToOpenTabs();
-  vpnAllReport('VPN MATI • Tanpa VPN: ' + off + ' akun dimatikan VPN/proxy gratisnya, ' + kept + ' akun proxy sendiri tidak disentuh. Semua akun kembali koneksi langsung.');
-  fillVpnAllModal();
+  /* v1.5.12 koreksi user: jangan semua akun sekaligus. Jalur
+   * lama ini sengaja dimatikan; nyalakan dari pill kartu akun
+   * yang mau dinyalakan saja, satu akun sekali nyala. */
+  toast('VPN sekarang per akun: klik pill OFF di kartu akun yang mau dinyalakan saja. Tiap akun negara/provider-nya sendiri-sendiri, Bawaan tanpa unduh aplikasi.');
 }
-
-/* v1.4.6 (user: ada proxy juga yang beneran nyala, versi
- * gratisan, di status kanan atas Pengendali): proxy gratis
- * Bawaan terverifikasi untuk semua akun, dinyalakan/dimatikan
- * langsung dari segmen Proxy di status Pengendali. Nyalakan =
- * findFreeProxy menguji kandidat hidup + IP keluar negara
- * (kota bila ketemu) dulu; hanya kalau terbukti hidup proxy
- * diterapkan ke semua akun (connMode 'free') dan status jadi
- * Proxy AKTIF negara/kota. Gagal = status tetap Proxy MATI,
- * alasan asli ditampilkan, akun tidak diubah. Matikan =
- * akun proxy gratis kembali langsung; proxy sendiri user
- * tidak disentuh. Jujur: ini proxy gratis terverifikasi,
- * bukan tunnel VPN. */
 function proxyAllState() {
   if (!vpnAll.proxy || typeof vpnAll.proxy !== 'object') vpnAll.proxy = { active: false, busy: false, swapping: false, country: '', region: '', city: '', exitIp: '', lastReport: '', lastCheckAt: 0 };
   return vpnAll.proxy;
@@ -1824,104 +1823,39 @@ async function proxyAllTestNow() {
   }
 }
 async function proxyAllToggle() {
-  const st = proxyAllState();
-  if (st.busy) { toast('Proxy gratis lagi dicek — tunggu sebentar ya.'); return; }
-  if (proxyAllDerived().on) {
-    let off = 0; let kept = 0;
-    accounts.forEach((acc) => {
-      if (connModeOf(acc) === 'custom') { kept += 1; return; }
-      if (connModeOf(acc) === 'free') { acc.connMode = 'direct'; acc.freeProxy = null; off += 1; }
-    });
-    st.active = false; st.country = ''; st.region = ''; st.city = ''; st.exitIp = '';
-    st.lastReport = 'Proxy MATI: ' + off + ' akun proxy gratis dimatikan, ' + kept + ' akun proxy sendiri tidak disentuh.';
-    await persist(); render(); renderTabStrip(); updateVpnAllButton();
-    await applyProxyToOpenTabs();
-    toast(st.lastReport);
-    return;
-  }
-  if (!accounts.length) { toast('Proxy gagal dinyalakan: belum ada akun sama sekali.'); return; }
-  const entry = vpnAllEntry('bawaan');
-  st.busy = true; updateVpnAllButton();
-  toast('Mengecek proxy gratis yang beneran hidup + IP keluarnya…');
-  try {
-    const found = await window.istana.findFreeProxy({ serviceId: 'proxy-all', accountId: 'check', country: entry.country || '', region: entry.region || '' });
-    let ok = 0; let kept = 0;
-    accounts.forEach((acc) => {
-      if (connModeOf(acc) === 'custom') { kept += 1; return; }
-      acc.connMode = 'free'; acc.freeProxy = found; acc.vpnProvider = 'bawaan';
-      const e = vpnPlaceEntry(acc, 'bawaan');
-      e.country = entry.country || found.country || ''; e.region = entry.region || '';
-      acc.vpnCountry = e.country; acc.vpnRegion = e.region; acc.freeCountry = e.country;
-      ok += 1;
-    });
-    st.active = ok > 0;
-    st.country = found.country || entry.country || '';
-    st.city = found.city || found.region || '';
-    st.region = entry.region || '';
-    st.exitIp = found.exitIp || '';
-    const place = placeFlagLabel(st.country, st.city);
-    st.lastReport = 'Proxy AKTIF ' + place + (found.fallbackFrom ? ' (negara pilihan kosong, dipakai yang hidup)' : '') + ' \u2022 ' + ok + ' akun' + (kept ? ' \u2022 ' + kept + ' proxy sendiri utuh' : '');
-    setAvail('bawaan', entry.country, entry.region, 'available', place + (st.exitIp ? ' IP ' + st.exitIp : ''));
-    await persist(); render(); renderTabStrip(); updateVpnAllButton();
-    await applyProxyToOpenTabs();
-    toast(st.lastReport);
-  } catch (err) {
-    st.active = false;
-    const reason = cleanNetError(err) || 'tidak ada kandidat proxy gratis yang hidup';
-    st.lastReport = 'Proxy MATI — gagal dinyalakan: ' + reason + ' Akun tidak diubah. Coba lagi atau pilih negara/kota lain di menu VPN.';
-    setAvail('bawaan', entry.country, entry.region, 'unavailable', reason);
-    await persist(); updateVpnAllButton();
-    toast(st.lastReport);
-  } finally {
-    st.busy = false; updateVpnAllButton();
-  }
+  /* v1.5.12 koreksi user: jangan semua akun sekaligus. Jalur
+   * lama ini sengaja dimatikan; nyalakan dari pill kartu akun
+   * yang mau dinyalakan saja, satu akun sekali nyala. */
+  toast('VPN sekarang per akun: klik pill OFF di kartu akun yang mau dinyalakan saja. Tiap akun negara/provider-nya sendiri-sendiri, Bawaan tanpa unduh aplikasi.');
 }
-
-/* v1.4.7 proxy otomatis ganti kandidat sendiri kalau yang
- * aktif mati di tengah jalan: watchdog ringan menguji ulang
- * proxy aktif tiap 90 detik (hanya saat Proxy AKTIF). Mati =
- * status jujur "Proxy ganti…" selama mencari kandidat baru
- * terverifikasi negara/wilayah yang sama, lalu diterapkan ke
- * akun proxy gratis (proxy sendiri tidak disentuh). Tidak ada
- * kandidat hidup = status jujur Proxy MATI + alasan, akun
- * kembali koneksi langsung, tidak pura-pura aktif. */
-let proxyAllWatchTimer = 0;
 async function proxyAllCheckNow() {
+  /* v1.5.12: watchdog per akun — proxy akun yang mati diganti
+   * kandidat bersih berikutnya untuk akun ITU saja (negara/
+   * wilayah pilihan akun itu), akun lain tidak disentuh. */
   const st = proxyAllState();
-  const cur = proxyAllDerived();
-  if (!cur.on || st.busy || st.swapping) return { checked: false };
+  if (st.busy || st.swapping) return { checked: false };
   const live = accounts.filter((a) => connModeOf(a) === 'free' && a.freeProxy && a.freeProxy.host);
-  const px = live.length ? live[0].freeProxy : null;
-  if (!px) return { checked: false };
-  let alive = false;
+  if (!live.length) return { checked: false };
+  st.swapping = true;
+  let swapped = 0; let failed = 0;
   try {
-    const r = await window.istana.testFreeProxy({ host: px.host, port: px.port });
-    alive = !!(r && r.ok);
-    if (alive && r.exitIp) { st.exitIp = r.exitIp; st.country = r.country || st.country; st.city = r.city || r.region || st.city; }
-  } catch (e) { alive = false; }
-  if (alive) { st.lastCheckAt = Date.now(); return { checked: true, alive: true }; }
-  st.swapping = true; updateVpnAllButton();
-  try {
-    const entry = vpnAllEntry('bawaan');
-    const found = await window.istana.findFreeProxy({ serviceId: 'proxy-all', accountId: 'check', country: entry.country || st.country || '', region: entry.region || '' });
-    let ok = 0;
-    accounts.forEach((acc) => { if (connModeOf(acc) === 'free') { acc.freeProxy = found; ok += 1; } });
-    st.active = ok > 0; st.country = found.country || st.country; st.city = found.city || found.region || '';
-    st.exitIp = found.exitIp || ''; st.lastCheckAt = Date.now();
-    st.lastReport = 'Proxy diganti otomatis • ' + placeFlagLabel(st.country, st.city);
+    for (const acc of live) {
+      let alive = false;
+      try {
+        const r = await window.istana.testFreeProxy({ host: acc.freeProxy.host, port: acc.freeProxy.port });
+        alive = !!(r && r.ok && (!vpnWantedCountry(acc) || r.country === vpnWantedCountry(acc)));
+      } catch (e) { alive = false; }
+      if (alive) continue;
+      const dead = acc.freeProxy.host + ':' + acc.freeProxy.port;
+      const place = savedPlaceOf(acc);
+      const r = await activateBawaanWithRetry(acc, place.country || '', place.region || '', { exclude: [dead] });
+      if (r.ok) { swapped += 1; toast('ON — jalur Bawaan ' + acc.name + ' diganti kandidat bersih berikutnya, IP keluar terbukti lagi.'); }
+      else { failed += 1; toast('OFF — jalur Bawaan ' + acc.name + ' mati dan pengganti belum terbukti: ' + r.reason + '.'); }
+    }
+    st.lastCheckAt = Date.now();
     await persist(); render(); renderTabStrip(); updateVpnAllButton();
     await applyProxyToOpenTabs();
-    toast(st.lastReport);
-    return { checked: true, alive: false, swapped: true, country: st.country, city: st.city };
-  } catch (err) {
-    const reason = cleanNetError(err) || 'tidak ada kandidat proxy gratis yang hidup';
-    accounts.forEach((acc) => { if (connModeOf(acc) === 'free') { acc.connMode = 'direct'; acc.freeProxy = null; } });
-    st.active = false; st.country = ''; st.city = ''; st.exitIp = '';
-    st.lastReport = 'Proxy MATI — kandidat lama mati, pengganti tidak ketemu: ' + reason;
-    await persist(); render(); renderTabStrip(); updateVpnAllButton();
-    await applyProxyToOpenTabs();
-    toast(st.lastReport);
-    return { checked: true, alive: false, swapped: false, reason };
+    return { checked: true, swapped, failed };
   } finally { st.swapping = false; updateVpnAllButton(); }
 }
 function proxyAllWatchStart() {
@@ -1937,13 +1871,18 @@ function closeVpnAllModal() {
 }
 $('#vpnAllBtn').addEventListener('click', openVpnAllModal);
 $('#vpnAllClose').addEventListener('click', closeVpnAllModal);
+$('#vpnBulkList').addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-vpn-bulk-id]');
+  if (!cb) return;
+  if (cb.checked) vpnBulkSelected.add(cb.dataset.vpnBulkId); else vpnBulkSelected.delete(cb.dataset.vpnBulkId);
+  renderVpnBulkList();
+});
+$('#vpnBulkSelectAll').addEventListener('click', () => { vpnBulkVisible().forEach((acc) => vpnBulkSelected.add(acc.id)); renderVpnBulkList(); });
+$('#vpnBulkClear').addEventListener('click', () => { vpnBulkSelected.clear(); renderVpnBulkList(); });
+$('#vpnBulkSearch').addEventListener('input', (e) => { vpnBulkQuery = e.target.value || ''; renderVpnBulkList(); });
+$('#vpnBulkOn').addEventListener('click', () => { vpnBulkActivateSelected().catch((err) => toast(cleanNetError(err))); });
+$('#vpnBulkOff').addEventListener('click', () => { vpnBulkDeactivateSelected().catch((err) => toast(cleanNetError(err))); });
 $('#vpnAllScrim').addEventListener('click', (e) => { if (e.target === $('#vpnAllScrim')) closeVpnAllModal(); });
-$('#vpnAllProvider').addEventListener('change', async () => { vpnAll.provider = $('#vpnAllProvider').value || 'bawaan'; await persist(); fillVpnAllModal(); });
-$('#vpnAllCountry').addEventListener('change', async () => { fillVpnAllRegions($('#vpnAllCountry').value, ''); await saveVpnAllChoice(); fillVpnAllModal(); });
-$('#vpnAllRegion').addEventListener('change', async () => { await saveVpnAllChoice(); fillVpnAllModal(); });
-$('#vpnAllCheck').addEventListener('click', vpnAllCheckAvailable);
-$('#vpnAllApply').addEventListener('click', vpnAllApplyAll);
-$('#vpnAllOff').addEventListener('click', vpnAllOffAll);
 document.querySelectorAll('[data-vpn-all-install]').forEach((b) => b.addEventListener('click', async () => {
   const prov = VPN_PROVIDERS[b.dataset.vpnAllInstall];
   if (!prov || !prov.installUrl) return;
@@ -1959,7 +1898,7 @@ function proxyStatusText(px) {
   /* Baris status besar di kartu akun: "⬢ Proxy gratis aktif → Indonesia — Jakarta". */
   if (!px) return '';
   const place = px.country ? placeFlagLabel(px.country, px.city || px.region || '') : (px.countryName ? px.countryName + (px.region ? ' — ' + px.region : '') : 'Negara belum dipilih');
-  return '⬢ VPN AKTIF ' + place + (px.free ? ' • Bawaan AkunHub (proxy gratis terverifikasi)' : ' • Proxy sendiri');
+  return 'ON ' + place + (px.free ? ' • Bawaan AkunHub (proxy gratis terverifikasi)' : ' • Proxy sendiri');
 }
 
 function renderTabStrip() {
@@ -3563,7 +3502,7 @@ menuEl.addEventListener('click', async (e) => {
         const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
         if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) });
         const stFree = await verifyAccountVpn(acc);
-        toast(stFree.kind === 'on' ? 'Proxy gratis benar-benar aktif → ' + countryNameOf(stFree.exitCountry) + ' (IP keluar terverifikasi).' : 'Proxy BELUM AKTIF — ' + vpnFailReason(acc) + '.');
+        toast(stFree.kind === 'on' ? 'Proxy gratis benar-benar aktif → ' + countryNameOf(stFree.exitCountry) + ' (IP keluar terverifikasi).' : 'OFF — ' + vpnFailReason(acc) + '.');
       } catch (err) {
         toast('Proxy gratis gagal: ' + cleanNetError(err));
         if (typeof notifyEvent === 'function') notifyEvent('proxy', 'Proxy gratis gagal', 'Tidak ada proxy gratis yang merespons untuk ' + acc.name + ': ' + cleanNetError(err), 'proxy-pools');
@@ -3584,7 +3523,7 @@ menuEl.addEventListener('click', async (e) => {
       if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
       toast('Mengecek IP keluar ' + acc.name + ' — ON hijau hanya kalau terbukti negara pilihan…');
       const stVpn = await verifyAccountVpn(acc, { fallback: true });
-      if (stVpn.kind !== 'on') toast('VPN BELUM AKTIF — ' + vpnFailReason(acc) + '. Hubungkan aplikasi VPN-nya ke negara pilihan; AkunHub mengecek ulang otomatis.');
+      if (stVpn.kind !== 'on') toast('OFF — ' + vpnFailReason(acc) + '. Hubungkan aplikasi VPN-nya ke negara pilihan; AkunHub mengecek ulang otomatis.');
     }
   }
   else if (act === 'proxy') {

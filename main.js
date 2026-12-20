@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.11';
+const APP_VERSION = '1.5.12';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -416,7 +416,7 @@ function freeProxyRegionMatch(hit, wantedRegion) {
   const have = [hit && hit.region, hit && hit.city].map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
   return parts.some((p) => have.some((h) => h.includes(p) || p.includes(h)));
 }
-async function findFreeProxy(serviceId, accountId, countryCode, regionName) {
+async function findFreeProxy(serviceId, accountId, countryCode, regionName, excludeList) {
   /* v1.1.25: Proxy Gratis dirombak total — inilah perbaikan atas
    * "Tidak ada proxy gratis yang merespons" (v1.1.22–v1.1.24).
    * Penyebabnya: hanya 6 kandidat acak dari SATU daftar mentah
@@ -449,7 +449,7 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName) {
    * terbukti hidup dengan tanda jujur fallbackFrom — status
    * menampilkan negara IP keluar aslinya, tidak pura-pura. */
   const maxCandidates = wantedRegion ? 200 : 160;
-  const seen = new Set();
+  const seen = new Set(Array.isArray(excludeList) ? excludeList.map((x) => String(x || '').trim()).filter(Boolean) : []); /* v1.5.12: kandidat yang sudah gagal verifikasi IP di akun ini tidak dicoba lagi, lanjut kandidat bersih berikutnya */
   const addCand = (raw) => {
     const c = String(raw || '').trim().replace(/^https?:\/\//, '');
     if (/^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(c) && !seen.has(c)) { seen.add(c); return c; }
@@ -541,7 +541,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.11' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.12' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2244,7 +2244,7 @@ ipcMain.handle('window:close', () => {
 ipcMain.handle('free-proxy:list', async (_event, payload) => listFreeProxies(payload && payload.country));
 ipcMain.handle('free-proxy:find', async (_event, payload) => {
   if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
-  return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '', payload.region || '');
+  return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '', payload.region || '', payload.exclude || []);
 });
 /* v1.4.8: uji ulang proxy gratis yang sedang aktif (watchdog
  * auto-ganti kandidat). Hanya host:port IP publik yang diterima. */

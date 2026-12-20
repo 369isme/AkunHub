@@ -301,37 +301,27 @@ function controllerVideoAdvanceOnOpen() {
  * (vpnAll.active + provider/negara/kota tersimpan). Kota pihak
  * ketiga jujur: label keinginan, kota akhir di aplikasi VPN-nya. */
 function controllerVideoStatusData() {
-  const count = (typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts.length : 0;
-  const on = typeof vpnAll !== 'undefined' && typeof vpnAllVerified === 'function' && vpnAllVerified();
-  let country = '', region = '', provider = 'bawaan';
-  if (typeof vpnAllEntry === 'function' && typeof vpnAll !== 'undefined') {
-    /* Pilihan provider/negara/wilayah selalu terbaca (juga saat
-     * mati) supaya panel langsung menampilkan pilihan VPN-nya. */
-    provider = vpnAll.provider || 'bawaan';
-    const entry = vpnAllEntry(provider);
-    country = entry.country || ''; region = entry.region || '';
-  }
-  const place = country
-    ? ((typeof countryNameOf === 'function' ? countryNameOf(country) : country) + (region ? ' \u2014 ' + region : ''))
-    : 'Semua negara';
-  const cityNote = on && provider !== 'bawaan' && region ? ' \u2022 kota akhir di aplikasi VPN-nya' : '';
-  const vpnText = 'VPN ' + (on ? (country || 'ON') : '\u2014');
-  const vpnFull = count + ' akun AI siap \u2022 ' + (on ? 'VPN AKTIF ' + place : 'VPN MATI');
-  /* v1.4.6 segmen Proxy gratis beneran nyala di status yang
-   * sama: keadaan diturunkan dari proxyAllDerived (akun yang
-   * benar-benar memakai proxy gratis terverifikasi), bukan
-   * label. Klik segmen = nyala/mati proxy gratis semua akun. */
-  const px = typeof proxyAllDerived === 'function' ? proxyAllDerived() : { on: false, busy: false, country: '', city: '', exitIp: '' };
-  const pxPlace = px.country
-    ? ((typeof countryNameOf === 'function' ? countryNameOf(px.country) : px.country) + (px.city ? ' \u2014 ' + px.city : ''))
-    : '';
-  const proxyText = px.swapping ? 'Proxy ganti\u2026' : px.busy ? 'Proxy \u2026' : (px.on ? 'Proxy ' + (px.country || 'ON') : 'Proxy \u2014');
-  const proxyFull = px.swapping ? 'Proxy mengganti kandidat otomatis' : px.busy ? 'Proxy mengecek' : (px.on ? 'Proxy AKTIF ' + pxPlace : 'Proxy MATI');
+  /* v1.5.12: VPN per akun sendiri-sendiri. Status Pengendali
+   * hanya hitungan ON/OFF akun yang IP keluarnya terbukti;
+   * tidak ada nyalakan/matikan semua akun dari sini. */
+  const list = (typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts : [];
+  const count = list.length;
+  let onCount = 0; let proxyOnCount = 0;
+  list.forEach((acc) => {
+    if (typeof vpnStateOf === 'function' && vpnStateOf(acc).kind === 'on') {
+      onCount += 1;
+      if (typeof connModeOf === 'function' && connModeOf(acc) === 'free') proxyOnCount += 1;
+    }
+  });
+  const on = onCount > 0;
+  const vpnText = 'VPN ON ' + onCount;
+  const proxyText = 'Proxy ON ' + proxyOnCount;
   const text = vpnText + ' \u2022 ' + proxyText;
-  return { count, on, country, region, provider, place, vpnText, pxPlace, proxyOn: !!px.on, proxyBusy: !!px.busy || !!px.swapping,
-    proxyCountry: px.country || '', proxyText, proxyTest: px.lastReport || '', text,
-    aria: vpnFull + cityNote, proxyAria: proxyFull + (px.on && px.exitIp ? ', IP keluar ' + px.exitIp : '') + ' (proxy gratis terverifikasi, bukan tunnel VPN)',
-    sig: text + (px.lastReport || '') + cityNote + '|' + provider + '|' + country + '|' + region + '|' + (px.country || '') + '|' + (px.busy ? 'busy' : '') + '|' + (px.swapping ? 'swap' : '') };
+  return { count, on, onCount, offCount: count - onCount, country: '', region: '', provider: 'bawaan', place: '', vpnText, pxPlace: '', proxyOn: proxyOnCount > 0, proxyBusy: false,
+    proxyCountry: '', proxyText, proxyTest: '', text,
+    aria: count + ' akun AI siap \u2022 VPN per akun ON ' + onCount + ' \u2022 OFF ' + (count - onCount),
+    proxyAria: 'Proxy Bawaan per akun ON ' + proxyOnCount + ' (proxy gratis terverifikasi, bukan tunnel VPN)',
+    sig: text + '|' + count };
 }
 const CTRL_VID_SHIELD = '<svg class="ctrl-vid-status-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/></svg>';
 const CTRL_VID_HEX = '<svg class="ctrl-vid-status-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="2.6"/></svg>';
@@ -385,22 +375,12 @@ function controllerVideoVpnChoiceHTML(d) {
     + '<span class="vpn-mark-chip ' + vpnMarkClass(regionMark) + '">Wilayah: ' + esc(d.region ? regionMark : 'kota mana saja') + '</span></div></div>';
 }
 function controllerVideoPanelInner(d) {
-  const flag = d.on && d.country && typeof flagImgHTML === 'function'
-    ? flagImgHTML(d.country).replace('class="flag-img"', 'class="flag-img ctrl-vid-panel-flag"') : '';
-  const pxFlag = d.proxyOn && d.proxyCountry && typeof flagImgHTML === 'function'
-    ? flagImgHTML(d.proxyCountry).replace('class="flag-img"', 'class="flag-img ctrl-vid-panel-flag"') : '';
-  return '<div class="ctrl-vid-panel-head"><b>VPN &amp; Proxy</b><span>' + d.count + ' akun AI siap</span>'
+  return '<div class="ctrl-vid-panel-head"><b>VPN &amp; Proxy per akun</b><span>' + d.count + ' akun AI siap</span>'
     + '<button type="button" class="ctrl-vid-panel-x" data-ctrl-act="net-panel-close" aria-label="Tutup panel VPN dan Proxy">\u00d7</button></div>'
     + '<div class="ctrl-vid-panel-row"><span class="ctrl-vid-panel-name">' + CTRL_VID_SHIELD + 'VPN</span>'
-    + '<span class="ctrl-vid-panel-state' + (d.on ? ' is-on' : '') + '">' + flag + (d.on ? esc(d.place) : 'Mati') + '</span></div>'
-    + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-vpn" data-ctrl-act="vpn-panel-toggle">' + (d.on ? 'Matikan VPN' : 'Nyalakan VPN') + '</button>'
-    + '<button type="button" class="ctrl-vid-panel-btn" data-ctrl-act="vpn-all">Atur negara</button></div>'
-    + controllerVideoVpnChoiceHTML(d)
-    + '<div class="ctrl-vid-panel-row"><span class="ctrl-vid-panel-name">' + CTRL_VID_HEX + 'Proxy gratis</span>'
-    + '<span class="ctrl-vid-panel-state' + (d.proxyOn ? ' is-proxy-on' : '') + '">' + pxFlag + esc(d.proxyOn ? (d.pxPlace || 'Aktif') : (d.proxyBusy ? 'Mengecek\u2026' : 'Mati')) + '</span></div>'
-    + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-proxy" data-ctrl-act="proxy-toggle">' + (d.proxyOn ? 'Matikan Proxy' : 'Nyalakan Proxy') + '</button>'
-    + '<button type="button" class="ctrl-vid-panel-btn" data-ctrl-act="proxy-test">Tes proxy sekarang</button></div>'
-    + (d.proxyTest ? '<div class="ctrl-vid-panel-note">' + esc(d.proxyTest) + '</div>' : '')
+    + '<span class="ctrl-vid-panel-state' + (d.on ? ' is-on' : '') + '">ON ' + d.onCount + ' \u2022 OFF ' + d.offCount + '</span></div>'
+    + '<div class="ctrl-vid-panel-note">Proxy bisa satuan dari pill kartu akun, atau banyak sekaligus pilihanmu (centang akun, misal 39 dari 40 — yang tidak dicentang tetap OFF) lewat tombol VPN per akun di Dashboard. Tiap akun sendiri-sendiri di latar belakang AkunHub lewat Bawaan, tanpa unduh aplikasi VPN; klik benderanya untuk memilih provider/negara/wilayah akun itu — boleh beda-beda tiap akun.</div>'
+    + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-vpn" data-ctrl-act="vpn-all">Lihat cara per akun</button></div>'
     + '<div class="ctrl-vid-panel-note">Proxy gratis terverifikasi, bukan tunnel VPN.</div>';
 }
 function controllerVideoPanelHTML() {
