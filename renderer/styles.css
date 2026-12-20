@@ -3560,26 +3560,27 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 
 /* v1.5.18 (user screenshot Render Video: kolom sekitar tulisan
  * status kelihatan kotak hitam, tidak nyambung — berlaku semua
- * kartu): penutup tulisan bawaan video TIDAK lagi gradasi
- * hitam-navy bermasker persegi. Sekarang lapisan ::before di
- * belakang teks angka/status: gradasi biru-indigo mengikuti
- * warna dalam kartu video (terukur frame 9 video: dalam kartu
- * #0d122c-#10142d, sesudah filter video tampil biru lebih
- * hidup) + semburat aksen warna asli tiap kartu, tepinya
- * elips memudar lebar jauh melewati kolom teks, jadi tidak ada
- * tepi kotak sama sekali dan kolomnya selalu mengikuti warna
- * belakangnya. Pusatnya tetap pekat menutup tulisan bawaan
- * video sampai bersih (anti-ghosting), teks angka tidak ikut
- * dimasker (tetap tajam utuh), jarak logo-angka v1.5.14
+ * kartu) + koreksi v1.5.19 (user: kolom jangan menutup kata di
+ * belakangnya, jangan keluar kolom): lapisan penutup ::before
+ * DIKURUNG persis di dalam kolom status itu sendiri
+ * (inset:0 + overflow:hidden pada .ctrl-vid-stat), tidak
+ * melebar ke kiri/atas/bawah menutup judul kartu, logo, atau
+ * kata lain di belakangnya, dan tidak keluar dari kolomnya.
+ * Di dalam kolom: gradasi biru-indigo mengikuti warna dalam
+ * kartu video + semburat aksen warna asli tiap kartu, tepi
+ * memudar hanya di dalam kolom, pusat tetap pekat menutup
+ * tulisan angka bawaan video pada baris status itu saja
+ * (anti-ghosting), teks status tidak ikut dimasker (tetap
+ * tajam utuh, tidak kepotong), jarak logo-angka v1.5.14
  * tetap, robot/video identik tidak disentuh. */
-.ctrl-vid-stat{background:transparent;-webkit-mask-image:none;mask-image:none;isolation:isolate;overflow:visible}
-.ctrl-vid-stat::before{content:"";position:absolute;inset:-20% -3% -20% -20%;z-index:-1;pointer-events:none;
+.ctrl-vid-stat{background:transparent;-webkit-mask-image:none;mask-image:none;isolation:isolate;overflow:hidden;border-radius:.45cqw}
+.ctrl-vid-stat::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
   background:
-    radial-gradient(ellipse 72% 96% at 50% 50%,var(--stat-accent,rgba(56,89,199,.34)) 0%,rgba(23,32,74,.97) 46%,rgba(16,23,54,.96) 68%,rgba(13,18,44,.9) 84%,transparent 100%),
-    linear-gradient(90deg,rgba(13,18,44,.94),rgba(21,30,70,.97) 38%,rgba(24,34,78,.97) 62%,rgba(13,18,44,.94));
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 16%,#000 88%,transparent 100%),radial-gradient(ellipse 100% 82% at 50% 50%,#000 62%,rgba(0,0,0,.92) 78%,rgba(0,0,0,.5) 90%,transparent 100%);
+    radial-gradient(ellipse 78% 130% at 58% 50%,var(--stat-accent,rgba(56,89,199,.34)) 0%,rgba(23,32,74,.97) 48%,rgba(16,23,54,.96) 72%,rgba(13,18,44,.92) 100%),
+    linear-gradient(90deg,rgba(13,18,44,.96),rgba(21,30,70,.97) 38%,rgba(24,34,78,.97) 62%,rgba(13,18,44,.96));
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 3%,#000 94%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 14%,#000 86%,transparent 100%);
   -webkit-mask-composite:source-in;
-  mask-image:linear-gradient(90deg,transparent 0%,#000 16%,#000 88%,transparent 100%),radial-gradient(ellipse 100% 82% at 50% 50%,#000 62%,rgba(0,0,0,.92) 78%,rgba(0,0,0,.5) 90%,transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0%,#000 3%,#000 94%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 14%,#000 86%,transparent 100%);
   mask-composite:intersect}
 .ctrl-vid-stat[data-stat="skill"]{--stat-accent:rgba(168,85,247,.30)}
 .ctrl-vid-stat[data-stat="quota"]{--stat-accent:rgba(20,184,166,.30)}
