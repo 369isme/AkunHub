@@ -443,9 +443,32 @@ async function loadAccounts() {
   await persist();
 }
 
+/* v1.5.13 PERFORMA: persist() menyimpan SELURUH store (enkripsi
+ * + tulis disk). Dulu tiap cek IP latar memanggilnya sendiri —
+ * 40 akun gagal = 40 simpan penuh per menit. Sekarang panggilan
+ * bersamaan digabung: yang datang selagi simpan jalan cukup
+ * menandai satu simpan ulang dengan data terbaru. persistSoon()
+ * untuk kerja latar (cek IP/watchdog): simpan digabung 1,5 detik,
+ * aksi user langsung tetap persist() seketika. Bukti ON yang
+ * belum sempat tersimpan tidak pernah jadi ON palsu — sesudah
+ * restart akun itu dicek lagi sebelum disebut ON. */
+let persistInFlight = null;
+let persistQueued = false;
+let persistSoonTimer = null;
 async function persist() {
-  try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, contentWidth, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen, vpnAll }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory, controllerRuns, emailState }); }
-  catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
+  if (persistInFlight) { persistQueued = true; return persistInFlight; }
+  persistInFlight = (async () => {
+    do {
+      persistQueued = false;
+      try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, contentWidth, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen, vpnAll }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory, controllerRuns, emailState }); }
+      catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
+    } while (persistQueued);
+  })();
+  try { await persistInFlight; } finally { persistInFlight = null; }
+}
+function persistSoon() {
+  if (persistSoonTimer) return;
+  persistSoonTimer = setTimeout(() => { persistSoonTimer = null; persist(); }, 1500);
 }
 
 function nextId(serviceId) {
@@ -1092,20 +1115,48 @@ function accountVpnLabel(acc) {
  * bersih berikutnya — Bawaan AkunHub negara pilihan yang sama,
  * diterapkan per akun dan diverifikasi lagi; gagal = tetap
  * BELUM AKTIF dengan alasan asli, tidak pura-pura ON. */
+/* v1.5.13 PERFORMA: segarkan pill VPN akun INI saja (kartu +
+ * address bar + banner hitungan), digabung per 200ms. Dulu tiap
+ * cek IP me-render ulang SELURUH dashboard (semua kartu akun) +
+ * tab strip dua kali — dengan 40 akun itu beban terbesar di
+ * renderer. Klik pill hasil segar tetap jalan karena listener
+ * kliknya di document (delegasi), bukan di elemen pill. */
+const vpnUiRefreshQueue = new Set();
+let vpnUiRefreshTimer = null;
+function refreshAccountVpnUi(acc) {
+  if (!acc) return;
+  vpnUiRefreshQueue.add(acc.id);
+  if (vpnUiRefreshTimer) return;
+  vpnUiRefreshTimer = setTimeout(() => {
+    vpnUiRefreshTimer = null;
+    const ids = [...vpnUiRefreshQueue];
+    vpnUiRefreshQueue.clear();
+    ids.forEach((id) => {
+      const a = accounts.find((x) => x.id === id);
+      if (!a) return;
+      document.querySelectorAll('[data-vpn-pill-toggle="' + id + '"]').forEach((btn) => {
+        const pill = btn.closest('.vpn-pill');
+        if (pill && !pill.closest('#proxyBadge')) pill.outerHTML = vpnPillHTML(a);
+      });
+    });
+    updateVpnAllButton();
+    updateAddressBar();
+  }, 200);
+}
 async function verifyAccountVpn(acc, opts) {
   if (!acc) return { kind: 'off' };
   if (vpnVerifyInFlight.has(acc.id)) return vpnVerifyInFlight.get(acc.id);
   const run = (async () => {
     const wanted = vpnWantedCountry(acc);
     acc.vpnVerify = { status: 'checking', at: Date.now(), wanted };
-    render(); renderTabStrip();
+    refreshAccountVpnUi(acc);
     let r = null;
     try {
       r = await window.istana.verifyVpnExit({ serviceId: acc.serviceId, accountId: acc.id, proxy: effectiveProxyOf(acc) });
     } catch (err) { r = { ok: false, error: String((err && err.message) || err) }; }
     if (r && r.ok && (!wanted || r.country === wanted)) {
       acc.vpnVerify = { status: 'verified', at: Date.now(), wanted, exitIp: r.exitIp || '', exitCountry: r.country || '', exitCountryName: r.countryName || '', region: r.region || '', city: r.city || '' };
-      await persist(); render(); renderTabStrip(); updateAddressBar();
+      persistSoon(); refreshAccountVpnUi(acc);
       return vpnStateOf(acc);
     }
     let reason = (r && r.ok)
@@ -1126,31 +1177,50 @@ async function verifyAccountVpn(acc, opts) {
       reason += '; jalur Bawaan juga belum terbukti (' + r.reason + ')';
     }
     acc.vpnVerify = { status: 'failed', at: Date.now(), wanted, exitIp: (r && r.exitIp) || '', exitCountry: (r && r.country) || '', exitCountryName: (r && r.countryName) || '', region: (r && r.region) || '', city: (r && r.city) || '', reason };
-    await persist(); render(); renderTabStrip(); updateAddressBar();
+    persistSoon(); refreshAccountVpnUi(acc);
     return vpnStateOf(acc);
   })();
   vpnVerifyInFlight.set(acc.id, run);
   try { return await run; } finally { vpnVerifyInFlight.delete(acc.id); }
 }
-/* Cek semua akun ber-VPN/proxy saat aplikasi mulai + berkala untuk
- * yang belum aktif/tab terbuka: label lama tidak pernah hijau
- * sebelum terbukti lagi di sesi ini. */
+/* v1.5.13 PERFORMA (akar lemot + Muse 2 Connecting): dulu saat
+ * aplikasi mulai SEMUA akun ber-VPN/proxy dicek IP-nya 4 paralel
+ * (40 akun = 80 request lewat proxy gratis yang mungkin mati +
+ * 80 render dashboard penuh + 40 simpan store), lalu TIAP 60
+ * detik semua akun GAGAL dicek ulang selamanya walau tabnya
+ * tidak terbuka — jaringan/CPU/disk tidak pernah idle.
+ * Sekarang hanya akun yang TABNYA TERBUKA yang dicek latar,
+ * satu per satu dengan jeda, tiap 5 menit, dan dilewati saat
+ * jendela tersembunyi. Akun tertutup tidak perlu dicek: bukti
+ * ON kedaluwarsa sendiri sesudah 10 menit (vpnStateOf) sehingga
+ * pill-nya kembali OFF jujur, dan membuka akunnya memicu cek
+ * akun itu saja (openAccount). ON hijau tetap hanya sesudah IP
+ * keluar terbukti negara pilihan — tidak ada ON palsu. */
+const VPN_VERIFY_INTERVAL_MS = 5 * 60 * 1000;
 let vpnVerifyTimerStarted = false;
-async function verifyAllAccountVpn() {
-  const list = accounts.filter((a) => vpnStateOf(a).kind !== 'off');
-  let i = 0;
-  const worker = async () => { while (i < list.length) { const acc = list[i]; i += 1; await verifyAccountVpn(acc); } };
-  await Promise.all([worker(), worker(), worker(), worker()]);
-  if (!vpnVerifyTimerStarted) {
-    vpnVerifyTimerStarted = true;
-    setInterval(() => {
-      const openIds = new Set(tabs.filter((t) => t.accountId).map((t) => t.accountId));
-      accounts.forEach((acc) => {
-        const st = vpnStateOf(acc);
-        if (st.kind === 'failed' || (st.kind === 'checking' && st.stale && openIds.has(acc.id))) verifyAccountVpn(acc);
-      });
-    }, 60000);
-  }
+let vpnVerifySweepBusy = false;
+async function verifyOpenAccountVpn() {
+  if (vpnVerifySweepBusy || document.hidden) return;
+  const openIds = new Set(tabs.filter((t) => t.accountId && !sleepingTabs.has(t.tabId)).map((t) => t.accountId));
+  const list = accounts.filter((acc) => {
+    if (!openIds.has(acc.id)) return false;
+    const st = vpnStateOf(acc);
+    return st.kind === 'failed' || (st.kind === 'checking' && st.stale);
+  });
+  if (!list.length) return;
+  vpnVerifySweepBusy = true;
+  try {
+    for (const acc of list) {
+      if (document.hidden) break;
+      await verifyAccountVpn(acc);
+      await new Promise((r) => setTimeout(r, 800)); /* jeda antar akun: tab aktif tidak berebut jaringan */
+    }
+  } finally { vpnVerifySweepBusy = false; }
+}
+function startVpnVerifyTimer() {
+  if (vpnVerifyTimerStarted) return;
+  vpnVerifyTimerStarted = true;
+  setInterval(() => { verifyOpenAccountVpn().catch(() => {}); }, VPN_VERIFY_INTERVAL_MS);
 }
 
 /* Pill VPN tiap akun, urutan terkunci user: titik menyala, ON di
@@ -1697,9 +1767,11 @@ async function vpnBulkActivateSelected() {
     if (rep) rep.textContent = text;
   };
   renderVpnBulkList(); progress();
-  /* 4 akun jalan bareng di latar belakang biar 39 akun tidak
-   * antre satu-satu kelamaan; tiap akun tetap partition +
-   * negara pilihannya sendiri, akun lain tidak disentuh. */
+  /* v1.5.13 PERFORMA: 2 akun jalan bareng (dulu 4, tiap akun
+   * menguji sampai 8 kandidat paralel = maks 16 uji bersamaan,
+   * dulu 60) supaya aplikasi tetap ringan selagi 39 akun
+   * dinyalakan; tiap akun tetap partition + negara pilihannya
+   * sendiri, akun lain tidak disentuh. */
   let next = 0;
   async function worker() {
     while (next < selected.length) {
@@ -1719,7 +1791,7 @@ async function vpnBulkActivateSelected() {
     }
   }
   try {
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    await Promise.all([worker(), worker()]);
     await applyProxyToOpenTabs();
   } finally { vpnBulkBusy = false; }
   const offCount = selected.length - onCount;
@@ -1831,36 +1903,53 @@ async function proxyAllToggle() {
 async function proxyAllCheckNow() {
   /* v1.5.12: watchdog per akun — proxy akun yang mati diganti
    * kandidat bersih berikutnya untuk akun ITU saja (negara/
-   * wilayah pilihan akun itu), akun lain tidak disentuh. */
+   * wilayah pilihan akun itu), akun lain tidak disentuh.
+   * v1.5.13 PERFORMA: dulu tiap 90 detik SEMUA akun free dites
+   * berurutan (40 akun = 80 request), yang mati langsung cari
+   * pengganti (unduh 5 daftar + uji s.d. 160 kandidat) satu per
+   * satu sampai semua beres, lalu render+persist penuh walau
+   * tidak ada yang berubah — aplikasi tidak pernah idle.
+   * Sekarang: tiap 5 menit, hanya akun yang tabnya terbuka dan
+   * tidak tidur, dilewati saat jendela tersembunyi, maks 2
+   * penggantian per putaran (sisanya putaran berikutnya), jeda
+   * antar akun, dan tanpa render/persist kalau tidak ada yang
+   * berubah. Akun tertutup dicek saat dibuka (openAccount). */
   const st = proxyAllState();
-  if (st.busy || st.swapping) return { checked: false };
-  const live = accounts.filter((a) => connModeOf(a) === 'free' && a.freeProxy && a.freeProxy.host);
+  if (st.busy || st.swapping || document.hidden || vpnBulkBusy) return { checked: false };
+  const openIds = new Set(tabs.filter((t) => t.accountId && !sleepingTabs.has(t.tabId)).map((t) => t.accountId));
+  const live = accounts.filter((a) => openIds.has(a.id) && !vpnToggleBusy.has(a.id)
+    && connModeOf(a) === 'free' && a.freeProxy && a.freeProxy.host);
   if (!live.length) return { checked: false };
   st.swapping = true;
   let swapped = 0; let failed = 0;
   try {
     for (const acc of live) {
+      if (document.hidden || swapped + failed >= 2) break;
       let alive = false;
       try {
         const r = await window.istana.testFreeProxy({ host: acc.freeProxy.host, port: acc.freeProxy.port });
         alive = !!(r && r.ok && (!vpnWantedCountry(acc) || r.country === vpnWantedCountry(acc)));
       } catch (e) { alive = false; }
-      if (alive) continue;
+      if (alive) { await new Promise((r) => setTimeout(r, 500)); continue; }
       const dead = acc.freeProxy.host + ':' + acc.freeProxy.port;
       const place = savedPlaceOf(acc);
       const r = await activateBawaanWithRetry(acc, place.country || '', place.region || '', { exclude: [dead] });
       if (r.ok) { swapped += 1; toast('ON — jalur Bawaan ' + acc.name + ' diganti kandidat bersih berikutnya, IP keluar terbukti lagi.'); }
       else { failed += 1; toast('OFF — jalur Bawaan ' + acc.name + ' mati dan pengganti belum terbukti: ' + r.reason + '.'); }
+      refreshAccountVpnUi(acc);
+      const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
+      if (openTab) { try { await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) }); } catch (e) { /* tab tidur: proxy tersimpan di akun */ } }
+      await new Promise((r) => setTimeout(r, 1000));
     }
     st.lastCheckAt = Date.now();
-    await persist(); render(); renderTabStrip(); updateVpnAllButton();
-    await applyProxyToOpenTabs();
+    if (swapped || failed) persistSoon();
     return { checked: true, swapped, failed };
   } finally { st.swapping = false; updateVpnAllButton(); }
 }
+const PROXY_WATCH_INTERVAL_MS = 5 * 60 * 1000;
 function proxyAllWatchStart() {
   if (proxyAllWatchTimer) return;
-  proxyAllWatchTimer = setInterval(() => { proxyAllCheckNow().catch(() => {}); }, 90000);
+  proxyAllWatchTimer = setInterval(() => { proxyAllCheckNow().catch(() => {}); }, PROXY_WATCH_INTERVAL_MS);
 }
 function openVpnAllModal() {
   fillVpnAllModal();
@@ -2212,7 +2301,12 @@ async function closeOtherTabs(tabId) {
 
 async function openAccount(acc) {
   const vpnSt0 = vpnStateOf(acc);
-  if (vpnSt0.kind === 'failed' || (vpnSt0.kind === 'checking' && vpnSt0.stale)) verifyAccountVpn(acc, { fallback: connModeOf(acc) === 'vpn' });
+  /* v1.5.13 PERFORMA: cek IP akun ini ditunda 3,5 detik supaya
+   * halaman akun termuat dulu (dulu cek IP berebut proxy yang
+   * sama dengan muatan halaman — ikut bikin Connecting lama). */
+  if (vpnSt0.kind === 'failed' || (vpnSt0.kind === 'checking' && vpnSt0.stale)) {
+    setTimeout(() => { verifyAccountVpn(acc, { fallback: connModeOf(acc) === 'vpn' }).catch(() => {}); }, 3500);
+  }
   const svc = svcById(acc.serviceId);
   if (!svc) return;
   const url = accountUrl(acc);
@@ -5999,5 +6093,7 @@ document.addEventListener('keydown', (e) => {
   proxyAllWatchStart();
   logEvent('Aplikasi dimulai');
   render();
-  verifyAllAccountVpn();
+  /* v1.5.13: tidak ada cek IP massal saat mulai — timer ringan
+   * hanya mengecek akun yang tabnya terbuka (lihat di atas). */
+  startVpnVerifyTimer();
 })();

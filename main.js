@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.12';
+const APP_VERSION = '1.5.13';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -171,11 +171,11 @@ let mainZoomFactor = 1;
 /*  lagi, user tetap login. Tidak ada angka/status palsu: yang         */
 /*  ditampilkan hanya tanda ☾ di tab yang memang sedang tidur.         */
 /* ------------------------------------------------------------------ */
-const SLEEP_CHECK_MS = 60000; /* periksa tiap 1 menit */
+const SLEEP_CHECK_MS = 30000; /* v1.5.13: periksa tiap 30 detik (loop murah) supaya tab yang baru selesai bekerja/lewat batas cepat tidur */
 const SLEEP_MINUTES_MIN = 0; /* 0 = tidak pernah tidur otomatis */
 const SLEEP_MINUTES_MAX = 120;
 const SLEEP_MINUTES_DEFAULT = 5; /* v1.1.49: profil baru tidur lebih cepat (pengaturan tersimpan user tetap dihormati) */
-const MAX_LIVE_BACKGROUND_TABS = 4; /* v1.1.49: batas view latar hidup — sisanya tidur (sesi tetap login) */
+const MAX_LIVE_BACKGROUND_TABS = 2; /* v1.5.13 PERFORMA (user: lemot banget, Muse 2 Connecting): batas view latar hidup 4 -> 2, jadi paling banyak 3 halaman SPA hidup (1 aktif + 2 latar), sisanya tidur (sesi tetap login, klik bangun). Tab aktif + tab sibuk Group Room/render tidak pernah ditidurkan; Tab Tidur=Mati tetap dihormati (tanpa batas). */
 let sleepMinutes = SLEEP_MINUTES_DEFAULT;
 let sleepTimer = null;
 function clampSleepMinutes(v) {
@@ -359,11 +359,33 @@ async function fetchTextTimeout(url, ms) {
  * Partisi sementara penting: setProxy berlaku per sesi, jadi kalau
  * beberapa kandidat diuji paralel di sesi yang sama, mereka saling
  * menimpa proxy-nya. Partisi sementara membuat tiap uji terisolasi. */
+/* v1.5.13 PERFORMA: dulu TIAP uji kandidat membuat partisi
+ * sementara BARU yang tidak pernah dibersihkan — watchdog 40 akun
+ * bisa menumpuk ribuan sesi Chromium per jam (memori bocor pelan).
+ * Sekarang kolam tetap 16 partisi uji dipakai bergantian dengan
+ * kunci per slot: uji paralel tetap terisolasi (satu slot = satu
+ * uji), jumlah sesi terbatas selamanya. Partisi akun tidak
+ * pernah dipakai untuk uji kandidat. */
+const PROXY_TEST_POOL_SIZE = 16;
+const proxyTestPoolBusy = new Array(PROXY_TEST_POOL_SIZE).fill(false);
+const proxyTestPoolWaiters = [];
+function acquireProxyTestSlot() {
+  return new Promise((resolve) => {
+    const i = proxyTestPoolBusy.indexOf(false);
+    if (i !== -1) { proxyTestPoolBusy[i] = true; resolve(i); }
+    else proxyTestPoolWaiters.push(resolve);
+  });
+}
+function releaseProxyTestSlot(i) {
+  const next = proxyTestPoolWaiters.shift();
+  if (next) next(i); else proxyTestPoolBusy[i] = false;
+}
 async function testFreeProxyCandidate(cand) {
   const started = Date.now();
   const [host, port] = String(cand).split(':');
   if (!host || !port) return null;
-  const tmp = session.fromPartition('tmp-proxy-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
+  const slot = await acquireProxyTestSlot();
+  const tmp = session.fromPartition('tmp-proxy-pool-' + slot);
   try {
     await tmp.setProxy({ proxyRules: `http://${host}:${port}` });
     const ipRes = await tmp.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(4000) });
@@ -379,7 +401,7 @@ async function testFreeProxyCandidate(cand) {
       }
     } catch (err) { /* geo gagal = proxy tetap dipakai, negara tidak diketahui */ }
     return { host, port: Number(port), type: 'http', exitIp: String(ipData.ip), country, countryName, region, city, free: true, ms: Date.now() - started };
-  } catch (err) { return null; }
+  } catch (err) { return null; } finally { releaseProxyTestSlot(slot); }
 }
 /* v1.5.8 (user: "suruh beneran aktif", whoer masih Indonesia
  * padahal pill ON Filipina): bukti IP keluar lewat partisi akun
@@ -415,6 +437,22 @@ function freeProxyRegionMatch(hit, wantedRegion) {
   const parts = wanted.split('—').map((x) => x.trim()).filter(Boolean);
   const have = [hit && hit.region, hit && hit.city].map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
   return parts.some((p) => have.some((h) => h.includes(p) || p.includes(h)));
+}
+let freeProxySourceCache = { at: 0, country: '', texts: null };
+async function fetchFreeProxySources(countryParam) {
+  const now = Date.now();
+  if (freeProxySourceCache.texts && freeProxySourceCache.country === countryParam
+    && (now - freeProxySourceCache.at) < 5 * 60 * 1000) return freeProxySourceCache.texts;
+  const sources = [
+    fetchTextTimeout('https://proxylist.geonode.com/api/proxy-list?limit=100&page=1&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps' + (countryParam !== 'all' ? '&country=' + countryParam : ''), 12000),
+    fetchTextTimeout('https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=' + countryParam + '&ssl=all&anonymity=all', 12000),
+    fetchTextTimeout('https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt', 12000),
+    fetchTextTimeout('https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt', 12000),
+    fetchTextTimeout('https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', 12000),
+  ];
+  const texts = await Promise.all(sources);
+  if (texts.some((x) => x)) freeProxySourceCache = { at: now, country: countryParam, texts };
+  return texts;
 }
 async function findFreeProxy(serviceId, accountId, countryCode, regionName, excludeList) {
   /* v1.1.25: Proxy Gratis dirombak total — inilah perbaikan atas
@@ -461,14 +499,13 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName, excl
     if (shuffle) list = list.sort(() => Math.random() - 0.5);
     for (const item of list) { const c = addCand(item); if (c) candidates.push(c); }
   };
-  const sources = [
-    fetchTextTimeout('https://proxylist.geonode.com/api/proxy-list?limit=100&page=1&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps' + (countryParam !== 'all' ? '&country=' + countryParam : ''), 12000),
-    fetchTextTimeout('https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=' + countryParam + '&ssl=all&anonymity=all', 12000),
-    fetchTextTimeout('https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt', 12000),
-    fetchTextTimeout('https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt', 12000),
-    fetchTextTimeout('https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', 12000),
-  ];
-  const [geoTxt, scrapeTxt, monoTxt, proxiflyTxt, speedTxt] = await Promise.all(sources);
+  /* v1.5.13 PERFORMA: daftar 5 sumber di-cache 5 menit per
+   * negara — nyalakan banyak akun/retry kandidat berikutnya
+   * tidak mengunduh 5 daftar yang sama berulang-ulang (dulu:
+   * 39 akun bulk = sampai 195 unduhan daftar). Kandidat tetap
+   * diacak + di-exclude yang gagal + diverifikasi IP keluarnya
+   * satu-satu, jadi cache tidak mengubah kejujuran status. */
+  const [geoTxt, scrapeTxt, monoTxt, proxiflyTxt, speedTxt] = await fetchFreeProxySources(countryParam);
   try {
     const geo = JSON.parse(geoTxt || '{"data":[]}');
     for (const r of (Array.isArray(geo.data) ? geo.data : [])) {
@@ -480,8 +517,13 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName, excl
   pushList(scrapeTxt, true); pushList(monoTxt, true); pushList(proxiflyTxt, true); pushList(speedTxt, true);
   candidates = candidates.slice(0, maxCandidates);
   let fallbackHit = null;
-  for (let i = 0; i < candidates.length; i += 15) {
-    const batch = candidates.slice(i, i + 15);
+  /* v1.5.13 PERFORMA: batch uji 15 -> 8 paralel per pencarian
+   * (bulk 2 akun = maks 16 uji bersamaan, dulu 4x15=60 yang
+   * menenggelamkan jaringan/CPU dan bikin tab aktif Connecting).
+   * Jumlah kandidat maksimum tetap sama, jadi peluang ketemu
+   * tidak dikurangi; berhenti lebih awal begitu ada yang hidup. */
+  for (let i = 0; i < candidates.length; i += 8) {
+    const batch = candidates.slice(i, i + 8);
     const results = await Promise.all(batch.map((c) => testFreeProxyCandidate(c)));
     for (const hit of results) {
       if (!hit) continue;
@@ -541,7 +583,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.12' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.13' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
