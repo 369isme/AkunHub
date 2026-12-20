@@ -2952,9 +2952,11 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .vpn-picker-btn:hover{border-color:#14b8a6;box-shadow:0 0 0 2px rgba(20,184,166,.25)}
 .flag-img{width:30px;height:22px;object-fit:cover;border-radius:4px;flex:0 0 auto;box-shadow:0 1px 5px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25)}
 .flag-globe,.flag-city{font-size:18px;flex:0 0 auto}
-.vpn-picker-name{flex:1;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vpn-picker-code{font-size:11px;font-weight:800;letter-spacing:.06em;color:#c4b5fd;background:rgba(124,58,237,.28);border:1px solid rgba(167,139,250,.55);padding:2px 7px;border-radius:999px}
-.vpn-picker-mark{font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}
+/* v1.5.19 nama negara TIDAK kepotong (user: Amerik.../Afga...):
+ * nama membungkus utuh, chip kode/tanda tidak menyusut. */
+.vpn-picker-name{flex:1 1 auto;min-width:0;font-weight:700;font-size:14px;white-space:normal;overflow:visible;line-height:1.25;overflow-wrap:break-word}
+.vpn-picker-code{flex:0 0 auto;font-size:11px;font-weight:800;letter-spacing:.06em;color:#c4b5fd;background:rgba(124,58,237,.28);border:1px solid rgba(167,139,250,.55);padding:2px 7px;border-radius:999px}
+.vpn-picker-mark{flex:0 0 auto;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}
 .vpn-picker-mark.mark-bisa{color:#052e16;background:linear-gradient(90deg,#4ade80,#2dd4bf)}
 .vpn-picker-mark.mark-berbayar{color:#451a03;background:linear-gradient(90deg,#facc15,#fb923c)}
 .vpn-picker-mark.mark-tidak{color:#fff;background:linear-gradient(90deg,#ef4444,#db2777)}
@@ -3432,7 +3434,7 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .menu .mpill.off{background:#991b1b;color:#fff}
 .card-proxy-sub.is-failed{color:#fda4af}
 .card-proxy-sub.is-checking{color:#fcd34d}
-.vpn-pill-panel{position:fixed;z-index:400;width:340px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;padding:16px;border-radius:18px;background:linear-gradient(180deg,#0b1026,#070b1a);border:1.5px solid rgba(45,212,191,.65);box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 24px rgba(45,212,191,.18);color:#e8f4f2}
+.vpn-pill-panel{position:fixed;z-index:400;width:384px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;padding:16px;border-radius:18px;background:linear-gradient(180deg,#0b1026,#070b1a);border:1.5px solid rgba(45,212,191,.65);box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 24px rgba(45,212,191,.18);color:#e8f4f2}
 .vpn-panel-head b{color:#fff;font-size:17px}.vpn-panel-head span{color:#8b93b8;font-size:12.5px;margin-left:8px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vpn-panel-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0 5px}
 .vpn-panel-name{display:inline-flex;align-items:center;gap:8px;color:#fff;font-weight:800;white-space:nowrap}
@@ -3555,3 +3557,34 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .group-team-badge.team-cek{background:rgba(167,139,250,.18);color:#a78bfa}
 .group-team-badge.team-cadangan{background:rgba(251,113,133,.16);color:#fb7185}
 .group-card-head .group-team-badge + .group-status{margin-left:6px}
+
+/* v1.5.18 (user screenshot Render Video: kolom sekitar tulisan
+ * status kelihatan kotak hitam, tidak nyambung — berlaku semua
+ * kartu): penutup tulisan bawaan video TIDAK lagi gradasi
+ * hitam-navy bermasker persegi. Sekarang lapisan ::before di
+ * belakang teks angka/status: gradasi biru-indigo mengikuti
+ * warna dalam kartu video (terukur frame 9 video: dalam kartu
+ * #0d122c-#10142d, sesudah filter video tampil biru lebih
+ * hidup) + semburat aksen warna asli tiap kartu, tepinya
+ * elips memudar lebar jauh melewati kolom teks, jadi tidak ada
+ * tepi kotak sama sekali dan kolomnya selalu mengikuti warna
+ * belakangnya. Pusatnya tetap pekat menutup tulisan bawaan
+ * video sampai bersih (anti-ghosting), teks angka tidak ikut
+ * dimasker (tetap tajam utuh), jarak logo-angka v1.5.14
+ * tetap, robot/video identik tidak disentuh. */
+.ctrl-vid-stat{background:transparent;-webkit-mask-image:none;mask-image:none;isolation:isolate;overflow:visible}
+.ctrl-vid-stat::before{content:"";position:absolute;inset:-20% -3% -20% -20%;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(ellipse 72% 96% at 50% 50%,var(--stat-accent,rgba(56,89,199,.34)) 0%,rgba(23,32,74,.97) 46%,rgba(16,23,54,.96) 68%,rgba(13,18,44,.9) 84%,transparent 100%),
+    linear-gradient(90deg,rgba(13,18,44,.94),rgba(21,30,70,.97) 38%,rgba(24,34,78,.97) 62%,rgba(13,18,44,.94));
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 16%,#000 88%,transparent 100%),radial-gradient(ellipse 100% 82% at 50% 50%,#000 62%,rgba(0,0,0,.92) 78%,rgba(0,0,0,.5) 90%,transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent 0%,#000 16%,#000 88%,transparent 100%),radial-gradient(ellipse 100% 82% at 50% 50%,#000 62%,rgba(0,0,0,.92) 78%,rgba(0,0,0,.5) 90%,transparent 100%);
+  mask-composite:intersect}
+.ctrl-vid-stat[data-stat="skill"]{--stat-accent:rgba(168,85,247,.30)}
+.ctrl-vid-stat[data-stat="quota"]{--stat-accent:rgba(20,184,166,.30)}
+.ctrl-vid-stat[data-stat="email"]{--stat-accent:rgba(59,130,246,.32)}
+.ctrl-vid-stat[data-stat="group"]{--stat-accent:rgba(34,211,238,.34)}
+.ctrl-vid-stat[data-stat="agents"]{--stat-accent:rgba(34,211,238,.28)}
+.ctrl-vid-stat[data-stat="render"]{--stat-accent:rgba(217,70,239,.28)}
+.ctrl-vid-stat[data-stat="automation"]{--stat-accent:rgba(52,211,153,.28)}

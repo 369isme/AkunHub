@@ -955,6 +955,7 @@ function refreshVpnPicker(sel) {
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'vpn-picker-row ' + vpnMarkClass(it.mark) + (o.value === sel.value ? ' selected' : '');
+        row.title = it.name + (it.code ? ' (' + it.code + ')' : '') + (it.mark ? ' — ' + it.mark : '');
         row.innerHTML = (it.code ? flagImgHTML(it.code) : '<span class="flag-city" aria-hidden="true">🏙️</span>')
           + '<span class="vpn-picker-name">' + esc(it.name) + '</span>'
           + (it.code ? '<span class="vpn-picker-code">' + esc(it.code) + '</span>' : '')
@@ -998,15 +999,39 @@ function availKey(provider, country, region) {
   return provider + '|' + (country || 'ALL') + '|' + (region || '');
 }
 const AVAIL_FRESH_MS = 10 * 60 * 1000;
+/* v1.5.19 AKURAT: vonis Tidak tersedia cepat kedaluwarsa (2
+ * menit) supaya dicek ulang dengan kandidat segar, tidak
+ * menempel 10 menit sesudah kegagalan sesaat. Tersedia tetap
+ * 10 menit. */
+const AVAIL_UNAVAIL_FRESH_MS = 2 * 60 * 1000;
 function availOf(provider, country, region) {
   const a = vpnAll.availability[availKey(provider, country, region)];
   if (!a || (a.status !== 'available' && a.status !== 'unavailable')) return 'unchecked';
   const at = Date.parse(a.at || '');
-  return (at && (Date.now() - at) < AVAIL_FRESH_MS) ? a.status : 'unchecked';
+  const ttl = a.status === 'available' ? AVAIL_FRESH_MS : AVAIL_UNAVAIL_FRESH_MS;
+  return (at && (Date.now() - at) < ttl) ? a.status : 'unchecked';
+}
+/* v1.5.19 (user: US ON proxy terbukti whoer Los Angeles tapi
+ * label Tidak tersedia — tidak akurat): negara yang SEDANG ON
+ * terbukti di akun mana pun (IP keluar terverifikasi negara
+ * itu) WAJIB Tersedia. Bukti nyata mengalahkan hasil cek
+ * kandidat mana pun. */
+function provenOnCountry(code) {
+  if (!code || typeof accounts === 'undefined' || !Array.isArray(accounts)) return false;
+  return accounts.some((acc) => {
+    const st = vpnStateOf(acc);
+    return st.kind === 'on' && (st.exitCountry || '') === code;
+  });
+}
+function markAvailProven(country, city, exitIp) {
+  if (!country) return;
+  setAvail('bawaan', country, '', 'available',
+    (city || '') + (exitIp ? ' IP keluar ' + exitIp : '') + ' (terbukti ON di akun)');
 }
 /* Tanda negara: kunci negara persis, atau ikut ● Tersedia kalau
  * salah satu kotanya terbukti bisa (kota bisa = negara itu bisa). */
 function availCountryOf(provider, country) {
+  if (provider === 'bawaan' && provenOnCountry(country)) return 'available';
   const exact = availOf(provider, country, '');
   if (exact !== 'unchecked' || !country) return exact;
   const prefix = provider + '|' + country + '|';
@@ -1169,6 +1194,7 @@ async function verifyAccountVpn(acc, opts) {
     } catch (err) { r = { ok: false, error: String((err && err.message) || err) }; }
     if (r && r.ok && (!wanted || r.country === wanted)) {
       acc.vpnVerify = { status: 'verified', at: Date.now(), wanted, exitIp: r.exitIp || '', exitCountry: r.country || '', exitCountryName: r.countryName || '', region: r.region || '', city: r.city || '' };
+      markAvailProven(r.country || wanted, r.city || r.region || '', r.exitIp || '');
       persistSoon(); refreshAccountVpnUi(acc);
       return vpnStateOf(acc);
     }
@@ -1360,7 +1386,7 @@ function vpnPanelEl() {
     providerSel.value = b.dataset.vpnProvider;
     fillVpnPanel(true);
   });
-  el.querySelector('#vpnPanelCountry').addEventListener('change', () => { fillVpnPanelRegions(''); fillVpnPanel(true); });
+  el.querySelector('#vpnPanelCountry').addEventListener('change', (e) => { fillVpnPanelRegions(''); fillVpnPanel(true); refreshAvailSweep(e.target.value || ''); });
   el.querySelector('#vpnPanelRegion').addEventListener('change', () => fillVpnPanel(true));
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-vpn-panel]');
@@ -1522,8 +1548,16 @@ function fillVpnPanel(keepChoice) {
  * klik ON tetap mencoba semua sumber). */
 let availSweepBusy = false;
 let availSweepAt = 0;
+let availSweepPriority = '';
+let availSweepPriorityStatus = '';
 async function refreshAvailSweep(priorityCountry) {
-  if (availSweepBusy || (Date.now() - availSweepAt) < AVAIL_FRESH_MS) return;
+  const prio = String(priorityCountry || '').toUpperCase();
+  /* Negara pilihan beda / vonis Tidak tersedia: cek lagi lebih
+   * cepat (2 menit) dengan kandidat segar, jangan ditahan
+   * cache 10 menit. */
+  const guardMs = (prio && prio !== availSweepPriority) ? 0
+    : (availSweepPriorityStatus === 'unavailable' ? AVAIL_UNAVAIL_FRESH_MS : AVAIL_FRESH_MS);
+  if (availSweepBusy || (Date.now() - availSweepAt) < guardMs) return;
   if (!window.istana || !window.istana.checkFreeProxyAvailability) return;
   availSweepBusy = true;
   try {
@@ -1533,12 +1567,15 @@ async function refreshAvailSweep(priorityCountry) {
         const e = res.countries[code] || {};
         setAvail('bawaan', code, '', e.status === 'available' ? 'available' : 'unavailable', e.detail || '');
       });
-      /* Negara tanpa kandidat segar di cek ini = Tidak tersedia
-       * saat ini juga, bukan label menggantung. Klik ON negara
-       * itu tetap mencoba semua sumber. */
-      (window.COUNTRIES || []).forEach((c) => {
-        if (!res.countries[c.code]) setAvail('bawaan', c.code, '', 'unavailable', 'tidak ada kandidat segar negara ini saat cek ini');
-      });
+      /* v1.5.19: negara yang TIDAK teruji di cek ini TIDAK
+       * divonis Tidak tersedia (dulu semua negara di luar
+       * sampel 100 kandidat dunia langsung Tidak tersedia —
+       * itu akar label tidak akurat). Labelnya tetap
+       * Mengecek… sampai negara itu dipilih (cek targeted
+       * mendalam) atau masuk daftar segar berikutnya. Negara
+       * yang sedang ON terbukti selalu Tersedia (provenOnCountry). */
+      availSweepPriority = prio;
+      availSweepPriorityStatus = (prio && res.countries[prio]) ? res.countries[prio].status : '';
       const anyAvail = Object.keys(res.countries).some((c) => res.countries[c].status === 'available');
       setAvail('bawaan', '', '', anyAvail ? 'available' : 'unavailable', '');
       availSweepAt = Date.now();
@@ -1571,6 +1608,7 @@ async function checkAccountIpNow(acc) {
       + (r.city ? ' (' + r.city + (r.region && r.region !== r.city ? ', ' + r.region : '') + ')' : '')
       + (wanted ? (r.country === wanted ? ' • cocok negara pilihan ' + countryNameOf(wanted) : ' • BUKAN negara pilihan ' + countryNameOf(wanted)) : '')
       + ' • dicek ' + (r.geoChecked || 1) + ' sumber geo.';
+    if (!wanted || r.country === wanted) markAvailProven(r.country || wanted, r.city || r.region || '', r.exitIp || '');
     acc.vpnVerify = { status: (!wanted || r.country === wanted) ? 'verified' : 'failed', at: Date.now(), wanted,
       exitIp: r.exitIp || '', exitCountry: r.country || '', exitCountryName: r.countryName || '', region: r.region || '', city: r.city || '',
       reason: (!wanted || r.country === wanted) ? '' : msg };
@@ -3745,6 +3783,7 @@ $('#menuVpnProvider').addEventListener('change', async () => {
 });
 $('#menuVpnCountry').addEventListener('change', async () => {
   fillMenuVpnRegions($('#menuVpnCountry').value, '');
+  refreshAvailSweep($('#menuVpnCountry').value || '');
   await saveMenuVpnPlace();
 });
 $('#menuVpnRegion').addEventListener('change', saveMenuVpnPlace);
