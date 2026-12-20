@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.21';
+const APP_VERSION = '1.5.22';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -597,6 +597,70 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName, excl
 }
 
 
+
+/* v1.5.22 (user video: "ini kok bisanya cuma 1 ya" — 36 akun
+ * cuma 1 ON): pencarian per akun menguji ulang 160 kandidat
+ * yang sama untuk tiap akun (2 pekerja = sangat lama) dan
+ * host/IP lama akun OFF ikut di-exclude, jadi akun berikutnya
+ * kehabisan kandidat hidup. Sekarang SATU pindaian kolam
+ * bersama: kandidat dari semua sumber (Geonode US 3 halaman
+ * + ProxyScrape US + daftar mentah) diuji SEKALI, yang hidup
+ * + negara Muse tersedia + IP keluar beda-beda dikumpulkan
+ * sampai cukup untuk semua akun terpilih (US dulu sesuai
+ * urutan prioritas), lalu dibagikan satu-satu ke akun.
+ * Berhenti begitu US cukup; kalau US kurang, negara Muse
+ * tersedia berikutnya dipakai apa adanya (label negara asli
+ * tampil di pill, tidak dikarang US). */
+async function findFreeProxyPool(count, countries, excludeList, excludeIps) {
+  const want = Math.max(1, Math.min(100, Number(count) || 1));
+  const prio = (Array.isArray(countries) ? countries : []).map((c) => String(c || '').toUpperCase()).filter(Boolean);
+  const prioSet = new Set(prio.length ? prio : ['US']);
+  const seen = new Set(Array.isArray(excludeList) ? excludeList.map((x) => String(x || '').trim()).filter(Boolean) : []);
+  const excludeIpSet = new Set(Array.isArray(excludeIps) ? excludeIps.map((x) => String(x || '').trim()).filter(Boolean) : []);
+  const candidates = [];
+  const addCand = (raw) => {
+    const c = String(raw || '').trim().replace(/^https?:\/\//, '');
+    if (/^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(c) && !seen.has(c)) { seen.add(c); candidates.push(c); }
+  };
+  const geoUrl = (page, country) => 'https://proxylist.geonode.com/api/proxy-list?limit=100&page=' + page + '&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps' + (country ? '&country=' + country : '');
+  const texts = await Promise.all([
+    fetchTextTimeout(geoUrl(1, 'US'), 12000), fetchTextTimeout(geoUrl(2, 'US'), 12000), fetchTextTimeout(geoUrl(3, 'US'), 12000),
+    fetchTextTimeout('https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=US&ssl=all&anonymity=all', 12000),
+    fetchTextTimeout(geoUrl(1, ''), 12000),
+    fetchTextTimeout('https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt', 12000),
+    fetchTextTimeout('https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt', 12000),
+    fetchTextTimeout('https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', 12000),
+  ]);
+  for (const txt of texts.slice(0, 3).concat([texts[4]])) {
+    try {
+      const geo = JSON.parse(txt || '{"data":[]}');
+      for (const r of (Array.isArray(geo.data) ? geo.data : [])) {
+        if (!r || !r.ip || !r.port) continue;
+        if (r.protocols && !r.protocols.some((x) => x === 'http' || x === 'https')) continue;
+        addCand(r.ip + ':' + r.port);
+      }
+    } catch (err) { /* sumber lain tetap jalan */ }
+  }
+  for (const txt of [texts[3], texts[5], texts[6], texts[7]]) {
+    const list = String(txt || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).sort(() => Math.random() - 0.5);
+    for (const item of list) addCand(item);
+  }
+  const hits = []; const hitIps = new Set(); let tested = 0;
+  const usCount = () => hits.filter((h) => h.country === 'US').length;
+  for (let i = 0; i < candidates.length && tested < 700; i += 16) {
+    if (usCount() >= want) break;
+    const batch = candidates.slice(i, i + 16); tested += batch.length;
+    const results = await Promise.all(batch.map((c) => testFreeProxyCandidate(c, 3000)));
+    for (const hit of results) {
+      if (!hit || !hit.exitIp || !prioSet.has(hit.country)) continue;
+      if (excludeIpSet.has(String(hit.exitIp)) || hitIps.has(String(hit.exitIp))) continue;
+      hitIps.add(String(hit.exitIp)); hits.push(hit);
+    }
+  }
+  hits.sort((a, b) => prio.indexOf(a.country) - prio.indexOf(b.country));
+  return { hits: hits.slice(0, Math.max(want, hits.length)), tested, candidates: candidates.length };
+}
+
 /* v1.5.16 (user: tanda negara jangan label belum-diuji, langsung
  * Tersedia/Tidak tersedia, langsung ON/OFF bisa, cek ringan
  * jangan lemot): ketersediaan negara Bawaan dicek RINGAN di
@@ -614,15 +678,27 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName, excl
  * saat cek ini. Tidak ada uji 160 kandidat per negara dan
  * tidak ada yang menunggu cek ini untuk ON/OFF. */
 let freeProxyAvailCache = { at: 0, result: null, promise: null, deep: {} };
-async function checkFreeProxyAvailability(priorityCountry) {
+async function checkFreeProxyAvailability(priorityCountry, wantCountries) {
   const wanted = String(priorityCountry || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+  /* v1.5.22 (user: "lagi2 cuma tersedia 1. buat banyak yg
+   * tersedia, kalo bisa yg tersedia semua"): daftar negara
+   * Muse tersedia (51) dicek SEMUANYA targeted, bukan cuma
+   * negara yang kebetulan masuk 3 halaman daftar dunia.
+   * Tersedia tetap HANYA yang terbukti hidup + IP keluar
+   * negara itu — tidak dikarang; yang gagal sesudah semua
+   * kandidat targeted-nya diuji = Tidak tersedia jujur. */
+  const wantList = [...new Set((Array.isArray(wantCountries) ? wantCountries : [])
+    .map((c) => String(c || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2))
+    .filter((c) => /^[A-Z]{2}$/.test(c)))].slice(0, 60);
   const cached = freeProxyAvailCache.result;
   const cacheAge = Date.now() - freeProxyAvailCache.at;
   /* v1.5.19 AKURAT (user: US ON terbukti whoer Los Angeles tapi
    * label Tidak tersedia): cache lama tidak boleh menahan cek
    * negara pilihan yang belum pernah dicek mendalam — negara
    * pilihan selalu dapat cek targeted segar. */
-  if (cached && cacheAge < 10 * 60 * 1000
+  const wantCovered = !wantList.length || wantList.every((c) => cached && cached.countries[c]);
+  const wantAllAvail = wantList.length && wantList.every((c) => cached && cached.countries[c] && cached.countries[c].status === 'available');
+  if (cached && wantCovered && (wantAllAvail ? cacheAge < 10 * 60 * 1000 : cacheAge < 2 * 60 * 1000)
     && (!wanted || freeProxyAvailCache.deep[wanted]
       || (cached.countries[wanted] && cached.countries[wanted].status === 'available'))) return cached;
   if (freeProxyAvailCache.promise) return freeProxyAvailCache.promise;
@@ -640,7 +716,7 @@ async function checkFreeProxyAvailability(priorityCountry) {
           if (!byCountry.has(code)) byCountry.set(code, []);
           const list = byCountry.get(code);
           const cand = r.ip + ':' + r.port;
-          if (list.length < 8 && !list.includes(cand)) list.push(cand);
+          if (list.length < 24 && !list.includes(cand)) list.push(cand);
         }
       } catch (err) { /* halaman lain tetap jalan */ }
     };
@@ -650,7 +726,7 @@ async function checkFreeProxyAvailability(priorityCountry) {
      * lalu divonis Tidak tersedia padahal jalur ON yang menguji
      * s.d. 160 kandidat terfilter negara berhasil). */
     const geoUrl = (page) => 'https://proxylist.geonode.com/api/proxy-list?limit=100&page=' + page + '&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps';
-    const pages = await Promise.all([1, 2, 3].map((p) => fetchTextTimeout(geoUrl(p), 12000)));
+    const pages = await Promise.all([1, 2, 3, 4, 5, 6].map((p) => fetchTextTimeout(geoUrl(p), 12000)));
     pages.forEach(addGeo);
     /* Negara pilihan: cek TARGETED seperti jalur ON — kandidat
      * terfilter negara itu dari Geonode + ProxyScrape + daftar
@@ -679,30 +755,71 @@ async function checkFreeProxyAvailability(priorityCountry) {
         : { status: 'unavailable', tested: tried, detail: tried + ' kandidat segar negara ini teruji gagal saat cek ini — klik ON tetap mencoba semua sumber' };
       freeProxyAvailCache.deep[wanted] = Date.now();
     }
-    if (byCountry.size) {
-      const codes = [...byCountry.keys()].filter((c) => c !== wanted).slice(0, 64);
+    /* v1.5.22: negara Muse tersedia yang kandidatnya sedikit
+     * (<4) di daftar dunia diambil TARGETED per negara
+     * (Geonode country=XX + ProxyScrape country=XX), 8 negara
+     * bersamaan — negara kecil (Bahrain, Kuwait, Malta, dst.)
+     * tidak lagi selamanya Mengecek… hanya karena tidak masuk
+     * daftar dunia teratas. */
+    const emitAvail = (code) => {
+      try {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('free-proxy:availability-progress', { code, status: countries[code].status, detail: countries[code].detail || '' });
+        }
+      } catch (err) { /* jendela tertutup: hasil akhir tetap dikembalikan */ }
+    };
+    if (wantList.length) {
+      const needy = wantList.filter((c) => c !== wanted && (byCountry.get(c) || []).length < 4);
+      for (let k = 0; k < needy.length; k += 8) {
+        await Promise.all(needy.slice(k, k + 8).map(async (code) => {
+          const [geoTxt, scrapeTxt] = await Promise.all([
+            fetchTextTimeout('https://proxylist.geonode.com/api/proxy-list?limit=100&page=1&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps&country=' + code, 10000),
+            fetchTextTimeout('https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=' + code + '&ssl=all&anonymity=all', 10000),
+          ]);
+          if (!byCountry.has(code)) byCountry.set(code, []);
+          const list = byCountry.get(code);
+          const pushCand = (cand) => { if (/^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(cand) && list.length < 24 && !list.includes(cand)) list.push(cand); };
+          try {
+            const geo = JSON.parse(geoTxt || '{"data":[]}');
+            for (const r of (Array.isArray(geo.data) ? geo.data : [])) {
+              if (r && r.ip && r.port && (!r.protocols || r.protocols.some((x) => x === 'http' || x === 'https'))) pushCand(r.ip + ':' + r.port);
+            }
+          } catch (err) { /* ProxyScrape tetap jalan */ }
+          String(scrapeTxt || '').split(/\r?\n/).forEach((line) => pushCand(line.trim().replace(/^https?:\/\//, '')));
+        }));
+      }
+    }
+    if (byCountry.size || wantList.length) {
+      /* Semua negara Muse tersedia diuji (urutan prioritas,
+       * US dulu), 4 negara bersamaan, kandidat per negara
+       * diuji batch 4 paralel s.d. 24 sebelum vonis — jauh
+       * lebih cepat + dalam dari uji satu-satu s.d. 8 dulu,
+       * jadi yang Tersedia ketemu sebanyak-banyaknya.
+       * Hasil tiap negara dikirim progresif ke renderer
+       * supaya daftar negara langsung berubah, tidak menunggu
+       * semua selesai. */
+      const codes = (wantList.length ? wantList : [...byCountry.keys()].slice(0, 64))
+        .filter((c) => c !== wanted);
       let idx = 0;
       const worker = async () => {
         while (idx < codes.length) {
           const code = codes[idx]; idx += 1;
-          const list = byCountry.get(code);
+          const list = (byCountry.get(code) || []).slice(0, 24);
           let hit = null; let tried = 0;
-          /* Dua ronde: 4 kandidat pertama, lalu 4 berikutnya.
-           * Vonis Tidak tersedia hanya sesudah semua kandidat
-           * segar negara itu (s.d. 8) teruji gagal. */
-          for (let round = 0; round < 2 && !hit; round += 1) {
-            for (const cand of list.slice(round * 4, round * 4 + 4)) {
-              tried += 1; tested += 1;
-              const h = await testFreeProxyCandidate(cand, 2200);
-              if (h && h.country === code) { hit = h; break; }
-            }
+          for (let b = 0; b < list.length && !hit; b += 4) {
+            const batch = list.slice(b, b + 4); tried += batch.length; tested += batch.length;
+            const hits = await Promise.all(batch.map((c) => testFreeProxyCandidate(c, 2500)));
+            hit = hits.find((h) => h && h.country === code) || null;
           }
           countries[code] = hit
-            ? { status: 'available', tested: tried, detail: (hit.city || hit.region || '') + (hit.exitIp ? ' IP keluar ' + hit.exitIp : '') }
-            : { status: 'unavailable', tested: tried, detail: tried + ' kandidat segar negara ini teruji gagal saat cek ini' };
+            ? { status: 'available', tested: tried, detail: (hit.city || hit.region || '') + (hit.exitIp ? ' IP keluar ' + hit.exitIp : '') + ' (terbukti hidup, ' + tried + ' kandidat diuji)' }
+            : { status: 'unavailable', tested: tried, detail: tried
+              ? tried + ' kandidat targeted negara ini teruji gagal saat cek ini — klik ON tetap mencoba semua sumber'
+              : 'tidak ada kandidat negara ini dari semua sumber saat cek ini — klik ON tetap mencoba semua sumber' };
+          emitAvail(code);
         }
       };
-      await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+      await Promise.all([worker(), worker(), worker(), worker()]);
     } else if (!wanted) {
       const [, scrapeTxt, monoTxt, proxiflyTxt, speedTxt] = await fetchFreeProxySources('all');
       const seen = new Set(); const sample = [];
@@ -968,7 +1085,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.21' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.22' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2689,7 +2806,8 @@ ipcMain.handle('window:close', () => {
 });
 
 ipcMain.handle('free-proxy:list', async (_event, payload) => listFreeProxies(payload && payload.country));
-ipcMain.handle('free-proxy:availability', async (_event, payload) => checkFreeProxyAvailability(payload && payload.country));
+ipcMain.handle('free-proxy:availability', async (_event, payload) => checkFreeProxyAvailability(payload && payload.country, payload && payload.countries));
+ipcMain.handle('free-proxy:pool', async (_event, payload) => findFreeProxyPool(payload && payload.count, payload && payload.countries, payload && payload.exclude, payload && payload.excludeIps));
 ipcMain.handle('free-proxy:find', async (_event, payload) => {
   if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
   return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '', payload.region || '', payload.exclude || [], payload.excludeIps || []);
@@ -2869,7 +2987,10 @@ ipcMain.handle('viewer:navigate', (_event, payload) => {
 
 ipcMain.handle('viewer:set-bounds', (_event, top) => {
   const t = Number(top);
-  if (Number.isFinite(t) && t >= 40 && t <= 260) viewerTop = Math.round(t);
+  /* v1.5.22: batas atas dilonggarkan — daftar negara/panel VPN
+   * dari address bar menggeser halaman tab turun sementara
+   * supaya tidak tertutup view native (milih negara macet). */
+  if (Number.isFinite(t) && t >= 40 && t <= 4000) viewerTop = Math.round(t);
   applyBoundsToActive();
   return { ok: true, top: viewerTop };
 });

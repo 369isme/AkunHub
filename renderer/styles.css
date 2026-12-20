@@ -3417,6 +3417,9 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-pill-toggle:hover,.vpn-pill-pick:hover{filter:brightness(1.25)}
 .vpn-pill-toggle:focus-visible,.vpn-pill-pick:focus-visible{outline:2px solid #2dd4bf;outline-offset:1px}
 .vpn-pill-chev{font-size:10px;opacity:.75;flex:0 0 auto}
+/* v1.5.22: panah bawah pill ikon SVG jelas, bukan ▾ teks/v. */
+.vpn-pill-arrow{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:0}
+.vpn-pill-arrow-icon{display:block;width:14px;height:14px;overflow:visible}
 /* v1.5.12: label jalur jelas di pill kartu/address bar — VPN
  * (violet, VPN Sistem pihak ketiga) vs Proxy (cyan, Bawaan
  * AkunHub/proxy sendiri latar belakang). Model screenshot user:
@@ -3448,6 +3451,15 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-panel-name{display:inline-flex;align-items:center;gap:8px;color:#fff;font-weight:800;white-space:nowrap}
 .vpn-panel-ico{width:22px;height:22px;fill:none;stroke:#8b93b8;stroke-width:1.7;stroke-linejoin:round}
 .vpn-panel-state{display:inline-flex;align-items:center;gap:7px;color:#8b93b8;font-size:13px;text-align:right}
+/* v1.5.22 (user: benderanya woy): bendera asli panel/modal/pill jangan hilang */
+.vpn-panel-flag{width:24px;height:17px;object-fit:cover;border-radius:4px;border:1px solid rgba(255,255,255,.55);flex:0 0 auto;vertical-align:-3px;margin-right:6px}
+.vpn-panel-state .vpn-panel-flag,.vpn-mark-chip .vpn-panel-flag{margin-right:0}
+.vpn-panel-status{display:flex;align-items:flex-start;gap:2px}
+.vpn-panel-ipcheck{display:flex;align-items:flex-start;gap:2px}
+.vpn-mark-chip{display:inline-flex;align-items:center;gap:6px}
+.vpn-all-country{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.vpn-country-head b{display:inline-flex;align-items:center}
+.vpn-pill-off .vpn-pill-country-btn{gap:3px;padding:4px 3px}
 .vpn-panel-state::before{content:"";width:9px;height:9px;border-radius:50%;background:#8b93b8;box-shadow:0 0 6px rgba(139,147,184,.6)}
 .vpn-panel-state.is-on{color:#4ade80;font-weight:800}.vpn-panel-state.is-on::before{background:#4ade80;box-shadow:0 0 10px rgba(74,222,128,.95)}
 .vpn-panel-state.is-proxy-on{color:#c4b5fd;font-weight:800}.vpn-panel-state.is-proxy-on::before{background:#4ade80;box-shadow:0 0 10px rgba(167,139,250,.95)}
@@ -3504,6 +3516,7 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-panel-install{margin:8px 0;padding:10px;border-radius:12px;border:1px solid rgba(45,212,191,.45);background:rgba(6,60,52,.35)}
 .vpn-panel-install[hidden]{display:none}
 .vpn-panel-btn.is-install{width:100%;white-space:normal;border-color:rgba(45,212,191,.8);background:linear-gradient(90deg,rgba(20,184,166,.85),rgba(45,212,191,.65));color:#04211d}
+.vpn-panel-btn.is-install:disabled{opacity:.72;cursor:default;filter:saturate(.65)}
 .vpn-panel-steps{margin:8px 0 0;padding-left:18px;font-size:11.5px;line-height:1.55;color:#c7e8e2}
 .vpn-panel-steps li{margin:4px 0}
 
@@ -3716,3 +3729,27 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-country-mark.mark-berbayar{color:#fbbf24}
 .vpn-country-mark.mark-tidak{color:#f87171}
 .vpn-country-mark.mark-belum{color:#a78bfa}
+
+/* v1.5.22 (user: cocok tp tulisan jgn kepotong, kayak Amerika
+ * Serikat itu kepotong): nama negara TIDAK di-ellipsis di mana
+ * pun — pill kartu/address bar, baris VPN/Proxy panel, chip
+ * negara/wilayah, status + Cek IP, daftar modal + ringkasannya,
+ * daftar negara simpel, picker negara/wilayah. Tempat sempit =
+ * tulisan membungkus utuh ke baris berikutnya (pill boleh dua
+ * baris), bukan "Amerika Serik…". OFF tetap pendek berbendera. */
+.vpn-pill{flex-wrap:wrap;row-gap:2px;white-space:normal}
+.vpn-pill-country-btn{flex-wrap:wrap;row-gap:2px}
+.vpn-pill-country{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.15;text-align:left}
+.proxy-badge{white-space:normal;min-width:0}
+.card-proxy-sub{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+.vpn-panel-head span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+.vpn-panel-row{flex-wrap:wrap}
+.vpn-panel-state{flex:1 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}
+.vpn-panel-state>span,.vpn-panel-status>span,.vpn-panel-ipcheck>span{min-width:0;overflow-wrap:break-word}
+.vpn-mark-chip{white-space:normal;overflow-wrap:break-word}
+.vpn-bulk-row{flex-wrap:wrap}
+.vpn-bulk-state{flex:0 1 auto;min-width:0;flex-wrap:wrap;white-space:normal;overflow-wrap:break-word}
+.vpn-all-country{white-space:normal;overflow-wrap:break-word}
+.vpn-all-status{overflow-wrap:break-word}
+.vpn-country-name,.vpn-picker-name{overflow-wrap:break-word}
+.vpn-country-head span{overflow-wrap:break-word}

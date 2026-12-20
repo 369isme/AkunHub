@@ -32,9 +32,13 @@ contextBridge.exposeInMainWorld('istana', {
   toggleMaximize: () => ipcRenderer.invoke('window:maximize-toggle'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
   findFreeProxy: (payload) => ipcRenderer.invoke('free-proxy:find', payload),
+  findFreeProxyPool: (payload) => ipcRenderer.invoke('free-proxy:pool', payload),
   testFreeProxy: (payload) => ipcRenderer.invoke('free-proxy:test', payload),
   listFreeProxies: (payload) => ipcRenderer.invoke('free-proxy:list', payload),
   checkFreeProxyAvailability: (payload) => ipcRenderer.invoke('free-proxy:availability', payload),
+  onAvailabilityProgress: (callback) => {
+    ipcRenderer.on('free-proxy:availability-progress', (_event, data) => callback(data));
+  },
   verifyVpnExit: (payload) => ipcRenderer.invoke('vpn:verify-exit', payload),
   ensureVpnTunnel: () => ipcRenderer.invoke('vpn-tunnel:ensure'),
   vpnTunnelStatus: () => ipcRenderer.invoke('vpn-tunnel:status'),

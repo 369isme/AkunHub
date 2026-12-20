@@ -234,7 +234,8 @@
     <div class="menu-vpn-place" id="menuVpnPlace" hidden>
       <label for="menuVpnProvider">VPN yang dipakai</label>
       <select id="menuVpnProvider" aria-label="VPN yang dipakai">
-        <option value="bawaan">Bawaan AkunHub — langsung jalan, tanpa akun</option>
+        <option value="bawaan">Bawaan AkunHub — proxy per akun, langsung jalan, tanpa akun</option>
+        <option value="tunnel">VPN Bawaan — tunnel di dalam AkunHub, tanpa unduh</option>
         <option value="urban">Urban VPN — aplikasi resmi, tanpa akun</option>
         <option value="proton">Proton VPN — butuh akun + aplikasi</option>
         <option value="windscribe">Windscribe — butuh akun + aplikasi</option>
@@ -251,15 +252,15 @@
       <p class="menu-vpn-note">Tanda negara: ● Tersedia = kandidat terbukti hidup / memang tersedia di VPN pilihan · 💲 Berbayar = harus bayar · ✕ Tidak tersedia = tidak ketemu kandidat hidup saat cek ini (klik ON tetap bisa, dicari kandidat lain). Itu tanda negara, bukan kota: kota pihak ketiga bertanda ◐ Kota dipilih di aplikasi VPN-nya (label keinginanmu, kota akhir di aplikasi resmi provider). Dicek 17 Des 2026; ketersediaan akhir mengikuti aplikasi resminya. Saat nyala ada kode [VPN-ON: …].</p>
       <label>Pasang aplikasi VPN Windows (dari situs resmi — bukan ekstensi Chrome)</label>
       <div class="menu-vpn-install">
-        <button type="button" data-vpn-install="urban"><b>Install Urban VPN Windows</b><span>Tanpa akun — baca kebijakan privasinya dulu</span></button>
-        <button type="button" data-vpn-install="proton"><b>Install Proton VPN Windows</b><span>Butuh akun Proton + aplikasinya</span></button>
-        <button type="button" data-vpn-install="windscribe"><b>Install Windscribe Windows</b><span>Butuh akun Windscribe (2 GB/bulan, 10 GB kalau email dikonfirmasi)</span></button>
-        <button type="button" data-vpn-install="privado"><b>Install PrivadoVPN Windows</b><span>Butuh akun (10 GB/30 hari)</span></button>
-        <button type="button" data-vpn-install="hideme"><b>Install hide.me Windows</b><span>Tanpa daftar, 1 perangkat</span></button>
-        <button type="button" data-vpn-install="tunnelbear"><b>Install TunnelBear Windows</b><span>Butuh akun (2 GB/bulan, negara dipilih aplikasi)</span></button>
-        <button type="button" data-vpn-install="hotspot"><b>Install Hotspot Shield Windows Basic</b><span>Beriklan, lokasi AS saja</span></button>
+        <button type="button" data-vpn-install="urban"><b>Cara pasang Urban VPN Windows</b><span>Tanpa akun — baca kebijakan privasinya dulu</span></button>
+        <button type="button" data-vpn-install="proton"><b>Cara pasang Proton VPN Windows</b><span>Butuh akun Proton + aplikasinya</span></button>
+        <button type="button" data-vpn-install="windscribe"><b>Cara pasang Windscribe Windows</b><span>Butuh akun Windscribe (2 GB/bulan, 10 GB kalau email dikonfirmasi)</span></button>
+        <button type="button" data-vpn-install="privado"><b>Cara pasang PrivadoVPN Windows</b><span>Butuh akun (10 GB/30 hari)</span></button>
+        <button type="button" data-vpn-install="hideme"><b>Cara pasang hide.me Windows</b><span>Tanpa daftar, 1 perangkat</span></button>
+        <button type="button" data-vpn-install="tunnelbear"><b>Cara pasang TunnelBear Windows</b><span>Butuh akun (2 GB/bulan, negara dipilih aplikasi)</span></button>
+        <button type="button" data-vpn-install="hotspot"><b>Cara pasang Hotspot Shield Basic Windows</b><span>Beriklan, lokasi AS saja</span></button>
       </div>
-      <p class="menu-vpn-note">Cara aktifkan: 1) klik tombol Install — halaman unduhan aplikasi Windows resmi dibuka sebagai tab di dalam AkunHub (bukan ekstensi Chrome, ekstensi tidak bisa dipasang di sini). 2) Unduh dan pasang aplikasinya. 3) Buka aplikasi VPN itu, pilih negara yang sama, klik Connect sampai Connected. 4) Balik ke AkunHub dan nyalakan VPN akun ini — ON hijau hanya sesudah IP keluar terbukti negara pilihan. AkunHub tidak memasang apa pun diam-diam.</p>
+      <p class="menu-vpn-note">Cara pasang semua VPN provider di atas: 1) klik tombol Cara pasang provider itu — halaman resminya dibuka sebagai tab akun ini di dalam AkunHub (bukan ekstensi Chrome, ekstensi tidak bisa dipasang di sini). 2) Unduh aplikasi Windows dari halaman resmi itu dan pasang installer .exe/.msi yang baru terunduh; AkunHub tidak memasang apa pun diam-diam. 3) Ikuti batas providernya: Urban tanpa akun, Proton/TunnelBear/Hotspot Basic negaranya dipilih aplikasi (negara tepat tidak bisa dipaksa tanpa Berbayar), Windscribe/Privado butuh akun dan kuota, hide.me tanpa daftar 1 perangkat. 4) Connect di aplikasi provider (jangan dua VPN bersamaan), balik ke AkunHub, lalu nyalakan VPN akun ini — ON hijau hanya sesudah IP keluar terbukti negara pilihan. Provider laptop adalah VPN seluruh Windows, jadi semua akun berbagi IP yang sama; Bawaan AkunHub dan VPN Bawaan tidak perlu dipasang.</p>
       <button type="button" id="menuVpnApply" class="menu-vpn-apply">Pakai negara ini (proxy terverifikasi)</button>
     </div>
     <div class="msep"></div><button data-act="repair"><span class="mi mi-orange">🔧</span><span class="ml">Perbaiki halaman akun ini</span></button>
@@ -446,6 +447,10 @@
       </div>
       <input type="search" class="vpn-bulk-search" id="vpnBulkSearch" placeholder="Cari akun…" aria-label="Cari akun">
       <div class="vpn-bulk-list" id="vpnBulkList" role="group" aria-label="Pilih akun yang mau dinyalakan proxy-nya"></div>
+      <div class="modal-row vpn-all-actions">
+        <button type="button" class="btn-ok" id="vpnBulkOnAllOff">▶ Nyalakan semua yang OFF — Proxy Bawaan • prioritas US</button>
+        <button type="button" class="btn-ghost" id="vpnBulkOnAllOffTunnel">▶ Nyalakan semua yang OFF — VPN Bawaan • negara terdekat</button>
+      </div>
       <div class="modal-row vpn-all-actions">
         <button type="button" class="btn-ok" id="vpnBulkOn">Nyalakan terpilih (Proxy Bawaan • prioritas US)</button>
         <button type="button" class="btn-ghost" id="vpnBulkOnTunnel">Nyalakan terpilih (VPN Bawaan • negara terdekat)</button>
