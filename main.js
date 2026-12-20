@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.19';
+const APP_VERSION = '1.5.20';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -318,12 +318,28 @@ app.on('web-contents-created', (_event, contents) => {
  * session global/default. Dipanggil SEBELUM loadURL saat tab dibuka,
  * dan saat pengaturan proxy akun diubah.
  * proxy = { enabled, type: 'http'|'https'|'socks5', host, port }.
- * Password proxy TIDAK PERNAH disimpan / dipakai di sini: proxy
- * ber-username/password belum didukung di v1.1.
+ * v1.5.20: proxy sendiri ber-username/password
+ * didukung — kredensial HANYA yang user isi sendiri untuk
+ * proxy-nya, tersimpan di store terenkripsi yang sama, dan
+ * hanya diberikan ke proxy host:port itu saat Chromium meminta
+ * auth proxy (app 'login', authInfo.isProxy). Password akun
+ * layanan tetap tidak pernah diminta/disimpan.
  * Kalau proxy dimatikan / tidak valid -> mode direct (tanpa proxy).
  * Kalau proxy salah / host tidak terjangkau, halaman gagal dimuat
  * seperti biasa — aplikasi tidak menampilkan status "Proxy terhubung".
  */
+/* Kredensial auth proxy per host:port (proxy sendiri user).
+ * Diisi applyProxy dari proxy akun yang sedang diterapkan;
+ * handler 'login' di bawah hanya menjawab tantangan auth PROXY
+ * untuk host:port yang terdaftar, bukan auth situs mana pun. */
+const proxyAuthByHostPort = new Map();
+app.on('login', (event, _webContents, _request, authInfo, callback) => {
+  if (!authInfo || !authInfo.isProxy) return;
+  const cred = proxyAuthByHostPort.get(String(authInfo.host || '') + ':' + String(authInfo.port || ''));
+  if (!cred) return;
+  event.preventDefault();
+  callback(cred.username, cred.password);
+});
 function buildProxyRules(proxy) {
   if (!proxy || !proxy.enabled) return null;
   const host = String(proxy.host || '').trim();
@@ -952,7 +968,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.19' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.20' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -988,6 +1004,9 @@ async function testCompatible(kind, baseUrl, apiKey) {
 
 const appliedProxyRules = new Map();
 async function applyProxy(partition, proxy) {
+  if (proxy && proxy.host && proxy.port && proxy.username) {
+    proxyAuthByHostPort.set(String(proxy.host).trim() + ':' + Number(proxy.port), { username: String(proxy.username), password: String(proxy.password || '') });
+  }
   const rules = buildProxyRules(proxy);
   /* v1.1.49: proxy sama untuk partition yang sama tidak diterapkan
    * ulang — setProxy di jalur buka/pindah akun jadi nyaris tanpa beban. */

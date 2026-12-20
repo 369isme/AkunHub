@@ -370,8 +370,7 @@
           daftar wilayah negara itu belum ada, pilih "Wilayah lain / isi
           sendiri".</p>
           <p class="field-note">Proxy per akun: 1 Muse AI bisa pakai proxy A, 2 Muse AI
-          proxy B atau tanpa proxy. Proxy ber-username/password belum
-          didukung — jangan isi password di sini. Kalau proxy salah atau
+          proxy B atau tanpa proxy. Proxy sendiri ber-username/password tetap didukung lewat auth proxy Chromium untuk host:port proxy itu. Kalau proxy salah atau
           tidak bisa dijangkau, halaman akun ini tidak akan terbuka.</p>
         </div>
         <p class="field-note">Aplikasi tidak meminta password. Login dilakukan nanti
@@ -437,7 +436,7 @@
   <div class="modal-scrim" id="vpnAllScrim">
     <div class="modal modal-wide vpn-all-modal" role="dialog" aria-modal="true" aria-label="VPN per akun">
       <h3>⬢ VPN per akun</h3>
-      <p>Proxy bisa dinyalakan <b>satuan</b> dari pill kartu akun, atau <b>banyak sekaligus pilihanmu</b> di sini — centang akun yang mau dinyalakan, misal <b>39 dari 40 akun</b>, yang <b>1 tidak dicentang tetap OFF dan tidak diubah</b>. Berlaku <b>semua layanan AI</b> (Muse, ChatGPT, Gemini, Claude, Flow, Suno, dan lainnya — bukan Muse saja), tiap akun jalan <b>sendiri-sendiri</b> di latar belakang AkunHub ke negara pilihan terakhir akun itu.</p>
+      <p>Proxy bisa dinyalakan <b>satuan</b> dari pill kartu akun, atau <b>banyak sekaligus pilihanmu</b> di sini — centang akun yang mau dinyalakan, misal <b>39 dari 40 akun</b>, yang <b>1 tidak dicentang tetap OFF dan tidak diubah</b>. Berlaku <b>semua layanan AI</b> (Muse, ChatGPT, Gemini, Claude, Flow, Suno, dan lainnya — bukan Muse saja), tiap akun jalan <b>sendiri-sendiri</b> di latar belakang AkunHub ke negara pilihan terakhir akun itu — <b>prioritas Muse tersedia</b> (50 negara + Hong Kong, <b>Amerika Serikat/US dulu</b>) kalau belum ada pilihan atau pilihannya negara tempat Muse tidak tersedia (Indonesia: Muse tidak tersedia). IP keluar tiap akun tampil di daftar bawah ini dan di kartu akunnya.</p>
       <div class="vpn-all-status" id="vpnAllStatus">OFF</div>
       <div class="vpn-bulk-tools">
         <button type="button" class="btn-ghost" id="vpnBulkSelectAll">Pilih semua</button>
@@ -448,12 +447,12 @@
       <input type="search" class="vpn-bulk-search" id="vpnBulkSearch" placeholder="Cari akun…" aria-label="Cari akun">
       <div class="vpn-bulk-list" id="vpnBulkList" role="group" aria-label="Pilih akun yang mau dinyalakan proxy-nya"></div>
       <div class="modal-row vpn-all-actions">
-        <button type="button" class="btn-ok" id="vpnBulkOn">Nyalakan terpilih (Proxy Bawaan)</button>
-        <button type="button" class="btn-ok" id="vpnBulkOnTunnel">Nyalakan terpilih (VPN Bawaan)</button>
+        <button type="button" class="btn-ok" id="vpnBulkOn">Nyalakan terpilih (Proxy Bawaan • prioritas US)</button>
+        <button type="button" class="btn-ghost" id="vpnBulkOnTunnel">Nyalakan terpilih (VPN Bawaan • negara terdekat)</button>
         <button type="button" class="btn-ghost" id="vpnBulkOff">Matikan terpilih</button>
       </div>
       <p class="field-note"><b>Coba proxy dulu, simpel — jalur utama Bawaan AkunHub</b>, <b>tanpa unduh aplikasi VPN</b> dan tanpa VPN di laptop. Satuan: klik pill <b>OFF</b> di kartu akun. Banyak sekaligus: centang di atas lalu <b>Nyalakan terpilih</b> — tiap akun tetap dicek sendiri-sendiri, pill jadi <b>ON</b> hijau hanya sesudah IP keluar akun itu terbukti negara pilihannya; gagal tetap <b>OFF</b> dengan alasan aslinya di laporan bawah, kandidat bersih berikutnya dicoba otomatis. Klik bendera + nama negara di pill untuk memilih provider, negara, dan wilayah akun itu.</p>
-      <p class="field-note">Jujur: <b>Proxy Bawaan</b> adalah proxy terverifikasi per akun (negara bisa dipilih, IP beda tiap akun). <b>VPN Bawaan</b> adalah tunnel WireGuard beneran di dalam AkunHub (tanpa unduh aplikasi laptop) — satu tunnel melayani semua akun terpilih, jadi semua berbagi IP keluar yang sama dan <b>negara keluar tidak bisa dipilih</b> (server terdekat, pill menampilkan negara aslinya). Provider lain (Urban, Proton, dll.) tetap bisa dipilih per akun di panel pill, tapi itu aplikasi VPN laptop seluruh Windows.</p>
+      <p class="field-note">Jujur: <b>Proxy Bawaan</b> adalah proxy terverifikasi per akun (negara tempat Muse tersedia bisa dipilih, US dulu, IP beda tiap akun). <b>VPN Bawaan</b> adalah tunnel WireGuard beneran di dalam AkunHub (tanpa unduh aplikasi laptop) — satu tunnel melayani semua akun terpilih, jadi semua berbagi IP keluar yang sama dan <b>negara keluar tidak bisa dipilih</b> (server terdekat, dari Indonesia biasanya tetap Indonesia — dan Indonesia: Muse tidak tersedia). Provider lain (Urban, Proton, dll.) tetap bisa dipilih per akun di panel pill, tapi itu aplikasi VPN laptop seluruh Windows.</p>
       <p class="vpn-all-report" id="vpnAllReport" aria-live="polite"></p>
       <div class="modal-row vpn-all-actions">
         <button type="button" class="btn-ok" id="vpnAllClose">Tutup</button>

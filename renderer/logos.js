@@ -43,7 +43,7 @@ function assetImg(file, alt){
    * bisa bertabrakan dengan id di halaman (penyebab logo Gemini
    * jadi kotak putih kosong di v1.1.31 ke bawah: glyph inline
    * memakai fill url(#gemGrad) yang gagal ter-resolve). */
-  return '<img src="assets/' + file + '" alt="' + alt + '" style="width:100%;height:100%;object-fit:contain;display:block"/>';
+  return '<img src="assets/' + file + '" alt="' + alt + '" decoding="async" style="width:100%;height:100%;object-fit:contain;display:block"/>';
 }
 function museLogo(){
   /* Logo Muse asli dari gambar yang dikirim user (mus.png): huruf M biru
@@ -300,7 +300,7 @@ function logoForService(svc) {
    * fallback dipasang lewat JS setelah render (bindCustomLogoFallbacks). */
   var file = url.split('/').pop();
   var tile = FULL_BLEED_LOGOS[file] ? ' data-tile="full"' : '';
-  return '<img class="custom-logo"' + tile + ' data-service-name="' + String(svc.name).replace(/"/g, '') + '" src="' + url + '" alt="' + String(svc.name).replace(/"/g, '') + '" />';
+  return '<img class="custom-logo"' + tile + ' data-service-name="' + String(svc.name).replace(/"/g, '') + '" src="' + url + '" alt="' + String(svc.name).replace(/"/g, '') + '" decoding="async" />';
 }
 window.simpleIconSlug = simpleIconSlug;
 window.localProviderLogo = localProviderLogo;

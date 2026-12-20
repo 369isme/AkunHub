@@ -19,7 +19,13 @@
  * — langkahnya berhenti sebagai PARTIAL + Buka Akun.
  * controllerRuns dideklarasikan di renderer.js (urutan muat). */
 
-const controllerState = { text: '', mode: 'semua', running: false, runId: '', tab: 'pusat', convo: [], listening: false, emotion: 'idle', armsUp: false, jumping: false, phone: false }; /* v1.1.72 emosi + tangan */ /* v1.1.67: tab Pengendali/Analitik/Riwayat/Pengaturan */
+const controllerState = { text: '', mode: 'semua', running: false, runId: '', tab: 'pusat', convo: [], listening: false, emotion: 'idle', armsUp: false, jumping: false, phone: false,
+  /* v1.5.20 Telepon Pengendali satu menu (Bicara + Telepon jadi
+   * satu panel kanan): panel terbuka, AI pilihan user untuk
+   * menjawab (id peserta Group Room, '' = otomatis failover),
+   * tersimpan supaya pilihan tidak hilang tutup-buka aplikasi. */
+  phonePanel: false,
+  phoneAi: (() => { try { return localStorage.getItem('akunhub-ctrl-phone-ai') || ''; } catch (e) { return ''; } })() }; /* v1.1.72 emosi + tangan */ /* v1.1.67: tab Pengendali/Analitik/Riwayat/Pengaturan */
 let controllerCtx = null; /* {stopped, groupCtx} run yang berjalan */
 /* Suara pengendali (user 16:01-16:02): suara COWOK Bahasa
  * Indonesia yang enak didengar, bisa dimatikan, tersimpan.
@@ -2336,6 +2342,59 @@ function controllerPengaturanHTML() {
       '<button type="button" class="prov-btn" data-ctrl-act="goto" data-page="prompts">Prompt Library</button>')
     + '<div class="media-row-actions"><button type="button" class="prov-btn primary" data-ctrl-act="goto" data-page="settings">Buka Pengaturan lengkap</button></div></section>';
 }
+/* v1.5.20 TELEPON PENGENDALI — satu menu Bicara + Telepon,
+ * tampilan panel kanan. Jujur di muka: ini BUKAN telepon Muse
+ * asli dan bukan panggilan ke nomor mana pun; ini mode suara
+ * AkunHub sendiri: mikrofon mendengar suara user -> perintah/
+ * pertanyaan dikirim ke AI pilihan user di AkunHub (akun AI
+ * yang sudah login, lewat mesin Pengendali/Group Room yang
+ * sama, gerbang persetujuan kirim/posting tetap berlaku) ->
+ * jawaban dibacakan suara robot Pengendali -> dengar lagi.
+ * Ide/saran perintah AkunHub bisa diklik atau diucapkan. */
+const CONTROLLER_PHONE_IDEAS = [
+  'Kasih saya ide konten hari ini',
+  'Buat ringkasan grup marketing',
+  'Cek akun AI mana yang siap sekarang',
+  'Jalankan render video onboarding',
+  'Aktifkan otomasi n8n backup data',
+  'Kirim email laporan mingguan',
+];
+function controllerPhonePanelHTML() {
+  if (!controllerState.phonePanel) return '';
+  const srOk = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const status = controllerState.listening ? '🔴 Mendengar… bicara sekarang'
+    : controllerState.running ? '⏳ AI pilihanmu sedang menjawab…'
+    : (typeof controllerVoice !== 'undefined' && controllerVoice.speaking) ? '🔊 Pengendali sedang bicara…'
+    : controllerState.phone ? '📞 Telepon aktif — giliranmu bicara'
+    : 'Siap — tekan Bicara sekali atau Mulai Telepon';
+  let aiOptions = '<option value="">Otomatis — AI siap pertama + failover</option>';
+  try {
+    const { ai } = groupParticipants();
+    aiOptions += ai.map((p) => '<option value="' + esc(p.id) + '"' + (controllerState.phoneAi === p.id ? ' selected' : '') + '>'
+      + esc(p.name) + ' (' + esc(p.serviceName || '') + ')</option>').join('');
+  } catch (e) {}
+  const last = controllerState.convo.length ? controllerState.convo[controllerState.convo.length - 1] : null;
+  return '<aside class="ctrl-phone-panel" aria-label="Telepon Pengendali">'
+    + '<div class="ctrl-phone-head"><b>📞 Telepon Pengendali</b>'
+    + '<button type="button" class="ctrl-phone-close" data-ctrl-act="phone-panel" aria-label="Tutup panel telepon">×</button></div>'
+    + '<p class="ctrl-phone-honest">Jujur: ini <b>bukan telepon Muse asli</b> dan bukan panggilan ke nomor mana pun. Mode suara AkunHub: suaramu didengar, dijawab AI pilihanmu, dibacakan robot.</p>'
+    + '<p class="ctrl-phone-status2">' + esc(status) + '</p>'
+    + (srOk ? '' : '<p class="ctrl-phone-warn">Pengenalan suara tidak tersedia di perangkat ini — mikrofon tidak bisa dipakai di sini. Ketik perintah di kotak Pengendali, tetap dijawab + dibacakan.</p>')
+    + '<label class="ctrl-phone-label" for="ctrlPhoneAi">AI yang menjawab</label>'
+    + '<select id="ctrlPhoneAi" class="ctrl-phone-ai">' + aiOptions + '</select>'
+    + '<p class="ctrl-phone-note">AI pilihan dicoba duluan; gagal/belum login = failover jujur. Pilihan tersimpan.</p>'
+    + '<div class="ctrl-phone-actions">'
+    + '<button type="button" class="ctrl-mic' + (controllerState.listening && !controllerState.phone ? ' listening' : '') + '" data-ctrl-act="mic">' + (controllerState.listening && !controllerState.phone ? '🔴 Mendengar…' : '🎤 Bicara sekali') + '</button>'
+    + '<button type="button" class="ctrl-phone ' + (controllerState.phone ? 'ctrl-phone-end on' : 'ctrl-phone-start') + '" data-ctrl-act="phone">' + (controllerState.phone ? '🔴 Akhiri Telepon' : '📞 Mulai Telepon') + '</button>'
+    + '</div>'
+    + '<p class="ctrl-phone-note">Dengar → jawab suara → dengar lagi tanpa klik. Bilang “berhenti” untuk menutup; kirim/posting tetap butuh persetujuanmu.</p>'
+    + '<h4>Ide &amp; saran perintah AkunHub</h4>'
+    + '<div class="ctrl-phone-ideas">' + CONTROLLER_PHONE_IDEAS.map((t) =>
+      '<button type="button" class="ctrl-phone-idea" data-ctrl-act="example" data-text="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>'
+    + '<p class="ctrl-phone-note">Klik ide untuk menjalankan, atau ucapkan saja saat telepon aktif.</p>'
+    + (last ? '<h4>Percakapan terakhir</h4><div class="ctrl-phone-convo"><p><b>Kamu:</b> ' + esc(last.q) + '</p><p><b>Pengendali:</b> ' + esc(String(last.a).slice(0, 500)) + '</p></div>' : '')
+    + '</aside>';
+}
 function renderControllerPage() {
   /* v1.1.82 ringan: membuka Pengendali TIDAK lagi memanaskan semua tab AI di latar (berat); kesiapan dicek otomatis saat perintah benar-benar dikirim. */
   const el = $('#page-pengendali');
@@ -2353,8 +2412,9 @@ function renderControllerPage() {
   else body = controllerVideoHTML()
     + '<section class="ctrl-command ctrl-vid-controls">'
     + '<div class="ctrl-command-row">'
-    + '<button type="button" class="ctrl-mic' + (controllerState.listening ? ' listening' : '') + '" data-ctrl-act="mic" title="Bicara ke pengendali (mikrofon bila tersedia)">' + (controllerState.listening ? '🔴 Mendengar…' : '🎤 Bicara') + '</button>'
-    + '<button type="button" class="ctrl-phone' + (controllerState.phone ? ' on' : '') + '" data-ctrl-act="phone" title="Mode telepon: bicara, AI menjawab suara, lanjut tanpa klik">' + (controllerState.phone ? '🔴 Tutup Telepon' : '📞 Telepon') + '</button>'
+    /* v1.5.20 satu menu Bicara + Telepon (panel kanan), bukan
+     * dua tombol terpisah lagi. */
+    + '<button type="button" class="ctrl-phone' + (controllerState.phone || controllerState.listening ? ' on' : '') + '" data-ctrl-act="phone-panel" title="Telepon Pengendali: bicara, AI pilihan menjawab dengan suara (bukan telepon Muse asli)">' + (controllerState.phone ? '📞 Telepon aktif' : controllerState.listening ? '🔴 Mendengar…' : '📞 Bicara + Telepon') + '</button>'
     + '<select id="ctrlMode" title="Peserta Group Room" aria-label="Peserta Group Room">'
     + '<option value="semua"' + (controllerState.mode === 'semua' ? ' selected' : '') + '>Semua AI</option>'
     + '<option value="satu"' + (controllerState.mode === 'satu' ? ' selected' : '') + '>Satu AI + failover</option></select>'
@@ -2362,7 +2422,8 @@ function renderControllerPage() {
       ? '<button type="button" class="ctrl-run danger" data-ctrl-act="stop">Stop</button>'
       : '<button type="button" class="ctrl-run" data-ctrl-act="run">Jalankan →</button>')
     + '</div>'
-    + (controllerState.phone ? '<p class="ctrl-phone-status">📞 Mode telepon aktif — bicara saja, jawaban dari akun AI kamu dibacakan, lalu saya dengarkan lagi. Bilang "berhenti" atau tekan Tutup Telepon untuk selesai.</p>' : '')
+    + (controllerState.phone ? '<p class="ctrl-phone-status">📞 Telepon Pengendali aktif — bicara saja, jawaban AI pilihanmu dibacakan, lalu saya dengarkan lagi. Bilang "berhenti" untuk selesai. (Mode suara AkunHub, bukan telepon Muse asli.)</p>' : '')
+    + controllerPhonePanelHTML()
     /* v1.3.3 chip contoh perintah ("Buat ringkasan…") dihilangkan
      * dari depan video atas permintaan user — mengganggu
      * penglihatan, terasa menumpuk di depan video. Contoh yang
@@ -2438,9 +2499,19 @@ async function controllerGroupStep(run, step, stepIdx) {
   }
   const pref = ['muse', 'gemini', 'chatgpt', 'claude', 'deepseek'];
   const ordered = [...gate.ready].sort((a, b) => {
+    /* v1.5.20 AI pilihan user (panel Telepon) dicoba duluan;
+     * sisanya urutan pref + failover seperti sebelumnya. */
+    if (controllerState.phoneAi) {
+      if (a.id === controllerState.phoneAi) return -1;
+      if (b.id === controllerState.phoneAi) return 1;
+    }
     const ia = pref.indexOf(a.serviceId); const ib = pref.indexOf(b.serviceId);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
+  if (controllerState.phoneAi && !ordered.some((p) => p.id === controllerState.phoneAi)) {
+    const skippedChosen = gate.skipped.find((s) => s.p.id === controllerState.phoneAi);
+    if (skippedChosen) step.note = 'AI pilihanmu belum siap (' + skippedChosen.p.name + ': ' + skippedChosen.reason + ') — failover ke AI siap lain.';
+  }
   const promptFor = (p, extra) => 'Kamu peserta Group Room AkunHub yang dikoordinasikan Pengendali Pusat. Peranmu: '
     + groupRole(p) + '.\n\nPertanyaan/perintah user:\n' + run.command
     + (controllerState.convo.length ? '\n\nKonteks percakapan sebelumnya:\n' + controllerState.convo.slice(-4).map((c) => 'User: ' + c.q + '\nPengendali: ' + String(c.a).slice(0, 400)).join('\n') : '')
@@ -2818,6 +2889,7 @@ function controllerPhoneStart() {
   if (!SR) { toast('Mode telepon butuh pengenalan suara — tidak tersedia di perangkat ini. Ketik saja, tetap dijawab + dibacakan.'); return; }
   if (!controllerVoice.on) controllerSetVoice(true);
   controllerState.phone = true;
+  controllerState.phonePanel = true; /* panel kanan tetap tampil selama telepon */
   controllerPhoneSilence = 0;
   controllerSetEmotion('happy', 3800);
   controllerRaiseArms(3800);
@@ -2877,6 +2949,7 @@ document.addEventListener('click', async (e) => {
   if (act === 'vpn-provider') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); if (typeof openVpnAllModal === 'function') openVpnAllModal(); return; }
   if (act === 'proxy-test') { if (typeof proxyAllTestNow === 'function') await proxyAllTestNow(); if (typeof controllerVideoStatusRefresh === 'function') controllerVideoStatusRefresh(); return; }
   if (act === 'proxy-toggle') { if (typeof controllerVideoPanelSet === 'function') controllerVideoPanelSet(false); if (typeof openVpnAllModal === 'function') openVpnAllModal(); return; }
+  if (act === 'phone-panel') { controllerState.phonePanel = !controllerState.phonePanel; renderControllerPage(); return; }
   if (act === 'phone') { if (controllerState.phone) controllerPhoneStop(); else controllerPhoneStart(); return; }
   if (act === 'voice') { controllerSetVoice(!controllerVoice.on); if (controllerVoice.on && !controllerPlayFixed('tetap', 0, 'Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume())) controllerSpeak('Suara pengendali nyala. Saya siap menjawab.', () => controllerAmbientResume()); renderControllerPage(); return; }
   if (act === 'voice-test') { if (!controllerVoice.on) controllerSetVoice(true); if (!controllerPlayFixed('tetap', 1, 'Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.')) controllerSpeak('Halo bro, ini suara pengendali. Semua AI siap, tinggal perintah.'); return; }
@@ -2952,6 +3025,11 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', async (e) => {
   if (e.target.id === 'ctrlMode') controllerState.mode = e.target.value;
+  if (e.target.id === 'ctrlPhoneAi') {
+    controllerState.phoneAi = e.target.value || '';
+    try { localStorage.setItem('akunhub-ctrl-phone-ai', controllerState.phoneAi); } catch (err) {}
+    toast(controllerState.phoneAi ? 'AI pilihan tersimpan — dicoba duluan saat Bicara/Telepon, failover tetap jalan.' : 'AI otomatis — AI siap pertama + failover.');
+  }
   if ((e.target.id === 'ctrlVpnCountry' || e.target.id === 'ctrlVpnRegion')
     && typeof vpnAll !== 'undefined' && typeof vpnAllEntry === 'function') {
     const entry = vpnAllEntry(vpnAll.provider || 'bawaan');

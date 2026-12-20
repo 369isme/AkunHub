@@ -98,6 +98,9 @@ const CONTROLLER_VIDEOS = [
     /* zoomTrack terukur frame: [detik,sx,ox%,sy,oy%] */
     zoomTrack: [[0.0, 1.0, 0.0, 1.0, 0.0], [2.0, 1.009, -0.47, 1.01, 0.0], [3.0, 1.046, -2.34, 1.055, -0.56], [4.0, 1.109, -5.47, 1.135, -1.67], [5.0, 1.18, -9.06, 1.227, -2.78], [6.0, 1.241, -12.03, 1.282, -2.78], [7.0, 1.27, -13.44, 1.317, -3.33], [10.0, 1.26, -12.97, 1.317, -3.33], [15.0, 1.275, -13.59, 1.337, -2.78], [20.0, 1.285, -14.38, 1.337, -2.78], [25.0, 1.27, -13.44, 1.337, -2.78], [29.5, 1.28, -13.91, 1.337, -2.78]],
     commandExitAt: 9,
+    /* chipTrack terukur frame [detik,dx%,dy%,skalaX,skalaY]: panel bawah turun
+     * sendiri saat zoom, chip ikut panelnya (bukan zoom kartu). */
+    chipTrack: [[0, 0, 0, 1, 1], [2, 0, 0, 1, 1], [3, -1.6, 0.84, 1.02, 1.02], [4, -2.9, 3.35, 1.05, 1.06], [5, -2.9, 10.29, 1.05, 1.06], [6, -2.9, 15.85, 1.05, 1.06], [7, -2.9, 17.24, 1.05, 1.06], [9, -2.9, 17.24, 1.05, 1.06]],
     titleRepair: { from: 4.2, to: 5.4 },
     overlay: [
       { act: 'goto', page: 'group', kind: 'group', label: 'Group Room', x: 41.1, y: 4.2, w: 17.1, h: 10.4 },
@@ -175,6 +178,7 @@ const CONTROLLER_VIDEOS = [
     width: 1280, height: 720,
     /* zoomTrack terukur frame: [detik,sx,ox%,sy,oy%] */
     zoomTrack: [[0.0, 1.0, 0.0, 1.0, 0.0], [6.0, 1.0, 0.0, 1.0, 0.0], [7.0, 1.01, -0.47, 1.008, 0.0], [8.0, 1.058, -2.97, 1.061, -0.28], [9.0, 1.03, -1.56, 1.031, -0.28], [10.0, 1.0, 0.0, 0.996, 0.28], [29.5, 1.0, 0.0, 0.996, 0.28]],
+    chipTrack: [[0, 0, 0, 1, 1], [6, 0, 0, 1, 1], [8, -2.4, 2.17, 1.03, 1.03], [9, -1.2, 1.08, 1.015, 1.015], [10, 0, 0, 1, 1], [29.5, 0, 0, 1, 1]],
     overlay: [
       { act: 'goto', page: 'group', kind: 'group', label: 'Group Room', x: 41.1, y: 4.2, w: 17.1, h: 10.4 },
       { act: 'goto', page: 'prompts', kind: 'skill', label: 'Skill', x: 15.7, y: 17.0, w: 16.5, h: 10.4 },
@@ -213,6 +217,7 @@ const CONTROLLER_VIDEOS = [
     width: 1280, height: 720,
     /* zoomTrack terukur frame: [detik,sx,ox%,sy,oy%] */
     zoomTrack: [[0.0, 1.0, 0.0, 1.0, 0.0], [6.0, 1.0, 0.0, 1.0, 0.0], [7.0, 1.053, -2.66, 1.053, -0.56], [8.0, 1.148, -7.34, 1.058, -0.56], [9.0, 1.146, -7.34, 1.152, -1.94], [15.0, 1.146, -7.34, 1.152, -1.94], [16.0, 1.124, -6.25, 1.129, -1.67], [17.0, 1.028, -1.41, 1.025, -0.28], [18.0, 1.003, -0.16, 1.005, -0.28], [23.0, 1.003, -0.16, 1.005, -0.28], [24.0, 1.119, -5.94, 1.12, -1.39], [25.0, 1.146, -7.34, 1.152, -1.94], [29.5, 1.146, -7.34, 1.152, -1.94]],
+    chipTrack: [[0, 0, 0, 1, 1], [7, 0, 0, 1, 1], [8, -2.9, 4.32, 1.05, 1.06], [15, -2.9, 4.32, 1.05, 1.06], [17, -1.45, 2.16, 1.025, 1.03], [18, 0, 0, 1, 1], [23, 0, 0, 1, 1], [24, -2.9, 4.32, 1.05, 1.06], [29.5, -2.9, 4.32, 1.05, 1.06]],
     overlay: [
       { act: 'goto', page: 'group', kind: 'group', label: 'Group Room', x: 41.1, y: 4.2, w: 17.1, h: 10.4 },
       { act: 'goto', page: 'prompts', kind: 'skill', label: 'Skill', x: 15.7, y: 17.0, w: 16.5, h: 10.4 },
@@ -268,16 +273,21 @@ const CONTROLLER_VIDEOS = [
 ];
 const CONTROLLER_VIDEO_COUNT = CONTROLLER_VIDEOS.filter(Boolean).length;
 /* v1.3.9 chip contoh bawaan video (terukur frame awal 1280x720) */
-/* v1.5.1 chip diukur ulang dari frame asli 1280x720:
- * chip y 552-582px (76.7% + 4.2%), bukan 78.3% lama yang
- * membuat garis hover meleset ke bawah chip. Panel bawah
- * video tidak ikut zoom kartu (lapisan terpisah), jadi chip
- * memakai transform teredam di controllerVideoZoomApply. */
+/* v1.5.20 chip diukur ulang piksel dari frame asli 1280x720
+ * (user: chip perintah semua ngepas, paling kiri juga): kotak
+ * lama meleset 5-13px (chip kiri mulai 8px terlalu kiri dan
+ * berakhir 13px kependekan, atasnya 4px terlalu bawah).
+ * Batas asli chip: x 208-415 / 425-645 / 655-845 / 855-1075px,
+ * y 548-582px — rect di bawah persis batas itu, garis hover
+ * ngepas ke chip aslinya di semua chip termasuk paling kiri.
+ * Panel bawah bergerak sendiri saat video zoom (tidak sama
+ * dengan zoom kartu), jadi chip memakai transform panel
+ * terukur di controllerVideoChipTransform. */
 const CONTROLLER_VIDEO_CHIPS = [
-  { text: 'Buat ringkasan grup marketing', x: 15.6, y: 76.7, w: 15.8, h: 4.2 },
-  { text: 'Jalankan render video onboarding', x: 32.6, y: 76.7, w: 17.4, h: 4.2 },
-  { text: 'Kirim email laporan mingguan', x: 51.2, y: 76.7, w: 14.8, h: 4.2 },
-  { text: 'Aktifkan otomasi n8n backup data', x: 67.4, y: 76.7, w: 16.2, h: 4.2 },
+  { text: 'Buat ringkasan grup marketing', x: 16.25, y: 76.11, w: 16.17, h: 4.72 },
+  { text: 'Jalankan render video onboarding', x: 33.20, y: 76.11, w: 17.19, h: 4.72 },
+  { text: 'Kirim email laporan mingguan', x: 51.17, y: 76.11, w: 14.84, h: 4.72 },
+  { text: 'Aktifkan otomasi n8n backup data', x: 66.80, y: 76.11, w: 17.19, h: 4.72 },
 ];
 const CONTROLLER_VIDEO_NEXT_KEY = 'akunhub-ctrl-video-next-v1';
 let controllerVideoIndex = 0;
@@ -583,6 +593,96 @@ function controllerVideoDom() {
   controllerVideoLastStatsAt = 0;
   return controllerVideoDomCache;
 }
+/* v1.5.20 (user screenshot Render Video: kolom sekitar tulisan
+ * status harus nyatu mengikuti warna kartu di belakangnya,
+ * meski zoom / warna kartu berubah; jangan menutup kata di
+ * belakangnya, jangan keluar kolom): warna kolom status diambil
+ * dari frame video yang SEDANG jalan, bukan warna tetap.
+ * Sekali per detik (bareng segarkan angka, ringan: kanvas
+ * 320x180) piksel di strip atas+bawah DI DALAM kolom status
+ * tiap kartu disampel — strip itu kosong dari tulisan bawaan,
+ * judul kartu di atas kolom dan logo di kiri kolom tidak
+ * disentuh — piksel terang (glow/teks/border) dibuang, median
+ * kiri vs kanan jadi gradasi --stat-bg-l/--stat-bg-r kolom itu.
+ * Zoom bawaan video ikut diperhitungkan lewat transform yang
+ * sama dengan penempatan kolom, jadi saat kartu membesar/
+ * berubah warna kolomnya ikut berubah dan tetap terkurung
+ * persis di kolomnya (CSS inset:0 + overflow:hidden).
+ * Video/karakter tidak diubah sama sekali; gagal sampel
+ * (frame belum siap) = warna cadangan CSS tetap dipakai. */
+let controllerVideoSampleCanvas = null;
+function controllerVideoSampleCardColors(dom, cfg, tr) {
+  try {
+    const v = dom && dom.video;
+    if (!v || v.readyState < 2 || !v.videoWidth) return;
+    if (!controllerVideoSampleCanvas) {
+      controllerVideoSampleCanvas = document.createElement('canvas');
+      controllerVideoSampleCanvas.width = 320;
+      controllerVideoSampleCanvas.height = 180;
+    }
+    const ctx = controllerVideoSampleCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(v, 0, 0, 320, 180);
+    const img = ctx.getImageData(0, 0, 320, 180).data;
+    const median = (vals) => { vals.sort((a, b) => a - b); return vals[Math.floor(vals.length / 2)] || 0; };
+    dom.stats.forEach((el) => {
+      const card = cfg.overlay.find((o) => o.kind === el.dataset.stat);
+      if (!card) return;
+      /* Rect kolom status yang sama persis dengan penempatan,
+       * sudah termasuk zoom video saat ini. */
+      const X = (tr[0] * (card.x + 3.95) + tr[1]) / 100 * 320;
+      const Y = (tr[2] * (card.y + 4.55) + tr[3]) / 100 * 180;
+      const W = tr[0] * (card.w - 4.15) / 100 * 320;
+      const H = tr[2] * 5.4 / 100 * 180;
+      const sides = [[], []];
+      for (let i = 0; i <= 24; i += 1) {
+        const x = Math.round(X + W * (0.06 + 0.88 * i / 24));
+        if (x < 0 || x >= 320) continue;
+        [0.10, 0.18, 0.84, 0.92].forEach((fy) => {
+          const y = Math.round(Y + H * fy);
+          if (y < 0 || y >= 180) return;
+          const p = (y * 320 + x) * 4;
+          const r0 = img[p], g0 = img[p + 1], b0 = img[p + 2];
+          const lum = 0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0;
+          if (lum > 150) return; /* glow/teks/border terang bukan warna dalam kartu */
+          sides[x < X + W / 2 ? 0 : 1].push([r0, g0, b0]);
+        });
+      }
+      const cols = sides.map((pts) => {
+        if (pts.length < 4) return null;
+        return [0, 1, 2].map((ch) => median(pts.map((q) => q[ch])));
+      });
+      if (!cols[0] && !cols[1]) return;
+      const left = cols[0] || cols[1];
+      const right = cols[1] || cols[0];
+      const sig = left.join(',') + '|' + right.join(',');
+      if (el.dataset.statBg === sig) return;
+      el.dataset.statBg = sig;
+      el.style.setProperty('--stat-bg-l', 'rgba(' + left[0] + ',' + left[1] + ',' + left[2] + ',.97)');
+      el.style.setProperty('--stat-bg-r', 'rgba(' + right[0] + ',' + right[1] + ',' + right[2] + ',.97)');
+    });
+  } catch (err) { /* frame belum bisa disampel: warna cadangan CSS */ }
+}
+/* v1.5.20 transform chip terukur per video: panel bawah
+ * bergerak sendiri (turun + geser kiri 1,8%) saat video zoom,
+ * ukuran chip tetap. Dulu transform kartu diredam 18% sehingga
+ * garis hover chip meleset jauh dari chip aslinya saat zoom
+ * (video 7 chip asli turun 64px, kotak hover cuma turun ~8px).
+ * Video tanpa chipTrack = chip diam di rect dasar terukur. */
+function controllerVideoChipTransform(cfg, t) {
+  const k = cfg && cfg.chipTrack;
+  if (!k || !k.length) return [1, 0, 1, 0];
+  if (t <= k[0][0]) return [k[0][3] || 1, k[0][1], k[0][4] || 1, k[0][2]];
+  for (let i = 1; i < k.length; i++) {
+    if (t <= k[i][0]) {
+      const a = k[i - 1], b = k[i], f = (t - a[0]) / (b[0] - a[0]);
+      const mix = (j, dflt) => (a[j] == null ? dflt : a[j]) + ((b[j] == null ? dflt : b[j]) - (a[j] == null ? dflt : a[j])) * f;
+      return [mix(3, 1), mix(1, 0), mix(4, 1), mix(2, 0)];
+    }
+  }
+  const last = k[k.length - 1];
+  return [last[3] || 1, last[1], last[4] || 1, last[2]];
+}
 function controllerVideoZoomApply() {
   const dom = controllerVideoDom();
   if (!dom) return;
@@ -594,12 +694,16 @@ function controllerVideoZoomApply() {
   const tr = controllerVideoTrackAt(cfg, t);
   const chipsGone = !!(cfg.commandExitAt && t > cfg.commandExitAt);
   const repair = cfg.titleRepair ? Math.max(0, Math.min(1, (t - cfg.titleRepair.from) / (cfg.titleRepair.to - cfg.titleRepair.from))) : 0;
-  const sig = tr.map((n) => n.toFixed(3)).join(',') + '|' + (chipsGone ? 1 : 0) + '|' + repair.toFixed(3);
+  const chipTr = controllerVideoChipTransform(cfg, t);
+  const sig = tr.map((n) => n.toFixed(3)).join(',') + '|' + chipTr.map((n) => n.toFixed(3)).join(',') + '|' + (chipsGone ? 1 : 0) + '|' + repair.toFixed(3);
   const now = Date.now();
   if (now - controllerVideoLastStatsAt >= 1000) {
     controllerVideoLastStatsAt = now;
     controllerVideoCardStatsRefresh();
     controllerVideoStatusRefresh();
+    /* v1.5.20: warna kolom status mengikuti kartu aslinya di
+     * frame ini (zoom/warna berubah = ikut berubah), 1x/detik. */
+    controllerVideoSampleCardColors(dom, cfg, tr);
   }
   if (sig === controllerVideoLastZoomSig) return;
   controllerVideoLastZoomSig = sig;
@@ -607,10 +711,10 @@ function controllerVideoZoomApply() {
   const zoomTrack = tr.map((n) => n.toFixed(3)).join(',');
   if (wrap.dataset.zoomTrack !== zoomTrack) wrap.dataset.zoomTrack = zoomTrack;
   dom.cards.forEach((el, i) => controllerVideoPlace(el, cfg.overlay[i], tr));
-  /* Chip di panel bawah yang nyaris diam saat kartu zoom:
-   * transform teredam 18% supaya garis selalu pas chipnya,
-   * dan chip disembunyikan saat panel perintah keluar frame. */
-  const chipTr = [1 + (tr[0] - 1) * 0.18, tr[1] * 0.18, 1 + (tr[2] - 1) * 0.18, tr[3] * 0.18];
+  /* Chip mengikuti panel bawahnya sendiri (chipTrack terukur
+   * per video) supaya garis hover selalu ngepas chip aslinya,
+   * termasuk paling kiri, di detik berapa pun; chip
+   * disembunyikan saat panel perintah keluar frame. */
   dom.chips.forEach((el, i) => {
     controllerVideoPlace(el, CONTROLLER_VIDEO_CHIPS[i], chipTr);
     const display = chipsGone ? 'none' : '';

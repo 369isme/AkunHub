@@ -1420,13 +1420,21 @@ html[data-theme="light"] .drawer{box-shadow:8px 0 30px rgba(15,23,42,.16)}
 @keyframes ctrl-talk{from{transform:scaleY(.55)}to{transform:scaleY(1.7)}}
 @media (prefers-reduced-motion:reduce){.ctrl-page.ctrl-speaking .ctrl-mouth{animation:none}}
 
-.ctrl-mic{flex:0 0 auto;border:1px solid #4c3fa0;background:rgba(30,27,75,.8);color:#dbe4ff;font:inherit;font-weight:800;
+/* v1.5.20 (user: "ijo aja bicara sekali"): tombol Bicara sekali
+ * HIJAU seperti tombol Telepon, bukan ungu lagi. Saat benar-benar
+ * mendengar tetap merah (.listening) sebagai tanda merekam. */
+.ctrl-mic{flex:0 0 auto;border:1px solid #16a34a;background:rgba(5,46,22,.85);color:#bbf7d0;font:inherit;font-weight:800;
   font-size:13px;border-radius:11px;padding:12px 16px;cursor:pointer;white-space:nowrap}
-.ctrl-mic:hover{border-color:#a78bfa}
+.ctrl-mic:hover{border-color:#22c55e;box-shadow:0 0 14px rgba(34,197,94,.35)}
 .ctrl-mic.listening{border-color:#f87171;color:#fecaca;box-shadow:0 0 16px rgba(248,113,113,.5)}
 .ctrl-phone{flex:0 0 auto;border:1px solid #14532d;background:rgba(5,46,22,.85);color:#bbf7d0;font:inherit;font-weight:800;border-radius:999px;padding:10px 16px;cursor:pointer;white-space:nowrap}
 .ctrl-phone:hover{border-color:#22c55e}
 .ctrl-phone.on{border-color:#f87171;color:#fecaca;background:rgba(69,10,10,.85);box-shadow:0 0 16px rgba(248,113,113,.5)}
+/* v1.5.20 (user: "mulai telepon, akhiri telepon (ini tetep merah)"): Mulai Telepon HIJAU, Akhiri Telepon MERAH. */
+.ctrl-phone-start{border-color:#16a34a;background:rgba(5,46,22,.85);color:#bbf7d0}
+.ctrl-phone-start:hover{border-color:#22c55e;box-shadow:0 0 14px rgba(34,197,94,.35)}
+.ctrl-phone-end{border-color:#f87171;color:#fecaca;background:rgba(69,10,10,.85);box-shadow:0 0 16px rgba(248,113,113,.5)}
+.ctrl-phone-end:hover{border-color:#ef4444}
 .ctrl-phone-status{margin:10px 0 0;color:#86efac;font-weight:700;font-size:13px}
 .ctrl-ring::before{filter:drop-shadow(0 0 14px rgba(34,211,238,.95))}
 .ctrl-circuit{inset:-26px;opacity:.95}
@@ -3516,7 +3524,9 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-bulk-name{flex:1;min-width:0;display:flex;flex-direction:column}
 .vpn-bulk-name b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vpn-bulk-name small{font-size:11.5px;color:var(--muted)}
-.vpn-bulk-state{flex:none;font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px}
+.vpn-bulk-state{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px}
+.vpn-bulk-flag{width:24px;height:17px;object-fit:cover;border-radius:4px;border:1px solid rgba(255,255,255,.55);flex:0 0 auto}
+.vpn-bulk-name .label-capsule{align-self:flex-start;margin-top:4px;white-space:normal;overflow-wrap:anywhere}
 .vpn-bulk-state.on{background:#0d3b2e;color:#5eead4}
 .vpn-bulk-state.off{background:#991b1b;color:#fff}
 
@@ -3572,12 +3582,23 @@ button.vpn-pill:hover{filter:brightness(1.15)}
  * tulisan angka bawaan video pada baris status itu saja
  * (anti-ghosting), teks status tidak ikut dimasker (tetap
  * tajam utuh, tidak kepotong), jarak logo-angka v1.5.14
- * tetap, robot/video identik tidak disentuh. */
-.ctrl-vid-stat{background:transparent;-webkit-mask-image:none;mask-image:none;isolation:isolate;overflow:hidden;border-radius:.45cqw}
+ * tetap, robot/video identik tidak disentuh.
+ * v1.5.20: warna kolom bukan lagi gradasi tetap — diambil
+ * dari frame video yang sedang jalan (sampel strip atas+bawah
+ * di dalam kolomnya sendiri, lihat controller-video.js),
+ * jadi meski zoom bawaan video jalan dan warna kartu berubah,
+ * kolomnya nyatu mengikuti warna kartu di belakangnya.
+ * Gradasi kiri->kanan hasil sampel (--stat-bg-l/--stat-bg-r)
+ * berubah halus 0,6 detik; tepi memudar hanya di dalam kolom,
+ * jangan menutup kata di belakangnya dan jangan keluar kolom
+ * tetap dikurung inset:0 + overflow:hidden. */
+@property --stat-bg-l{syntax:"<color>";inherits:false;initial-value:rgba(16,23,54,.97)}
+@property --stat-bg-r{syntax:"<color>";inherits:false;initial-value:rgba(21,30,70,.97)}
+.ctrl-vid-stat{background:transparent;-webkit-mask-image:none;mask-image:none;isolation:isolate;overflow:hidden;border-radius:.45cqw;transition:--stat-bg-l .6s ease,--stat-bg-r .6s ease}
 .ctrl-vid-stat::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
   background:
-    radial-gradient(ellipse 78% 130% at 58% 50%,var(--stat-accent,rgba(56,89,199,.34)) 0%,rgba(23,32,74,.97) 48%,rgba(16,23,54,.96) 72%,rgba(13,18,44,.92) 100%),
-    linear-gradient(90deg,rgba(13,18,44,.96),rgba(21,30,70,.97) 38%,rgba(24,34,78,.97) 62%,rgba(13,18,44,.96));
+    radial-gradient(ellipse 78% 130% at 58% 50%,var(--stat-accent,rgba(56,89,199,.34)) 0%,transparent 58%),
+    linear-gradient(90deg,var(--stat-bg-l,rgba(16,23,54,.97)),var(--stat-bg-r,rgba(21,30,70,.97)));
   -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 3%,#000 94%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 14%,#000 86%,transparent 100%);
   -webkit-mask-composite:source-in;
   mask-image:linear-gradient(90deg,transparent 0%,#000 3%,#000 94%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 14%,#000 86%,transparent 100%);
@@ -3589,3 +3610,74 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .ctrl-vid-stat[data-stat="agents"]{--stat-accent:rgba(34,211,238,.28)}
 .ctrl-vid-stat[data-stat="render"]{--stat-accent:rgba(217,70,239,.28)}
 .ctrl-vid-stat[data-stat="automation"]{--stat-accent:rgba(52,211,153,.28)}
+
+/* v1.5.20 Telepon Pengendali: satu menu Bicara + Telepon,
+ * panel tampilan kanan (tidak menutup robot di tengah),
+ * ringan: transform/opacity saja, tanpa animasi berat.
+ * Perbaikan panel tidak pas (user screenshot 2026-12-20):
+ * panel ini tinggal di dalam .ctrl-command di dalam
+ * .ctrl-pusat, dan aturan lama .ctrl-pusat .ctrl-command p
+ * {white-space:nowrap;overflow:hidden} ikut menimpa semua
+ * paragraf panel, jadi teks jujur kepotong satu baris dan
+ * status menumpang di bawahnya. Semua aturan panel di bawah
+ * ditulis lebih spesifik (.ctrl-phone-panel .ctrl-phone-*)
+ * supaya menang dari aturan umum itu: teks membungkus utuh,
+ * tidak kepotong, tidak tumpang. Panel juga ringkas dan
+ * tepi bawahnya selalu di dalam layar (max-height dari atas
+ * 56px), isi panjang digulir di dalam panel, chip ide tidak
+ * pernah keluar panel (max-width:100% + teks membungkus). */
+.ctrl-phone-panel{position:fixed;top:56px;right:12px;z-index:60;width:min(372px,calc(100vw - 24px));
+  max-height:calc(100dvh - 68px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  scrollbar-gutter:stable;box-sizing:border-box;padding:14px 16px 18px;border-radius:18px;
+  border:1px solid rgba(45,212,191,.55);color:#e8ecff;
+  background:linear-gradient(165deg,rgba(13,20,48,.97),rgba(6,9,28,.97));
+  box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 24px rgba(45,212,191,.18)}
+.ctrl-pusat .ctrl-command .ctrl-phone-panel p,.ctrl-command .ctrl-phone-panel p{
+  white-space:normal;overflow:visible;text-overflow:clip}
+.ctrl-phone-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ctrl-phone-head b{font-size:17px;color:#fff;white-space:nowrap}
+.ctrl-phone-close{flex:0 0 auto;width:32px;height:32px;border-radius:50%;border:1px solid rgba(148,163,255,.5);
+  background:transparent;color:#dbe4ff;font-size:18px;line-height:1;cursor:pointer}
+.ctrl-phone-close:hover{border-color:#f87171;color:#fecaca}
+.ctrl-phone-panel .ctrl-phone-honest{margin:10px 0 0;padding:9px 11px;border-radius:12px;
+  font-size:12.5px;line-height:1.5;color:#fde68a;white-space:normal;overflow:visible;
+  background:rgba(120,72,0,.28);border:1px solid rgba(251,191,36,.45)}
+.ctrl-phone-panel .ctrl-phone-status2{margin:10px 0 0;font-weight:800;color:#86efac;
+  font-size:13.5px;line-height:1.45;white-space:normal;overflow:visible}
+.ctrl-phone-panel .ctrl-phone-warn{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:#fecaca;
+  white-space:normal;overflow:visible}
+.ctrl-phone-label{display:block;margin:12px 0 6px;font-weight:800;font-size:13px;color:#c7d2fe}
+.ctrl-phone-ai{width:100%;max-width:100%;box-sizing:border-box;border:1px solid #3d4486;border-radius:11px;
+  background:#10143c;color:#e8ecff;padding:9px 11px;font:inherit;font-size:14px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl-phone-panel .ctrl-phone-note{margin:7px 0 0;font-size:12px;line-height:1.5;color:#aeb9e4;
+  white-space:normal;overflow:visible}
+.ctrl-phone-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.ctrl-phone-actions .ctrl-mic,.ctrl-phone-actions .ctrl-phone{flex:1 1 0;min-width:0;
+  padding:10px 8px;font-size:13px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl-phone-panel h4{margin:14px 0 8px;font-size:14px;color:#fff}
+.ctrl-phone-ideas{display:flex;flex-wrap:wrap;gap:7px;max-width:100%}
+.ctrl-phone-idea{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:break-word;
+  border:1px solid rgba(124,92,255,.65);background:rgba(43,32,96,.75);color:#e9e4ff;
+  border-radius:999px;padding:7px 12px;font:inherit;font-size:12.5px;line-height:1.35;
+  font-weight:700;cursor:pointer;text-align:left}
+.ctrl-phone-idea:hover{border-color:#2dd4bf;color:#ccfbf1}
+.ctrl-phone-convo{font-size:13px;line-height:1.55;color:#d5dbf5}
+.ctrl-phone-panel .ctrl-phone-convo p{margin:0 0 8px;white-space:pre-wrap;word-break:break-word;overflow:visible}
+
+/* v1.5.20 (user: prioritas US + tampil IP tiap akun + pilihan
+ * tampil IP): IP keluar tampil di daftar modal (baris kedua tiap
+ * akun, tidak kepotong) dan di kartu di bawah pill. */
+.vpn-bulk-row{flex-wrap:wrap}
+.vpn-bulk-ip{flex:1 0 100%;padding-left:27px;font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere}
+.vpn-bulk-ip.is-on{color:#5eead4}
+.card-proxy-sub.is-ip-off{color:var(--muted)}
+
+/* v1.5.20 (user screenshot: pas OFF jangan terlalu panjang,
+ * buat pendek kayak ini — vpn/proxy): pill OFF ringkas seukuran
+ * isinya saja (titik + OFF + VPN/Proxy + ▾), tidak melebar
+ * mengikuti kartu; ON tidak diubah. */
+.vpn-pill-off{width:fit-content;max-width:100%;gap:2px;padding:4px 8px 4px 7px}
+.vpn-pill-off .vpn-pill-toggle{gap:6px;padding:4px 3px}
+.vpn-pill-off .vpn-pill-state{margin-right:2px}
+.vpn-pill-off .vpn-pill-pick{gap:0;padding:4px 2px}
