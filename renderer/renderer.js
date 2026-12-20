@@ -1683,10 +1683,13 @@ function vpnPillHTML(acc) {
   const country = st.kind === 'on' ? (st.exitCountry || st.wanted || saved) : (st.wanted || saved || '');
   const flag = country ? flagImgHTML(country).replace('class="flag-img"', 'class="flag-img vpn-pill-flag"') : '';
   /* v1.5.22 (user: "kalo panjang pake nama singkatan aja misal
-   * US (amerika serikat)"): nama negara panjang di pill ditulis
-   * kode + nama utuh dalam kurung, tidak dipotong/disingkat
-   * namanya; nama pendek tetap seperti sebelumnya. */
-  const pillCountryLabel = country ? (countryNameOf(country).length > 11 ? country + ' (' + countryNameOf(country) + ')' : countryNameOf(country)) : '';
+   * US (amerika serikat)"), v1.5.23 (user: "karna amerika
+   * serikat ke panjangan jadi make singkatan di awal AS
+   * (amerika serikat) jadinya"): nama negara panjang di pill
+   * ditulis singkatan + nama utuh dalam kurung — Amerika
+   * Serikat jadi AS (Amerika Serikat) — tidak dipotong;
+   * nama pendek tetap seperti sebelumnya. */
+  const pillCountryLabel = country ? (countryNameOf(country).length > 11 ? (country === 'US' ? 'AS' : country) + ' (' + countryNameOf(country) + ')' : countryNameOf(country)) : '';
   const countryName = country ? '<span class="vpn-pill-country">' + esc(pillCountryLabel) + '</span>' : '';
   /* v1.5.9 (user: tampilan tetap sebelumnya, tulisan hanya
    * ON/OFF; pas diklik saat OFF jadi ON): SATU pill, dua zona
@@ -2123,7 +2126,9 @@ async function turnOffAccountVpn(acc, opts) {
   await persist(); render(); renderTabStrip(); updateAddressBar();
   const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
   if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
-  if (!(opts && opts.quiet)) toast('VPN dimatikan untuk ' + acc.name + ' (kembali langsung, tetap OFF sesudah aplikasi dibuka lagi).');
+  if (!(opts && opts.quiet)) toast(acc.serviceId === 'muse'
+    ? 'VPN ' + acc.name + ' dimatikan sesaat — akun Muse dikunci selalu nyala, penjaga nyala menyalakannya lagi otomatis ke negara tempat Muse tersedia (IP beda dari akun lain).'
+    : 'VPN dimatikan untuk ' + acc.name + ' (kembali langsung, tetap OFF sesudah aplikasi dibuka lagi).');
 }
 function refreshVpnPanelIfOpen(acc) { if (vpnPanelAccId === acc.id) fillVpnPanel(false); }
 /* v1.5.20 (ERR_PROXY_CONNECTION_FAILED sering mengganggu):
@@ -2165,7 +2170,14 @@ function exitIpsInUse(exceptId) {
      * dikecualikan. Dulu host/IP lama akun OFF (36 akun berbagi
      * IP terakhir yang sama) ikut di-exclude, jadi pencarian
      * akun berikutnya kehabisan kandidat hidup — cuma 1 ON. */
-    if (vpnStateOf(other).kind !== 'on') continue;
+    /* v1.5.23 (user: semua tetep nyala barengan jangan giliran):
+     * akun pilihan-ON / akun Muse yang proxy-nya tersimpan tetap
+     * memegang IP/host-nya walau bukti ON-nya sedang basi (>10
+     * menit) — dulu IP-nya dianggap bebas, diambil akun lain,
+     * lalu akun ini harus cari IP baru: nyalanya giliran. Akun
+     * pilihan-OFF tetap tidak meng-exclude apa pun (v1.5.22). */
+    const held = vpnStateOf(other).kind === 'on' || ((connDesiredOf(other).on || other.serviceId === 'muse') && other.freeProxy && other.freeProxy.host);
+    if (!held) continue;
     for (const p of [other.freeProxy, other.tunnelProxy]) {
       if (p && p.exitIp) ips.add(String(p.exitIp));
       if (p && p.host && p.port) hosts.add(String(p.host) + ':' + String(p.port));
@@ -2238,7 +2250,10 @@ async function activateManyBawaan(items, opts) {
   const results = new Map();
   let pending = items.slice();
   const deadHosts = [];
-  for (let round = 1; round <= 2 && pending.length; round += 1) {
+  /* v1.5.23: ronde ditambah 2 -> 4 dengan kandidat segar tiap
+   * ronde — yang belum kebagian tidak berhenti OFF, dicoba lagi
+   * sampai kebagian (penjaga nyala di bawah mengulang terus). */
+  for (let round = 1; round <= 4 && pending.length; round += 1) {
     const inUse = exitIpsInUse(null);
     let pool = { hits: [] };
     try {
@@ -2273,7 +2288,7 @@ async function activateManyBawaan(items, opts) {
         if (opts && opts.onProgress) opts.onProgress(results.size, items.length);
       }
     }
-    await Promise.all([verifyWorker(), verifyWorker(), verifyWorker(), verifyWorker()]);
+    await Promise.all(Array.from({ length: 8 }, () => verifyWorker())); /* v1.5.23: verifikasi 8 bareng, bukan giliran */
     pending = stillPending;
     await persist();
   }
@@ -2518,7 +2533,7 @@ async function restoreSavedConnections(opts) {
         await new Promise((res) => setTimeout(res, 400));
       }
     }
-    await Promise.all([worker(), worker()]);
+    await Promise.all([worker(), worker(), worker(), worker()]);
     await applyProxyToOpenTabs();
   } finally { connRestoreBusy = false; }
   const failed = failures.length;
@@ -2530,13 +2545,112 @@ async function restoreSavedConnections(opts) {
   return { total: list.length, on, failed, failures };
 }
 function scheduleConnRestoreRetry(round) {
-  if (connRestoreRetryTimer || round > 2) return;
-  const delay = round === 1 ? 45000 : 180000;
+  /* v1.5.23: percobaan ulang TIDAK berhenti di ronde 2 — jeda
+   * membesar sampai maks 5 menit, terus dicoba sampai semua
+   * nyala (penjaga nyala tiap menit juga jalan). */
+  if (connRestoreRetryTimer) return;
+  const delay = Math.min(45000 * Math.pow(2, round - 1), 5 * 60 * 1000);
   connRestoreRetryTimer = setTimeout(async () => {
     connRestoreRetryTimer = null;
     const r = await restoreSavedConnections({ announce: false }).catch(() => null);
     if (r && r.failed > 0) scheduleConnRestoreRetry(round + 1);
   }, delay);
+}
+/* v1.5.23 (user: "buat semua tetep nyala dong jangan giliran,
+ * harus nyala dan tetep nyala ke negara available muse.
+ * kunci !!!"): PENJAGA NYALA — tiap menit memastikan SEMUA
+ * akun Muse + semua akun pilihan-ON nyala BARENGAN, bukan
+ * giliran:
+ * - Akun Muse SELALU dijaga nyala lewat Proxy Bawaan per akun
+ *   (IP beda tiap akun) ke negara tempat Muse tersedia (US
+ *   dulu); yang OFF / lewat tunnel-Urban IP bersama / negara
+ *   bukan tempat Muse tersedia dipindah ke jalur itu sendiri.
+ *   Proxy sendiri yang sudah terbukti tempat Muse tersedia
+ *   tidak diubah. Mematikan akun Muse manual akan dinyalakan
+ *   lagi otomatis oleh penjaga ini (kunci user).
+ * - Akun lain pilihan-ON dijaga nyala di jalurnya sendiri;
+ *   pilihan-OFF akun bukan Muse tidak disentuh.
+ * - Yang belum nyala dinyalakan SEMUA SEKALIGUS dari satu
+ *   pindaian kolam bersama (bukan maks 2 per 5 menit seperti
+ *   watchdog lama — itu yang bikin giliran), dan diulang tiap
+ *   menit sampai semua terbukti ON. Gagal = OFF jujur + alasan
+ *   asli, tidak pernah ON palsu, dicoba lagi ronde berikutnya.
+ * - Bukti ON diperbarui sebelum kedaluwarsa (umur >7 menit
+ *   dicek ulang paralel, semua akun bukan cuma tab terbuka),
+ *   jadi pill tidak jatuh OFF cuma karena bukti basi.
+ * Ringan: penjaga hanya bekerja kalau ada yang belum nyala /
+ * buktinya mau basi; semua nyala + bukti segar = tidak ada
+ * request sama sekali. */
+let connKeeperBusy = false;
+let connKeeperTimer = null;
+function museKeepOnTarget(acc) {
+  if (!acc || acc.serviceId !== 'muse') return false;
+  const st = vpnStateOf(acc);
+  const mode = connModeOf(acc);
+  if (st.kind === 'on' && isMuseCountry(st.exitCountry) && (mode === 'free' || mode === 'custom')) return false;
+  return true;
+}
+async function keepAllConnectionsOn() {
+  if (connKeeperBusy || vpnBulkBusy || connRestoreBusy) return { skipped: true };
+  connKeeperBusy = true;
+  try {
+    const expiring = accounts.filter((acc) => {
+      const v = acc.vpnVerify;
+      return (acc.serviceId === 'muse' || connDesiredOf(acc).on)
+        && v && v.status === 'verified' && v.at && (Date.now() - v.at) > 7 * 60 * 1000
+        && !vpnToggleBusy.has(acc.id);
+    });
+    let ei = 0;
+    async function refreshWorker() {
+      while (ei < expiring.length) { const acc = expiring[ei]; ei += 1; await verifyAccountVpn(acc).catch(() => {}); }
+    }
+    if (expiring.length) await Promise.all(Array.from({ length: Math.min(6, expiring.length) }, () => refreshWorker()));
+    const freeItems = [];
+    const others = [];
+    for (const acc of accounts) {
+      if (vpnToggleBusy.has(acc.id)) continue;
+      if (acc.serviceId === 'muse') {
+        if (!museKeepOnTarget(acc)) continue;
+        vpnToggleBusy.add(acc.id);
+        freeItems.push({ acc, country: priorityPlaceOf(acc).country });
+        continue;
+      }
+      const d = connDesiredOf(acc);
+      if (!d.on || vpnStateOf(acc).kind === 'on') continue;
+      if (d.mode === 'free' || !d.mode) { vpnToggleBusy.add(acc.id); freeItems.push({ acc, country: priorityPlaceOf(acc).country }); }
+      else others.push(acc);
+    }
+    let on = 0; let failed = 0;
+    if (freeItems.length) {
+      const results = await activateManyBawaan(freeItems);
+      for (const item of freeItems) {
+        const r = results.get(item.acc.id);
+        if (r && r.ok) on += 1; else failed += 1;
+        vpnToggleBusy.delete(item.acc.id);
+        refreshAccountVpnUi(item.acc);
+      }
+    }
+    let oi = 0;
+    async function otherWorker() {
+      while (oi < others.length) {
+        const acc = others[oi]; oi += 1;
+        const r = await restoreAccountConnection(acc).catch(() => ({ ok: false }));
+        if (r && r.ok) on += 1; else if (!r || !r.skipped) failed += 1;
+        refreshAccountVpnUi(acc);
+      }
+    }
+    if (others.length) await Promise.all(Array.from({ length: Math.min(4, others.length) }, () => otherWorker()));
+    if (freeItems.length || others.length) {
+      await applyProxyToOpenTabs();
+      persistSoon(); updateVpnAllButton(); updateAddressBar();
+      if (typeof logEvent === 'function') logEvent('Penjaga nyala: ' + on + ' akun terbukti ON barengan' + (failed ? ', ' + failed + ' belum kebagian kandidat hidup (dicoba lagi otomatis tiap menit sampai nyala)' : '') + '.');
+    }
+    return { on, failed, total: freeItems.length + others.length };
+  } finally { connKeeperBusy = false; }
+}
+function startConnKeeper() {
+  if (connKeeperTimer) return;
+  connKeeperTimer = setInterval(() => { keepAllConnectionsOn().catch(() => {}); }, 60 * 1000);
 }
 let connRestoreStarted = false;
 function startConnRestore() {
@@ -2545,10 +2659,15 @@ function startConnRestore() {
   /* Jeda sebentar sesudah dashboard tampil: UI tidak tertahan,
    * jaringan laptop yang baru nyala diberi waktu siap. */
   setTimeout(async () => {
-    const r = await restoreSavedConnections({ announce: true }).catch(() => null);
+    /* v1.5.23: langsung penjaga nyala — semua akun Muse +
+     * pilihan-ON dinyalakan barengan dari satu kolam, bukan
+     * pemulihan giliran maks 2. */
+    const r = await keepAllConnectionsOn().catch(() => null);
+    if (r && r.total) toast('Menjaga semua akun tetap nyala barengan: ' + r.on + ' terbukti ON' + (r.failed ? ', ' + r.failed + ' dicoba lagi otomatis sampai nyala' : '') + ' (akun Muse ke negara tempat Muse tersedia, IP beda tiap akun).');
     if (r && r.failed > 0) scheduleConnRestoreRetry(1);
   }, 1500);
-  window.addEventListener('online', () => { restoreSavedConnections({ announce: false }).catch(() => {}); });
+  startConnKeeper();
+  window.addEventListener('online', () => { keepAllConnectionsOn().catch(() => {}); });
 }
 
 /* v1.5.9 (user: pas diklik saat OFF jadi ON): satu klik titik+
@@ -3090,7 +3209,13 @@ async function proxyAllCheckNow() {
    * antar akun, dan tanpa render/persist kalau tidak ada yang
    * berubah. Akun tertutup dicek saat dibuka (openAccount). */
   const st = proxyAllState();
-  if (st.busy || st.swapping || document.hidden || vpnBulkBusy || connRestoreBusy) return { checked: false };
+  /* v1.5.23: watchdog tidak lagi giliran maks 2 akun per 5
+   * menit dan tidak berhenti saat jendela tersembunyi — akun
+   * yang belum nyala diserahkan ke penjaga nyala (semua
+   * barengan tiap menit); di sini hanya bukti akun ON yang
+   * diperbarui supaya tidak kedaluwarsa. */
+  if (st.busy || st.swapping || vpnBulkBusy || connRestoreBusy) return { checked: false };
+  keepAllConnectionsOn().catch(() => {});
   const openIds = new Set(tabs.filter((t) => t.accountId && !sleepingTabs.has(t.tabId)).map((t) => t.accountId));
   /* v1.5.20: watchdog juga memulihkan akun pilihan-ON yang
    * belum terbukti (walau tabnya tertutup) supaya pilihan user
@@ -3105,14 +3230,22 @@ async function proxyAllCheckNow() {
   let swapped = 0; let failed = 0;
   try {
     for (const acc of live) {
-      if (document.hidden || swapped + failed >= 2) break;
       if (vpnStateOf(acc).kind === 'on') {
-        let alive = false;
+        let alive = false; let testHit = null;
         try {
           const r = await window.istana.testFreeProxy({ host: acc.freeProxy.host, port: acc.freeProxy.port });
+          testHit = r;
           alive = !!(r && r.ok && (!vpnWantedCountry(acc) || r.country === vpnWantedCountry(acc)));
         } catch (e) { alive = false; }
-        if (alive) { await new Promise((r) => setTimeout(r, 500)); continue; }
+        if (alive) {
+          /* v1.5.23: bukti ON diperbarui dari uji hidup ini —
+           * dulu timestamp tidak diperbarui, jadi sesudah 10
+           * menit akun yang masih hidup jatuh OFF basi lalu
+           * berebut IP lagi (giliran). */
+          acc.vpnVerify = { status: 'verified', at: Date.now(), wanted: vpnWantedCountry(acc), exitIp: (testHit && testHit.exitIp) || (acc.freeProxy && acc.freeProxy.exitIp) || '', exitCountry: (testHit && testHit.country) || vpnWantedCountry(acc), exitCountryName: (testHit && testHit.countryName) || '', region: (testHit && testHit.region) || '', city: (testHit && testHit.city) || '' };
+          refreshAccountVpnUi(acc);
+          await new Promise((r) => setTimeout(r, 300)); continue;
+        }
       }
       const r = await restoreAccountConnection(acc);
       if (r.ok) { swapped += 1; toast('ON — ' + acc.name + ' terbukti lagi ke negara pilihannya (pilihan ON tersimpan dipulihkan sendiri).'); }
@@ -3512,6 +3645,60 @@ async function closeOtherTabs(tabId) {
   await switchTab(tabId);
 }
 
+/* v1.5.23 (user: "pas masuk akun muse langsung terhubung ke
+ * vpn/vps ya, langsung ke negara yg di tersedia muse dong jgn
+ * indo ato negara yg not available" + "plis buat beda2,
+ * usahakan caranya gmn pun caranya"): Urban jujur TIDAK bisa
+ * IP beda-beda — Urban VPN seluruh Windows, satu tunnel satu
+ * IP keluar untuk semua akun, tidak ada API/config per akun.
+ * Jalur bersih padanannya: SEBELUM halaman Muse dimuat,
+ * akun Muse dipastikan lewat Proxy Bawaan per partition akun
+ * itu sendiri — IP keluar beda dari akun lain (exitIpsInUse +
+ * reservasi), negara tempat Muse tersedia (pilihan Muse tersimpan
+ * dihormati, kosong/Indonesia/bukan Muse tersedia = US dulu).
+ * Urban yang sedang Connect di Windows tidak menghalangi:
+ * koneksi ke proxy per akun tetap keluar lewat IP proxy akun
+ * itu, jadi tiap akun tetap beda IP. Sudah ON terbukti negara
+ * Muse tersedia lewat proxy per akun (Bawaan/sendiri) =
+ * tidak diubah sama sekali. ON lewat Urban/tunnel (IP
+ * bersama) atau negara bukan tempat Muse tersedia, OFF, atau belum
+ * terbukti = dipindah ke Proxy Bawaan dulu, baru halaman
+ * dimuat. Gagal ketemu kandidat hidup = halaman tetap dibuka
+ * (tidak dikunci), alasan asli ditampilkan, pilihan ON
+ * tersimpan dicoba lagi otomatis oleh pemulihan/watchdog. */
+const museEntryBusy = new Set();
+async function ensureMuseEntryConnection(acc) {
+  if (!acc || acc.serviceId !== 'muse') return { ok: true, skipped: true };
+  if (museEntryBusy.has(acc.id) || vpnToggleBusy.has(acc.id)) return { ok: false, skipped: true, reason: 'lagi diproses' };
+  const st = vpnStateOf(acc);
+  const mode = connModeOf(acc);
+  if (st.kind === 'on' && isMuseCountry(st.exitCountry) && (mode === 'free' || mode === 'custom')) {
+    return { ok: true, already: true, exitCountry: st.exitCountry };
+  }
+  museEntryBusy.add(acc.id);
+  try {
+    const place = priorityPlaceOf(acc);
+    toast('Menyiapkan ' + acc.name + ': IP beda dari akun lain, negara tempat Muse tersedia (' + countryNameOf(place.country) + ' dulu) lewat Proxy Bawaan per akun, baru halamannya dimuat. Urban tidak bisa IP beda-beda (satu IP seluruh Windows), jadi jalur per akunnya ini.');
+    const r = await activateBawaanWithRetry(acc, place.country, place.region);
+    if (r.ok) {
+      /* Tab akun ini yang sudah terbuka dimuat ulang lewat IP
+       * barunya (setProxy me-reload halaman tab itu). */
+      for (const t of tabs.filter((x) => !x.isNewTab && x.accountId === acc.id)) {
+        try { await window.istana.setProxy({ tabId: t.tabId, proxy: effectiveProxyOf(acc) }); } catch (e) { /* tab tidur */ }
+      }
+      toast('ON — ' + acc.name + ' masuk lewat ' + countryNameOf(r.state.exitCountry) + ' • IP ' + ((r.found && r.found.exitIp) || exitIpInfoOf(acc).ip) + ' (beda dari akun lain, negara tempat Muse tersedia).');
+      return { ok: true, exitCountry: r.state.exitCountry };
+    }
+    toast('OFF — ' + acc.name + ' belum ketemu jalur hidup negara tempat Muse tersedia: ' + r.reason + '. Halaman tetap dibuka, pilihan ON tersimpan dan dicoba lagi otomatis.');
+    return { ok: false, reason: r.reason };
+  } catch (err) {
+    return { ok: false, reason: cleanNetError(err) };
+  } finally {
+    museEntryBusy.delete(acc.id);
+    refreshAccountVpnUi(acc); updateAddressBar();
+  }
+}
+
 async function openAccount(acc) {
   const vpnSt0 = vpnStateOf(acc);
   /* v1.5.13 PERFORMA: cek IP akun ini ditunda 3,5 detik supaya
@@ -3528,6 +3715,9 @@ async function openAccount(acc) {
   }
   const svc = svcById(acc.serviceId);
   if (!svc) return;
+  /* v1.5.23: akun Muse dipastikan IP beda + negara tempat
+   * Muse tersedia SEBELUM halamannya dimuat. */
+  await ensureMuseEntryConnection(acc);
   const url = accountUrl(acc);
   const tabId = tabIdForAccount(svc.id, acc.id);
   // Akun yang sama sudah terbuka: aktifkan tab lamanya, jangan duplikat.
@@ -3941,6 +4131,7 @@ async function openCurrentPageInNewTab() {
 async function openAccountInNewTab(acc) {
   const svc = svcById(acc.serviceId);
   if (!svc) return;
+  await ensureMuseEntryConnection(acc);
   await openBrowserTabInternal({
     url: accountUrl(acc), partition: partitionName(svc.id, acc.id),
     name: acc.name, serviceId: svc.id, accountId: acc.id,

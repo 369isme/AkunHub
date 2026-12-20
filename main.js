@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.22';
+const APP_VERSION = '1.5.23';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -262,8 +262,12 @@ function hardenSession(partition) {
   if (hardenedSessions.has(partition)) return;
   hardenedSessions.add(partition);
   const ses = session.fromPartition(partition);
-  try { ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false)); } catch (err) { /* abaikan */ }
-  try { if (typeof ses.setPermissionCheckHandler === 'function') ses.setPermissionCheckHandler(() => false); } catch (err) { /* abaikan */ }
+  /* v1.5.23 copas (user: sering "Couldn't read copied text" pas
+   * Paste): hanya clipboard-read yang diizinkan sempit supaya
+   * tombol Paste bisa membaca teks tersalin; semua izin lain
+   * (kamera/mikrofon/lokasi/notifikasi/dll) tetap ditolak. */
+  try { ses.setPermissionRequestHandler((_wc, permission, callback) => callback(permission === 'clipboard-read')); } catch (err) { /* abaikan */ }
+  try { if (typeof ses.setPermissionCheckHandler === 'function') ses.setPermissionCheckHandler((_wc, permission) => permission === 'clipboard-read'); } catch (err) { /* abaikan */ }
   ses.on('will-download', (_event, item, webContents) => {
     const name = String(item.getFilename() || '');
     if (DANGEROUS_DOWNLOAD.test(name) && !(/\.(exe|msi)$/i.test(name) && isOfficialVpnInstaller(item, webContents))) {
@@ -623,15 +627,24 @@ async function findFreeProxyPool(count, countries, excludeList, excludeIps) {
     if (/^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(c) && !seen.has(c)) { seen.add(c); candidates.push(c); }
   };
   const geoUrl = (page, country) => 'https://proxylist.geonode.com/api/proxy-list?limit=100&page=' + page + '&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps' + (country ? '&country=' + country : '');
+  /* v1.5.23 (user: semua tetep nyala barengan jangan giliran):
+   * pasokan kandidat diperluas targeted negara tempat Muse
+   * tersedia berikutnya (urutan prioritas sesudah US) + 3
+   * halaman dunia — dulu cuma US + 1 halaman dunia, jadi
+   * kandidat hidup negara Muse tersedia cepat habis dan akun
+   * berikutnya tidak kebagian (nyala giliran). Semua unduhan
+   * paralel, yang gagal dibiarkan kosong. */
+  const targeted = ['BR', 'CA', 'MX', 'IN', 'JP', 'KR', 'SG', 'TW', 'AU', 'GB', 'DE', 'FR', 'NL', 'IT', 'ES', 'PL'];
   const texts = await Promise.all([
     fetchTextTimeout(geoUrl(1, 'US'), 12000), fetchTextTimeout(geoUrl(2, 'US'), 12000), fetchTextTimeout(geoUrl(3, 'US'), 12000),
     fetchTextTimeout('https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=US&ssl=all&anonymity=all', 12000),
-    fetchTextTimeout(geoUrl(1, ''), 12000),
+    fetchTextTimeout(geoUrl(1, ''), 12000), fetchTextTimeout(geoUrl(2, ''), 12000), fetchTextTimeout(geoUrl(3, ''), 12000),
     fetchTextTimeout('https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt', 12000),
     fetchTextTimeout('https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt', 12000),
     fetchTextTimeout('https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', 12000),
+    ...targeted.map((c) => fetchTextTimeout(geoUrl(1, c), 12000)),
   ]);
-  for (const txt of texts.slice(0, 3).concat([texts[4]])) {
+  for (const txt of texts.slice(0, 3).concat(texts.slice(10)).concat(texts.slice(4, 7))) {
     try {
       const geo = JSON.parse(txt || '{"data":[]}');
       for (const r of (Array.isArray(geo.data) ? geo.data : [])) {
@@ -641,14 +654,20 @@ async function findFreeProxyPool(count, countries, excludeList, excludeIps) {
       }
     } catch (err) { /* sumber lain tetap jalan */ }
   }
-  for (const txt of [texts[3], texts[5], texts[6], texts[7]]) {
+  for (const txt of [texts[3], texts[7], texts[8], texts[9]]) {
     const list = String(txt || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).sort(() => Math.random() - 0.5);
     for (const item of list) addCand(item);
   }
   const hits = []; const hitIps = new Set(); let tested = 0;
-  const usCount = () => hits.filter((h) => h.country === 'US').length;
-  for (let i = 0; i < candidates.length && tested < 700; i += 16) {
-    if (usCount() >= want) break;
+  /* v1.5.23: berhenti begitu kandidat hidup negara Muse
+   * tersedia cukup untuk SEMUA akun yang menunggu (kandidat US
+   * diuji duluan sesuai urutan sumber, hasil diurutkan prioritas
+   * US dulu di bawah) — dulu hanya berhenti kalau US saja
+   * cukup, jadi pindaian jalan terus sampai 700 kandidat dan
+   * akun menunggu lama; batas uji dinaikkan 700 -> 1200 supaya
+   * 36-40 akun sekaligus kebagian IP beda-beda. */
+  for (let i = 0; i < candidates.length && tested < 1200; i += 16) {
+    if (hits.length >= want) break;
     const batch = candidates.slice(i, i + 16); tested += batch.length;
     const results = await Promise.all(batch.map((c) => testFreeProxyCandidate(c, 3000)));
     for (const hit of results) {
@@ -1085,7 +1104,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.22' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.23' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
