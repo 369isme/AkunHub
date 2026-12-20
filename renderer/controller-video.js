@@ -17,9 +17,9 @@
  * aria-label), angka Email/Kuota asli ringkas menyatu di
  * kartunya mengikuti zoom. Karakter/warna/robot utuh.
  * v1.4.6 (user: ada proxy juga yang beneran nyala versi
- * gratisan di status kanan atas): segmen Proxy gratis
+ * di status kanan atas): segmen Proxy
  * terverifikasi di pill status yang sama, klik = nyala/mati
- * proxy gratis semua akun (cek hidup + IP keluar dulu,
+ * proxy semua akun (cek hidup + IP keluar dulu,
  * gagal jujur status tetap MATI + alasan). Karakter/warna/
  * bentuk robot tidak berubah, MP4 utuh.
  * v1.4.5 (user: tulisan "Server: Online • Latensi 18ms •
@@ -320,7 +320,7 @@ function controllerVideoStatusData() {
   return { count, on, onCount, offCount: count - onCount, country: '', region: '', provider: 'bawaan', place: '', vpnText, pxPlace: '', proxyOn: proxyOnCount > 0, proxyBusy: false,
     proxyCountry: '', proxyText, proxyTest: '', text,
     aria: count + ' akun AI siap \u2022 VPN per akun ON ' + onCount + ' \u2022 OFF ' + (count - onCount),
-    proxyAria: 'Proxy Bawaan per akun ON ' + proxyOnCount + ' (proxy gratis terverifikasi, bukan tunnel VPN)',
+    proxyAria: 'Proxy Bawaan per akun ON ' + proxyOnCount + ' (proxy terverifikasi, bukan tunnel VPN)',
     sig: text + '|' + count };
 }
 const CTRL_VID_SHIELD = '<svg class="ctrl-vid-status-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/></svg>';
@@ -345,7 +345,7 @@ function controllerVideoStatusInner(d) {
 /* v1.5.9 (user: tambahin pilihan vpn, langsung kelihatan di
  * panel, tidak dilipat sembunyi): grid provider berlogo asli +
  * negara/wilayah bertanda Bisa/Berbayar/Tidak bisa sereal daftar
- * gratis provider, memakai pengaturan VPN Semua Akun yang sama
+ * provider, memakai pengaturan VPN Semua Akun yang sama
  * (vpnAll) — bukan salinan terpisah. */
 function controllerVideoVpnChoiceHTML(d) {
   if (typeof VPN_PROVIDERS === 'undefined' || typeof VPN_PROVIDER_LOGOS === 'undefined') return '';
@@ -354,7 +354,7 @@ function controllerVideoVpnChoiceHTML(d) {
     const logo = VPN_PROVIDER_LOGOS[k] || VPN_PROVIDER_LOGOS.bawaan;
     return '<button type="button" class="vpn-provider-tile' + (k === provider ? ' selected' : '') + '" data-ctrl-act="vpn-provider" data-provider="' + k + '" aria-label="' + esc(VPN_PROVIDERS[k].label) + '">'
       + '<span class="vpn-provider-logo ' + logo.tile + '"><img src="' + logo.src + '" alt="" /></span>'
-      + '<span class="vpn-provider-name">' + esc(VPN_PROVIDERS[k].label.replace(/ Gratis$/, '').replace(/ Basic$/, '')) + '</span></button>';
+      + '<span class="vpn-provider-name">' + esc(VPN_PROVIDERS[k].label.replace(/ Basic$/, '')) + '</span></button>';
   }).join('');
   const countryOpts = '<option value="">Semua negara (yang ketemu saja)</option>'
     + (window.COUNTRIES || []).map((c) => '<option value="' + c.code + '"' + (c.code === d.country ? ' selected' : '') + '>'
@@ -365,7 +365,7 @@ function controllerVideoVpnChoiceHTML(d) {
       + esc(r + ' \u2014 ' + vpnCityMark(provider, d.country, r)) + '</option>').join('');
   const countryMark = d.country ? vpnCountryMark(provider, d.country) : '\u25d0 Belum dicek';
   const regionMark = d.region ? vpnCityMark(provider, d.country, d.region) : countryMark;
-  return '<div class="ctrl-vid-vpn-choice"><span class="vpn-panel-label">Pilihan VPN gratis</span>'
+  return '<div class="ctrl-vid-vpn-choice"><span class="vpn-panel-label">Pilihan VPN</span>'
     + '<div class="vpn-provider-grid">' + tiles + '</div>'
     + '<label class="vpn-panel-label" for="ctrlVpnCountry">Negara</label>'
     + '<select id="ctrlVpnCountry" class="vpn-panel-select" aria-label="Negara VPN semua akun">' + countryOpts + '</select>'
@@ -381,7 +381,7 @@ function controllerVideoPanelInner(d) {
     + '<span class="ctrl-vid-panel-state' + (d.on ? ' is-on' : '') + '">ON ' + d.onCount + ' \u2022 OFF ' + d.offCount + '</span></div>'
     + '<div class="ctrl-vid-panel-note">Proxy bisa satuan dari pill kartu akun, atau banyak sekaligus pilihanmu (centang akun, misal 39 dari 40 — yang tidak dicentang tetap OFF) lewat tombol VPN per akun di Dashboard. Tiap akun sendiri-sendiri di latar belakang AkunHub lewat Bawaan, tanpa unduh aplikasi VPN; klik benderanya untuk memilih provider/negara/wilayah akun itu — boleh beda-beda tiap akun.</div>'
     + '<div class="ctrl-vid-panel-btns"><button type="button" class="ctrl-vid-panel-btn is-vpn" data-ctrl-act="vpn-all">Lihat cara per akun</button></div>'
-    + '<div class="ctrl-vid-panel-note">Proxy gratis terverifikasi, bukan tunnel VPN.</div>';
+    + '<div class="ctrl-vid-panel-note">Proxy terverifikasi, bukan tunnel VPN.</div>';
 }
 function controllerVideoPanelHTML() {
   const d = controllerVideoStatusData();
@@ -537,66 +537,135 @@ function controllerVideoTrackAt(cfg, t) {
 }
 function controllerVideoPlace(el, r, tr) {
   if (!el || !r) return;
-  el.style.left = (tr[0] * r.x + tr[1]).toFixed(2) + '%';
-  el.style.top = (tr[2] * r.y + tr[3]).toFixed(2) + '%';
-  el.style.width = (tr[0] * r.w).toFixed(2) + '%';
-  el.style.height = (tr[2] * r.h).toFixed(2) + '%';
+  /* v1.5.14 ringan: tulis style hanya bila nilainya berubah,
+   * supaya frame zoom yang diam tidak mengotori layout/paint. */
+  const left = (tr[0] * r.x + tr[1]).toFixed(2) + '%';
+  const top = (tr[2] * r.y + tr[3]).toFixed(2) + '%';
+  const width = (tr[0] * r.w).toFixed(2) + '%';
+  const height = (tr[2] * r.h).toFixed(2) + '%';
+  if (el.style.left !== left) el.style.left = left;
+  if (el.style.top !== top) el.style.top = top;
+  if (el.style.width !== width) el.style.width = width;
+  if (el.style.height !== height) el.style.height = height;
+}
+/* v1.5.14 PERFORMA (user: sangat sangat ringan): dulu tiap frame
+ * requestAnimationFrame (~60x/detik selama Pengendali terbuka)
+ * fungsi ini menjalankan 12 querySelector/querySelectorAll,
+ * menghitung ulang angka 7 kartu + status VPN/Proxy (filter
+ * semua akun), dan menulis ~100 style — padahal zoom video
+ * sering diam bermenit-menit di satu posisi. Sekarang: elemen
+ * DOM di-cache per wrap (query 0/frame), angka/status cukup
+ * disegarkan 1x/detik, dan penempatan dilewati total bila
+ * tanda zoom tidak berubah. Gerakan zoom tetap sehalus dulu
+ * karena penempatan tetap jalan tiap frame yang zoomnya
+ * benar-benar berubah; video/karakter tidak disentuh. */
+let controllerVideoDomCache = null;
+let controllerVideoLastZoomSig = '';
+let controllerVideoLastStatsAt = 0;
+function controllerVideoDom() {
+  const c = controllerVideoDomCache;
+  if (c && c.wrap.isConnected && c.video.isConnected) return c;
+  const wrap = document.querySelector('.ctrl-vid-wrap');
+  const video = document.querySelector('.ctrl-vid');
+  if (!wrap || !video) { controllerVideoDomCache = null; return null; }
+  controllerVideoDomCache = {
+    wrap, video,
+    cards: [...wrap.querySelectorAll('.ctrl-vid-card')],
+    chips: [...wrap.querySelectorAll('.ctrl-vid-chip')],
+    stats: [...wrap.querySelectorAll('.ctrl-vid-stat')],
+    titleEls: [...wrap.querySelectorAll('.ctrl-vid-title-cover,.ctrl-vid-title-repair,.ctrl-vid-subtitle-repair')],
+    status: wrap.querySelector('.ctrl-vid-status'),
+    panel: wrap.querySelector('.ctrl-vid-panel'),
+    fade: wrap.querySelector('.ctrl-vid-bottom-fade'),
+    runBtn: wrap.querySelector('.ctrl-vid-run'),
+  };
+  controllerVideoLastZoomSig = '';
+  controllerVideoLastStatsAt = 0;
+  return controllerVideoDomCache;
 }
 function controllerVideoZoomApply() {
-  const v = document.querySelector('.ctrl-vid');
-  const wrap = document.querySelector('.ctrl-vid-wrap');
-  if (!v || !wrap) return;
+  const dom = controllerVideoDom();
+  if (!dom) return;
+  const v = dom.video;
+  const wrap = dom.wrap;
   const cfg = CONTROLLER_VIDEOS[controllerVideoIndex];
+  if (!cfg) return;
   const t = v.currentTime || 0;
   const tr = controllerVideoTrackAt(cfg, t);
-  wrap.style.transform = '';
-  wrap.dataset.zoomTrack = tr.map((n) => n.toFixed(3)).join(',');
-  wrap.querySelectorAll('.ctrl-vid-card').forEach((el, i) => controllerVideoPlace(el, cfg.overlay[i], tr));
+  const chipsGone = !!(cfg.commandExitAt && t > cfg.commandExitAt);
+  const repair = cfg.titleRepair ? Math.max(0, Math.min(1, (t - cfg.titleRepair.from) / (cfg.titleRepair.to - cfg.titleRepair.from))) : 0;
+  const sig = tr.map((n) => n.toFixed(3)).join(',') + '|' + (chipsGone ? 1 : 0) + '|' + repair.toFixed(3);
+  const now = Date.now();
+  if (now - controllerVideoLastStatsAt >= 1000) {
+    controllerVideoLastStatsAt = now;
+    controllerVideoCardStatsRefresh();
+    controllerVideoStatusRefresh();
+  }
+  if (sig === controllerVideoLastZoomSig) return;
+  controllerVideoLastZoomSig = sig;
+  if (wrap.style.transform) wrap.style.transform = '';
+  const zoomTrack = tr.map((n) => n.toFixed(3)).join(',');
+  if (wrap.dataset.zoomTrack !== zoomTrack) wrap.dataset.zoomTrack = zoomTrack;
+  dom.cards.forEach((el, i) => controllerVideoPlace(el, cfg.overlay[i], tr));
   /* Chip di panel bawah yang nyaris diam saat kartu zoom:
    * transform teredam 18% supaya garis selalu pas chipnya,
    * dan chip disembunyikan saat panel perintah keluar frame. */
   const chipTr = [1 + (tr[0] - 1) * 0.18, tr[1] * 0.18, 1 + (tr[2] - 1) * 0.18, tr[3] * 0.18];
-  const chipsGone = !!(cfg.commandExitAt && t > cfg.commandExitAt);
-  wrap.querySelectorAll('.ctrl-vid-chip').forEach((el, i) => {
+  dom.chips.forEach((el, i) => {
     controllerVideoPlace(el, CONTROLLER_VIDEO_CHIPS[i], chipTr);
-    el.style.display = chipsGone ? 'none' : '';
+    const display = chipsGone ? 'none' : '';
+    if (el.style.display !== display) el.style.display = display;
   });
   /* Angka asli ketujuh kartu mengikuti zoom tiap video:
    * penempatan per kind yang sama (terukur menutup angka
-   * bawaan video di semua 9 video, judul kartu tetap asli). */
-  controllerVideoCardStatsRefresh();
-  wrap.querySelectorAll('.ctrl-vid-stat').forEach((el) => {
+   * bawaan video di semua 9 video, judul kartu tetap asli).
+   * v1.5.14 (user: angka asli jangan terlalu dekat logo):
+   * lapisan penutup tetap mulai di x+3,95 menutup tulisan
+   * bawaan video sampai bersih (tanpa ghosting), tetapi teks
+   * angka aslinya digeser jauh ke kanan lewat padding kiri
+   * 2,35cqw di CSS — jarak aman jelas dari logo kartu di
+   * SEMUA kartu/video, logo tidak tertutup. Lebar sampai tepi
+   * kanan kartu + huruf sedikit lebih kecil supaya angka
+   * panjang tetap muat satu baris. */
+  const statFont = (0.9 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+  dom.stats.forEach((el) => {
     const card = cfg.overlay.find((o) => o.kind === el.dataset.stat);
     if (!card) return;
-    controllerVideoPlace(el, { x: card.x + 3.95, y: card.y + 4.55, w: card.w - 4.1, h: 5.4 }, tr);
-    el.style.fontSize = (0.95 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+    controllerVideoPlace(el, { x: card.x + 3.95, y: card.y + 4.55, w: card.w - 4.15, h: 5.4 }, tr);
+    if (el.style.fontSize !== statFont) el.style.fontSize = statFont;
   });
-  const repair = cfg && cfg.titleRepair ? Math.max(0, Math.min(1, (t - cfg.titleRepair.from) / (cfg.titleRepair.to - cfg.titleRepair.from))) : 0;
-  wrap.querySelectorAll('.ctrl-vid-title-cover,.ctrl-vid-title-repair,.ctrl-vid-subtitle-repair').forEach((el) => { el.style.opacity = repair.toFixed(3); });
+  const repairOpacity = repair.toFixed(3);
+  dom.titleEls.forEach((el) => { if (el.style.opacity !== repairOpacity) el.style.opacity = repairOpacity; });
   /* v1.4.5 status asli mengikuti zoom bawaan: ukuran membesar
    * seiring zoom, tepi kanan/atas mengikuti pill bawaan video
    * (kanan 93,4%, atas 1,4% frame awal terukur) tapi dijepit
    * tetap di dalam frame supaya tulisan tidak kepotong saat
    * zoom video 1/7 mendorong pill bawaan keluar frame. */
-  controllerVideoStatusRefresh();
-  const statusEl = wrap.querySelector('.ctrl-vid-status');
+  const statusEl = dom.status && dom.status.isConnected ? dom.status : wrap.querySelector('.ctrl-vid-status');
   if (statusEl) {
-    statusEl.style.right = Math.max(1.2, 100 - (tr[0] * 93.4 + tr[1])).toFixed(2) + '%';
-    statusEl.style.top = Math.max(1.0, tr[2] * 1.4 + tr[3]).toFixed(2) + '%';
-    statusEl.style.fontSize = (1.02 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+    const right = Math.max(1.2, 100 - (tr[0] * 93.4 + tr[1])).toFixed(2) + '%';
+    const top = Math.max(1.0, tr[2] * 1.4 + tr[3]).toFixed(2) + '%';
+    const font = (1.02 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+    if (statusEl.style.right !== right) statusEl.style.right = right;
+    if (statusEl.style.top !== top) statusEl.style.top = top;
+    if (statusEl.style.fontSize !== font) statusEl.style.fontSize = font;
   }
-  const panelEl = wrap.querySelector('.ctrl-vid-panel');
+  const panelEl = dom.panel && dom.panel.isConnected ? dom.panel : wrap.querySelector('.ctrl-vid-panel');
   if (panelEl && statusEl) {
-    panelEl.style.right = statusEl.style.right;
-    panelEl.style.top = 'calc(' + statusEl.style.top + ' + 4.6cqw)';
-    panelEl.style.fontSize = (1.05 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+    const top = 'calc(' + statusEl.style.top + ' + 4.6cqw)';
+    const font = (1.05 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+    if (panelEl.style.right !== statusEl.style.right) panelEl.style.right = statusEl.style.right;
+    if (panelEl.style.top !== top) panelEl.style.top = top;
+    if (panelEl.style.fontSize !== font) panelEl.style.fontSize = font;
   }
-  const fade = wrap.querySelector('.ctrl-vid-bottom-fade');
-  if (fade) fade.style.opacity = (0.55 + repair * 0.45).toFixed(3);
-  wrap.dataset.titleRepair = repair.toFixed(3);
+  if (dom.fade) {
+    const opacity = (0.55 + repair * 0.45).toFixed(3);
+    if (dom.fade.style.opacity !== opacity) dom.fade.style.opacity = opacity;
+  }
+  if (wrap.dataset.titleRepair !== repairOpacity) wrap.dataset.titleRepair = repairOpacity;
   const input = document.getElementById('ctrlInput');
-  const runBtn = wrap.querySelector('.ctrl-vid-run');
-  if (input && cfg) {
+  const runBtn = dom.runBtn;
+  if (input) {
     const busy = document.activeElement === input || input.value;
     const exited = cfg.commandExitAt && t > cfg.commandExitAt;
     if (exited && !busy && input.parentElement === wrap) {
@@ -609,7 +678,8 @@ function controllerVideoZoomApply() {
     }
     if (input.parentElement === wrap) {
       controllerVideoPlace(input, cfg.command, tr);
-      input.style.fontSize = (1.08 * tr[0]).toFixed(3) + 'cqw';
+      const font = (1.08 * tr[0]).toFixed(3) + 'cqw';
+      if (input.style.fontSize !== font) input.style.fontSize = font;
     }
     /* v1.4.5 (user: kotak perintah misah lagi saat zoom, tulisan
      * contoh overlay dihilangkan biar tidak kelihatan tempelan):
@@ -622,7 +692,8 @@ function controllerVideoZoomApply() {
     input.classList.toggle('ctrl-vid-input-zoomed', tr[0] > 1.02 || tr[2] > 1.02);
     if (runBtn) {
       controllerVideoPlace(runBtn, cfg.run, tr);
-      runBtn.style.display = exited ? 'none' : '';
+      const display = exited ? 'none' : '';
+      if (runBtn.style.display !== display) runBtn.style.display = display;
     }
   }
 }

@@ -10,7 +10,7 @@
  * tempat lain — ubah di sini, sisanya mengikuti. */
 'use strict';
 
-window.PRESET_SECTIONS = ['OAuth', 'Gratis', 'API Key', 'Kompatibel API Key'];
+window.PRESET_SECTIONS = ['OAuth', 'Tanpa Biaya', 'API Key', 'Kompatibel API Key'];
 
 window.PRESET_PROVIDERS = [
   { name: "Claude Code", section: "OAuth", url: "https://claude.com/product/claude-code", slug: "claudecode", logo: "claudecode.png" },
@@ -23,12 +23,12 @@ window.PRESET_PROVIDERS = [
   { name: "Devin", section: "OAuth", url: "https://devin.ai/", slug: null, logo: "devin.svg" },
   { name: "Windsurf", section: "OAuth", url: "https://windsurf.com/", slug: "windsurf", logo: "windsurf.svg" },
   { name: "Replit Agent", section: "OAuth", url: "https://replit.com/", slug: "replit", logo: "replit.svg" },
-  { name: "iFlow AI", section: "Gratis", url: "https://www.iflow.cn/", slug: null, logo: "iflow.png" },
-  { name: "Qwen Code", section: "Gratis", url: "https://qwen.ai/", slug: "qwen", logo: "qwen.svg" },
-  { name: "Gemini CLI", section: "Gratis", url: "https://github.com/google-gemini/gemini-cli", slug: "googlegemini", logo: "googlegemini.png" },
-  { name: "Kiro AI", section: "Gratis", url: "https://kiro.dev/", slug: null, logo: "kiro.png" },
-  { name: "Microsoft Copilot", section: "Gratis", url: "https://copilot.microsoft.com/", slug: null, logo: "microsoft-copilot.svg" },
-  { name: "Inflection Pi", section: "Gratis", url: "https://pi.ai/", slug: null, logo: "pi.png" },
+  { name: "iFlow AI", section: "Tanpa Biaya", url: "https://www.iflow.cn/", slug: null, logo: "iflow.png" },
+  { name: "Qwen Code", section: "Tanpa Biaya", url: "https://qwen.ai/", slug: "qwen", logo: "qwen.svg" },
+  { name: "Gemini CLI", section: "Tanpa Biaya", url: "https://github.com/google-gemini/gemini-cli", slug: "googlegemini", logo: "googlegemini.png" },
+  { name: "Kiro AI", section: "Tanpa Biaya", url: "https://kiro.dev/", slug: null, logo: "kiro.png" },
+  { name: "Microsoft Copilot", section: "Tanpa Biaya", url: "https://copilot.microsoft.com/", slug: null, logo: "microsoft-copilot.svg" },
+  { name: "Inflection Pi", section: "Tanpa Biaya", url: "https://pi.ai/", slug: null, logo: "pi.png" },
   { name: "OpenRouter", section: "API Key", url: "https://openrouter.ai/", slug: "openrouter", logo: "openrouter.svg" },
   { name: "GLM Coding", section: "API Key", url: "https://www.bigmodel.cn/", slug: null, logo: "glm.png" },
   { name: "GLM (China)", section: "API Key", url: "https://open.bigmodel.cn/", slug: null, logo: "glm.png" },

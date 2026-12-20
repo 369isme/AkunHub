@@ -43,7 +43,7 @@
         <div class="side-label" data-i18n="nav.servicesGroup">LAYANAN</div>
         <button class="side-item" data-page="endpoint"><svg viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0zM12 17v5"/></svg><span>Endpoint</span></button>
         <button class="side-item" data-page="providers"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg><span>Providers</span></button>
-        <button class="side-item" data-page="gratis"><svg viewBox="0 0 24 24"><path d="M3.5 11.5V4.5H11l8.5 8.5-7 7z"/><circle cx="8" cy="9" r="1.3" fill="currentColor" stroke="none"/></svg><span>Gratis</span></button>
+        <button class="side-item" data-page="tanpa-biaya"><svg viewBox="0 0 24 24"><path d="M3.5 11.5V4.5H11l8.5 8.5-7 7z"/><circle cx="8" cy="9" r="1.3" fill="currentColor" stroke="none"/></svg><span>Tanpa Biaya</span></button>
         <button class="side-item" data-page="berbayar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Berbayar</span></button>
         <button class="side-item" data-page="proxy-pools"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Proxy Pools</span></button>
         <button class="side-item" data-page="combos"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="2"/><rect x="9" y="9" width="12" height="12" rx="2"/></svg><span>Combos</span></button>
@@ -107,7 +107,7 @@
       </span>
       <button class="tabs-btn" id="themeToggleBtn" title="Ganti ke mode terang — tema saat ini: gelap">☀ Terang</button>
       <button class="update-btn" id="checkUpdateBtn" title="Cek pembaruan AkunHub dari GitHub Releases">Cek Pembaruan</button>
-      <button class="update-btn vpn-all-btn" id="vpnAllBtn" title="VPN gratis untuk keseluruhan akun — pilih VPN, negara berbendera, dan kota/wilayah">⬢ VPN per akun • OFF</button>
+      <button class="update-btn vpn-all-btn" id="vpnAllBtn" title="VPN untuk keseluruhan akun — pilih VPN, negara berbendera, dan kota/wilayah">⬢ VPN per akun • OFF</button>
       <span class="update-status" id="updateStatus" aria-live="polite"></span>
     </div>
 
@@ -157,7 +157,7 @@
     <section class="home-page" id="page-ringkasan" style="display:none"></section>
     <section class="home-page" id="page-terjemahan" style="display:none"></section>
     <section class="home-page" id="page-riset" style="display:none"></section>
-    <section class="home-page" id="page-gratis" style="display:none"></section>
+    <section class="home-page" id="page-tanpa-biaya" style="display:none"></section>
     <section class="home-page" id="page-berbayar" style="display:none"></section>
     <section class="home-page" id="page-mitm" style="display:none"></section>
     <section class="home-page" id="page-cli" style="display:none"></section>
@@ -228,39 +228,39 @@
     <div class="msep"></div><button data-act="edit"><span class="mi mi-amber">✎</span><span class="ml">Edit akun</span></button>
     <button data-act="fav"><span class="mi mi-gold">★</span><span class="ml">Tandai favorit</span></button>
     <div class="msep"></div><button data-act="proxy"><span class="mi mi-cyan">⬡</span><span class="ml">Nyalakan proxy</span></button>
-    <button data-act="freeproxy"><span class="mi mi-cyan">⬡</span><span class="ml">Proxy Gratis</span><span class="mpill off">OFF</span></button>
+    <button data-act="freeproxy"><span class="mi mi-cyan">⬡</span><span class="ml">Proxy</span><span class="mpill off">OFF</span></button>
     <button data-act="vpn"><span class="mi mi-green">🛡</span><span class="ml">VPN Sistem</span><span class="mpill off">OFF</span></button>
-    <button data-act="vpnplace"><span class="mi mi-teal">🌐</span><span class="ml">VPN gratis</span></button>
+    <button data-act="vpnplace"><span class="mi mi-teal">🌐</span><span class="ml">VPN</span></button>
     <div class="menu-vpn-place" id="menuVpnPlace" hidden>
-      <label for="menuVpnProvider">VPN gratis yang dipakai</label>
-      <select id="menuVpnProvider" aria-label="VPN gratis yang dipakai">
+      <label for="menuVpnProvider">VPN yang dipakai</label>
+      <select id="menuVpnProvider" aria-label="VPN yang dipakai">
         <option value="bawaan">Bawaan AkunHub — langsung jalan, tanpa akun</option>
-        <option value="urban">Urban VPN Gratis — aplikasi resmi, tanpa akun</option>
-        <option value="proton">Proton VPN Gratis — butuh akun + aplikasi</option>
-        <option value="windscribe">Windscribe Gratis — butuh akun + aplikasi</option>
-        <option value="privado">PrivadoVPN Gratis — butuh akun, 10 GB/30 hari</option>
-        <option value="hideme">hide.me Gratis — tanpa daftar, 1 perangkat</option>
-        <option value="tunnelbear">TunnelBear Gratis — 2 GB/bulan, negara dipilih aplikasi</option>
-        <option value="hotspot">Hotspot Shield Basic Gratis — beriklan, AS saja</option>
+        <option value="urban">Urban VPN — aplikasi resmi, tanpa akun</option>
+        <option value="proton">Proton VPN — butuh akun + aplikasi</option>
+        <option value="windscribe">Windscribe — butuh akun + aplikasi</option>
+        <option value="privado">PrivadoVPN — butuh akun, 10 GB/30 hari</option>
+        <option value="hideme">hide.me — tanpa daftar, 1 perangkat</option>
+        <option value="tunnelbear">TunnelBear — 2 GB/bulan, negara dipilih aplikasi</option>
+        <option value="hotspot">Hotspot Shield Basic — beriklan, AS saja</option>
       </select>
       <label for="menuVpnCountry">Negara</label>
       <select id="menuVpnCountry" aria-label="Negara VPN"></select>
       <label for="menuVpnRegion">Wilayah</label>
       <select id="menuVpnRegion" aria-label="Wilayah VPN"></select>
       <p class="menu-vpn-note" id="menuVpnNote"></p>
-      <p class="menu-vpn-note">Tanda negara: ✓ Bisa = memang gratis di VPN pilihan · 💲 Berbayar = harus bayar · ✕ Tidak bisa = tidak ada gratis di VPN itu. Itu tanda negara, bukan kota: kota pihak ketiga bertanda ◐ Kota dipilih di aplikasi VPN-nya (label keinginanmu, kota akhir di aplikasi resmi provider). Dicek 17 Des 2026; ketersediaan akhir mengikuti aplikasi resminya. Saat nyala ada kode [VPN-ON: …].</p>
-      <label>Pasang aplikasi VPN Windows gratis (dari situs resmi — bukan ekstensi Chrome)</label>
+      <p class="menu-vpn-note">Tanda negara: ✓ Bisa = memang bisa di VPN pilihan · 💲 Berbayar = harus bayar · ✕ Tidak bisa = tidak tersedia di VPN itu. Itu tanda negara, bukan kota: kota pihak ketiga bertanda ◐ Kota dipilih di aplikasi VPN-nya (label keinginanmu, kota akhir di aplikasi resmi provider). Dicek 17 Des 2026; ketersediaan akhir mengikuti aplikasi resminya. Saat nyala ada kode [VPN-ON: …].</p>
+      <label>Pasang aplikasi VPN Windows (dari situs resmi — bukan ekstensi Chrome)</label>
       <div class="menu-vpn-install">
-        <button type="button" data-vpn-install="urban"><b>Install Urban VPN Windows Gratis</b><span>Gratis tanpa akun — baca kebijakan privasinya dulu</span></button>
-        <button type="button" data-vpn-install="proton"><b>Install Proton VPN Windows Gratis</b><span>Gratis, butuh akun Proton gratis + aplikasinya</span></button>
-        <button type="button" data-vpn-install="windscribe"><b>Install Windscribe Windows Gratis</b><span>Gratis, butuh akun Windscribe (2 GB/bulan, 10 GB kalau email dikonfirmasi)</span></button>
-        <button type="button" data-vpn-install="privado"><b>Install PrivadoVPN Windows Gratis</b><span>Gratis, butuh akun (10 GB/30 hari)</span></button>
-        <button type="button" data-vpn-install="hideme"><b>Install hide.me Windows Gratis</b><span>Gratis tanpa daftar, 1 perangkat</span></button>
-        <button type="button" data-vpn-install="tunnelbear"><b>Install TunnelBear Windows Gratis</b><span>Gratis, butuh akun (2 GB/bulan, negara dipilih aplikasi)</span></button>
-        <button type="button" data-vpn-install="hotspot"><b>Install Hotspot Shield Windows Basic Gratis</b><span>Gratis beriklan, lokasi AS saja</span></button>
+        <button type="button" data-vpn-install="urban"><b>Install Urban VPN Windows</b><span>Tanpa akun — baca kebijakan privasinya dulu</span></button>
+        <button type="button" data-vpn-install="proton"><b>Install Proton VPN Windows</b><span>Butuh akun Proton + aplikasinya</span></button>
+        <button type="button" data-vpn-install="windscribe"><b>Install Windscribe Windows</b><span>Butuh akun Windscribe (2 GB/bulan, 10 GB kalau email dikonfirmasi)</span></button>
+        <button type="button" data-vpn-install="privado"><b>Install PrivadoVPN Windows</b><span>Butuh akun (10 GB/30 hari)</span></button>
+        <button type="button" data-vpn-install="hideme"><b>Install hide.me Windows</b><span>Tanpa daftar, 1 perangkat</span></button>
+        <button type="button" data-vpn-install="tunnelbear"><b>Install TunnelBear Windows</b><span>Butuh akun (2 GB/bulan, negara dipilih aplikasi)</span></button>
+        <button type="button" data-vpn-install="hotspot"><b>Install Hotspot Shield Windows Basic</b><span>Beriklan, lokasi AS saja</span></button>
       </div>
       <p class="menu-vpn-note">Cara aktifkan: 1) klik tombol Install — halaman unduhan aplikasi Windows resmi dibuka sebagai tab di dalam AkunHub (bukan ekstensi Chrome, ekstensi tidak bisa dipasang di sini). 2) Unduh dan pasang aplikasinya. 3) Buka aplikasi VPN itu, pilih negara yang sama, klik Connect sampai Connected. 4) Balik ke AkunHub dan nyalakan VPN akun ini — ON hijau hanya sesudah IP keluar terbukti negara pilihan. AkunHub tidak memasang apa pun diam-diam.</p>
-      <button type="button" id="menuVpnApply" class="menu-vpn-apply">Pakai negara ini (proxy gratis terverifikasi)</button>
+      <button type="button" id="menuVpnApply" class="menu-vpn-apply">Pakai negara ini (proxy terverifikasi)</button>
     </div>
     <div class="msep"></div><button data-act="repair"><span class="mi mi-orange">🔧</span><span class="ml">Perbaiki halaman akun ini</span></button>
     <button data-act="logout"><span class="mi mi-rose">⏻</span><span class="ml">Logout sesi akun ini</span></button>
@@ -337,14 +337,14 @@
           <div class="conn-box">
             <span class="conn-title">Koneksi akun ini</span>
             <label class="conn-opt"><input type="radio" name="fConnMode" value="direct" /> Langsung (tanpa proxy / VPN)</label>
-            <label class="conn-opt"><input type="radio" name="fConnMode" value="free" /> Proxy Gratis — ON/OFF sekali klik</label>
-            <div class="conn-free-row"><label for="fFreeCountry">Negara proxy gratis</label><select id="fFreeCountry" aria-label="Negara proxy gratis"></select><button type="button" id="fFreeFindBtn">Cari proxy gratis</button></div>
-            <div class="conn-free-row"><span id="fFreeStatus">Belum ada proxy gratis — tekan "Cari proxy gratis".</span></div>
-            <p class="field-note">Proxy gratis = server publik milik orang lain: lambat, bisa mati kapan saja, dan pemiliknya bisa melihat lalu lintas. Jangan dipakai untuk hal sensitif. Akun tetap login di sesi sendiri. Negara proxy gratis dideteksi dari IP keluar saat diuji — bukan ditebak.</p>
+            <label class="conn-opt"><input type="radio" name="fConnMode" value="free" /> Proxy — ON/OFF sekali klik</label>
+            <div class="conn-free-row"><label for="fFreeCountry">Negara proxy</label><select id="fFreeCountry" aria-label="Negara proxy"></select><button type="button" id="fFreeFindBtn">Cari proxy</button></div>
+            <div class="conn-free-row"><span id="fFreeStatus">Belum ada proxy — tekan "Cari proxy".</span></div>
+            <p class="field-note">Proxy = server publik milik orang lain: lambat, bisa mati kapan saja, dan pemiliknya bisa melihat lalu lintas. Jangan dipakai untuk hal sensitif. Akun tetap login di sesi sendiri. Negara proxy dideteksi dari IP keluar saat diuji — bukan ditebak.</p>
             <label class="conn-opt"><input type="radio" name="fConnMode" value="custom" /> Proxy Sendiri (isi host &amp; port di bawah)</label>
             <label class="conn-opt"><input type="radio" name="fConnMode" value="vpn" /> VPN Sistem (aplikasi VPN di Windows)</label>
-            <p class="field-note">AkunHub <b>tidak punya server VPN sendiri</b>. Pilih VPN Sistem berarti akun ini koneksi langsung — jalankan aplikasi VPN gratis di Windows, semua akun otomatis lewat VPN itu. Negara &amp; wilayah bisa dipilih di menu ••• kartu akun (Negara &amp; wilayah VPN) — jalur nyatanya proxy gratis terverifikasi per negara/wilayah; untuk VPN Sistem sendiri, pilih server negara yang sama di aplikasi VPN-nya (mis. Proton VPN).</p>
-            <div class="conn-vpn-row"><button type="button" id="fVpnProtonBtn">Buka Proton VPN (gratis)</button><button type="button" id="fVpnWindBtn">Buka Windscribe (gratis)</button></div>
+            <p class="field-note">AkunHub <b>tidak punya server VPN sendiri</b>. Pilih VPN Sistem berarti akun ini koneksi langsung — jalankan aplikasi VPN di Windows, semua akun otomatis lewat VPN itu. Negara &amp; wilayah bisa dipilih di menu ••• kartu akun (Negara &amp; wilayah VPN) — jalur nyatanya proxy terverifikasi per negara/wilayah; untuk VPN Sistem sendiri, pilih server negara yang sama di aplikasi VPN-nya (mis. Proton VPN).</p>
+            <div class="conn-vpn-row"><button type="button" id="fVpnProtonBtn">Buka Proton VPN</button><button type="button" id="fVpnWindBtn">Buka Windscribe</button></div>
           </div>
           <label class="proxy-toggle"><input id="fProxyEnabled" type="checkbox" /> Aktifkan proxy untuk akun ini saja</label>
           <label for="fProxyType">Jenis proxy</label>
@@ -430,8 +430,8 @@
   </div>
 
 
-  <!-- Modal VPN Semua Akun (v1.3.8): VPN gratis keseluruhan akun.
-       Bawaan = proxy gratis terverifikasi (jujur bukan tunnel VPN);
+  <!-- Modal VPN Semua Akun (v1.3.8): VPN keseluruhan akun.
+       Bawaan = proxy terverifikasi (jujur bukan tunnel VPN);
        Urban/Proton/Windscribe = VPN Sistem aplikasi resmi, tidak
        dibundel dan tidak dipasang diam-diam. -->
   <div class="modal-scrim" id="vpnAllScrim">
@@ -451,7 +451,7 @@
         <button type="button" class="btn-ghost" id="vpnBulkOff">Matikan terpilih</button>
       </div>
       <p class="field-note"><b>Coba proxy dulu, simpel — jalur utama Bawaan AkunHub</b>, <b>tanpa unduh aplikasi VPN</b> dan tanpa VPN di laptop. Satuan: klik pill <b>OFF</b> di kartu akun. Banyak sekaligus: centang di atas lalu <b>Nyalakan terpilih</b> — tiap akun tetap dicek sendiri-sendiri, pill jadi <b>ON</b> hijau hanya sesudah IP keluar akun itu terbukti negara pilihannya; gagal tetap <b>OFF</b> dengan alasan aslinya di laporan bawah, kandidat bersih berikutnya dicoba otomatis. Klik bendera + nama negara di pill untuk memilih provider, negara, dan wilayah akun itu.</p>
-      <p class="field-note">Jujur: Bawaan AkunHub adalah <b>proxy gratis terverifikasi, bukan tunnel VPN</b> — AkunHub tidak punya server VPN sendiri. Provider lain (Urban, Proton, dll.) tetap bisa dipilih per akun di panel pill, tapi itu aplikasi VPN laptop seluruh Windows.</p>
+      <p class="field-note">Jujur: Bawaan AkunHub adalah <b>proxy terverifikasi, bukan tunnel VPN</b> — AkunHub tidak punya server VPN sendiri. Provider lain (Urban, Proton, dll.) tetap bisa dipilih per akun di panel pill, tapi itu aplikasi VPN laptop seluruh Windows.</p>
       <p class="vpn-all-report" id="vpnAllReport" aria-live="polite"></p>
       <div class="modal-row vpn-all-actions">
         <button type="button" class="btn-ok" id="vpnAllClose">Tutup</button>

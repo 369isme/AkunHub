@@ -60,7 +60,7 @@
   --ico-dashboard:#5cff9d; --ico-pengendali:#3ee6ff; --ico-group:#ff7bff; --ico-agents:#ff7ac2;
   --ico-render:#ff7a7a; --ico-search:#4cc9ff; --ico-favorites:#ffe14d;
   --ico-notifications:#ffa94d; --ico-email:#ff5c8a; --ico-endpoint:#3ee6ff; --ico-providers:#c4a1ff;
-  --ico-gratis:#5cff9d; --ico-berbayar:#ffd24d; --ico-proxy:#3ff5d2;
+  --ico-tanpa-biaya:#5cff9d; --ico-berbayar:#ffd24d; --ico-proxy:#3ff5d2;
   --ico-combos:#ffa94d; --ico-usage:#4dffb8; --ico-quota:#7ab8ff;
   --ico-studio:#ffe14d; --ico-vault:#3ff5d2; --ico-tracker:#a8ccff;
   --ico-prompts:#dd9bff; --ico-riwayat:#9aa8ff; --ico-catatan:#4cc9ff;
@@ -110,7 +110,7 @@ html[data-theme="light"]{
   --ico-dashboard:#00a63f; --ico-pengendali:#0090b8; --ico-group:#c400d6; --ico-agents:#e6007e;
   --ico-render:#e60023; --ico-search:#0080d6; --ico-favorites:#d99400;
   --ico-notifications:#f25c00; --ico-email:#d6004f; --ico-endpoint:#0090b8; --ico-providers:#7c00e6;
-  --ico-gratis:#00a63f; --ico-berbayar:#e68a00; --ico-proxy:#00a88f;
+  --ico-tanpa-biaya:#00a63f; --ico-berbayar:#e68a00; --ico-proxy:#00a88f;
   --ico-combos:#f25c00; --ico-usage:#00a86b; --ico-quota:#0057e6;
   --ico-studio:#d99400; --ico-vault:#00a88f; --ico-tracker:#0066ff;
   --ico-prompts:#9900e6; --ico-riwayat:#3d4bff; --ico-catatan:#0080d6;
@@ -1002,7 +1002,7 @@ html[data-theme="light"] .group-name{color:var(--group-brand-light,var(--text))}
 .side-item[data-page="email"] svg{color:var(--ico-email)}
 .side-item[data-page="endpoint"] svg{color:var(--ico-endpoint)}
 .side-item[data-page="providers"] svg{color:var(--ico-providers)}
-.side-item[data-page="gratis"] svg{color:var(--ico-gratis)}
+.side-item[data-page="tanpa-biaya"] svg{color:var(--ico-tanpa-biaya)}
 .side-item[data-page="berbayar"] svg{color:var(--ico-berbayar)}
 .side-item[data-page="proxy-pools"] svg{color:var(--ico-proxy)}
 .side-item[data-page="combos"] svg{color:var(--ico-combos)}
@@ -3201,7 +3201,7 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .ctrl-vid-input-zoomed::placeholder{color:transparent}
 @media (prefers-reduced-motion:reduce){.ctrl-vid-input{transition:none}}
 
-/* v1.4.6 segmen Proxy gratis di pill status kanan atas
+/* v1.4.6 segmen Proxy di pill status kanan atas
  * Pengendali: dua segmen menyatu satu pill (VPN | Proxy),
  * Proxy AKTIF menyala ungu-cyan berdenyut + bendera negara
  * IP keluar, MATI redup, mengecek berdenyut pelan. */
@@ -3517,3 +3517,21 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-bulk-state{flex:none;font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px}
 .vpn-bulk-state.on{background:#0d3b2e;color:#5eead4}
 .vpn-bulk-state.off{background:#991b1b;color:#fff}
+
+/* v1.5.14 (user: angka asli kartu Pengendali jangan terlalu
+ * dekat logo + sangat ringan): teks angka digeser kanan
+ * padding-left 2,35cqw (dulu 0,95cqw) di semua kartu video —
+ * lapisan penutupnya tetap menutup tulisan bawaan video dari
+ * x+3,95% jadi tidak ada ghosting dan logo tidak tertutup.
+ * Jarak logo->angka status pill + kartu node lama juga
+ * dilebarkan. Pill akun: zona ON/OFF lebih gampang diklik
+ * langsung (padding lebih besar), denyut box-shadow tanpa
+ * henti di tiap pill ON dimatikan (glow statis tetap) —
+ * 40 pill ON tidak lagi mengecat ulang terus-menerus. */
+.ctrl-vid-stat{padding:0 .45cqw 0 2.35cqw}
+.ctrl-vid-status-seg{gap:.85cqw}
+.ctrl-node{gap:18px}
+.ctrl-node-text{margin-left:6px}
+.vpn-pill-toggle{padding:5px 6px;cursor:pointer}
+.vpn-pill-pick{padding:5px 4px;cursor:pointer}
+.vpn-pill-dot{animation:none}

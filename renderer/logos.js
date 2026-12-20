@@ -136,7 +136,7 @@ window.logoSVG = logoSVG;
 
 /* ============ Tambah Layanan (v1.1.17): logo otomatis ============ */
 /* Layanan yang ditambah user (mis. CapCut) tidak punya glyph di atas.
- * Logonya diambil otomatis dari Simple Icons (CDN gratis, logo resmi):
+ * Logonya diambil otomatis dari Simple Icons (CDN, logo resmi):
  * ketik nama dikenal → logo lokal ter-bundel (v1.1.54, tanpa CDN).
  * Kalau slug tidak ada di Simple Icons, gambar gagal dimuat dan
  * renderer menggantinya dengan ubin huruf awal (lihat

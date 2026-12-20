@@ -8,7 +8,7 @@
  * percakapan, laporan riset, dan combo yang benar-benar ada.
  * Notifikasi hanya lahir dari kejadian nyata di aplikasi (render
  * selesai/gagal, sesi Group Room selesai/gagal, tugas jatuh
- * tempo/lewat, pembaruan tersedia, proxy gratis gagal, unduhan
+ * tempo/lewat, pembaruan tersedia, proxy gagal, unduhan
  * masuk Media Vault) — tidak ada notifikasi contoh. */
 
 let globalSearchQuery = '';

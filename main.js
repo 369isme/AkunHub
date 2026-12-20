@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.13';
+const APP_VERSION = '1.5.14';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -226,7 +226,7 @@ const hardenedSessions = new Set();
 const DANGEROUS_DOWNLOAD = /\.(exe|msi|bat|cmd|ps1|psm1|vbs|js|scr|com|dll|sys|reg)$/i;
 /* v1.5.11: installer aplikasi Windows VPN resmi (.exe/.msi) boleh
  * diunduh HANYA bila halaman tab asalnya situs resmi provider VPN
- * gratis itu (atau URL unduhannya dari domain resmi itu) — user
+ * itu (atau URL unduhannya dari domain resmi itu) — user
  * tetap memilih folder+nama sendiri lewat dialog Simpan. File
  * berbahaya lain, dan .exe dari situs mana pun selain itu, tetap
  * diblokir. Tanpa ini tombol Install VPN tidak akan pernah bisa
@@ -333,12 +333,12 @@ function buildProxyRules(proxy) {
   return `http=${host}:${port};https=${host}:${port}`;
 }
 
-/* ---------------- Proxy gratis (v1.1.22) ----------------
- * AkunHub TIDAK PUNYA server proxy sendiri. "Proxy Gratis" mengambil
- * daftar proxy publik gratis (ProxyScrape, cadangan daftar GitHub
+/* ---------------- Proxy (v1.1.22) ----------------
+ * AkunHub TIDAK PUNYA server proxy sendiri. "Proxy" mengambil
+ * daftar proxy publik (ProxyScrape, cadangan daftar GitHub
  * TheSpeedX), lalu MENGUJI tiap kandidat lewat partition akun itu:
  * hanya proxy yang benar-benar merespons (ipify mengembalikan IP)
- * yang dipakai. Negara/wilayah proxy gratis DIDETEKSI dari IP keluar
+ * yang dipakai. Negara/wilayah proxy DIDETEKSI dari IP keluar
  * lewat ip-api.com — bukan label yang ditebak. Kalau tidak ada yang
  * merespons, kembalikan error jujur dan partition kembali direct.
  * Peringatan jujur ada di UI: proxy publik lambat, bisa mati kapan
@@ -455,10 +455,10 @@ async function fetchFreeProxySources(countryParam) {
   return texts;
 }
 async function findFreeProxy(serviceId, accountId, countryCode, regionName, excludeList) {
-  /* v1.1.25: Proxy Gratis dirombak total — inilah perbaikan atas
-   * "Tidak ada proxy gratis yang merespons" (v1.1.22–v1.1.24).
+  /* v1.1.25: Proxy dirombak total — inilah perbaikan atas
+   * "Tidak ada proxy yang merespons" (v1.1.22–v1.1.24).
    * Penyebabnya: hanya 6 kandidat acak dari SATU daftar mentah
-   * (ProxyScrape) yang diuji satu per satu; daftar proxy gratis
+   * (ProxyScrape) yang diuji satu per satu; daftar proxy
    * publik sebagian besar sudah mati, jadi 6 acak hampir pasti
    * gagal semua. Perbaikan: (1) sumber UTAMA Geonode — memberi data
    * kesehatan tiap proxy (terakhir dicek, latensi, uptime), jadi yang
@@ -468,7 +468,7 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName, excl
    * Negara tetap dihormati: kalau negara yang dipilih tidak ada
    * proxy-nya, gagal jujur — JANGAN diam-diam pakai negara lain.
    * v1.3.0: wilayah juga bisa dipilih (menu Negara & wilayah VPN).
-   * API gratis tidak menyediakan filter wilayah, jadi kandidat diuji
+   * API publik tidak menyediakan filter wilayah, jadi kandidat diuji
    * lebih banyak dan wilayahnya diverifikasi dari IP keluar
    * (regionName/city ip-api); yang tidak cocok wilayahnya TIDAK
    * dipakai diam-diam — gagal jujur kalau tidak ada yang cocok.
@@ -538,15 +538,15 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName, excl
     fallbackHit.fallbackFrom = countryParam !== 'all' ? countryParam : (wantedRegion || '');
     return fallbackHit;
   }
-  throw new Error('Tidak ada proxy gratis yang merespons setelah menguji ' + candidates.length + ' kandidat dari 5 sumber. Coba lagi nanti, atau pakai Proxy Sendiri.');
+  throw new Error('Tidak ada proxy yang merespons setelah menguji ' + candidates.length + ' kandidat dari 5 sumber. Coba lagi nanti, atau pakai Proxy Sendiri.');
 }
 
 /* ---------------- VPN sistem (v1.1.22) ----------------
  * AkunHub TIDAK PUNYA server VPN sendiri — tidak ada tombol yang
  * berpura-pura menyalakan VPN. Mode "VPN Sistem" berarti akun itu
- * koneksi langsung (tanpa proxy), supaya aplikasi VPN gratis di
+ * koneksi langsung (tanpa proxy), supaya aplikasi VPN di
  * Windows (mis. Proton VPN / Windscribe) yang menjalankannya.
- * openExternal hanya mengizinkan situs resmi VPN gratis itu
+ * openExternal hanya mengizinkan situs resmi VPN itu
  * (Proton/Windscribe/Urban VPN). Urban VPN tidak bisa dibundel
  * (tidak ada API/config publik) — jalur bersihnya aplikasi resmi
  * user + mode VPN Sistem, dijelaskan jujur di UI. */
@@ -583,7 +583,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.13' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.14' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -621,7 +621,7 @@ const appliedProxyRules = new Map();
 async function applyProxy(partition, proxy) {
   const rules = buildProxyRules(proxy);
   /* v1.1.49: proxy sama untuk partition yang sama tidak diterapkan
-   * ulang — setProxy di jalur buka/pindah akun jadi gratis. */
+   * ulang — setProxy di jalur buka/pindah akun jadi nyaris tanpa beban. */
   const cacheKey = rules || 'direct';
   if (appliedProxyRules.get(partition) === cacheKey) return { ok: true, rules: cacheKey, cached: true };
   const ses = session.fromPartition(partition);
@@ -2288,7 +2288,7 @@ ipcMain.handle('free-proxy:find', async (_event, payload) => {
   if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
   return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '', payload.region || '', payload.exclude || []);
 });
-/* v1.4.8: uji ulang proxy gratis yang sedang aktif (watchdog
+/* v1.4.8: uji ulang proxy yang sedang aktif (watchdog
  * auto-ganti kandidat). Hanya host:port IP publik yang diterima. */
 ipcMain.handle('free-proxy:test', async (_event, payload) => {
   const host = String((payload && payload.host) || '').trim();

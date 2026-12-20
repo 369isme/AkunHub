@@ -38,14 +38,14 @@ const SEED = [
   { name: 'Devin', section: 'OAuth', url: 'https://devin.ai/', baseUrl: '', format: 'oauth', supported: false, supportNote: 'Login OAuth (akun Devin) — tahap berikutnya.' },
   { name: 'Windsurf', section: 'OAuth', url: 'https://windsurf.com/', baseUrl: '', format: 'oauth', supported: false, supportNote: 'Login OAuth (akun Windsurf) — tahap berikutnya.' },
   { name: 'Replit Agent', section: 'OAuth', url: 'https://replit.com/', baseUrl: '', format: 'oauth', supported: false, supportNote: 'Login OAuth (akun Replit) — tahap berikutnya.' },
-  // --- Gratis / CLI: tidak ada endpoint API key umum ---
-  { name: 'iFlow AI', section: 'Gratis', url: 'https://www.iflow.cn/', baseUrl: '', format: 'free-cli', supported: false, supportNote: 'Layanan gratis tanpa endpoint API key umum yang stabil — belum didukung router.' },
-  { name: 'Qwen Code', section: 'Gratis', url: 'https://qwen.ai/', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', format: 'openai-compatible', supported: true, supportNote: '' },
-  { name: 'Gemini CLI', section: 'Gratis', url: 'https://github.com/google-gemini/gemini-cli', baseUrl: '', format: 'free-cli', supported: false, supportNote: 'Login OAuth (akun Google) — tahap berikutnya. API key Google AI Studio bisa dipakai lewat provider Google AI Studio di bawah.' },
-  { name: 'Kiro AI', section: 'Gratis', url: 'https://kiro.dev/', baseUrl: '', format: 'free-cli', supported: false, supportNote: 'Layanan gratis tanpa endpoint API key umum yang stabil — belum didukung router.' },
-  // --- v1.1.34: Top 20 AI (Gratis, tanpa endpoint API key publik) ---
-  { name: 'Microsoft Copilot', section: 'Gratis', url: 'https://copilot.microsoft.com/', baseUrl: '', format: 'oauth', supported: false, supportNote: 'Login akun Microsoft — tidak ada endpoint API key publik.' },
-  { name: 'Inflection Pi', section: 'Gratis', url: 'https://pi.ai/', baseUrl: '', format: 'oauth', supported: false, supportNote: 'Login akun Pi — tidak ada endpoint API key publik.' },
+  // --- Tanpa Biaya / CLI: tidak ada endpoint API key umum ---
+  { name: 'iFlow AI', section: 'Tanpa Biaya', url: 'https://www.iflow.cn/', baseUrl: '', format: 'free-cli', supported: false, supportNote: 'Belum ada endpoint API key umum yang stabil — belum didukung router.' },
+  { name: 'Qwen Code', section: 'Tanpa Biaya', url: 'https://qwen.ai/', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', format: 'openai-compatible', supported: true, supportNote: '' },
+  { name: 'Gemini CLI', section: 'Tanpa Biaya', url: 'https://github.com/google-gemini/gemini-cli', baseUrl: '', format: 'free-cli', supported: false, supportNote: 'Login OAuth (akun Google) — tahap berikutnya. API key Google AI Studio bisa dipakai lewat provider Google AI Studio di bawah.' },
+  { name: 'Kiro AI', section: 'Tanpa Biaya', url: 'https://kiro.dev/', baseUrl: '', format: 'free-cli', supported: false, supportNote: 'Belum ada endpoint API key umum yang stabil — belum didukung router.' },
+  // --- v1.1.34: Top 20 AI (Tanpa Biaya, tanpa endpoint API key publik) ---
+  { name: 'Microsoft Copilot', section: 'Tanpa Biaya', url: 'https://copilot.microsoft.com/', baseUrl: '', format: 'oauth', supported: false, supportNote: 'Login akun Microsoft — tidak ada endpoint API key publik.' },
+  { name: 'Inflection Pi', section: 'Tanpa Biaya', url: 'https://pi.ai/', baseUrl: '', format: 'oauth', supported: false, supportNote: 'Login akun Pi — tidak ada endpoint API key publik.' },
   // --- API Key: format OpenAI-compatible ---
   { name: 'OpenRouter', section: 'API Key', url: 'https://openrouter.ai/', baseUrl: 'https://openrouter.ai/api/v1', format: 'openai-compatible', supported: true, supportNote: '' },
   { name: 'GLM Coding', section: 'API Key', url: 'https://www.bigmodel.cn/', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', format: 'openai-compatible', supported: true, supportNote: '' },
