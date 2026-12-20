@@ -304,18 +304,27 @@ function pageRuntime(cfg) {
     return out;
   }
   function replyTexts() {
+    /* v1.5.17 panen bersih: baseline dari SEMUA selector balasan,
+     * bukan berhenti di selector pertama yang cocok — selector
+     * pertama bisa elemen lama/sidebar, sedangkan balasan asli
+     * lama ada di selector lain dan lolos jadi "baru". */
     var texts = []; var seen = new Set();
     for (var i = 0; i < cfg.replies.length; i += 1) {
       var els = [];
       try { els = Array.from(document.querySelectorAll(cfg.replies[i])); } catch (err) { els = []; }
       els.forEach(function (e) {
         if (styleHidden(e)) return;
+        if (e.closest && e.closest('header,nav,aside,footer,form,[class*="sidebar" i],[class*="chat-list" i],[class*="conversation-list" i],[class*="history" i],[role="navigation"],[role="listbox"]')) return;
         var t = norm(e.innerText || e.textContent || '');
         if (t && t.length < 30000 && !seen.has(t)) { seen.add(t); texts.push(t); }
       });
-      if (texts.length) break;
     }
-    return texts;
+    return texts.slice(-60);
+  }
+  var UI_CHROME_RE = /^(connecting|chats?|new chat|chat baru|message|pesan|send|kirim|stop|berhenti|copy|salin|retry|coba lagi|thinking|generating|menulis|mengetik|loading|memuat|upgrade|sign in|log ?in|masuk|share|bagikan|edit|delete|hapus|rename|search chats?|cari chat|history|riwayat|settings|pengaturan|profile|profil|message muse|message chatgpt|ask gemini|tanya gemini|gemini can make mistakes.*|claude can make mistakes.*|chatgpt can make mistakes.*)$/i;
+  function isUiChrome(t) {
+    var s = norm(t).replace(/[\u2026.]+$/, '').trim();
+    return s.length <= 60 && UI_CHROME_RE.test(s);
   }
   function generating() {
     var els = [];
@@ -373,11 +382,17 @@ function pageRuntime(cfg) {
     var t = norm(m ? (m.innerText || m.textContent || '') : '');
     return t.slice(-24000);
   }
+  function stripDisclaimerTail(s) {
+    return String(s || '').replace(/\s*(gemini|claude|chatgpt|muse|deepseek|ai)?\s*(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat)[^.]*\.?\s*([^.]*\b(double-check|periksa kembali|verify|verifikasi)\b[^.]*\.?)?\s*$/i, '').trim();
+  }
   function isDisclaimerOnly(t) {
+    /* v1.5.17: jawaban asli + disclaimer di ekor BUKAN
+     * disclaimer saja — yang tersisa sesudah ekor dibuang
+     * menentukan. Dulu jawaban <220 huruf ikut terbuang. */
     var s = norm(t);
     if (s.length > 220) return false;
-    return /^(gemini|claude|chatgpt|muse|deepseek|ai|model ini|asisten ini)?\s*(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat|double-check|periksa kembali|verify important|verifikasi informasi penting)/i.test(s)
-      || /(can make mistakes|dapat membuat kesalahan|bisa membuat kesalahan)[^.]*\.?\s*(double-check|periksa kembali|verify|verifikasi)?/i.test(s) && s.length < 160;
+    if (!/(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat)/i.test(s)) return false;
+    return stripDisclaimerTail(s).length < 20;
   }
   function replyLast() {
     /* v1.1.72 (bukti user 17:15: Siap + Menulis lalu timeout
@@ -393,7 +408,7 @@ function pageRuntime(cfg) {
     function consider(e, leafOnly) {
       if (!e || seenEl.has(e)) return; seenEl.add(e);
       if (e.hidden || (e.getAttribute && e.getAttribute('aria-hidden') === 'true')) return;
-      if (e.closest && e.closest('header,nav,aside,form,[class*="sidebar" i],[class*="chat-list" i],[class*="conversation-list" i],[class*="history" i],[role="navigation"],[role="listbox"]')) return;
+      if (e.closest && e.closest('header,nav,aside,footer,form,[class*="sidebar" i],[class*="chat-list" i],[class*="conversation-list" i],[class*="history" i],[class*="composer" i],[class*="suggestion" i],[class*="disclaimer" i],[class*="footer" i],[role="navigation"],[role="listbox"],[role="toolbar"]')) return;
       if (e.closest && e.closest('a')) return; /* judul chat di daftar = tautan, bukan balasan */
       if (leafOnly && e.children && e.children.length > 3) return;
       /* Blok berisi kolom chat/tombol adalah UI, bukan balasan
@@ -403,6 +418,7 @@ function pageRuntime(cfg) {
       if (!t || t.length < 2 || t.length >= 30000) return;
       if (needle && t.includes(needle) && t.length < needle.length + 120) return;
       if (isDisclaimerOnly(t)) return; /* disclaimer layanan bukan balasan */
+      if (isUiChrome(t)) return; /* v1.5.17: teks UI (Connecting/Chats/dll) bukan balasan */
       cands.push({ el: e, text: t });
     }
     cfg.replies.forEach(function (sel) {
@@ -420,7 +436,13 @@ function pageRuntime(cfg) {
       return a.text.length - b.text.length;
     });
     var last = cands.length ? cands[cands.length - 1] : null;
-    return { count: cands.length, text: last ? last.text : '', mainTail: mainTail() };
+    /* v1.5.17: semua kandidat terakhir ikut dikembalikan —
+     * renderer mengklasifikasi satu-satu dan memilih jawaban
+     * BARU terakhir, bukan percaya elemen paling akhir di DOM
+     * (yang sering footer/saran/UI sesudah jawaban asli). */
+    var seenT = new Set(); var candTexts = [];
+    cands.forEach(function (c) { if (!seenT.has(c.text)) { seenT.add(c.text); candTexts.push(c.text); } });
+    return { count: cands.length, text: last ? last.text : '', texts: candTexts.slice(-24), mainTail: mainTail() };
   }
   function loginEvidence(passwords) {
     /* v1.1.65: vonis "belum login" hanya dari bukti halaman
@@ -560,20 +582,26 @@ function pageRuntime(cfg) {
       };
     },
     snapshot: function () {
-      var texts = replyTexts().filter(function (t) { return !isDisclaimerOnly(t); });
       var last = replyLast();
-      return { count: last.count, text: last.text, texts: texts, mainTail: last.mainTail || '' };
+      /* v1.5.17 baseline lengkap: teks selector balasan + semua
+       * kandidat daun yang nanti bisa terpanen, supaya teks lama
+       * dalam bentuk apa pun dikenali sebagai lama. */
+      var seenB = new Set(); var texts = [];
+      replyTexts().concat(last.texts || []).forEach(function (t) {
+        if (t && !isDisclaimerOnly(t) && !seenB.has(t)) { seenB.add(t); texts.push(t); }
+      });
+      return { count: last.count, text: last.text, texts: texts.slice(-80), mainTail: last.mainTail || '' };
     },
     harvest: function () {
       /* Cache MutationObserver (watch) bila segar: panen = baca
        * cache, nol pindai DOM. Cadangan: balasan terakhir saja. */
       var cache = window.__akunhubReply;
       if (cache && Date.now() - cache.at < 2000) {
-        return { count: cache.count, text: cache.text, texts: cache.text ? [cache.text] : [], mainTail: cache.mainTail || '',
+        return { count: cache.count, text: cache.text, texts: cache.texts || (cache.text ? [cache.text] : []), mainTail: cache.mainTail || '',
           generating: cache.generating, observed: true, diag: null };
       }
       var last = replyLast();
-      return { count: last.count, text: last.text, texts: last.text ? [last.text] : [], mainTail: last.mainTail || '',
+      return { count: last.count, text: last.text, texts: last.texts || (last.text ? [last.text] : []), mainTail: last.mainTail || '',
         generating: generatingFast(), observed: false, diag: null };
     },
     /* v1.1.60: observer di halaman — tiap perubahan DOM (token
@@ -589,7 +617,7 @@ function pageRuntime(cfg) {
       function update() {
         pending = false;
         var last = replyLast();
-        window.__akunhubReply = { count: last.count, text: last.text, mainTail: last.mainTail || '', generating: generatingFast(), at: Date.now() };
+        window.__akunhubReply = { count: last.count, text: last.text, texts: last.texts || [], mainTail: last.mainTail || '', generating: generatingFast(), at: Date.now() };
       }
       function schedule() { if (!pending) { pending = true; setTimeout(update, 120); } }
       update();
@@ -643,30 +671,46 @@ function sendScript(text, adapterName) {
 const DISCLAIMER_RE = /(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat)/i;
 function isDisclaimerOnly(text) {
   const s = String(text || '').replace(/\s+/g, ' ').trim();
-  return s.length > 0 && s.length <= 220 && DISCLAIMER_RE.test(s);
+  return s.length > 0 && s.length <= 220 && DISCLAIMER_RE.test(s) && stripDisclaimerTail(s).length < 20;
 }
 /* Klasifikasi panen: hanya jawaban BARU tugas ini yang lolos.
  * Disclaimer saja, teks lama (persis/terkandung di baseline),
  * dan gema prompt = bukan balasan, dengan alasan asli. */
+const UI_CHROME_RE = /^(connecting|chats?|new chat|chat baru|message|pesan|send|kirim|stop|berhenti|copy|salin|retry|coba lagi|thinking|generating|menulis|mengetik|loading|memuat|upgrade|sign in|log ?in|masuk|share|bagikan|edit|delete|hapus|rename|search chats?|cari chat|history|riwayat|settings|pengaturan|profile|profil|message muse|message chatgpt|ask gemini|tanya gemini)$/i;
+function stripDisclaimerTail(s) {
+  return String(s || '').replace(/\s*(gemini|claude|chatgpt|muse|deepseek|ai)?\s*(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat)[^.]*\.?\s*([^.]*\b(double-check|periksa kembali|verify|verifikasi)\b[^.]*\.?)?\s*$/i, '').trim();
+}
 function classifyHarvest(baselineTexts, baselineMain, text, prompt) {
-  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  /* v1.5.17 panen bersih akun asli: disclaimer di ekor jawaban
+   * asli dibuang (jawabannya tetap dipakai), disclaimer saja /
+   * teks UI / potongan teks lama / potongan prompt sendiri
+   * (termasuk digest ronde sebelumnya) tidak pernah lolos. */
+  let s = String(text || '').replace(/\s+/g, ' ').trim();
   if (!s) return { ok: false, reason: 'kosong' };
   if (isDisclaimerOnly(s)) return { ok: false, reason: 'disclaimer' };
-  const needle = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  s = stripDisclaimerTail(s);
+  if (!s) return { ok: false, reason: 'disclaimer' };
+  if (s.length <= 60 && UI_CHROME_RE.test(s.replace(/[\u2026.]+$/, '').trim())) return { ok: false, reason: 'teks-ui' };
+  const promptNorm = String(prompt || '').replace(/\s+/g, ' ').trim();
+  const needle = promptNorm.slice(0, 80);
   if (needle && s.includes(needle)) return { ok: false, reason: 'gema-prompt' };
+  if (promptNorm && s.length >= 30 && promptNorm.includes(s)) return { ok: false, reason: 'gema-prompt' };
   for (const b of baselineTexts || []) {
     const base = String(b || '').replace(/\s+/g, ' ').trim();
     if (!base) continue;
     if (s === base) return { ok: false, reason: 'teks-lama' };
+    /* Potongan paragraf balasan lama bukan jawaban baru. */
+    if (s.length >= 20 && base.includes(s)) return { ok: false, reason: 'teks-lama' };
     /* Elemen sama bertambah (streaming menempel): yang baru
      * hanya ekornya sesudah teks lama. */
     if (s.startsWith(base) && s.length > base.length + 2) {
-      const tail = s.slice(base.length).trim();
+      const tail = stripDisclaimerTail(s.slice(base.length).trim());
       if (tail && !isDisclaimerOnly(tail)) return { ok: true, text: tail };
       return { ok: false, reason: 'teks-lama' };
     }
   }
   const main = String(baselineMain || '').replace(/\s+/g, ' ').trim();
+  if (main && s.length >= 30 && main.includes(s)) return { ok: false, reason: 'teks-lama' };
   if (main && s.length >= 40 && main.includes(s.slice(0, 160))) return { ok: false, reason: 'teks-lama' };
   return { ok: true, text: s };
 }
@@ -738,4 +782,4 @@ function createBridge(opts) {
     running() { return !!server; },
   };
 }
-module.exports = { ADAPTERS, adapterFor, sendScript, harvestScript, snapshotScript, classifyHarvest, isDisclaimerOnly, probeScript, focusScript, fillScript, clickSendScript, stateScript, watchScript, unwatchScript, diagScript, newReply, diagText, createBridge, tokenOk };
+module.exports = { ADAPTERS, adapterFor, sendScript, harvestScript, snapshotScript, classifyHarvest, isDisclaimerOnly, stripDisclaimerTail, probeScript, focusScript, fillScript, clickSendScript, stateScript, watchScript, unwatchScript, diagScript, newReply, diagText, createBridge, tokenOk };

@@ -344,7 +344,7 @@ function controllerVideoStatusInner(d) {
 }
 /* v1.5.9 (user: tambahin pilihan vpn, langsung kelihatan di
  * panel, tidak dilipat sembunyi): grid provider berlogo asli +
- * negara/wilayah bertanda Bisa/Berbayar/Tidak bisa sereal daftar
+ * negara/wilayah bertanda Tersedia/Berbayar/Tidak tersedia sereal daftar
  * provider, memakai pengaturan VPN Semua Akun yang sama
  * (vpnAll) — bukan salinan terpisah. */
 function controllerVideoVpnChoiceHTML(d) {
@@ -363,7 +363,7 @@ function controllerVideoVpnChoiceHTML(d) {
   const regionOpts = '<option value="">Kota mana saja \u2014 ' + esc(provider === 'bawaan' ? availMark(availOf(provider, d.country, '')) : vpnCountryMark(provider, d.country)) + '</option>'
     + ((ctry && ctry.regions) || []).map((r) => '<option value="' + esc(r) + '"' + (r === d.region ? ' selected' : '') + '>'
       + esc(r + ' \u2014 ' + vpnCityMark(provider, d.country, r)) + '</option>').join('');
-  const countryMark = d.country ? vpnCountryMark(provider, d.country) : '\u25d0 Belum dicek';
+  const countryMark = d.country ? vpnCountryMark(provider, d.country) : '\u25d0 Mengecek\u2026';
   const regionMark = d.region ? vpnCityMark(provider, d.country, d.region) : countryMark;
   return '<div class="ctrl-vid-vpn-choice"><span class="vpn-panel-label">Pilihan VPN</span>'
     + '<div class="vpn-provider-grid">' + tiles + '</div>'

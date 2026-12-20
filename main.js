@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.14';
+const APP_VERSION = '1.5.17';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -422,7 +422,24 @@ async function verifyExitIp(partition, proxy) {
     const geoRes = await ses.fetch('http://ip-api.com/json/' + encodeURIComponent(ipData.ip) + '?fields=status,country,countryCode,regionName,city', { signal: AbortSignal.timeout(5000) });
     const g = geoRes.ok ? await geoRes.json() : null;
     if (!g || g.status !== 'success' || !g.countryCode) return { ok: false, exitIp: String(ipData.ip), error: 'negara IP keluar ' + ipData.ip + ' tidak terbaca' };
-    return { ok: true, exitIp: String(ipData.ip), country: g.countryCode, countryName: g.country || '', region: g.regionName || '', city: g.city || '' };
+    /* v1.5.17 ON terbukti whoer: negara IP keluar dicek sumber
+     * kedua juga. Dua sumber beda negara = TIDAK disebut ON
+     * (whoer bisa membaca negara yang lain), alasan aslinya
+     * ditampilkan. Sumber kedua gagal dihubungi: satu sumber
+     * tetap dipakai dan dicatat geoChecked=1, tidak dikarang. */
+    let geoChecked = 1;
+    try {
+      const g2Res = await ses.fetch('https://ipwho.is/' + encodeURIComponent(ipData.ip), { signal: AbortSignal.timeout(4000) });
+      const g2 = g2Res.ok ? await g2Res.json() : null;
+      if (g2 && g2.success !== false && g2.country_code) {
+        geoChecked = 2;
+        if (String(g2.country_code).toUpperCase() !== String(g.countryCode).toUpperCase()) {
+          return { ok: false, exitIp: String(ipData.ip), country: g.countryCode, countryName: g.country || '', region: g.regionName || '', city: g.city || '', geoMismatch: true,
+            error: 'negara IP keluar ' + ipData.ip + ' beda antar sumber (' + (g.country || g.countryCode) + ' vs ' + (g2.country || g2.country_code) + ') — tidak disebut ON, coba kandidat lain' };
+        }
+      }
+    } catch (err) { /* sumber kedua tidak terjangkau: geoChecked tetap 1 */ }
+    return { ok: true, exitIp: String(ipData.ip), country: g.countryCode, countryName: g.country || '', region: g.regionName || '', city: g.city || '', geoChecked };
   } catch (err) {
     return { ok: false, error: 'cek IP keluar gagal: ' + String((err && err.message) || err).slice(0, 120) };
   }
@@ -454,7 +471,7 @@ async function fetchFreeProxySources(countryParam) {
   if (texts.some((x) => x)) freeProxySourceCache = { at: now, country: countryParam, texts };
   return texts;
 }
-async function findFreeProxy(serviceId, accountId, countryCode, regionName, excludeList) {
+async function findFreeProxy(serviceId, accountId, countryCode, regionName, excludeList, excludeIps) {
   /* v1.1.25: Proxy dirombak total — inilah perbaikan atas
    * "Tidak ada proxy yang merespons" (v1.1.22–v1.1.24).
    * Penyebabnya: hanya 6 kandidat acak dari SATU daftar mentah
@@ -517,6 +534,13 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName, excl
   pushList(scrapeTxt, true); pushList(monoTxt, true); pushList(proxiflyTxt, true); pushList(speedTxt, true);
   candidates = candidates.slice(0, maxCandidates);
   let fallbackHit = null;
+  let regionFallbackHit = null;
+  let dupIpHit = null;
+  /* v1.5.17 (user: IP tiap akun harus beda-beda): IP keluar yang
+   * sudah dipakai akun lain TIDAK boleh diberikan ke akun ini,
+   * walau proxy-nya hidup dan negaranya cocok. Pencarian lanjut
+   * ke kandidat berikutnya sampai IP-nya benar-benar beda. */
+  const excludeIpSet = new Set(Array.isArray(excludeIps) ? excludeIps.map((x) => String(x || '').trim()).filter(Boolean) : []);
   /* v1.5.13 PERFORMA: batch uji 15 -> 8 paralel per pencarian
    * (bulk 2 akun = maks 16 uji bersamaan, dulu 4x15=60 yang
    * menenggelamkan jaringan/CPU dan bikin tab aktif Connecting).
@@ -527,18 +551,305 @@ async function findFreeProxy(serviceId, accountId, countryCode, regionName, excl
     const results = await Promise.all(batch.map((c) => testFreeProxyCandidate(c)));
     for (const hit of results) {
       if (!hit) continue;
+      if (hit.exitIp && excludeIpSet.has(String(hit.exitIp))) { if (!dupIpHit) dupIpHit = hit; continue; }
       const countryOk = countryParam === 'all' || hit.country === countryParam;
       const regionOk = freeProxyRegionMatch(hit, wantedRegion);
       if (countryOk && regionOk) return hit;
+      /* v1.5.17 (user: kota/wilayah usahakan ada tertentu, gpp
+       * tidak ada): negara cocok tapi kota beda disimpan sebagai
+       * cadangan kota — dipakai hanya kalau kota pilihan tidak
+       * ketemu yang hidup, dengan tanda jujur regionFallbackFrom
+       * dan kota aslinya ditampilkan. Negara tetap tidak boleh
+       * diganti diam-diam. */
+      if (countryOk && wantedRegion && !regionFallbackHit) regionFallbackHit = hit;
       if (!fallbackHit) fallbackHit = hit;
     }
-    if (fallbackHit && i >= 60) break;
+    /* v1.5.17: TIDAK berhenti di 60 kandidat saat negara pilihan
+     * belum ketemu — kandidat negara pilihan (mis. Kanada) bisa
+     * ada sesudahnya; berhenti awal = whoer tidak pernah Kanada. */
   }
+  if (regionFallbackHit) return { ...regionFallbackHit, regionFallbackFrom: wantedRegion };
+  if (fallbackHit && countryParam === 'all' && !wantedRegion) return fallbackHit;
   if (fallbackHit) {
-    fallbackHit.fallbackFrom = countryParam !== 'all' ? countryParam : (wantedRegion || '');
-    return fallbackHit;
+    /* Negara/wilayah pilihan tidak ketemu yang hidup: gagal
+     * jujur, negara lain TIDAK dipakai diam-diam. */
+    throw new Error('Tidak ada kandidat ' + (countryParam !== 'all' ? countryParam : wantedRegion) + ' yang hidup dengan IP beda dari akun lain setelah menguji ' + candidates.length + ' kandidat dari 5 sumber (yang hidup ' + (fallbackHit.countryName || fallbackHit.country || 'negara lain') + ', tidak dipakai diam-diam). Coba lagi nanti, atau pilih negara bertanda Tersedia.');
   }
+  if (dupIpHit) throw new Error('Kandidat yang hidup IP keluarnya (' + dupIpHit.exitIp + ') sudah dipakai akun lain, jadi tidak dipakai supaya IP tiap akun beda-beda. Coba lagi nanti atau pilih negara lain.');
   throw new Error('Tidak ada proxy yang merespons setelah menguji ' + candidates.length + ' kandidat dari 5 sumber. Coba lagi nanti, atau pakai Proxy Sendiri.');
+}
+
+
+/* v1.5.16 (user: tanda negara jangan label belum-diuji, langsung
+ * Tersedia/Tidak tersedia, langsung ON/OFF bisa, cek ringan
+ * jangan lemot): ketersediaan negara Bawaan dicek RINGAN di
+ * latar belakang — satu unduhan daftar segar Geonode (100
+ * kandidat terakhir dicek sumbernya, negara tiap kandidat
+ * diketahui), lalu maks 2 kandidat per negara diuji hidup,
+ * 4 negara bersamaan, negara pilihan user duluan, hasil
+ * di-cache 10 menit dan permintaan bersamaan digabung jadi
+ * satu. Tersedia HANYA kalau kandidat terbukti hidup dan IP
+ * keluarnya benar negara itu; negara yang kandidatnya gagal
+ * semua / tidak ada kandidatnya = Tidak tersedia saat cek ini
+ * (klik ON tetap mencoba semua sumber lewat findFreeProxy).
+ * Geonode kosong/gagal: sampel 24 kandidat daftar lain diuji,
+ * negara yang ketemu hidup = Tersedia, sisanya Tidak tersedia
+ * saat cek ini. Tidak ada uji 160 kandidat per negara dan
+ * tidak ada yang menunggu cek ini untuk ON/OFF. */
+let freeProxyAvailCache = { at: 0, result: null, promise: null };
+async function checkFreeProxyAvailability(priorityCountry) {
+  const now = Date.now();
+  if (freeProxyAvailCache.result && (now - freeProxyAvailCache.at) < 10 * 60 * 1000) return freeProxyAvailCache.result;
+  if (freeProxyAvailCache.promise) return freeProxyAvailCache.promise;
+  const wanted = String(priorityCountry || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+  freeProxyAvailCache.promise = (async () => {
+    const countries = {};
+    let tested = 0;
+    const byCountry = new Map();
+    try {
+      const txt = await fetchTextTimeout('https://proxylist.geonode.com/api/proxy-list?limit=100&page=1&sort_by=lastChecked&sort_type=desc&protocols=http%2Chttps', 12000);
+      const geo = JSON.parse(txt || '{"data":[]}');
+      for (const r of (Array.isArray(geo.data) ? geo.data : [])) {
+        const code = String((r && r.country) || '').toUpperCase();
+        if (!/^[A-Z]{2}$/.test(code) || !r.ip || !r.port) continue;
+        if (r.protocols && !r.protocols.some((x) => x === 'http' || x === 'https')) continue;
+        if (!byCountry.has(code)) byCountry.set(code, []);
+        const list = byCountry.get(code);
+        const cand = r.ip + ':' + r.port;
+        if (list.length < 2 && !list.includes(cand)) list.push(cand);
+      }
+    } catch (err) { /* lanjut sampel daftar lain di bawah */ }
+    if (byCountry.size) {
+      const codes = [...byCountry.keys()].sort((a, b) => (a === wanted ? -1 : (b === wanted ? 1 : 0))).slice(0, 48);
+      let idx = 0;
+      const worker = async () => {
+        while (idx < codes.length) {
+          const code = codes[idx]; idx += 1;
+          let hit = null;
+          for (const cand of byCountry.get(code)) {
+            tested += 1;
+            const h = await testFreeProxyCandidate(cand);
+            if (h && h.country === code) { hit = h; break; }
+          }
+          countries[code] = hit
+            ? { status: 'available', detail: (hit.city || hit.region || '') + (hit.exitIp ? ' IP keluar ' + hit.exitIp : '') }
+            : { status: 'unavailable', detail: 'kandidat segar negara ini tidak ada yang hidup saat cek ini' };
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    } else {
+      const [, scrapeTxt, monoTxt, proxiflyTxt, speedTxt] = await fetchFreeProxySources('all');
+      const seen = new Set(); const sample = [];
+      for (const txt of [scrapeTxt, monoTxt, proxiflyTxt, speedTxt]) {
+        for (const line of String(txt || '').split(/\r?\n/)) {
+          const c = line.trim().replace(/^https?:\/\//, '');
+          if (/^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(c) && !seen.has(c)) { seen.add(c); sample.push(c); }
+        }
+      }
+      const picks = sample.sort(() => Math.random() - 0.5).slice(0, 24);
+      let idx = 0;
+      const worker = async () => {
+        while (idx < picks.length) {
+          const cand = picks[idx]; idx += 1; tested += 1;
+          const h = await testFreeProxyCandidate(cand);
+          if (h && /^[A-Z]{2}$/.test(h.country || '') && !countries[h.country]) {
+            countries[h.country] = { status: 'available', detail: (h.city || h.region || '') + (h.exitIp ? ' IP keluar ' + h.exitIp : '') };
+          }
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    }
+    const result = { ok: true, at: Date.now(), tested, countries };
+    freeProxyAvailCache = { at: Date.now(), result, promise: null };
+    return result;
+  })();
+  try { return await freeProxyAvailCache.promise; }
+  catch (err) { freeProxyAvailCache.promise = null; return { ok: false, tested: 0, countries: {}, error: String((err && err.message) || err).slice(0, 120) }; }
+}
+/* Daftar proxy hidup untuk halaman Proxy Pools: kandidat dari
+ * sumber yang sama diuji terbatas (maks 32, 8 bersamaan),
+ * hanya yang terbukti hidup yang dikembalikan. */
+async function listFreeProxies(countryCode) {
+  const countryParam = String(countryCode || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'all';
+  const [geoTxt, scrapeTxt, monoTxt, proxiflyTxt, speedTxt] = await fetchFreeProxySources(countryParam);
+  const seen = new Set(); const candidates = [];
+  const add = (raw) => {
+    const c = String(raw || '').trim().replace(/^https?:\/\//, '');
+    if (/^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(c) && !seen.has(c)) { seen.add(c); candidates.push(c); }
+  };
+  try {
+    const geo = JSON.parse(geoTxt || '{"data":[]}');
+    for (const r of (Array.isArray(geo.data) ? geo.data : [])) if (r && r.ip && r.port) add(r.ip + ':' + r.port);
+  } catch (err) { /* sumber lain tetap jalan */ }
+  for (const txt of [scrapeTxt, monoTxt, proxiflyTxt, speedTxt]) String(txt || '').split(/\r?\n/).forEach(add);
+  const picks = candidates.slice(0, 32);
+  const proxies = [];
+  for (let i = 0; i < picks.length; i += 8) {
+    const hits = await Promise.all(picks.slice(i, i + 8).map((c) => testFreeProxyCandidate(c)));
+    for (const h of hits) if (h && (countryParam === 'all' || h.country === countryParam)) proxies.push(h);
+  }
+  return { tested: picks.length, failed: picks.length - proxies.length, proxies };
+}
+
+
+/* ---------------- VPN Bawaan: tunnel WireGuard di dalam AkunHub (v1.5.16) ----------------
+ * User: "vpn cuma bisa ke 1 akun? buat sama kayak proxy" — VPN
+ * harus bisa per akun, banyak barengan, di dalam AkunHub, tanpa
+ * unduh aplikasi VPN ke laptop.
+ * Jalan bersihnya: SATU tunnel WireGuard userspace jalan di latar
+ * belakang AkunHub (wireproxy.exe dibundel di dalam aplikasi,
+ * lisensi ISC, lihat build/LICENSE-wireproxy.txt), terhubung ke
+ * Cloudflare WARP (registrasi perangkat sekali, otomatis, tanpa
+ * akun user). Tunnel diekspos sebagai SOCKS5 lokal 127.0.0.1;
+ * tiap akun yang dinyalakan VPN Bawaan-nya diarahkan partition-
+ * nya ke SOCKS5 itu — sama persis cara proxy per akun bekerja:
+ * klik ON/OFF satuan, centang 39 dari 40, yang tidak dipilih
+ * tidak disentuh. Satu proses tunnel melayani semua akun, jadi
+ * ringan (bukan 39 proses / 39 registrasi).
+ * Batas jujur (ditulis juga di UI):
+ * - Negara keluar TIDAK bisa dipilih: WARP keluar di server
+ *   Cloudflare terdekat dari lokasi user. Pill menampilkan negara
+ *   IP keluar aslinya sesudah terbukti, bukan negara pilihan.
+ * - Semua akun VPN Bawaan berbagi IP keluar yang sama (satu
+ *   tunnel). Yang mau negara/IP beda tiap akun tetap pakai
+ *   Proxy Bawaan per akun.
+ * - Klien tidak resmi Cloudflare (registrasi perangkat seperti
+ *   wgcf/usque). Kalau registrasi/handshake gagal, ON tidak
+ *   pernah pura-pura: tetap OFF + alasan asli.
+ * Kunci privat WireGuard disimpan terenkripsi safeStorage
+ * (DPAPI Windows) bila tersedia, sama seperti accounts.json;
+ * file config wireproxy ditulis ke folder data aplikasi saat
+ * tunnel dinyalakan. */
+const { spawn } = require('node:child_process');
+const netSocket = require('node:net');
+let tunnelProc = null;
+let tunnelState = { running: false, port: 0, exitIp: '', country: '', countryName: '', region: '', city: '', checkedAt: 0, error: '' };
+let tunnelEnsurePromise = null;
+function tunnelBinaryPath() {
+  const candidates = [
+    process.resourcesPath ? path.join(process.resourcesPath, 'wireproxy.exe') : '',
+    path.join(__dirname, 'build', 'wireproxy.exe'),
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p)) || '';
+}
+function tunnelStorePath() { return path.join(app.getPath('userData'), 'tunnel-warp.json'); }
+function loadTunnelStore() {
+  try {
+    const data = JSON.parse(fs.readFileSync(tunnelStorePath(), 'utf8'));
+    if (data && data.encrypted && typeof data.data === 'string') {
+      if (!safeStorage.isEncryptionAvailable()) return null;
+      return JSON.parse(safeStorage.decryptString(Buffer.from(data.data, 'base64')));
+    }
+    return data;
+  } catch (err) { return null; }
+}
+function saveTunnelStore(obj) {
+  const plain = JSON.stringify(obj);
+  const out = safeStorage.isEncryptionAvailable()
+    ? { encrypted: true, data: safeStorage.encryptString(plain).toString('base64') }
+    : obj;
+  fs.writeFileSync(tunnelStorePath(), JSON.stringify(out));
+}
+async function registerWarpDevice() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('x25519');
+  const b64 = (s) => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('base64');
+  const res = await net.fetch('https://api.cloudflareclient.com/v0a1922/reg', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'okhttp/3.12.1', 'CF-Client-Version': 'a-6.3-1922' },
+    body: JSON.stringify({ key: b64(publicKey.export({ format: 'jwk' }).x), install_id: '', fcm_token: '', tos: new Date().toISOString(), model: 'PC', serial_number: '', locale: 'en_US' }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.config || !data.config.peers || !data.config.peers[0]) {
+    throw new Error('registrasi tunnel ditolak server (HTTP ' + res.status + ')');
+  }
+  const peer = data.config.peers[0];
+  const addr = (data.config.interface && data.config.interface.addresses) || {};
+  const store = {
+    privateKey: b64(privateKey.export({ format: 'jwk' }).d),
+    peerPublicKey: peer.public_key,
+    endpointHost: String(peer.endpoint.host || 'engage.cloudflareclient.com:2408').split(':')[0],
+    addressV4: addr.v4 || '172.16.0.2',
+    addressV6: addr.v6 || '',
+    registeredAt: Date.now(),
+  };
+  saveTunnelStore(store);
+  return store;
+}
+function waitSocksPort(port, timeoutMs) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const tryOnce = () => {
+      const s = netSocket.connect(port, '127.0.0.1');
+      s.once('connect', () => { s.end(); resolve(true); });
+      s.once('error', () => { s.end(); if (Date.now() - started > timeoutMs) resolve(false); else setTimeout(tryOnce, 250); });
+    };
+    tryOnce();
+  });
+}
+async function verifyTunnelEgress(port) {
+  const tmp = session.fromPartition('tmp-tunnel-check');
+  await tmp.setProxy({ proxyRules: 'socks5://127.0.0.1:' + port });
+  const ipRes = await tmp.fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(8000) });
+  if (!ipRes.ok) throw new Error('IP keluar tunnel tidak terbaca (HTTP ' + ipRes.status + ')');
+  const ipData = await ipRes.json();
+  if (!ipData || !ipData.ip) throw new Error('IP keluar tunnel tidak terbaca');
+  let geo = {};
+  try {
+    const geoRes = await tmp.fetch('http://ip-api.com/json/' + encodeURIComponent(ipData.ip) + '?fields=status,country,countryCode,regionName,city', { signal: AbortSignal.timeout(5000) });
+    if (geoRes.ok) geo = await geoRes.json();
+  } catch (err) { /* negara dibaca ulang saat verifikasi akun */ }
+  return { exitIp: String(ipData.ip), country: geo.countryCode || '', countryName: geo.country || '', region: geo.regionName || '', city: geo.city || '' };
+}
+function stopTunnel() {
+  if (tunnelProc) { try { tunnelProc.kill(); } catch (err) { /* sudah mati */ } tunnelProc = null; }
+  tunnelState = { running: false, port: 0, exitIp: '', country: '', countryName: '', region: '', city: '', checkedAt: 0, error: tunnelState.error || '' };
+}
+async function ensureTunnel() {
+  if (tunnelProc && tunnelState.running && (Date.now() - tunnelState.checkedAt) < 10 * 60 * 1000) {
+    return { ok: true, host: '127.0.0.1', port: tunnelState.port, exitIp: tunnelState.exitIp, country: tunnelState.country, countryName: tunnelState.countryName, region: tunnelState.region, city: tunnelState.city, shared: true };
+  }
+  if (tunnelEnsurePromise) return tunnelEnsurePromise;
+  tunnelEnsurePromise = (async () => {
+    const bin = tunnelBinaryPath();
+    if (!bin) return { ok: false, error: 'komponen tunnel (wireproxy.exe) tidak ketemu di dalam AkunHub' };
+    let store = loadTunnelStore();
+    if (!store || !store.privateKey) {
+      try { store = await registerWarpDevice(); }
+      catch (err) { return { ok: false, error: 'registrasi tunnel gagal: ' + String((err && err.message) || err).slice(0, 140) }; }
+    }
+    const reasons = [];
+    /* Port endpoint WARP yang resmi dikenal; coba berurutan kalau
+     * handshake port pertama diblokir jaringan user. */
+    for (const endpointPort of [2408, 500, 4500]) {
+      stopTunnel();
+      const socksPort = 25344;
+      const conf = '[Interface]\nPrivateKey = ' + store.privateKey + '\nAddress = ' + store.addressV4 + '/32\n'
+        + (store.addressV6 ? 'Address = ' + store.addressV6 + '/128\n' : '')
+        + 'DNS = 1.1.1.1\nMTU = 1280\n[Peer]\nPublicKey = ' + store.peerPublicKey
+        + '\nEndpoint = ' + store.endpointHost + ':' + endpointPort
+        + '\nAllowedIPs = 0.0.0.0/0, ::/0\nPersistentKeepalive = 25\n[Socks5]\nBindAddress = 127.0.0.1:' + socksPort + '\n';
+      const confPath = path.join(app.getPath('userData'), 'tunnel-warp.conf');
+      try { fs.writeFileSync(confPath, conf); } catch (err) { return { ok: false, error: 'config tunnel gagal ditulis: ' + err.message }; }
+      try {
+        tunnelProc = spawn(bin, ['-c', confPath], { windowsHide: true, stdio: 'ignore' });
+      } catch (err) { return { ok: false, error: 'tunnel gagal dijalankan: ' + err.message }; }
+      tunnelProc.on('exit', () => { if (tunnelState.port === socksPort) { tunnelProc = null; tunnelState.running = false; } });
+      const listening = await waitSocksPort(socksPort, 8000);
+      if (!listening) { reasons.push('port ' + endpointPort + ': tunnel tidak mulai'); continue; }
+      try {
+        const egress = await verifyTunnelEgress(socksPort);
+        tunnelState = { running: true, port: socksPort, ...egress, checkedAt: Date.now(), error: '' };
+        return { ok: true, host: '127.0.0.1', port: socksPort, ...egress, shared: true };
+      } catch (err) {
+        reasons.push('port ' + endpointPort + ': ' + String((err && err.message) || err).slice(0, 100));
+      }
+    }
+    stopTunnel();
+    tunnelState.error = reasons.join('; ');
+    return { ok: false, error: 'tunnel belum terhubung (' + reasons.join('; ') + '). Jaringan mungkin memblokir UDP WireGuard.' };
+  })();
+  try { return await tunnelEnsurePromise; } finally { tunnelEnsurePromise = null; }
 }
 
 /* ---------------- VPN sistem (v1.1.22) ----------------
@@ -583,7 +894,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.14' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.17' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1342,6 +1653,7 @@ app.on('window-all-closed', () => {
  * aplikasi ditutup — baik lewat menu Shutdown (app:quit) maupun lewat
  * × jendela (window-all-closed -> app.quit -> before-quit). */
 app.on('before-quit', (e) => {
+  stopTunnel(); /* v1.5.16: tunnel VPN Bawaan ikut mati, tidak ada proses yatim */
   if ((router && router.getStatus().running) || (bridge && bridge.running())) {
     e.preventDefault();
     Promise.allSettled([stopRouter(), bridge ? bridge.stop() : Promise.resolve()]).then(() => app.quit()).catch(() => app.quit());
@@ -2284,9 +2596,10 @@ ipcMain.handle('window:close', () => {
 });
 
 ipcMain.handle('free-proxy:list', async (_event, payload) => listFreeProxies(payload && payload.country));
+ipcMain.handle('free-proxy:availability', async (_event, payload) => checkFreeProxyAvailability(payload && payload.country));
 ipcMain.handle('free-proxy:find', async (_event, payload) => {
   if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
-  return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '', payload.region || '', payload.exclude || []);
+  return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '', payload.region || '', payload.exclude || [], payload.excludeIps || []);
 });
 /* v1.4.8: uji ulang proxy yang sedang aktif (watchdog
  * auto-ganti kandidat). Hanya host:port IP publik yang diterima. */
@@ -2298,6 +2611,8 @@ ipcMain.handle('free-proxy:test', async (_event, payload) => {
   return hit ? { ok: true, ...hit } : { ok: false };
 });
 
+ipcMain.handle('vpn-tunnel:ensure', async () => ensureTunnel());
+ipcMain.handle('vpn-tunnel:status', async () => ({ running: !!(tunnelProc && tunnelState.running), port: tunnelState.port, exitIp: tunnelState.exitIp, country: tunnelState.country, countryName: tunnelState.countryName, city: tunnelState.city, error: tunnelState.error }));
 ipcMain.handle('vpn:verify-exit', async (_event, payload) => {
   const serviceId = String((payload && payload.serviceId) || '').replace(/[^a-zA-Z0-9_-]/g, '-');
   const accountId = String((payload && payload.accountId) || '').replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -3021,7 +3336,7 @@ async function groupSendToAccount(payload) {
     }
     if (!verdict.sent) {
       const d = await groupEval(tab, groupHelpers.diagScript(adapter)).catch(() => probe.diag);
-      return { ok: false, tabId: ensured.tabId, sent: false, error: 'Teks terisi tapi pengiriman tidak terverifikasi (kolom chat tidak kosong, tidak ada indikator membalas). Periksa tab akun, tekan kirim sendiri di sana, lalu Simpan Hasil. ' + groupHelpers.diagText(d), diag: d || null };
+      return { ok: false, tabId: ensured.tabId, sent: false, sentUnknown: true, error: 'Teks terisi tapi pengiriman tidak terverifikasi (kolom chat tidak kosong, tidak ada indikator membalas). Periksa tab akun, tekan kirim sendiri di sana, lalu Simpan Hasil. ' + groupHelpers.diagText(d), diag: d || null };
     }
     /* v1.1.60: pasang MutationObserver SEGERA sesudah terkirim —
      * token pertama balasan langsung ter-cache di halaman. */

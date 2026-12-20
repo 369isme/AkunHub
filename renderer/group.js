@@ -217,6 +217,82 @@ function groupRole(p) {
   if (p.kind === 'support') return 'pendukung — pastikan jalur teknis (router/CLI/proxy) siap';
   return 'kontributor — beri sudut pandang terbaikmu';
 }
+/* v1.5.17 Mode Team lima team (user: ada yang nyuruh, ada
+ * yang berpikir, ada yang kerja, ada yang cek, ada cadangan):
+ * peserta dibagi deterministik jadi Team Nyuruh (ketua),
+ * Team Berpikir, Team Kerja, Team Cek, Team Cadangan.
+ * Tahap jalan berurutan Nyuruh -> Berpikir -> Kerja -> Cek;
+ * anggota satu team berangkat bersamaan seketika. Team
+ * Cadangan TIDAK ikut tahap rutin — siaga, hanya diaktifkan
+ * failover bila ada peserta gagal/kuota habis di tahap mana
+ * pun. Pembagi kerja + failover = orchestrator lokal AkunHub
+ * (koordinator deterministik, bukan AI palsu); ketua lapangan
+ * = peserta Muse pertama (atau AI pertama) di Team Nyuruh. */
+let groupTeamMode = true;
+let groupTeamOf = new Map(); /* participantId -> 'nyuruh'|'berpikir'|'kerja'|'cek'|'cadangan' */
+const GROUP_TEAMS = [
+  ['nyuruh', 'Team Nyuruh', 'Ketua: bagi tugas, tentukan pertanyaan kunci dan kriteria hasil'],
+  ['berpikir', 'Team Berpikir', 'Rencana + jawaban: berpikir, menanya, menilai pilihan'],
+  ['kerja', 'Team Kerja', 'Eksekusi hasil akhir siap pakai dari rencana Team Berpikir'],
+  ['cek', 'Team Cek', 'Periksa kesalahan hasil Team Kerja, perbaiki, hasil final bersih'],
+  ['cadangan', 'Team Cadangan', 'Siaga failover: ambil alih bagian peserta yang gagal/kuota habis'],
+];
+const GROUP_TEAM_STAGES = ['nyuruh', 'berpikir', 'kerja', 'cek']; /* cadangan bukan tahap rutin */
+function groupTeamLeader(participants) {
+  const list = (participants || []).filter((p) => p && p.kind !== 'support');
+  return list.find((p) => /muse/i.test(p.serviceName || p.name || '')) || list.find((p) => p.kind === 'ai') || list[0] || null;
+}
+function groupAssignTeams(participants) {
+  const support = (participants || []).filter((p) => p && p.kind === 'support');
+  const list = (participants || []).filter((p) => p && p.kind !== 'support');
+  const teams = { nyuruh: [], berpikir: [], kerja: [], cek: [], cadangan: [] };
+  if (!list.length) { teams.cadangan.push(...support); return teams; }
+  /* Peserta sedikit: peran dirangkap jujur, tidak ada team
+   * karangan — 1 peserta merangkap empat tahap, 2 peserta
+   * ketua juga mengecek, 3 peserta ketua mengecek hasil. */
+  if (list.length === 1) { teams.nyuruh.push(list[0]); teams.berpikir.push(list[0]); teams.kerja.push(list[0]); teams.cek.push(list[0]); teams.cadangan.push(...support); return teams; }
+  if (list.length === 2) { teams.nyuruh.push(list[0]); teams.berpikir.push(list[1]); teams.kerja.push(list[1]); teams.cek.push(list[0]); teams.cadangan.push(...support); return teams; }
+  if (list.length === 3) { teams.nyuruh.push(list[0]); teams.berpikir.push(list[1]); teams.kerja.push(list[2]); teams.cek.push(list[0]); teams.cadangan.push(...support); return teams; }
+  const pool = [...list];
+  const take = (pred) => { const i = pool.findIndex(pred); return i >= 0 ? pool.splice(i, 1)[0] : pool.shift(); };
+  const leader = groupTeamLeader(list);
+  teams.nyuruh.push(take((p) => leader && p.id === leader.id));
+  teams.berpikir.push(take((p) => p.kind === 'ai'));
+  teams.kerja.push(take((p) => p.kind === 'agent' || p.kind === 'ai'));
+  teams.cek.push(take((p) => p.kind === 'ai'));
+  if (list.length >= 5) teams.cadangan.push(take(() => true));
+  /* Sisa dibagi seimbang dengan bobot: Kerja paling banyak,
+   * lalu Berpikir, Nyuruh/Cek/Cadangan lebih ramping. Agent
+   * cenderung ke Kerja (eksekusi), sisanya ke team terkecil
+   * menurut bobot supaya 39 akun terbagi masuk akal. */
+  const weight = { nyuruh: 0.12, berpikir: 0.26, kerja: 0.32, cek: 0.16, cadangan: 0.14 };
+  const order = ['nyuruh', 'berpikir', 'kerja', 'cek', 'cadangan'];
+  for (const p of pool) {
+    if (p.kind === 'agent' && teams.kerja.length <= Math.ceil(list.length * weight.kerja)) { teams.kerja.push(p); continue; }
+    const pick = order.reduce((a, b) => (teams[b].length / weight[b] < teams[a].length / weight[a] ? b : a), 'nyuruh');
+    teams[pick].push(p);
+  }
+  teams.cadangan.push(...support);
+  return teams;
+}
+function groupTeamBadgeHTML(p) {
+  const t = groupTeamMode ? groupTeamOf.get(p.id) : '';
+  if (!t) return '';
+  const label = { nyuruh: 'Team Nyuruh 👑', berpikir: 'Team Berpikir', kerja: 'Team Kerja', cek: 'Team Cek', cadangan: 'Team Cadangan' }[t];
+  return '<span class="group-team-badge team-' + t + '">' + label + '</span>';
+}
+function groupTeamsPanelHTML(selected) {
+  if (!groupTeamMode || !selected.length) return '';
+  const teams = groupAssignTeams(selected);
+  groupTeamOf = new Map();
+  for (const [id] of GROUP_TEAMS) for (const p of teams[id]) if (!groupTeamOf.has(p.id)) groupTeamOf.set(p.id, id);
+  const leader = groupTeamLeader(selected);
+  const col = ([id, label, desc]) => '<div class="group-team team-' + id + '"><b>' + esc(label) + ' (' + teams[id].length + ')</b><span>' + esc(desc) + '</span>'
+    + '<div class="group-team-members">' + (teams[id].map((p) => '<span class="group-team-member">' + esc(p.name) + (leader && p.id === leader.id && id === 'nyuruh' ? ' 👑' : '') + '</span>').join('') || '<span class="group-team-member">— failover ke peserta yang berhasil</span>') + '</div></div>';
+  return '<div class="group-teams"><div class="group-teams-head">👑 <b>Ketua:</b> ' + esc(leader ? leader.name : '—')
+    + ' (Team Nyuruh) • <b>Pembagi kerja:</b> orchestrator AkunHub — bagi lima team, urutkan tahap Nyuruh → Berpikir → Kerja → Cek, Team Cadangan siaga failover</div>'
+    + '<div class="group-teams-grid">' + GROUP_TEAMS.map(col).join('') + '</div></div>';
+}
 function groupStatusLabel(st) {
   return { idle: 'Siap', sending: 'Mengirim…', waiting: 'Menunggu balasan…', writing: 'Menulis…', done: 'Selesai', failed: 'Gagal', stopped: 'Dihentikan', manual: 'Manual', support: 'Pendukung siap' }[st] || st;
 }
@@ -225,6 +301,7 @@ function groupCardHTML(p) {
   return '<article class="group-card" data-participant="' + esc(p.id) + '">'
     + '<div class="group-card-head"><span class="logo-tile">' + groupLogoHTML(p) + '</span><div><b class="group-name" style="' + groupBrandStyle(p) + '">' + esc(p.name) + '</b>'
     + '<span class="group-role">' + esc(p.kind === 'ai' ? (p.serviceName + ' • ' + groupRole(p)) : (p.sub || groupRole(p))) + '</span></div>'
+    + groupTeamBadgeHTML(p)
     + '<span class="group-status st-' + esc(st.status) + '">' + esc(groupStatusLabel(st.status)) + '</span></div>'
     + (function () { const rl = groupReadinessLabel(p); const r = groupReadiness.get(p.id);
         return rl ? '<p class="group-readiness rd-' + rl.cls + '">' + esc(rl.text)
@@ -507,14 +584,16 @@ function renderGroupPage() {
   }
   const targetOpts = '<option value="all">@Semua Peserta (' + selected.length + ')</option>'
     + [...ai, ...agents].map((p) => '<option value="' + esc(p.id) + '"' + (groupTarget === p.id ? ' selected' : '') + '>@' + esc(p.name) + '</option>').join('');
+  const teamsPanel = groupTeamsPanelHTML(selected); /* set groupTeamOf sebelum kartu digambar (badge team) */
   const cards = selected.map((p) => groupCardHTML(p)).join('');
   const history = [...groupSessions].reverse().slice(0, 5).map((g) => '<div class="group-history"><b>' + esc(g.text.slice(0, 140)) + '</b><span>' + esc(fmtLast(g.time)) + ' • ' + esc(g.mode || '') + ' • ' + (g.results || []).length + ' hasil</span></div>').join('');
   el.innerHTML = provHead('page.group.title', 'page.group.sub')
     + '<p class="prov-note">Komunikasi <b>beneran</b>, bukan virtual: pesan diisi ke kolom chat akun asli + tombol kirim diklik di latar (partisi login terpisah tetap, tanpa tab baru — tetap satu tab Group Room; Buka Akun baru memunculkan tab akunnya), balasan dipanen dari halaman asli lalu diteruskan ke peserta lain. Kalau kolom/tombol tidak ditemukan (UI berubah / belum login) peserta ditandai <b>gagal jujur</b> — pakai <b>Buka Akun + Simpan Hasil</b> manual. Tidak ada balasan karangan.</p>'
-    + '<div class="group-modes">' + modes + '</div>' + personal
+    + '<div class="group-modes">' + modes + '</div>' + personal + teamsPanel
     + '<div class="group-compose"><textarea id="groupInput" rows="3" placeholder="Tulis tugas untuk semua peserta… (mis. buatkan rencana konten 7 hari)">' + esc(keepGroupInput) + '</textarea>'
     + '<div class="group-compose-row"><select id="groupTarget">' + targetOpts + '</select>'
     + '<label class="group-toggle"><input type="checkbox" id="groupRelay"' + (groupAutoRelay ? ' checked' : '') + '> Auto-Relay</label>'
+    + '<label class="group-toggle"><input type="checkbox" id="groupTeamMode"' + (groupTeamMode ? ' checked' : '') + '> Mode Team (Nyuruh → Berpikir → Kerja → Cek + Cadangan)</label>'
     + '<label>Ronde <select id="groupRounds">' + [1, 2, 3].map((n) => '<option value="' + n + '"' + (groupRounds === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>'
     /* v1.1.61 bukti user 07:03: tombol Kirim SELALU bisa
      * dipencet — run lama yang macet tidak boleh mengunci.
@@ -568,28 +647,42 @@ function groupSleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
  * gagal jujur + tombol Kirim Otomatis untuk coba lagi, tidak mentok. */
 function groupIsDisclaimerOnly(text) {
   const s = String(text || '').replace(/\s+/g, ' ').trim();
-  return s.length > 0 && s.length <= 220 && /(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat)/i.test(s);
+  return s.length > 0 && s.length <= 220 && /(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat)/i.test(s) && groupStripDisclaimerTail(s).length < 20;
 }
 /* Panen bersih: hanya jawaban BARU tugas ini. Disclaimer saja,
  * teks lama persis/terkandung baseline, gema prompt = ditolak
  * dengan alasan, tidak pernah diteruskan ke peserta lain. */
+const GROUP_UI_CHROME_RE = /^(connecting|chats?|new chat|chat baru|message|pesan|send|kirim|stop|berhenti|copy|salin|retry|coba lagi|thinking|generating|menulis|mengetik|loading|memuat|upgrade|sign in|log ?in|masuk|share|bagikan|edit|delete|hapus|rename|search chats?|cari chat|history|riwayat|settings|pengaturan|profile|profil|message muse|message chatgpt|ask gemini|tanya gemini)$/i;
+function groupStripDisclaimerTail(s) {
+  return String(s || '').replace(/\s*(gemini|claude|chatgpt|muse|deepseek|ai)?\s*(can make mistakes|may make mistakes|dapat membuat kesalahan|bisa membuat kesalahan|mungkin membuat kesalahan|may display inaccurate|dapat menampilkan informasi yang tidak akurat)[^.]*\.?\s*([^.]*\b(double-check|periksa kembali|verify|verifikasi)\b[^.]*\.?)?\s*$/i, '').trim();
+}
 function groupClassifyHarvest(baselineTexts, baselineMain, text, prompt) {
-  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  /* v1.5.17 panen bersih: sama persis dengan classifyHarvest di
+   * group.js — disclaimer ekor dibuang, disclaimer saja/teks
+   * UI/potongan teks lama/potongan prompt ditolak alasan asli. */
+  let s = String(text || '').replace(/\s+/g, ' ').trim();
   if (!s) return { ok: false, reason: 'kosong' };
   if (groupIsDisclaimerOnly(s)) return { ok: false, reason: 'disclaimer' };
-  const needle = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  s = groupStripDisclaimerTail(s);
+  if (!s) return { ok: false, reason: 'disclaimer' };
+  if (s.length <= 60 && GROUP_UI_CHROME_RE.test(s.replace(/[\u2026.]+$/, '').trim())) return { ok: false, reason: 'teks-ui' };
+  const promptNorm = String(prompt || '').replace(/\s+/g, ' ').trim();
+  const needle = promptNorm.slice(0, 80);
   if (needle && s.includes(needle)) return { ok: false, reason: 'gema-prompt' };
+  if (promptNorm && s.length >= 30 && promptNorm.includes(s)) return { ok: false, reason: 'gema-prompt' };
   for (const b of baselineTexts || []) {
     const base = String(b || '').replace(/\s+/g, ' ').trim();
     if (!base) continue;
     if (s === base) return { ok: false, reason: 'teks-lama' };
+    if (s.length >= 20 && base.includes(s)) return { ok: false, reason: 'teks-lama' };
     if (s.startsWith(base) && s.length > base.length + 2) {
-      const tail = s.slice(base.length).trim();
+      const tail = groupStripDisclaimerTail(s.slice(base.length).trim());
       if (tail && !groupIsDisclaimerOnly(tail)) return { ok: true, text: tail };
       return { ok: false, reason: 'teks-lama' };
     }
   }
   const main = String(baselineMain || '').replace(/\s+/g, ' ').trim();
+  if (main && s.length >= 30 && main.includes(s)) return { ok: false, reason: 'teks-lama' };
   if (main && s.length >= 40 && main.includes(s.slice(0, 160))) return { ok: false, reason: 'teks-lama' };
   return { ok: true, text: s };
 }
@@ -619,7 +712,11 @@ async function groupSendWeb(p, text, ctx) {
   if (ctx && ctx.stopped) throw groupStoppedError();
   if (!sent || !sent.ok) {
     if (sent && sent.cancelled) throw groupStoppedError();
-    throw new Error((sent && sent.error) || 'Gagal mengirim ke akun.');
+    const sendErr = new Error((sent && sent.error) || 'Gagal mengirim ke akun.');
+    /* v1.5.17: kiriman yang mungkin sudah terkirim tapi tidak
+     * terverifikasi TIDAK dikirim ulang (akar terkirim dobel). */
+    if (sent && sent.sentUnknown) sendErr.sentVerified = true;
+    throw sendErr;
   }
   groupSet(p, { status: 'waiting', error: '' }, ctx);
   const baselineTexts = sent.baselineTexts || (sent.baselineText ? [sent.baselineText] : []);
@@ -648,7 +745,16 @@ async function groupSendWeb(p, text, ctx) {
     /* Panen bersih: TANPA diff mainTail (itu yang membawa teks
      * lama/sidebar/disclaimer masuk). Hanya teks elemen balasan
      * yang lolos klasifikasi jawaban-baru. */
-    const cls = groupClassifyHarvest(baselineTexts, baselineMain, String(h.text || ''), text);
+    /* v1.5.17: klasifikasi SEMUA kandidat panen, ambil jawaban
+     * BARU terakhir yang lolos — elemen paling akhir DOM sering
+     * footer/saran/UI, jawaban aslinya ada sebelum itu. */
+    const candTexts = (Array.isArray(h.texts) && h.texts.length) ? h.texts : [String(h.text || '')];
+    let cls = { ok: false, reason: 'kosong' };
+    for (const ct of candTexts) {
+      const c = groupClassifyHarvest(baselineTexts, baselineMain, String(ct || ''), text);
+      if (c.ok) cls = c;
+      else if (!cls.ok && c.reason !== 'kosong') cls = c;
+    }
     if (!cls.ok) {
       stablePolls = 0;
       if (cls.reason === 'disclaimer') sawDisclaimer = true;
@@ -788,7 +894,7 @@ async function groupFinalizeRun(ctx) {
     else if (doneN > 0) notifyEvent('group', 'Sesi Group Room selesai', doneN + ' peserta membalas' + (failN ? ', ' + failN + ' gagal (failover terlihat di kartu)' : '') + '. Tugas: ' + task.slice(0, 120), 'group');
     else notifyEvent('group', 'Sesi Group Room gagal', 'Tidak ada peserta yang berhasil membalas (' + failN + ' gagal). Tugas: ' + task.slice(0, 120), 'group');
   }
-  groupSay(ctx.stopped ? 'Dihentikan user. Hasil parsial tersimpan — kirim ulang bisa langsung, tanpa restart.' : 'Selesai. Sintesis orchestrator = gabungan balasan asli peserta di kartu masing-masing (tidak dikarang).');
+  groupSay(ctx.stopped ? 'Dihentikan user. Hasil parsial tersimpan — kirim ulang bisa langsung, tanpa restart.' : groupTeamMode ? 'Selesai. Hasil final = balasan asli Team Cek di kartu masing-masing; Team Nyuruh/Berpikir/Kerja tersimpan di kartunya (tidak dikarang).' : 'Selesai. Sintesis orchestrator = gabungan balasan asli peserta di kartu masing-masing (tidak dikarang).');
   if (groupActiveRun === ctx) { groupActiveRun = null; groupRunning = false; }
   /* Selesai run: tab peserta latar dikembalikan ke batas tab hidup
    * (tidur, sesi tetap login) supaya dispatch massal tidak
@@ -859,47 +965,78 @@ async function groupRun(task, sessionId) {
   const replies = new Map();
   ctx.roundsDone = ctx.roundsDone || new Set();
   ctx.failoverDone = ctx.failoverDone || new Set();
-  const rounds = groupAutoRelay ? groupRounds : 1;
-  for (let round = 1; round <= rounds; round += 1) {
+  /* v1.5.17 Mode Team lima team: ketua membagi peserta siap
+   * jadi Nyuruh/Berpikir/Kerja/Cek/Cadangan lalu tahap
+   * jalan berurutan; anggota satu team berangkat bersamaan.
+   * Mode Team mati = ronde lama persis seperti sebelumnya. */
+  const teams = groupTeamMode ? groupAssignTeams(participants) : null;
+  if (teams) {
+    groupTeamOf = new Map();
+    for (const [id] of GROUP_TEAMS) for (const p of teams[id]) if (!groupTeamOf.has(p.id)) groupTeamOf.set(p.id, id);
+    const leader = groupTeamLeader(participants);
+    groupSay('Ketua membagi kerja — ' + GROUP_TEAMS.map(([id, label]) => label + ': ' + (teams[id].map((p) => p.name).join(', ') || '—')).join(' • ')
+      + (leader ? ' • Ketua lapangan: ' + leader.name : '') + '.');
+    for (const p of participants) groupQueueCard(p, false);
+  }
+  const stagePrompt = (stage, p, digest) => {
+    if (stage.id === 'nyuruh') return 'Kamu Team Nyuruh (ketua) di Group Room AkunHub. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nTugas Team Nyuruh: bagi tugas ini jadi bagian kerja yang jelas, pertanyaan kunci yang harus dijawab Team Berpikir, dan kriteria hasil yang bagus untuk Team Kerja dan Team Cek. Jangan kerjakan hasil finalnya dulu.';
+    if (stage.id === 'berpikir') return 'Kamu Team Berpikir di Group Room AkunHub. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nPembagian ketua Team Nyuruh:\n' + (digest || '(Team Nyuruh tidak ada yang berhasil — buat rencana langsung dari tugas user)') + '\n\nTugas Team Berpikir: buat rencana dan jawaban selengkap dan seakurat mungkin, nilai pilihan yang ada. Hasil akhir siap pakai dibuat Team Kerja sesudah ini.';
+    if (stage.id === 'kerja') return 'Kamu Team Kerja di Group Room AkunHub. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nRencana/jawaban Team Berpikir:\n' + (digest || '(Team Berpikir tidak ada yang berhasil — kerjakan langsung tugas user)') + '\n\nTugas Team Kerja: eksekusi jadi keluaran siap pakai plus langkah konkret bila relevan. Team Cek akan memeriksa sesudah ini.';
+    if (stage.id === 'cek') return 'Kamu Team Cek di Group Room AkunHub. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nHasil Team Kerja:\n' + (digest || '(Team Kerja tidak ada yang berhasil — buat hasil final langsung dari tugas user)') + '\n\nTugas Team Cek: periksa kesalahan, kelemahan, dan bagian yang kotor dari hasil di atas, perbaiki, lalu keluarkan hasil FINAL bersih siap pakai. Jangan ulangi mentah-mentah.';
+    return stage.round === 1
+      ? 'Kamu peserta Group Room AkunHub. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nKerjakan bagianmu sebaik mungkin. Jawab langsung hasilnya.'
+      : 'Kamu peserta Group Room AkunHub, ronde ' + stage.round + '. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nHasil peserta lain ronde sebelumnya:\n' + digest + '\n\nTanggapi, perbaiki kelemahan, dan sempurnakan hasil akhir. Jangan ulangi mentah-mentah.';
+  };
+  const stages = teams
+    ? GROUP_TEAMS.filter(([id]) => GROUP_TEAM_STAGES.includes(id)).map(([id, label]) => ({ id, label, members: teams[id] })).filter((st) => st.members.length)
+    : Array.from({ length: groupAutoRelay ? groupRounds : 1 }, (_, i) => ({ id: 'ronde-' + (i + 1), label: 'Ronde ' + (i + 1), round: i + 1, members: participants }));
+  let prevDigest = '';
+  for (const stage of stages) {
     if (ctx.stopped) break;
-    if (ctx.roundsDone.has(round)) continue; /* satu ronde sekali per tugas */
-    ctx.roundsDone.add(round);
-    groupSay('Ronde ' + round + ' dari ' + rounds + ' dimulai.');
-    const digest = [...replies.entries()].map(([name, text]) => '[' + name + '] ' + String(text).slice(0, 1500)).join('\n\n');
-    /* v1.1.57 DISPATCH SEKETIKA (target user: "respon all chat
-     * buat 1 detik"): SEMUA peserta mulai kirim pada tick yang
-     * sama — tidak ada antrean gelombang buatan aplikasi. Dulu
-     * sekuensial satu per satu (35 peserta x kirim+panen+timeout).
-     * Peserta gagal/timeout tidak menahan yang lain; ronde
-     * berikutnya memakai balasan yang sudah masuk. Kecepatan
-     * balasan AI asli sendiri di luar kendali aplikasi. */
-    const results = await groupPool(participants, participants.length, ctx, async (p) => {
-      const prompt = round === 1
-        ? 'Kamu peserta Group Room AkunHub. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nKerjakan bagianmu sebaik mungkin. Jawab langsung hasilnya.'
-        : 'Kamu peserta Group Room AkunHub, ronde ' + round + '. Peranmu: ' + groupRole(p) + '.\n\nTugas user:\n' + task + '\n\nHasil peserta lain ronde sebelumnya:\n' + digest + '\n\nTanggapi, perbaiki kelemahan, dan sempurnakan hasil akhir. Jangan ulangi mentah-mentah.';
-      const r = await groupSendWithRetry(p, prompt, ctx, 3);
-      if (r.ok && !r.support) replies.set(p.name, r.text);
+    if (ctx.roundsDone.has(stage.id)) continue; /* satu tahap sekali per tugas */
+    ctx.roundsDone.add(stage.id);
+    groupSay(teams ? 'Tahap ' + stage.label + ' dimulai (' + stage.members.length + ' peserta).'
+      : 'Ronde ' + stage.round + ' dari ' + stages.length + ' dimulai.');
+    if (teams) for (const p of stage.members) groupSet(p, { status: 'sending', error: '', task: stage.label + ' — ' + groupRole(p) }, ctx);
+    const stageReplies = new Map();
+    /* DISPATCH SEKETIKA: semua anggota tahap ini mulai kirim
+     * pada tick yang sama, tanpa antrean gelombang buatan.
+     * Peserta gagal/timeout tidak menahan yang lain. */
+    const results = await groupPool(stage.members, stage.members.length, ctx, async (p) => {
+      const r = await groupSendWithRetry(p, stagePrompt(stage, p, prevDigest), ctx, 3);
+      if (r.ok && !r.support) { stageReplies.set(p.name, r.text); replies.set(p.name, r.text); }
       return { p, r };
     });
     if (ctx.stopped) break;
-    /* Failover satu gelombang seketika juga: tiap peserta yang
-     * berhasil mengambil alih paling banyak satu bagian gagal. */
+    /* Failover ketua: bagian peserta gagal dialihkan ke peserta
+     * yang berhasil di tahap ini; kalau satu team gagal semua,
+     * dialihkan ke peserta siap lain di luar team itu. Satu
+     * cadangan mengambil paling banyak satu bagian per tahap. */
     const failures = results.filter((x) => x && !x.r.ok && !x.r.stopped && x.p.kind !== 'support');
-    const reserves = participants.filter((p) => p.kind !== 'support' && replies.has(p.name));
+    const sameStageOk = stage.members.filter((p) => p.kind !== 'support' && stageReplies.has(p.name));
+    const otherReady = participants.filter((p) => p.kind !== 'support' && !stage.members.includes(p));
+    /* Team Cadangan diaktifkan duluan untuk failover, baru
+     * peserta berhasil tahap ini, baru peserta siap lain. */
+    const cadanganReady = teams ? teams.cadangan.filter((p) => p.kind !== 'support' && !stage.members.includes(p)) : [];
+    const reserves = [...cadanganReady, ...sameStageOk, ...otherReady.filter((p) => !cadanganReady.includes(p))];
     if (failures.length && reserves.length) {
-      const freshFailures = failures.filter((f) => !ctx.failoverDone.has(f.p.id));
-      freshFailures.forEach((f) => ctx.failoverDone.add(f.p.id)); /* failover sekali per peserta gagal */
+      const freshFailures = failures.filter((f) => !ctx.failoverDone.has(stage.id + ':' + f.p.id));
+      freshFailures.forEach((f) => ctx.failoverDone.add(stage.id + ':' + f.p.id)); /* failover sekali per peserta gagal per tahap */
       const assignments = freshFailures.slice(0, reserves.length).map((f, i) => ({ failed: f.p, error: f.r.error, reserve: reserves[i] }));
-      for (const a of assignments) groupSay(a.failed.name + ' gagal (' + a.error + ') — failover: bagian kerjanya dialihkan ke ' + a.reserve.name + '.');
+      for (const a of assignments) groupSay('Ketua: ' + a.failed.name + ' gagal (' + a.error + ') — failover' + (teams && teams.cadangan.includes(a.reserve) ? ' Team Cadangan' : '') + ', bagiannya dialihkan ke ' + a.reserve.name + '.');
       if (freshFailures.length > assignments.length) groupSay((freshFailures.length - assignments.length) + ' peserta gagal lain tidak ada cadangan tersisa.');
       await groupPool(assignments, assignments.length, ctx, async (a) => {
-        const fr = await groupSendWithRetry(a.reserve, 'Failover Group Room: peserta ' + a.failed.name + ' gagal/tidak merespons. Ambil alih bagian kerjanya.\n\nTugas user:\n' + task + '\n\nPeran yang diambil alih: ' + groupRole(a.failed), ctx, 2);
-        if (fr.ok && !fr.support) replies.set(a.reserve.name, fr.text);
+        const fr = await groupSendWithRetry(a.reserve, 'Failover Group Room (' + stage.label + '): peserta ' + a.failed.name + ' gagal/tidak merespons. Ambil alih bagian kerjanya.\n\n' + stagePrompt(stage, a.failed, prevDigest), ctx, 2);
+        if (fr.ok && !fr.support) { stageReplies.set(a.reserve.name, fr.text); replies.set(a.reserve.name, fr.text); }
         return fr;
       });
     } else if (failures.length) {
       groupSay(failures.length + ' peserta gagal — tidak ada peserta cadangan yang berhasil.');
     }
+    if (stageReplies.size) {
+      prevDigest = [...stageReplies.entries()].map(([name, text]) => '[' + name + '] ' + String(text).slice(0, 1500)).join('\n\n');
+    }
+    if (teams) groupSay('Tahap ' + stage.label + ' selesai: ' + stageReplies.size + ' balasan asli masuk' + (failures.length ? ', ' + failures.length + ' gagal (failover di atas)' : '') + '.');
   }
   await groupFinalizeRun(ctx);
 }
@@ -957,6 +1094,7 @@ document.addEventListener('click', async (e) => {
   else if (act === 'run') {
     groupTarget = $('#groupTarget') ? $('#groupTarget').value : 'all';
     groupAutoRelay = $('#groupRelay') ? $('#groupRelay').checked : true;
+    groupTeamMode = $('#groupTeamMode') ? $('#groupTeamMode').checked : true;
     groupRounds = $('#groupRounds') ? Number($('#groupRounds').value) : 2;
     const task = $('#groupInput') ? $('#groupInput').value.trim() : '';
     /* v1.1.95: umpan balik pada tick klik yang sama (<100ms),
@@ -1032,6 +1170,7 @@ document.addEventListener('change', (e) => {
    * baru dibaca saat tombol jalan ditekan, jadi render ulang
    * halaman (ganti mode dsb.) mengembalikan centang lama. */
   if (e.target.id === 'groupRelay') groupAutoRelay = e.target.checked;
+  if (e.target.id === 'groupTeamMode') { groupTeamMode = e.target.checked; renderGroupPage(); }
   if (e.target.id === 'groupRounds') groupRounds = Number(e.target.value) || 2;
   if (e.target.id === 'groupTarget') groupTarget = e.target.value;
 });

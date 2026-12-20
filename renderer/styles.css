@@ -3535,3 +3535,23 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-pill-toggle{padding:5px 6px;cursor:pointer}
 .vpn-pill-pick{padding:5px 4px;cursor:pointer}
 .vpn-pill-dot{animation:none}
+
+.vpn-panel-ipcheck{font-size:12px;line-height:1.45;color:var(--muted);padding:6px 2px 0;word-break:break-word}
+.vpn-panel-ipcheck:empty{display:none}
+/* v1.5.17 Mode Team Group Room: ketua + 3 team */
+.group-teams{border:1px solid var(--line2);border-radius:14px;padding:12px;margin:12px 0;background:var(--preset-bg);color:var(--text)}
+.group-teams-head{font-size:13px;line-height:1.5;margin-bottom:10px}
+.group-teams-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.group-team{border:1px solid var(--line2);border-radius:12px;padding:10px}
+.group-team b{display:block;font-size:14px;margin-bottom:2px}
+.group-team>span{color:var(--muted);font-size:12px;line-height:1.45;display:block;margin-bottom:8px}
+.group-team.team-nyuruh{border-top:3px solid #fbbf24}.group-team.team-berpikir{border-top:3px solid #22d3ee}.group-team.team-kerja{border-top:3px solid #2dd4bf}.group-team.team-cek{border-top:3px solid #a78bfa}.group-team.team-cadangan{border-top:3px solid #fb7185}
+.group-team-members{display:flex;flex-wrap:wrap;gap:6px}
+.group-team-member{font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.group-team-badge{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap;margin-left:auto}
+.group-team-badge.team-nyuruh{background:rgba(251,191,36,.16);color:#fbbf24}
+.group-team-badge.team-berpikir{background:rgba(34,211,238,.16);color:#22d3ee}
+.group-team-badge.team-kerja{background:rgba(45,212,191,.16);color:#2dd4bf}
+.group-team-badge.team-cek{background:rgba(167,139,250,.18);color:#a78bfa}
+.group-team-badge.team-cadangan{background:rgba(251,113,133,.16);color:#fb7185}
+.group-card-head .group-team-badge + .group-status{margin-left:6px}

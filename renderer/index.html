@@ -248,7 +248,7 @@
       <label for="menuVpnRegion">Wilayah</label>
       <select id="menuVpnRegion" aria-label="Wilayah VPN"></select>
       <p class="menu-vpn-note" id="menuVpnNote"></p>
-      <p class="menu-vpn-note">Tanda negara: ✓ Bisa = memang bisa di VPN pilihan · 💲 Berbayar = harus bayar · ✕ Tidak bisa = tidak tersedia di VPN itu. Itu tanda negara, bukan kota: kota pihak ketiga bertanda ◐ Kota dipilih di aplikasi VPN-nya (label keinginanmu, kota akhir di aplikasi resmi provider). Dicek 17 Des 2026; ketersediaan akhir mengikuti aplikasi resminya. Saat nyala ada kode [VPN-ON: …].</p>
+      <p class="menu-vpn-note">Tanda negara: ● Tersedia = kandidat terbukti hidup / memang tersedia di VPN pilihan · 💲 Berbayar = harus bayar · ✕ Tidak tersedia = tidak ketemu kandidat hidup saat cek ini (klik ON tetap bisa, dicari kandidat lain). Itu tanda negara, bukan kota: kota pihak ketiga bertanda ◐ Kota dipilih di aplikasi VPN-nya (label keinginanmu, kota akhir di aplikasi resmi provider). Dicek 17 Des 2026; ketersediaan akhir mengikuti aplikasi resminya. Saat nyala ada kode [VPN-ON: …].</p>
       <label>Pasang aplikasi VPN Windows (dari situs resmi — bukan ekstensi Chrome)</label>
       <div class="menu-vpn-install">
         <button type="button" data-vpn-install="urban"><b>Install Urban VPN Windows</b><span>Tanpa akun — baca kebijakan privasinya dulu</span></button>
@@ -441,6 +441,7 @@
       <div class="vpn-all-status" id="vpnAllStatus">OFF</div>
       <div class="vpn-bulk-tools">
         <button type="button" class="btn-ghost" id="vpnBulkSelectAll">Pilih semua</button>
+        <button type="button" class="btn-ghost" id="vpnBulkSelectOff">Pilih yang OFF saja</button>
         <button type="button" class="btn-ghost" id="vpnBulkClear">Kosongkan</button>
         <span class="vpn-bulk-summary" id="vpnBulkSummary" aria-live="polite"></span>
       </div>
@@ -448,10 +449,11 @@
       <div class="vpn-bulk-list" id="vpnBulkList" role="group" aria-label="Pilih akun yang mau dinyalakan proxy-nya"></div>
       <div class="modal-row vpn-all-actions">
         <button type="button" class="btn-ok" id="vpnBulkOn">Nyalakan terpilih (Proxy Bawaan)</button>
+        <button type="button" class="btn-ok" id="vpnBulkOnTunnel">Nyalakan terpilih (VPN Bawaan)</button>
         <button type="button" class="btn-ghost" id="vpnBulkOff">Matikan terpilih</button>
       </div>
       <p class="field-note"><b>Coba proxy dulu, simpel — jalur utama Bawaan AkunHub</b>, <b>tanpa unduh aplikasi VPN</b> dan tanpa VPN di laptop. Satuan: klik pill <b>OFF</b> di kartu akun. Banyak sekaligus: centang di atas lalu <b>Nyalakan terpilih</b> — tiap akun tetap dicek sendiri-sendiri, pill jadi <b>ON</b> hijau hanya sesudah IP keluar akun itu terbukti negara pilihannya; gagal tetap <b>OFF</b> dengan alasan aslinya di laporan bawah, kandidat bersih berikutnya dicoba otomatis. Klik bendera + nama negara di pill untuk memilih provider, negara, dan wilayah akun itu.</p>
-      <p class="field-note">Jujur: Bawaan AkunHub adalah <b>proxy terverifikasi, bukan tunnel VPN</b> — AkunHub tidak punya server VPN sendiri. Provider lain (Urban, Proton, dll.) tetap bisa dipilih per akun di panel pill, tapi itu aplikasi VPN laptop seluruh Windows.</p>
+      <p class="field-note">Jujur: <b>Proxy Bawaan</b> adalah proxy terverifikasi per akun (negara bisa dipilih, IP beda tiap akun). <b>VPN Bawaan</b> adalah tunnel WireGuard beneran di dalam AkunHub (tanpa unduh aplikasi laptop) — satu tunnel melayani semua akun terpilih, jadi semua berbagi IP keluar yang sama dan <b>negara keluar tidak bisa dipilih</b> (server terdekat, pill menampilkan negara aslinya). Provider lain (Urban, Proton, dll.) tetap bisa dipilih per akun di panel pill, tapi itu aplikasi VPN laptop seluruh Windows.</p>
       <p class="vpn-all-report" id="vpnAllReport" aria-live="polite"></p>
       <div class="modal-row vpn-all-actions">
         <button type="button" class="btn-ok" id="vpnAllClose">Tutup</button>
