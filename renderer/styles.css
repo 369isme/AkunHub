@@ -3681,3 +3681,38 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-pill-off .vpn-pill-toggle{gap:6px;padding:4px 3px}
 .vpn-pill-off .vpn-pill-state{margin-right:2px}
 .vpn-pill-off .vpn-pill-pick{gap:0;padding:4px 2px}
+
+/* v1.5.21 pill tiga zona (ide user, versi simpel): kiri label
+ * VPN/Proxy ganti jalur, tengah ⚙/▾ ubah semua panel lengkap,
+ * kanan lambang+negara ganti negara saja. Tiap zona menyala
+ * saat disentuh biar jelas bisa diklik; OFF tetap pendek. */
+.vpn-pill{gap:2px}
+.vpn-pill-toggle,.vpn-pill-kindbtn,.vpn-pill-mid,.vpn-pill-country-btn{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;padding:4px 5px;border-radius:999px;min-width:0}
+.vpn-pill-toggle:hover,.vpn-pill-kindbtn:hover,.vpn-pill-mid:hover,.vpn-pill-country-btn:hover{background:rgba(255,255,255,.14);filter:brightness(1.2)}
+.vpn-pill-toggle:focus-visible,.vpn-pill-kindbtn:focus-visible,.vpn-pill-mid:focus-visible,.vpn-pill-country-btn:focus-visible{outline:2px solid #2dd4bf;outline-offset:1px}
+.vpn-pill-kindbtn{padding:4px 2px}
+.vpn-pill-mid{padding:4px 3px;opacity:.9}
+.vpn-pill-mid-ico{font-size:12px;line-height:1;flex:0 0 auto}
+.vpn-pill-country-btn{gap:6px}
+.vpn-pill-off .vpn-pill-kindbtn{gap:0;padding:4px 2px}
+.vpn-pill-off .vpn-pill-mid{gap:0;padding:4px 2px}
+.vpn-country-pop{position:fixed;z-index:410;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;padding:12px;border-radius:16px;background:linear-gradient(180deg,#0b1026,#070b1a);border:1.5px solid rgba(45,212,191,.65);box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 24px rgba(45,212,191,.18);color:#e8f4f2}
+.vpn-country-pop[hidden]{display:none}
+.vpn-country-head{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+.vpn-country-head b{font-size:14px}
+.vpn-country-head span{font-size:11.5px;color:#9fb3b0}
+.vpn-country-list{display:flex;flex-direction:column;gap:2px;max-height:46vh;overflow:auto}
+.vpn-country-row{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:700;text-align:left;cursor:pointer;padding:6px 8px;border-radius:10px}
+.vpn-country-row:hover{background:rgba(45,212,191,.14);border-color:rgba(45,212,191,.45)}
+.vpn-country-row.is-current{background:rgba(45,212,191,.18);border-color:rgba(45,212,191,.6)}
+.vpn-country-row .flag-img{width:24px;height:17px;object-fit:cover;border-radius:4px;border:1px solid rgba(255,255,255,.55);flex:0 0 auto}
+.vpn-country-name{flex:1 1 auto;min-width:0;white-space:normal}
+.vpn-country-mark{flex:0 0 auto;font-size:10.5px;font-weight:800}
+.vpn-country-now{flex:0 0 auto;font-size:10.5px;font-weight:800;color:#5eead4}
+.vpn-country-note{font-size:11.5px;line-height:1.45;color:#9fb3b0;margin:8px 2px}
+.vpn-country-full{width:100%;box-sizing:border-box;border:1px solid rgba(45,212,191,.55);background:rgba(45,212,191,.12);color:#ccfbf1;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;padding:8px 10px;border-radius:10px}
+.vpn-country-full:hover{background:rgba(45,212,191,.22)}
+.vpn-country-mark.mark-bisa{color:#4ade80}
+.vpn-country-mark.mark-berbayar{color:#fbbf24}
+.vpn-country-mark.mark-tidak{color:#f87171}
+.vpn-country-mark.mark-belum{color:#a78bfa}
