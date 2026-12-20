@@ -2188,13 +2188,13 @@ function isMuseErrorPageText(text) {
   const t = String(text || '');
   return t.includes('Something went wrong') && t.includes('Try again');
 }
-function sendPageError(tabId, tab, stage, detail) {
+function sendPageError(tabId, tab, stage, detail, extra) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   try {
     mainWindow.webContents.send('viewer:page-error', {
       tabId, name: tab.name || '', serviceId: tab.serviceId || '',
       accountId: tab.accountId || '', stage, detail: detail || '',
-      url: tab.currentUrl || tab.url || '',
+      url: tab.currentUrl || tab.url || '', ...(extra || {}),
     });
   } catch (err) { /* abaikan */ }
 }
@@ -2315,6 +2315,22 @@ function attachTabEvents(tabId, tab) {
    * (navigasi diganti), itu bukan error. */
   wc.on('did-fail-load', (_e, errorCode, errorDescription, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
+    /* v1.5.20 (user screenshot 6 Muse AI halaman putih +
+     * ERR_PROXY_CONNECTION_FAILED, "sering gini", "ngeganggu
+     * banget"): proxy akun yang mati TIDAK lagi cuma banner +
+     * halaman putih. Error proxy dikenali di sini dan dikirim
+     * sebagai tahap khusus supaya renderer langsung mengganti
+     * proxy hidup (negara Muse tersedia, US dulu) atau melepas
+     * proxy mati lalu memuat ulang halaman sendiri. */
+    const desc = String(errorDescription || '');
+    const isProxyError = /ERR_(PROXY|TUNNEL|SOCKS)_/.test(desc)
+      || [-130, -111, -120, -115, -136].includes(errorCode);
+    if (isProxyError) {
+      sendPageError(tabId, tab, 'proxy-failed',
+        'Proxy akun ini mati (' + desc + ') — mengganti proxy hidup / melepasnya dan memuat ulang sendiri…',
+        { errorCode, errorDescription: desc, failedUrl: validatedURL || '' });
+      return;
+    }
     sendPageError(tabId, tab, 'load-failed',
       'Halaman gagal dimuat (' + errorDescription + '). Cek koneksi/proxy/VPN akun ini, lalu muat ulang atau tekan "Perbaiki halaman akun ini".');
   });

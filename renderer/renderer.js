@@ -1581,13 +1581,8 @@ function vpnPillHTML(acc) {
    * terakhir, supaya jelas satu klik OFF akan menyala ke mana. */
   const saved = acc ? priorityPlaceOf(acc).country : ''; /* v1.5.20: OFF menampilkan prioritas US, bukan Indo */
   const country = st.kind === 'on' ? (st.exitCountry || st.wanted || saved) : (st.wanted || saved || '');
-  /* v1.5.20 (user screenshot: "pas off jangan terlalu panjang,
-   * buat pendek kayak ini, itu vpn/proxy"): OFF pill pendek saja
-   * — titik + OFF + VPN/Proxy + ▾, tanpa bendera/nama negara
-   * yang bikin panjang. Negara pilihan tetap ada di tooltip +
-   * panel ▾. ON tetap seperti semula: bendera + nama negara. */
-  const flag = st.kind === 'on' && country ? flagImgHTML(country).replace('class="flag-img"', 'class="flag-img vpn-pill-flag"') : '';
-  const countryName = st.kind === 'on' && country ? '<span class="vpn-pill-country">' + esc(countryNameOf(country)) + '</span>' : '';
+  const flag = country ? flagImgHTML(country).replace('class="flag-img"', 'class="flag-img vpn-pill-flag"') : '';
+  const countryName = country ? '<span class="vpn-pill-country">' + esc(countryNameOf(country)) + '</span>' : '';
   /* v1.5.9 (user: tampilan tetap sebelumnya, tulisan hanya
    * ON/OFF; pas diklik saat OFF jadi ON): SATU pill, dua zona
    * klik — titik+ON/OFF = nyalakan/matikan langsung (ON hijau
@@ -1607,7 +1602,7 @@ function vpnPillHTML(acc) {
       : 'Klik untuk nyalakan Proxy Bawaan akun ini saja' + (country ? ' ke ' + countryNameOf(country) : '') + ' di latar belakang AkunHub — tetap ON sesudah aplikasi/laptop dibuka lagi, ON hijau hanya sesudah IP keluar terbukti');
   return '<span class="vpn-pill' + cls + '" title="' + esc(kindText + ' • ' + accountVpnLabel(acc)) + '">'
     + '<button type="button" class="vpn-pill-toggle" data-vpn-pill-toggle="' + id + '" aria-pressed="' + (st.kind === 'on' ? 'true' : 'false') + '" title="' + esc(toggleTitle) + '" aria-label="' + esc(toggleTitle) + '"><span class="vpn-pill-dot"></span><span class="vpn-pill-state">' + stateText + '</span><span class="vpn-pill-kind' + kindCls + '">' + kindText + '</span></button>'
-    + '<button type="button" class="vpn-pill-pick" data-vpn-pill="' + id + '" title="' + esc('Pilih VPN atau Proxy, negara, dan wilayah akun ini' + (country ? ' — negara pilihan: ' + countryNameOf(country) : '')) + '" aria-label="Pilih VPN atau Proxy, negara, dan wilayah akun ini">' + flag + countryName + '<span class="vpn-pill-chev">▾</span></button></span>';
+    + '<button type="button" class="vpn-pill-pick" data-vpn-pill="' + id + '" title="Pilih VPN atau Proxy, negara, dan wilayah akun ini" aria-label="Pilih VPN atau Proxy, negara, dan wilayah akun ini">' + flag + countryName + '<span class="vpn-pill-chev">▾</span></button></span>';
 }
 
 /* v1.5.8: pill ON/OFF + bendera negara bisa diklik di SEMUA
@@ -1992,6 +1987,19 @@ async function turnOffAccountVpn(acc, opts) {
   if (!(opts && opts.quiet)) toast('VPN dimatikan untuk ' + acc.name + ' (kembali langsung, tetap OFF sesudah aplikasi dibuka lagi).');
 }
 function refreshVpnPanelIfOpen(acc) { if (vpnPanelAccId === acc.id) fillVpnPanel(false); }
+/* v1.5.20 (ERR_PROXY_CONNECTION_FAILED sering mengganggu):
+ * proxy mati tidak boleh tetap nempel di partition akun —
+ * halaman akun jadi putih walau pill sudah OFF. Sesudah
+ * aktivasi gagal, proxy tab terbuka akun ini dilepas
+ * (direct) dan halamannya dimuat ulang sendiri oleh
+ * setProxy, jadi tidak ada halaman putih menunggu user.
+ * Pilihan ON tersimpan tidak dihapus: watchdog tetap
+ * mencoba pengganti hidup tempat Muse tersedia (US dulu). */
+async function releaseDeadProxyFromOpenTabs(acc) {
+  for (const t of tabs.filter((x) => !x.isNewTab && x.accountId === acc.id)) {
+    try { await window.istana.setProxy({ tabId: t.tabId, proxy: null }); } catch (e) { /* tab tidur/tutup */ }
+  }
+}
 
 /* v1.5.12 (user: tidak mau VPN aplikasi laptop; koreksi: sekali
  * nyala HANYA satu akun, tiap akun VPN sendiri-sendiri di latar
@@ -2070,6 +2078,7 @@ async function activateBawaanWithRetry(acc, country, region, opts) {
   acc.connMode = 'free'; acc.freeProxy = null;
   acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: country || '', reason: reasons.join('; ') || 'IP keluar belum terbukti negara pilihan' };
   await persist(); render(); renderTabStrip(); updateAddressBar();
+  await releaseDeadProxyFromOpenTabs(acc);
   return { ok: false, reason: acc.vpnVerify.reason };
 }
 /* Negara/wilayah pilihan terakhir akun ini dari provider mana pun,
@@ -2127,6 +2136,7 @@ async function activateTunnelAccount(acc, opts) {
     acc.connMode = 'tunnel'; delete acc.tunnelProxy; /* v1.5.20: pilihan ON tetap tersimpan, OFF jujur + alasan */
     acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: '', reason: (r && r.error) || 'tunnel belum terhubung' };
     await persist(); render(); renderTabStrip(); updateAddressBar();
+    await releaseDeadProxyFromOpenTabs(acc);
     return { ok: false, reason: acc.vpnVerify.reason };
   }
   acc.connMode = 'tunnel'; acc.freeProxy = null; acc.vpnProvider = 'tunnel';
@@ -2138,6 +2148,7 @@ async function activateTunnelAccount(acc, opts) {
   const reason = vpnFailReason(acc);
   acc.connMode = 'tunnel'; delete acc.tunnelProxy; /* v1.5.20: pilihan ON tetap tersimpan */
   await persist(); render(); renderTabStrip(); updateAddressBar();
+  await releaseDeadProxyFromOpenTabs(acc);
   return { ok: false, reason };
 }
 async function activateAccountVpnFromPanel(acc) {
@@ -3195,19 +3206,125 @@ function updateTabsButton() {
  * 'bypass' = aplikasi sedang mencoba muat ulang tanpa cache
  * sekali; 'still'/'load-failed' = tombol perbaikan ditampilkan. */
 let pageErrorCtx = null;
+/* v1.5.20 (user: ERR_PROXY_CONNECTION_FAILED "sering gini",
+ * "ngeganggu banget kalo samp gini"): halaman putih + banner
+ * diganti pemulihan otomatis akun ITU saja —
+ * 1. pilihan OFF tapi proxy mati masih nempel di partition:
+ *    lepas + muat ulang sendiri, selesai.
+ * 2. pilihan ON proxy Bawaan: langsung cari pengganti HIDUP
+ *    negara pilihan akun tempat Muse tersedia
+ *    (kosong/bukan tempat Muse tersedia = US dulu), proxy mati di-exclude, IP beda
+ *    akun lain; negara pilihan gagal = coba US. Terbukti =
+ *    terapkan + muat ulang sendiri, pill ON hijau + IP.
+ * 3. VPN Bawaan tunnel: jalankan tunnel lagi; gagal = jalur
+ *    Proxy Bawaan US. VPN Sistem: jalur Bawaan US (pola
+ *    fallback yang sudah ada). Proxy sendiri: tidak diganti
+ *    diam-diam — dilepas supaya halaman termuat, alasan
+ *    aslinya ditampilkan, pilihan ON tetap tersimpan.
+ * 4. pengganti belum ketemu: proxy mati dilepas + halaman
+ *    dimuat ulang langsung (tidak putih), pill OFF jujur +
+ *    alasan asli, pilihan ON tetap tersimpan dan watchdog
+ *    mencoba lagi otomatis.
+ * Anti-loop: satu pemulihan per akun sekali jalan + jeda
+ * 60 detik antar pemulihan akun yang sama. */
+const proxyPageRecoverBusy = new Set();
+const proxyPageRecoverAt = new Map();
+const proxyPageDirectReleaseAt = new Map();
+async function recoverProxyPageError(data) {
+  const acc = accounts.find((a) => a.id === data.accountId && (!data.serviceId || a.serviceId === data.serviceId))
+    || accounts.find((a) => a.id === data.accountId);
+  const tabId = data.tabId || activeTabId;
+  if (!acc) {
+    if (tabId) { try { await window.istana.setProxy({ tabId, proxy: null }); } catch (e) { /* abaikan */ } }
+    return;
+  }
+  if (proxyPageRecoverBusy.has(acc.id)) return;
+  if (Date.now() - (proxyPageRecoverAt.get(acc.id) || 0) < 60000) {
+    /* Pengganti yang baru dipasang ikut mati dalam jeda anti-loop:
+     * jangan tinggalkan halaman putih sampai jeda habis. Lepas
+     * proxy mati sekali (direct + reload), tetapi pelepasan direct
+     * yang baru saja dilakukan tidak diulang supaya tidak loop. */
+    if (Date.now() - (proxyPageDirectReleaseAt.get(acc.id) || 0) >= 15000) {
+      proxyPageDirectReleaseAt.set(acc.id, Date.now());
+      await releaseDeadProxyFromOpenTabs(acc);
+      pageErrorCtx = null;
+      const note = $('#viewerNote'); if (note) note.style.display = 'none';
+      measureViewerTop();
+      toast('OFF — ' + acc.name + ': proxy pengganti ikut mati, proxy dilepas dan halaman dimuat ulang langsung; pilihan ON tetap tersimpan, dicoba lagi otomatis.');
+    }
+    return;
+  }
+  proxyPageRecoverBusy.add(acc.id);
+  proxyPageRecoverAt.set(acc.id, Date.now());
+  const hideNote = () => {
+    pageErrorCtx = null;
+    const note = $('#viewerNote'); if (note) note.style.display = 'none';
+    measureViewerTop();
+  };
+  try {
+    const desired = connDesiredOf(acc);
+    if (!desired.on) {
+      proxyPageDirectReleaseAt.set(acc.id, Date.now());
+      await releaseDeadProxyFromOpenTabs(acc);
+      hideNote();
+      toast(acc.name + ': proxy mati dilepas, halaman dimuat ulang sendiri.');
+      return;
+    }
+    showPageErrorNote({ ...data, stage: 'proxy-recovering',
+      detail: 'Proxy mati — mengganti proxy hidup ' + countryNameOf(priorityPlaceOf(acc).country) + ' untuk akun ini saja…' });
+    let r = null;
+    if (desired.mode === 'tunnel') {
+      r = await activateTunnelAccount(acc, { quiet: true });
+      if (!r.ok) r = await activateBawaanWithRetry(acc, 'US', '', { quiet: true });
+    } else if (desired.mode === 'custom') {
+      r = { ok: false, reason: 'proxy sendiri akun ini mati (' + (data.errorDescription || 'ERR_PROXY_CONNECTION_FAILED') + ')' };
+      acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: desired.country || '', reason: r.reason };
+      persistSoon(); refreshAccountVpnUi(acc);
+    } else {
+      const place = priorityPlaceOf(acc);
+      const dead = (acc.freeProxy && acc.freeProxy.host) ? [acc.freeProxy.host + ':' + acc.freeProxy.port] : [];
+      r = await activateBawaanWithRetry(acc, place.country, place.region || '', { exclude: dead, quiet: true });
+      if (!r.ok && place.country !== 'US') {
+        const us = await activateBawaanWithRetry(acc, 'US', '', { exclude: dead, quiet: true });
+        if (us.ok) r = us;
+      }
+    }
+    if (r && r.ok) {
+      const openTab = tabs.find((t) => t.tabId === tabId) || tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
+      if (openTab) { try { await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) }); } catch (e) { /* abaikan */ } }
+      hideNote(); refreshAccountVpnUi(acc); updateAddressBar();
+      toast('ON — ' + acc.name + ' proxy hidup lagi → ' + countryNameOf(vpnStateOf(acc).exitCountry || priorityPlaceOf(acc).country) + ' • ' + exitIpInfoOf(acc).label + ', halaman dimuat ulang sendiri.');
+      return;
+    }
+    proxyPageDirectReleaseAt.set(acc.id, Date.now());
+    await releaseDeadProxyFromOpenTabs(acc);
+    hideNote(); refreshAccountVpnUi(acc); updateAddressBar();
+    toast('OFF — ' + acc.name + ': ' + ((r && r.reason) || 'pengganti proxy belum ketemu yang hidup') + '. Proxy mati dilepas, halaman dimuat ulang langsung; pilihan ON tetap tersimpan, dicoba lagi otomatis.');
+  } catch (err) {
+    proxyPageDirectReleaseAt.set(acc.id, Date.now());
+    await releaseDeadProxyFromOpenTabs(acc).catch(() => {});
+    hideNote();
+    toast('OFF — ' + acc.name + ': ' + cleanNetError(err) + '. Proxy mati dilepas, halaman dimuat ulang langsung.');
+  } finally {
+    proxyPageRecoverBusy.delete(acc.id);
+  }
+}
 function showPageErrorNote(data) {
   const note = $('#viewerNote'); const textEl = $('#viewerNoteText'); const btn = $('#viewerNoteRepair');
   if (!note || !textEl) return;
   pageErrorCtx = data;
   textEl.textContent = (data.name ? data.name + ': ' : '') + (data.detail || 'Halaman error.');
   note.title = textEl.textContent;
-  if (btn) btn.style.display = data.stage === 'bypass' ? 'none' : '';
+  if (btn) btn.style.display = (data.stage === 'bypass' || data.stage === 'proxy-recovering' || data.stage === 'proxy-failed') ? 'none' : '';
   note.style.display = 'flex';
   measureViewerTop(); requestAnimationFrame(() => measureViewerTop());
 }
 if (window.istana && window.istana.onPageError) {
   window.istana.onPageError((data) => {
     if (!data) return;
+    /* Proxy mati: pulihkan sendiri akun itu (tab latar pun),
+     * jangan banner + halaman putih menunggu user. */
+    if (data.stage === 'proxy-failed') { recoverProxyPageError(data).catch(() => {}); return; }
     if (data.tabId && activeTabId && data.tabId !== activeTabId) {
       toast((data.name || 'Akun') + ': halaman error terdeteksi — buka tabnya, ada tombol Perbaiki halaman akun ini.');
       return;
