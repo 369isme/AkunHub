@@ -3847,10 +3847,16 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .sync-group-row{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;padding:13px 16px;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--text);text-align:left;cursor:pointer;font:inherit}
 .sync-group-row:last-child{border-bottom:0}
 .sync-group-row:hover{background:var(--hover)}
+/* v1.5.28 logo per akun: logo asli mengisi penuh ubin, jelas di
+   ukuran kecil, warna brand utuh, tanpa sisa putih/halo di pinggir. */
 .sync-logo{flex:0 0 auto;width:38px;height:38px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.sync-logo svg,.sync-logo img{width:30px;height:30px;object-fit:contain}
-.sync-logo-big{width:48px;height:48px}
-.sync-logo-big svg,.sync-logo-big img{width:38px;height:38px}
+.sync-logo svg,.sync-logo img{width:100%;height:100%;object-fit:contain;display:block}
+.sync-logo:has(>img[data-tile="full"]){background:transparent}
+.sync-logo img.custom-logo{width:78%;height:78%}
+.sync-logo img.custom-logo[data-tile="full"]{width:100%;height:100%}
+.sync-logo .letter-tile{width:100%;height:100%;font-size:17px;border-radius:10px}
+.sync-logo-big{width:48px;height:48px;border-radius:12px}
+.sync-logo-big .letter-tile{font-size:21px;border-radius:12px}
 .sync-group-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .sync-group-title{font-size:16px;font-weight:650;overflow-wrap:anywhere}
 .sync-group-sub{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
@@ -3886,6 +3892,24 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .sync-offer-bar{position:fixed;z-index:415;top:118px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 28px);box-sizing:border-box;padding:12px 16px;border-radius:16px;background:var(--card);border:1.5px solid rgba(45,212,191,.65);box-shadow:0 18px 50px rgba(0,0,0,.65);color:var(--text);display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
 .sync-offer-bar[hidden]{display:none}
 .sync-offer-text{font-size:14.5px;overflow-wrap:anywhere}
+
+/* v1.5.28: kartu per akun Pengelola Sandi gaya Chrome Password
+ * Manager — situs kiri, Nama pengguna/Sandi/Catatan kanan. */
+.sync-cred-list{display:flex;flex-direction:column;gap:14px;margin:0 0 18px}
+.sync-cred-card{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:16px;color:var(--text)}
+.sync-cred-site{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.sync-cred-sitename{font-size:15px;font-weight:650;overflow-wrap:anywhere}
+.sync-cred-account{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.sync-cred-site .sync-saved-chip{margin-left:auto}
+.sync-cred-fields{display:flex;flex-direction:column;gap:10px}
+.sync-cred-field{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--input);border-radius:12px;padding:10px 14px}
+.sync-cred-label{flex:1 1 100%;font-size:12px;color:var(--muted)}
+.sync-cred-value{flex:1 1 200px;min-width:0;font-size:15px;overflow-wrap:anywhere}
+.sync-cred-empty{color:var(--muted)}
+.sync-cred-actions{flex:0 0 auto;display:flex;gap:6px}
+.sync-icon-btn{width:36px;height:36px;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--text);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sync-icon-btn:hover{border-color:var(--teal);background:var(--hover)}
+.sync-cred-buttons{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin:12px 0 0}
 
 /* v1.5.27: Urban extension per profil Chrome (panel + modal). */
 .vpn-panel-urban{margin:12px 0;padding:12px;border:1px solid rgba(244,114,182,.45);border-radius:12px;background:rgba(244,114,182,.07)}

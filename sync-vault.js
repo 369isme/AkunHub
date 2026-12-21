@@ -1,4 +1,10 @@
-/* AkunHub v1.5.26 — Sinkronisasi + Pengelola Sandi (brankas login).
+/* AkunHub v1.5.28 — Sinkronisasi + Pengelola Sandi (brankas login).
+ * v1.5.28: SEMUA akun AkunHub disatukan ke Pengelola Sandi,
+ * berkelompok per layanan/situs (mis. semua akun Facebook di
+ * kelompok Facebook, semua Gmail di accounts.google.com), kartu
+ * per akun gaya Chrome Password Manager. Duplikat username tanpa
+ * domain vs Gmail lengkap (nama vs nama@gmail.com) dikenali akun
+ * yang sama dan digabung, tidak dobel.
  *
  * Modul murni Node (tanpa Electron) supaya bisa diuji langsung:
  *  - Enkripsi AES-256-GCM, kunci turunan kata sandi utama (scrypt).
@@ -135,6 +141,7 @@ function parseChromeCsv(text) {
     url: head.indexOf('url'),
     username: head.indexOf('username'),
     password: head.indexOf('password'),
+    note: head.indexOf('note'),
   };
   if (idx.url < 0 || idx.username < 0 || idx.password < 0) {
     throw new Error('File CSV ini bukan ekspor sandi Chrome (kolom name/url/username/password tidak ketemu).');
@@ -151,6 +158,7 @@ function parseChromeCsv(text) {
       url,
       username,
       gmail: /@gmail\.com$/i.test(username) || /@googlemail\.com$/i.test(username) ? username : '',
+      note: String(idx.note >= 0 ? r[idx.note] || '' : '').trim(),
       password,
     });
   }
@@ -211,14 +219,14 @@ function matchAccount(entry, accounts, services) {
   const names = [entry.gmail, entry.username].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean);
   const list = Array.isArray(accounts) ? accounts : [];
   let found = list.find((a) => a && a.serviceId === serviceId
-    && names.includes(String(a.email || '').trim().toLowerCase()));
+    && names.some((n) => identitiesEquivalent(n, a.email)));
   if (!found && serviceId) {
     /* Satu-satunya akun layanan itu + username mirip email labelnya. */
     const same = list.filter((a) => a && a.serviceId === serviceId);
     if (same.length === 1 && names.length > 0) found = same[0];
   }
   if (!found) {
-    found = list.find((a) => a && names.includes(String(a.email || '').trim().toLowerCase()));
+    found = list.find((a) => a && names.some((n) => identitiesEquivalent(n, a.email)));
   }
   return {
     serviceId: serviceId || (found ? found.serviceId : ''),
@@ -241,6 +249,157 @@ function autofillAllowed(entry, pageUrl, services) {
   return false;
 }
 
+
+/* ---------------- Identitas & penggabungan duplikat (v1.5.28) ----------------
+ * Username tanpa domain dan Gmail lengkapnya adalah akun yang sama:
+ * "7achfauzi7" == "7achfauzi7@gmail.com" == "7achfauzi7@googlemail.com".
+ * Penggabungan hanya di dalam kelompok layanan/situs yang sama (atau
+ * akun AkunHub yang sama), jadi username Shopee "budi" tidak pernah
+ * tertukar dengan budi@gmail.com di kelompok Gmail. */
+function normIdentity(v) { return String(v || '').trim().toLowerCase(); }
+function gmailLocal(v) {
+  const m = normIdentity(v).match(/^([^@\s]+)@(gmail\.com|googlemail\.com)$/);
+  return m ? m[1] : '';
+}
+function identitiesEquivalent(a, b) {
+  const x = normIdentity(a); const y = normIdentity(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const lx = gmailLocal(x); const ly = gmailLocal(y);
+  if (lx && ly) return lx === ly;
+  if (lx && !y.includes('@')) return lx === y;
+  if (ly && !x.includes('@')) return ly === x;
+  return false;
+}
+function entryIdentities(e) {
+  return [e && e.gmail, e && e.username].map(normIdentity).filter(Boolean);
+}
+function entriesSameIdentity(a, b) {
+  return entryIdentities(a).some((x) => entryIdentities(b).some((y) => identitiesEquivalent(x, y)));
+}
+/* Nama pengguna yang ditampilkan: Gmail lengkap menang atas nama
+ * tanpa domain yang setara. */
+function displayUsernameOf(e) {
+  const username = String((e && e.username) || '').trim();
+  const gmail = String((e && e.gmail) || '').trim();
+  if (gmail && (!username || identitiesEquivalent(username, gmail))) return gmail;
+  return username || gmail;
+}
+function groupKeyOfEntry(e) {
+  return String((e && e.serviceId) || '') || hostOf(e && e.url)
+    || String((e && e.site) || 'situs').trim().toLowerCase();
+}
+/* Gabung dua entri duplikat jadi satu: Gmail lengkap ditampilkan,
+ * password dari yang terbaru, catatan digabung tanpa dobel,
+ * kaitan akun AkunHub tidak hilang. */
+function mergeTwoEntries(a, b) {
+  const newer = String(b.updatedAt || '') >= String(a.updatedAt || '') ? b : a;
+  const older = newer === b ? a : b;
+  const gmail = [a.gmail, b.gmail, a.username, b.username]
+    .map((v) => String(v || '').trim()).find((v) => gmailLocal(v)) || '';
+  const notes = [older.note, newer.note].map((v) => String(v || '').trim()).filter(Boolean);
+  const note = Array.from(new Set(notes)).join('\n');
+  const merged = {
+    ...older, ...newer,
+    id: a.id || b.id,
+    accountId: a.accountId || b.accountId || '',
+    serviceId: a.serviceId || b.serviceId || '',
+    site: newer.site || older.site || '',
+    url: newer.url || older.url || '',
+    gmail,
+    note,
+    password: newer.password || older.password || '',
+    updatedAt: newer.updatedAt || older.updatedAt || '',
+  };
+  merged.username = displayUsernameOf({ username: newer.username || older.username, gmail })
+    || merged.username || '';
+  return merged;
+}
+/* Satukan daftar entri brankas: duplikat di kelompok yang sama
+ * (layanan/situs sama + identitas setara, atau akun AkunHub sama)
+ * digabung jadi satu — tidak ada kartu dobel nama vs Gmail lengkap. */
+function mergeDuplicateEntries(entries) {
+  const out = [];
+  let merged = 0;
+  for (const raw of Array.isArray(entries) ? entries : []) {
+    const e = { ...raw };
+    const idx = out.findIndex((o) => groupKeyOfEntry(o) === groupKeyOfEntry(e)
+      && (entriesSameIdentity(o, e)
+        || (o.accountId && e.accountId && o.accountId === e.accountId)));
+    if (idx >= 0) { out[idx] = mergeTwoEntries(out[idx], e); merged += 1; }
+    else out.push(e);
+  }
+  return { entries: out, merged };
+}
+/* Label situs kelompok: Gmail tampil accounts.google.com seperti
+ * Chrome Password Manager, layanan lain host URL-nya. */
+function siteLabelOf(serviceId, url, services) {
+  if (serviceId === 'gmail') return 'accounts.google.com';
+  const host = hostOf(url);
+  if (host) return host;
+  const svc = (services || []).find((s) => s.id === serviceId);
+  return (svc && hostOf(svc.url)) || (svc ? svc.name : 'Situs');
+}
+/* Kartu terpadu Pengelola Sandi: SEMUA akun AkunHub masuk kelompok
+ * layanannya (yang belum ada login tersimpan tetap tampil Belum
+ * disimpan), ditambah entri brankas yang tidak ada akun AkunHub-nya
+ * tetap masuk kelompok situsnya. Tidak ada akun tertinggal. */
+function unifiedCards(accounts, entries, services) {
+  const merged = mergeDuplicateEntries(entries).entries;
+  const used = new Set();
+  const cards = [];
+  for (const a of Array.isArray(accounts) ? accounts : []) {
+    if (!a || !a.id) continue;
+    const svc = (services || []).find((s) => s.id === a.serviceId);
+    let entry = merged.find((e) => !used.has(e.id) && e.accountId && e.accountId === a.id);
+    if (!entry) {
+      entry = merged.find((e) => !used.has(e.id) && e.serviceId === a.serviceId
+        && String(a.email || '').trim()
+        && entryIdentities(e).some((v) => identitiesEquivalent(v, a.email)));
+    }
+    if (entry) used.add(entry.id);
+    const label = String(a.email || '').trim();
+    const username = entry ? displayUsernameOf(entry)
+      : (gmailLocal(label) ? label : label);
+    cards.push({
+      key: 'akun-' + a.id,
+      accountId: a.id,
+      entryId: entry ? entry.id : '',
+      serviceId: a.serviceId || (entry && entry.serviceId) || '',
+      serviceName: svc ? svc.name : (a.serviceId || ''),
+      site: siteLabelOf(a.serviceId, entry ? entry.url : (svc && svc.url), services),
+      url: entry ? (entry.url || '') : (svc ? svc.url : ''),
+      accountName: a.name || '',
+      username,
+      gmail: entry ? (entry.gmail || (gmailLocal(username) ? username : ''))
+        : (gmailLocal(label) ? label : ''),
+      note: entry ? String(entry.note || '') : String(a.note || ''),
+      saved: !!entry,
+      hasPassword: !!(entry && entry.password),
+    });
+  }
+  for (const e of merged) {
+    if (used.has(e.id)) continue;
+    const svc = (services || []).find((s) => s.id === e.serviceId);
+    cards.push({
+      key: 'login-' + e.id,
+      accountId: e.accountId || '',
+      entryId: e.id,
+      serviceId: e.serviceId || '',
+      serviceName: svc ? svc.name : (e.site || ''),
+      site: siteLabelOf(e.serviceId, e.url, services),
+      url: e.url || '',
+      accountName: '',
+      username: displayUsernameOf(e),
+      gmail: e.gmail || '',
+      note: String(e.note || ''),
+      saved: true,
+      hasPassword: !!e.password,
+    });
+  }
+  return cards;
+}
+
 function publicEntry(e) {
   return {
     id: e.id,
@@ -248,8 +407,9 @@ function publicEntry(e) {
     serviceId: e.serviceId || '',
     site: e.site || '',
     url: e.url || '',
-    username: e.username || '',
+    username: displayUsernameOf(e),
     gmail: e.gmail || '',
+    note: e.note || '',
     hasPassword: !!e.password,
     updatedAt: e.updatedAt || '',
   };
@@ -269,6 +429,12 @@ module.exports = {
   serviceIdForUrl,
   matchAccount,
   autofillAllowed,
+  identitiesEquivalent,
+  displayUsernameOf,
+  mergeDuplicateEntries,
+  unifiedCards,
+  siteLabelOf,
+  groupKeyOfEntry,
   publicEntry,
   HOST_SERVICE,
 };

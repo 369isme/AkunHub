@@ -1,4 +1,10 @@
-/* AkunHub v1.5.26 — menu Sinkronisasi: Pengelola Sandi.
+/* AkunHub v1.5.28 — menu Sinkronisasi: Pengelola Sandi.
+ * SEMUA akun AkunHub disatukan berkelompok per layanan/situs
+ * (semua Facebook di kelompok Facebook, semua Gmail di
+ * accounts.google.com), kartu per akun gaya Chrome Password
+ * Manager: situs kiri, Nama pengguna, Sandi titik-titik +
+ * mata Tampilkan + Salin, Catatan, Edit/Hapus. Yang belum ada
+ * login tersimpan tetap tampil Belum disimpan.
  * Model daftar berkelompok per situs (logo asli kiri, nama situs/
  * layanan, jumlah akun tersimpan NYATA "N akun", panah kanan) ->
  * daftar akun situs itu (username, Gmail, password titik-titik) ->
@@ -35,46 +41,112 @@ function syncHostOf(url) {
 function syncServiceOf(entry) {
   return SERVICES.find((s) => s.id === entry.serviceId) || null;
 }
-function syncGroupKeyOf(entry) {
-  return entry.serviceId || syncHostOf(entry.url) || String(entry.site || 'situs').toLowerCase();
+function syncCards() {
+  const st = syncUi.status;
+  return (st && Array.isArray(st.cards)) ? st.cards : [];
 }
-function syncGroupLabel(entries) {
-  const e = entries[0];
-  const host = syncHostOf(e.url);
-  const svc = syncServiceOf(e);
+function syncGroupKeyOf(card) {
+  return card.serviceId || String(card.site || 'situs').toLowerCase();
+}
+function syncGroupLabel(cards) {
+  const c = cards[0];
   return {
-    title: host || e.site || (svc ? svc.name : 'Situs'),
-    sub: svc && svc.name.toLowerCase() !== String(host || '').toLowerCase() ? svc.name : (e.site || ''),
-    serviceId: e.serviceId || '',
+    title: c.site || c.serviceName || 'Situs',
+    sub: c.serviceName && c.serviceName.toLowerCase() !== String(c.site || '').toLowerCase() ? c.serviceName : '',
+    serviceId: c.serviceId || '',
+    site: c.site || '',
+    serviceName: c.serviceName || '',
   };
 }
-function syncGroups(entries) {
+function syncGroups(cards) {
   const map = new Map();
-  for (const e of entries) {
-    const k = syncGroupKeyOf(e);
+  for (const c of cards) {
+    const k = syncGroupKeyOf(c);
     if (!map.has(k)) map.set(k, []);
-    map.get(k).push(e);
+    map.get(k).push(c);
   }
   return Array.from(map.entries())
     .map(([key, list]) => ({ key, list, ...syncGroupLabel(list) }))
     .sort((a, b) => b.list.length - a.list.length || a.title.localeCompare(b.title));
 }
-function syncLogoHTML(serviceId, title) {
+/* v1.5.28 (logo per akun): tiap kelompok situs + tiap kartu akun
+ * memakai logo ASLI layanannya masing-masing — Facebook logo FB,
+ * accounts.google.com logo Gmail, Shopee/X/Instagram/Threads/
+ * TikTok/YouTube/Outlook/Proton/Muse/ChatGPT/Gemini/n8n logo
+ * layanannya, layanan tambahan logo layanan itu dari aset lokal
+ * AkunHub yang sudah ada. Entri impor Chrome yang tidak punya
+ * serviceId dikenali dari host situsnya. Benar-benar tidak ada
+ * logo resmi = inisial rapi, jangan logo asal. */
+const SYNC_LOGO_HOSTS = [
+  [/(^|\.)(accounts\.google|mail\.google|gmail)\./, 'gmail'],
+  [/(^|\.)facebook\.com$/, 'facebook'],
+  [/(^|\.)instagram\.com$/, 'instagram'],
+  [/(^|\.)threads\.(net|com)$/, 'threads'],
+  [/(^|\.)tiktok\.com$/, 'tiktok'],
+  [/(^|\.)youtube\.com$/, 'youtube'],
+  [/(^|\.)shopee\./, 'shopee'],
+  [/(^|\.)(outlook|hotmail|live)\.(com|microsoft\.com)$/, 'outlook'],
+  [/(^|\.)proton\.(me|mail\.com)$/, 'proton'],
+  [/(^|\.)muse\.ai$/, 'muse'],
+  [/(^|\.)(chatgpt\.com|openai\.com)$/, 'chatgpt'],
+  [/(^|\.)claude\.ai$/, 'claude'],
+  [/(^|\.)gemini\.google\.com$/, 'gemini'],
+  [/(^|\.)n8n\.(cloud|io)$/, 'n8n'],
+  [/(^|\.)suno\.(com|ai)$/, 'suno'],
+  [/(^|\.)elevenlabs\.io$/, 'elevenlabs'],
+  [/(^|\.)dola\.com$/, 'dola'],
+  [/(^|\.)manus\.(im|ai)$/, 'manus'],
+];
+const SYNC_LOGO_HOST_NAMES = [
+  [/(^|\.)(x|twitter)\.com$/, 'X'],
+  [/(^|\.)discord\.(com|gg)$/, 'Discord'],
+  [/(^|\.)telegram\.(org|me)$/, 'Telegram'],
+  [/(^|\.)whatsapp\.com$/, 'WhatsApp'],
+  [/(^|\.)github\.com$/, 'GitHub'],
+  [/(^|\.)tokopedia\.com$/, 'Tokopedia'],
+  [/(^|\.)lazada\./, 'Lazada'],
+  [/(^|\.)amazon\./, 'Amazon'],
+  [/(^|\.)netflix\.com$/, 'Netflix'],
+  [/(^|\.)spotify\.com$/, 'Spotify'],
+  [/(^|\.)canva\.com$/, 'Canva'],
+  [/(^|\.)notion\.(so|site)$/, 'Notion'],
+  [/(^|\.)perplexity\.ai$/, 'Perplexity'],
+  [/(^|\.)deepseek\.com$/, 'DeepSeek'],
+  [/(^|\.)openrouter\.ai$/, 'OpenRouter'],
+  [/(^|\.)drive\.google\.com$/, 'Google Drive'],
+];
+function syncLogoHTML(serviceId, title, site) {
   const svc = SERVICES.find((s) => s.id === serviceId);
   if (svc) return window.logoForService(svc);
-  return window.letterTile(title || '?');
+  /* Host dari situs dulu (accounts.google.com), baru judul yang
+   * berbentuk domain; nama layanan polos (Gmail/Facebook) bukan
+   * host dan tidak boleh menimpa situsnya. */
+  const hostOf = (v) => syncHostOf(v) || syncHostOf('https://' + String(v || '').trim());
+  const host = [site, title].map(hostOf).find((h) => h && h.includes('.')) || String(site || title || '').toLowerCase();
+  for (const [re, id] of SYNC_LOGO_HOSTS) {
+    if (re.test(host)) return window.logoSVG(id);
+  }
+  for (const [re, name] of SYNC_LOGO_HOST_NAMES) {
+    if (re.test(host)) return window.logoForService({ custom: true, name });
+  }
+  /* Layanan tambahan bernama dikenal: logo lokalnya dari nama. */
+  const byName = [title, host.split('.')[0]].find((n) => n && window.localProviderLogo && window.localProviderLogo(n));
+  if (byName) return window.logoForService({ custom: true, name: byName });
+  return window.letterTile(title || host || '?');
+}
+/* Cari sandi menemukan nama pengguna/Gmail/layanan/catatan/nama akun. */
+function syncFilteredCards() {
+  const q = syncUi.search.trim().toLowerCase();
+  return syncCards().filter((c) => {
+    if (syncUi.filterService && c.serviceId !== syncUi.filterService) return false;
+    if (!q) return true;
+    return [c.site, c.url, c.username, c.gmail, c.serviceName, c.accountName, c.note]
+      .some((v) => String(v || '').toLowerCase().includes(q));
+  });
 }
 function syncFilteredEntries() {
   const st = syncUi.status;
-  if (!st) return [];
-  const q = syncUi.search.trim().toLowerCase();
-  return (st.entries || []).filter((e) => {
-    if (syncUi.filterService && e.serviceId !== syncUi.filterService) return false;
-    if (!q) return true;
-    const svc = syncServiceOf(e);
-    return [e.site, e.url, e.username, e.gmail, svc && svc.name]
-      .some((v) => String(v || '').toLowerCase().includes(q));
-  });
+  return st ? (st.entries || []) : [];
 }
 function syncStatusText(st) {
   if (!st.vaultExists) return 'Belum aktif — buat kata sandi utama dulu';
@@ -111,6 +183,7 @@ async function renderSyncPage() {
   }
   const st = syncUi.status || { entries: [], accounts: [], services: [] };
   const total = (st.entries || []).length;
+  const totalCards = Array.isArray(st.cards) ? st.cards.length : 0;
   let h = '<div class="sync-wrap">';
   h += '<div class="sync-head"><div class="sync-head-text">'
     + '<h2 class="prov-title">Pengelola Sandi</h2>'
@@ -121,7 +194,7 @@ async function renderSyncPage() {
   h += '<div class="sync-status-row">'
     + '<span class="sync-status-chip' + (st.enabled && !st.lastError ? ' on' : '') + '">' + esc(syncStatusText(st)) + '</span>'
     + (st.unlocked
-      ? '<span class="sync-total">Total <b>' + total + ' sandi</b> tersimpan</span>'
+      ? '<span class="sync-total">Total <b>' + totalCards + ' akun</b> • <b>' + total + ' sandi</b> tersimpan</span>'
       : '<span class="sync-total">Brankas ' + (st.vaultExists ? 'terkunci' : 'belum dibuat') + '</span>')
     + '</div>';
   h += syncMsgHTML();
@@ -160,7 +233,7 @@ async function renderSyncPage() {
 }
 
 function syncToolbarHTML(st) {
-  const serviceIds = Array.from(new Set((st.entries || []).map((e) => e.serviceId).filter(Boolean)));
+  const serviceIds = Array.from(new Set(syncCards().map((c) => c.serviceId).filter(Boolean)));
   const opts = ['<option value="">Semua layanan</option>'].concat(serviceIds.map((id) => {
     const svc = SERVICES.find((s) => s.id === id);
     return '<option value="' + esc(id) + '"' + (syncUi.filterService === id ? ' selected' : '') + '>'
@@ -175,49 +248,26 @@ function syncToolbarHTML(st) {
 }
 
 function syncGroupsHTML(st) {
-  const entries = syncFilteredEntries();
-  const groups = syncGroups(entries);
+  const cards = syncFilteredCards();
+  const groups = syncGroups(cards);
   let h = syncToolbarHTML(st);
+  h += '<h3 class="sync-section-title">Semua akun AkunHub terkumpul per layanan ('
+    + syncCards().length + ' akun)</h3>';
   if (groups.length === 0) {
-    h += '<div class="sync-card"><p>Belum ada sandi tersimpan'
-      + (syncUi.search || syncUi.filterService ? ' yang cocok dengan pencarian/saringan ini' : '')
-      + '. Tekan <b>Tambah</b> untuk menyimpan login pertama, atau <b>Impor dari Chrome</b> '
-      + 'untuk memasukkan sandi dari Chrome Password Manager.</p></div>';
+    h += '<div class="sync-card"><p>Tidak ada akun yang cocok dengan pencarian/saringan ini.</p></div>';
   } else {
     h += '<div class="sync-group-list">';
     for (const g of groups) {
+      const savedCount = g.list.filter((c) => c.saved).length;
       h += '<button type="button" class="sync-group-row" data-sync-act="open-site" data-group="' + esc(g.key) + '">'
-        + '<span class="sync-logo">' + syncLogoHTML(g.serviceId, g.title) + '</span>'
+        + '<span class="sync-logo">' + syncLogoHTML(g.serviceId, g.serviceName || g.title, g.site || g.title) + '</span>'
         + '<span class="sync-group-text"><span class="sync-group-title">' + esc(g.title) + '</span>'
         + (g.sub ? '<span class="sync-group-sub">' + esc(g.sub) + '</span>' : '')
         + '</span>'
         + '<span class="sync-group-count">' + g.list.length + ' akun</span>'
+        + (savedCount < g.list.length ? '<span class="sync-group-count">• ' + savedCount + ' tersimpan</span>' : '')
         + '<span class="sync-chev" aria-hidden="true">›</span>'
         + '</button>';
-    }
-    h += '</div>';
-  }
-  /* Semua akun AkunHub otomatis masuk daftar sinkronisasi. */
-  const q = syncUi.search.trim().toLowerCase();
-  const rows = (st.accounts || []).filter((a) => {
-    if (syncUi.filterService && a.serviceId !== syncUi.filterService) return false;
-    if (!q) return true;
-    return [a.name, a.email, a.serviceName].some((v) => String(v || '').toLowerCase().includes(q));
-  });
-  h += '<h3 class="sync-section-title">Semua akun AkunHub (' + rows.length + ' akun)</h3>';
-  if (rows.length === 0) {
-    h += '<div class="sync-card"><p>Tidak ada akun yang cocok.</p></div>';
-  } else {
-    h += '<div class="sync-account-list">';
-    for (const a of rows) {
-      h += '<div class="sync-account-row">'
-        + '<span class="sync-logo">' + syncLogoHTML(a.serviceId, a.serviceName) + '</span>'
-        + '<span class="sync-group-text"><span class="sync-group-title">' + esc(a.name) + '</span>'
-        + '<span class="sync-group-sub">' + esc(a.serviceName) + (a.email ? ' • ' + esc(a.email) : '') + '</span></span>'
-        + '<span class="sync-saved-chip' + (a.saved ? ' on' : '') + '">' + (a.saved ? 'Login tersimpan' : 'Belum disimpan') + '</span>'
-        + '<button type="button" class="sync-btn sync-btn-small" data-sync-act="add-for-account" data-account="' + esc(a.accountId) + '">'
-        + (a.saved ? 'Tambah login' : 'Simpan login') + '</button>'
-        + '</div>';
     }
     h += '</div>';
   }
@@ -225,28 +275,60 @@ function syncGroupsHTML(st) {
   return h;
 }
 
+function syncCredCardHTML(c) {
+  const revealed = c.entryId ? syncUi.revealed[c.entryId] : '';
+  const field = (label, valueHTML, actionsHTML) => '<div class="sync-cred-field">'
+    + '<span class="sync-cred-label">' + esc(label) + '</span>'
+    + '<span class="sync-cred-value">' + valueHTML + '</span>'
+    + '<span class="sync-cred-actions">' + (actionsHTML || '') + '</span></div>';
+  let h = '<div class="sync-cred-card">'
+    + '<div class="sync-cred-site"><span class="sync-logo">' + syncLogoHTML(c.serviceId, c.serviceName || c.site, c.url || c.site) + '</span>'
+    + '<span class="sync-cred-sitename">' + esc(c.site) + '</span>'
+    + (c.accountName ? '<span class="sync-cred-account">' + esc(c.accountName) + '</span>' : '')
+    + '<span class="sync-saved-chip' + (c.saved ? ' on' : '') + '">'
+    + (c.saved ? 'Login tersimpan' : 'Belum disimpan') + '</span></div>'
+    + '<div class="sync-cred-fields">';
+  h += field('Nama pengguna',
+    esc(c.username || '(belum diisi)'),
+    c.username ? '<button type="button" class="sync-icon-btn" data-sync-act="copy-username" data-value="'
+      + esc(c.username) + '" title="Salin nama pengguna" aria-label="Salin nama pengguna">⧉</button>' : '');
+  if (c.saved && c.hasPassword) {
+    h += field('Sandi',
+      '<span class="sync-password">' + esc(revealed || '••••••••') + '</span>',
+      (revealed
+        ? '<button type="button" class="sync-icon-btn" data-sync-act="hide-password" data-entry="' + esc(c.entryId) + '" title="Sembunyikan sandi" aria-label="Sembunyikan sandi">🙈</button>'
+        : '<button type="button" class="sync-icon-btn" data-sync-act="show-password" data-entry="' + esc(c.entryId) + '" title="Tampilkan sandi" aria-label="Tampilkan sandi">👁</button>')
+      + '<button type="button" class="sync-icon-btn" data-sync-act="copy-password" data-entry="' + esc(c.entryId) + '" title="Salin sandi" aria-label="Salin sandi">⧉</button>');
+  } else {
+    h += field('Sandi', '<span class="sync-cred-empty">Belum disimpan</span>', '');
+  }
+  h += field('Catatan',
+    c.note ? esc(c.note) : '<span class="sync-cred-empty">Tidak ada catatan yang ditambahkan</span>', '');
+  h += '</div><div class="sync-cred-buttons">'
+    + (c.entryId
+      ? '<button type="button" class="sync-btn sync-btn-small" data-sync-act="edit" data-entry="' + esc(c.entryId) + '">Edit</button>'
+        + '<button type="button" class="sync-btn sync-btn-small sync-btn-danger" data-sync-act="delete" data-entry="' + esc(c.entryId) + '">Hapus</button>'
+      : '<button type="button" class="sync-btn sync-btn-small sync-btn-primary" data-sync-act="add-for-account" data-account="' + esc(c.accountId) + '">Simpan login</button>'
+        + (c.accountId ? '<button type="button" class="sync-btn sync-btn-small" data-sync-act="add-for-account" data-account="' + esc(c.accountId) + '">Edit</button>' : ''))
+    + '</div></div>';
+  return h;
+}
+
 function syncSiteHTML(st) {
-  const entries = syncFilteredEntries().filter((e) => syncGroupKeyOf(e) === syncUi.groupKey);
-  const all = (st.entries || []).filter((e) => syncGroupKeyOf(e) === syncUi.groupKey);
+  const cards = syncFilteredCards().filter((c) => syncGroupKeyOf(c) === syncUi.groupKey);
+  const all = syncCards().filter((c) => syncGroupKeyOf(c) === syncUi.groupKey);
   const label = all.length ? syncGroupLabel(all) : { title: syncUi.groupKey, sub: '', serviceId: '' };
   let h = '<button type="button" class="sync-btn sync-btn-small" data-sync-act="back-groups">‹ Kembali</button>'
-    + '<div class="sync-site-head"><span class="sync-logo sync-logo-big">' + syncLogoHTML(label.serviceId, label.title) + '</span>'
+    + '<div class="sync-site-head"><span class="sync-logo sync-logo-big">' + syncLogoHTML(label.serviceId, label.serviceName || label.title, label.site || label.title) + '</span>'
     + '<div><h3 class="sync-site-title">' + esc(label.title) + '</h3>'
     + '<p class="prov-sub">' + all.length + ' akun' + (label.sub ? ' • ' + esc(label.sub) : '') + '</p></div></div>'
     + syncToolbarHTML(st);
-  if (entries.length === 0) {
+  if (cards.length === 0) {
     h += '<div class="sync-card"><p>Tidak ada akun yang cocok dengan pencarian/saringan ini.</p></div>';
     return h;
   }
-  h += '<div class="sync-group-list">';
-  for (const e of entries) {
-    h += '<button type="button" class="sync-group-row" data-sync-act="open-detail" data-entry="' + esc(e.id) + '">'
-      + '<span class="sync-logo">' + syncLogoHTML(e.serviceId, label.title) + '</span>'
-      + '<span class="sync-group-text"><span class="sync-group-title">' + esc(e.username || e.gmail || '(tanpa username)') + '</span>'
-      + '<span class="sync-group-sub">' + esc(e.gmail || 'Gmail belum diisi') + ' • ••••••••</span></span>'
-      + '<span class="sync-chev" aria-hidden="true">›</span>'
-      + '</button>';
-  }
+  h += '<div class="sync-cred-list">';
+  for (const c of cards) h += syncCredCardHTML(c);
   h += '</div>';
   return h;
 }
@@ -259,13 +341,14 @@ function syncDetailHTML(st) {
   const row = (label, value) => '<div class="sync-detail-row"><span>' + esc(label) + '</span><b>' + esc(value || '—') + '</b></div>';
   return '<button type="button" class="sync-btn sync-btn-small" data-sync-act="back-site">‹ Kembali</button>'
     + '<div class="sync-card sync-detail">'
-    + '<div class="sync-site-head"><span class="sync-logo sync-logo-big">' + syncLogoHTML(e.serviceId, e.site) + '</span>'
+    + '<div class="sync-site-head"><span class="sync-logo sync-logo-big">' + syncLogoHTML(e.serviceId, e.site, e.url || e.site) + '</span>'
     + '<div><h3 class="sync-site-title">' + esc(syncHostOf(e.url) || e.site || 'Situs') + '</h3>'
     + '<p class="prov-sub">' + esc(svc ? svc.name : (e.site || '')) + '</p></div></div>'
     + row('Situs', e.url || e.site)
     + row('Layanan', svc ? svc.name : e.site)
     + row('Username', e.username)
     + row('Gmail', e.gmail)
+    + row('Catatan', e.note || 'Tidak ada catatan yang ditambahkan')
     + '<div class="sync-detail-row"><span>Password</span><b class="sync-password">' + esc(revealed || '••••••••') + '</b></div>'
     + '<div class="sync-actions">'
     + (revealed
@@ -300,6 +383,8 @@ function syncFormHTML(st) {
     + '<input type="email" id="syncFGmail" autocomplete="off" value="' + esc(e ? e.gmail : (presetAccount && /@gmail\.com$/i.test(presetAccount.email) ? presetAccount.email : '')) + '" /></label>'
     + '<label class="sync-field"><span>Password' + (e ? ' (kosongkan kalau tidak diganti)' : '') + '</span>'
     + '<input type="password" id="syncFPassword" autocomplete="new-password" placeholder="••••••••" /></label>'
+    + '<label class="sync-field"><span>Catatan</span>'
+    + '<input type="text" id="syncFNote" autocomplete="off" placeholder="Tidak ada catatan yang ditambahkan" value="' + esc(e ? (e.note || '') : '') + '" /></label>'
     + '<label class="sync-field"><span>Situs / layanan</span>'
     + '<select id="syncFService" class="sync-select">' + svcOpts + '</select></label>'
     + '<label class="sync-field"><span>Nama situs</span>'
@@ -413,18 +498,24 @@ document.addEventListener('click', async (e) => {
       const r = await window.istana.syncSaveEntry({
         id: syncUi.formEntryId || undefined,
         username: val('syncFUsername'), gmail: val('syncFGmail'),
-        password: val('syncFPassword'), serviceId: val('syncFService'),
+        password: val('syncFPassword'), note: val('syncFNote'), serviceId: val('syncFService'),
         site: val('syncFSite'), url: val('syncFUrl'), accountId: val('syncFAccount'),
       });
       syncSetMsg(r.ok ? 'Login tersimpan terenkripsi.' : r.error, r.ok ? 'ok' : 'error');
-      if (r.ok) { syncUi.view = 'groups'; syncUi.formEntryId = ''; syncUi.formAccountId = ''; }
+      if (r.ok) {
+        if (r.merged) syncSetMsg('Login tersimpan terenkripsi — duplikat nama/Gmail lengkap digabung jadi satu kartu.', 'ok');
+        syncUi.view = syncUi.groupKey ? 'site' : 'groups'; syncUi.formEntryId = ''; syncUi.formAccountId = '';
+      }
     } else if (act === 'delete') {
-      const c = await window.istana.confirm('Hapus login tersimpan ini dari brankas?');
+      const c = await window.istana.confirm('Hapus login tersimpan ini dari brankas? Akun AkunHub-nya TIDAK dihapus, kartunya tetap tampil Belum disimpan.');
       if (c && c.confirmed) {
         const r = await window.istana.syncDeleteEntry({ id: btn.dataset.entry });
         syncSetMsg(r.ok ? 'Login tersimpan dihapus.' : r.error, r.ok ? 'ok' : 'error');
-        if (r.ok) syncUi.view = 'groups';
+        if (r.ok && syncUi.view === 'detail') syncUi.view = 'site';
       }
+    } else if (act === 'copy-username') {
+      await navigator.clipboard.writeText(btn.dataset.value || '');
+      syncSetMsg('Nama pengguna disalin.', 'ok');
     } else if (act === 'show-password' || act === 'copy-password') {
       const r = await window.istana.syncReveal({ id: btn.dataset.entry });
       if (!r.ok) syncSetMsg(r.error, 'error');
@@ -442,6 +533,7 @@ document.addEventListener('click', async (e) => {
       else {
         syncSetMsg('Impor selesai: ' + r.imported + ' login baru, ' + r.updated + ' diperbarui, '
           + r.matched + ' cocok ke akun AkunHub'
+          + (r.merged ? ', ' + r.merged + ' duplikat nama/Gmail lengkap digabung' : '')
           + (r.skipped ? ', ' + r.skipped + ' baris dilewati' : '')
           + '. Sekarang HAPUS file CSV "' + r.fileName + '" — isinya password plaintext.', 'ok');
         syncUi.view = 'groups';
@@ -528,11 +620,23 @@ document.addEventListener('change', async (e) => {
  * Isi login tersimpan. Berlaku semua tab akun layanan. */
 let syncPanelCtx = null; /* { account, tab } */
 
+function syncIdentitiesEquivalent(a, b) {
+  const x = String(a || '').trim().toLowerCase();
+  const y = String(b || '').trim().toLowerCase();
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const local = (v) => { const m = v.match(/^([^@\s]+)@(gmail\.com|googlemail\.com)$/); return m ? m[1] : ''; };
+  const lx = local(x); const ly = local(y);
+  if (lx && ly) return lx === ly;
+  if (lx && !y.includes('@')) return lx === y;
+  if (ly && !x.includes('@')) return ly === x;
+  return false;
+}
 function syncEntryForAccount(st, acc) {
   if (!st || !acc) return null;
   return (st.entries || []).find((e) => e.accountId === acc.id)
     || (st.entries || []).find((e) => e.serviceId === acc.serviceId && String(acc.email || '').trim()
-      && [e.gmail, e.username].some((v) => String(v || '').trim().toLowerCase() === String(acc.email).trim().toLowerCase()))
+      && [e.gmail, e.username].some((v) => syncIdentitiesEquivalent(v, acc.email)))
     || null;
 }
 async function syncMenuStatus(acc) {

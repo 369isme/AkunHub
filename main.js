@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.27';
+const APP_VERSION = '1.5.28';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1107,7 +1107,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.27' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.28' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1582,7 +1582,8 @@ function saveStore(data) {
 
 
 /* ------------------------------------------------------------------ */
-/*  Sinkronisasi + Pengelola Sandi (v1.5.27)                           */
+/*  Sinkronisasi + Pengelola Sandi (v1.5.28: semua akun AkunHub       */
+/*  disatukan berkelompok per layanan, kartu per akun gaya Chrome)    */
 /*  Brankas login terenkripsi AES-256-GCM, kunci turunan kata sandi    */
 /*  utama (scrypt) — modul sync-vault.js. Password tidak pernah        */
 /*  dikirim ke renderer kecuali user menekan Tampilkan/Salin sesudah   */
@@ -1707,18 +1708,22 @@ function syncStatus() {
   const accounts = Array.isArray(store.accounts) ? store.accounts : [];
   const unlocked = !!(syncKey && syncSalt);
   const entries = unlocked ? syncEntries.map(syncVault.publicEntry) : [];
-  /* Semua akun layanan apa pun otomatis masuk daftar sinkronisasi;
-   * status login tersimpan jujur per akun. */
+  /* v1.5.28: SEMUA akun AkunHub disatukan ke Pengelola Sandi,
+   * berkelompok per layanan/situs — mis. semua akun Facebook di
+   * kelompok Facebook, semua Gmail di accounts.google.com. Yang
+   * belum ada login tersimpan tetap tampil Belum disimpan, entri
+   * brankas tanpa akun AkunHub tetap masuk kelompok situsnya.
+   * Tidak ada akun tertinggal di luar kelompoknya. */
+  const cards = unlocked ? syncVault.unifiedCards(accounts, syncEntries, services) : [];
   const accountRows = accounts.map((a) => {
     const svc = services.find((s) => s.id === a.serviceId);
-    const saved = unlocked && syncEntries.some((e) => e.accountId === a.id
-      || (e.serviceId === a.serviceId && String(a.email || '').trim()
-        && [e.gmail, e.username].some((v) => String(v || '').trim().toLowerCase() === String(a.email).trim().toLowerCase())));
+    const card = cards.find((c) => c.accountId === a.id);
     return {
       accountId: a.id, serviceId: a.serviceId,
       serviceName: svc ? svc.name : a.serviceId,
       name: a.name || '', email: a.email || '',
-      saved: unlocked ? !!saved : null,
+      entryId: card ? card.entryId : '',
+      saved: unlocked ? !!(card && card.saved) : null,
     };
   });
   return {
@@ -1731,10 +1736,18 @@ function syncStatus() {
     lastSyncAt: c.lastSyncAt || '',
     lastError: c.lastError || '',
     entries,
+    cards,
     pendingAccountIds: Array.from(syncPendingLogins.keys()),
     accounts: accountRows,
     services,
   };
+}
+/* v1.5.28: sesudah simpan/impor/tawaran, duplikat nama vs Gmail
+ * lengkap di kelompok yang sama digabung jadi satu kartu. */
+function syncMergeDuplicates() {
+  const r = syncVault.mergeDuplicateEntries(syncEntries);
+  syncEntries = r.entries;
+  return r.merged;
 }
 function syncRequireUnlocked() {
   if (!syncKey || !syncSalt) throw new Error('Brankas terkunci — buka dulu dengan kata sandi utama.');
@@ -1752,8 +1765,9 @@ function syncCleanEntry(input, existing) {
     serviceId: String(input.serviceId != null ? input.serviceId : (existing && existing.serviceId) || ''),
     site: String(input.site != null ? input.site : (existing && existing.site) || '').trim(),
     url,
-    username,
+    username: syncVault.displayUsernameOf({ username, gmail }),
     gmail,
+    note: String(input.note != null ? input.note : (existing && existing.note) || '').trim(),
     password: input.password ? String(input.password) : (existing ? existing.password : ''),
     updatedAt: new Date().toISOString(),
   };
@@ -1795,7 +1809,7 @@ function syncOfferCheck(tab, candidate) {
         const c = syncConfigLoad();
         if (Array.isArray(c.neverAsk) && c.neverAsk.includes(candidate.accountId)) return;
         if (syncKey && syncEntries.some((e) => e.accountId === candidate.accountId
-          && String(e.username).toLowerCase() === String(candidate.username).toLowerCase()
+          && [e.gmail, e.username].some((v) => syncVault.identitiesEquivalent(v, candidate.username))
           && e.password === candidate.password)) {
           syncPendingLogins.delete(candidate.accountId);
           return; /* sudah tersimpan persis sama */
@@ -1824,7 +1838,8 @@ function syncSavePending(accountId) {
   const services = syncServicesAll(store);
   const svc = services.find((s) => s.id === candidate.serviceId);
   const existing = syncEntries.find((e) => e.accountId === candidate.accountId
-    && String(e.username).toLowerCase() === String(candidate.username).toLowerCase());
+    && [e.gmail, e.username].some((v) => syncVault.identitiesEquivalent(v, candidate.username)
+      || syncVault.identitiesEquivalent(v, candidate.gmail)));
   const entry = syncCleanEntry({
     accountId: candidate.accountId,
     serviceId: candidate.serviceId,
@@ -1836,6 +1851,7 @@ function syncSavePending(accountId) {
   }, existing || null);
   if (existing) syncEntries = syncEntries.map((e) => (e.id === entry.id ? entry : e));
   else syncEntries.push(entry);
+  syncMergeDuplicates();
   syncPersistVault();
   syncPendingLogins.delete(candidate.accountId);
   syncMarkLocalChanged();
@@ -3074,6 +3090,7 @@ ipcMain.handle('sync:unlock', (_event, payload) => {
     const opened = syncVault.decryptPayload(fileObj, master);
     syncKey = opened.key; syncSalt = opened.salt;
     syncEntries = Array.isArray(opened.payload.entries) ? opened.payload.entries : [];
+    if (syncMergeDuplicates() > 0) syncPersistVault();
   } catch (err) {
     return { ok: false, error: String(err && err.message || err) };
   }
@@ -3096,9 +3113,10 @@ ipcMain.handle('sync:save-entry', (_event, payload) => {
     if (!entry.password) return { ok: false, error: 'Isi password dulu.' };
     if (existing) syncEntries = syncEntries.map((e) => (e.id === entry.id ? entry : e));
     else syncEntries.push(entry);
+    const mergedCount = syncMergeDuplicates();
     syncPersistVault();
     syncMarkLocalChanged();
-    return { ok: true, entry: syncVault.publicEntry(entry), status: syncStatus() };
+    return { ok: true, merged: mergedCount, entry: syncVault.publicEntry(entry), status: syncStatus() };
   } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 ipcMain.handle('sync:delete-entry', (_event, payload) => {
@@ -3178,6 +3196,7 @@ ipcMain.handle('sync:restore', async (_event, payload) => {
   saveStore(data.store);
   syncKey = opened.key; syncSalt = opened.salt;
   syncEntries = Array.isArray(data.entries) ? data.entries : [];
+  syncMergeDuplicates();
   syncPersistVault();
   syncConfigSave({ lastSyncAt: new Date().toISOString(), lastError: '', localUpdatedAt: new Date().toISOString() });
   return { ok: true, backupDir, accountCount: data.store.accounts.length, entryCount: syncEntries.length, status: syncStatus() };
@@ -3208,10 +3227,13 @@ ipcMain.handle('sync:import-chrome', async () => {
       accountId: m.accountId,
       serviceId: m.serviceId,
       site: raw.site || (svc ? svc.name : syncVault.hostOf(raw.url)),
-      url: raw.url, username: raw.username, gmail: raw.gmail, password: raw.password,
+      url: raw.url, username: raw.username, gmail: raw.gmail, note: raw.note, password: raw.password,
     }, null);
-    const dup = syncEntries.find((e) => e.url === entry.url
-      && String(e.username).toLowerCase() === String(entry.username).toLowerCase());
+    /* Duplikat nama vs Gmail lengkap di kelompok sama = akun sama,
+     * digabung ke entri/akun AkunHub yang sudah ada, tidak dobel. */
+    const dup = syncEntries.find((e) => syncVault.groupKeyOfEntry(e) === syncVault.groupKeyOfEntry(entry)
+      && [e.gmail, e.username].some((v) => [entry.gmail, entry.username]
+        .some((w) => syncVault.identitiesEquivalent(v, w))));
     if (dup) {
       entry.id = dup.id;
       syncEntries = syncEntries.map((e) => (e.id === dup.id ? entry : e));
@@ -3222,10 +3244,11 @@ ipcMain.handle('sync:import-chrome', async () => {
     }
     if (m.accountId) matched += 1;
   }
+  const mergedCount = syncMergeDuplicates();
   syncPersistVault();
   syncMarkLocalChanged();
   return {
-    ok: true, imported, updated, matched,
+    ok: true, imported, updated, matched, merged: mergedCount,
     total: parsed.entries.length, skipped: parsed.skipped,
     fileName: path.basename(r.filePaths[0]),
     status: syncStatus(),
@@ -3257,7 +3280,7 @@ ipcMain.handle('sync:autofill', async (_event, payload) => {
   const account = (store.accounts || []).find((a) => a.id === accountId);
   const entry = syncEntries.find((e) => e.accountId && e.accountId === accountId)
     || syncEntries.find((e) => e.serviceId === serviceId && account && String(account.email || '').trim()
-      && [e.gmail, e.username].some((v) => String(v || '').trim().toLowerCase() === String(account.email).trim().toLowerCase()));
+      && [e.gmail, e.username].some((v) => syncVault.identitiesEquivalent(v, account.email)));
   if (!entry) return { ok: false, error: 'Belum ada login tersimpan untuk akun ini — simpan dulu di menu Sinkronisasi.' };
   const pageUrl = tab.view.webContents.getURL();
   if (!syncVault.autofillAllowed(entry, pageUrl, syncServicesAll(store))) {
