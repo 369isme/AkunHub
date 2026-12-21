@@ -1293,7 +1293,7 @@ function placeFlagLabel(country, region) {
 function flagImgHTML(code) {
   const c = String(code || '').trim().toLowerCase();
   if (!/^[a-z]{2}$/.test(c)) return '<span class="flag-globe" aria-hidden="true">🌐</span>';
-  return '<img class="flag-img" src="assets/flags/' + c + '.svg" alt="" loading="lazy" decoding="async" />'; /* v1.5.39: logo lokal lazy+async */
+  return '<img class="flag-img" src="assets/flags/' + c + '.svg" alt="" loading="lazy" decoding="async" />'; /* v1.5.40: logo lokal lazy+async */
 }
 /* v1.5.22 (user: "benderanya woy"): bendera negara asli tampil
  * di SEMUA tempat pill/modal/panel, jangan hilang — helper ini
@@ -1412,12 +1412,12 @@ function vpnAllEntry(provider) {
 function availKey(provider, country, region) {
   return provider + '|' + (country || 'ALL') + '|' + (region || '');
 }
-const AVAIL_FRESH_MS = 15 * 60 * 1000; /* v1.5.39 ringan: bukti Tersedia segar 15 menit tidak dites ulang */
+const AVAIL_FRESH_MS = 15 * 60 * 1000; /* v1.5.40 ringan: bukti Tersedia segar 15 menit tidak dites ulang */
 /* v1.5.19 AKURAT: vonis Tidak tersedia cepat kedaluwarsa (2
  * menit) supaya dicek ulang dengan kandidat segar, tidak
  * menempel 10 menit sesudah kegagalan sesaat. Tersedia tetap
  * 10 menit. */
-const AVAIL_UNAVAIL_FRESH_MS = 5 * 60 * 1000; /* v1.5.39: vonis Tidak tersedia dicek ulang sesudah 5 menit, bukan 2 */
+const AVAIL_UNAVAIL_FRESH_MS = 5 * 60 * 1000; /* v1.5.40: vonis Tidak tersedia dicek ulang sesudah 5 menit, bukan 2 */
 function availOf(provider, country, region) {
   const a = vpnAll.availability[availKey(provider, country, region)];
   if (!a || (a.status !== 'available' && a.status !== 'unavailable')) return 'unchecked';
@@ -1507,7 +1507,7 @@ function updateVpnAllButton() {
  * = CEK (amber) / BELUM AKTIF (merah lembut) + alasan asli,
  * tidak pernah hijau dari label saja. Bukti basi >10 menit
  * tidak dihitung; dicek ulang otomatis. */
-const VPN_VERIFY_FRESH_MS = 20 * 60 * 1000; /* v1.5.39 ringan: bukti IP ON segar 20 menit; keeper baru tes jaringan lagi saat bukti stale >15 menit/gagal, ON tetap hanya sesudah IP terbukti */
+const VPN_VERIFY_FRESH_MS = 20 * 60 * 1000; /* v1.5.40 ringan: bukti IP ON segar 20 menit; keeper baru tes jaringan lagi saat bukti stale >15 menit/gagal, ON tetap hanya sesudah IP terbukti */
 const vpnVerifyInFlight = new Map();
 function vpnWantedCountry(acc) {
   if (!acc) return '';
@@ -1680,7 +1680,7 @@ async function verifyAccountVpn(acc, opts) {
  * pill-nya kembali OFF jujur, dan membuka akunnya memicu cek
  * akun itu saja (openAccount). ON hijau tetap hanya sesudah IP
  * keluar terbukti negara pilihan — tidak ada ON palsu. */
-const VPN_VERIFY_INTERVAL_MS = 10 * 60 * 1000; /* v1.5.39: verify latar tiap 10 menit, skip document.hidden, bukti segar tidak dites ulang */
+const VPN_VERIFY_INTERVAL_MS = 10 * 60 * 1000; /* v1.5.40: verify latar tiap 10 menit, skip document.hidden, bukti segar tidak dites ulang */
 let vpnVerifyTimerStarted = false;
 let vpnVerifySweepBusy = false;
 async function verifyOpenAccountVpn() {
@@ -2410,9 +2410,9 @@ async function refreshAvailSweep(priorityCountry) {
    * cepat (2 menit) dengan kandidat segar, jangan ditahan
    * cache 10 menit. */
   const uncheckedMuse = MUSE_COUNTRIES.some((c) => availCountryOf('bawaan', c) === 'unchecked');
-  if (document.hidden) return; /* v1.5.39: cek ketersediaan latar skip saat tersembunyi */
+  if (document.hidden) return; /* v1.5.40: cek ketersediaan latar skip saat tersembunyi */
   const guardMs = (prio && prio !== availSweepPriority) ? 0
-    : (uncheckedMuse ? 10 * 60 * 1000 /* v1.5.39: negara belum tercek tidak dipinda jaringan tiap menit */
+    : (uncheckedMuse ? 10 * 60 * 1000 /* v1.5.40: negara belum tercek tidak dipinda jaringan tiap menit */
       : (availSweepPriorityStatus === 'unavailable' ? AVAIL_UNAVAIL_FRESH_MS : AVAIL_FRESH_MS));
   if (availSweepBusy || (Date.now() - availSweepAt) < guardMs) return;
   if (!window.istana || !window.istana.checkFreeProxyAvailability) return;
@@ -3171,14 +3171,14 @@ function museKeepOnTarget(acc) {
   return true;
 }
 async function keepAllConnectionsOn() {
-  if (document.hidden) return { skipped: true, hidden: true }; /* v1.5.39: keeper lokal 60 detik tetap jalan, tes jaringan dilewati saat jendela tersembunyi; manual OFF tetap OFF, reconnect otomatis saat terlihat lagi */
+  if (document.hidden) return { skipped: true, hidden: true }; /* v1.5.40: keeper lokal 60 detik tetap jalan, tes jaringan dilewati saat jendela tersembunyi; manual OFF tetap OFF, reconnect otomatis saat terlihat lagi */
   if (connKeeperBusy || vpnBulkBusy || connRestoreBusy) return { skipped: true };
   connKeeperBusy = true;
   try {
     const expiring = accounts.filter((acc) => {
       const v = acc.vpnVerify;
       return !isManualOff(acc) && (acc.serviceId === 'muse' || connDesiredOf(acc).on)
-        && v && v.status === 'verified' && v.at && (Date.now() - v.at) > 15 * 60 * 1000 /* v1.5.39: network hanya bukti stale >15 menit */
+        && v && v.status === 'verified' && v.at && (Date.now() - v.at) > 15 * 60 * 1000 /* v1.5.40: network hanya bukti stale >15 menit */
         && !vpnToggleBusy.has(acc.id);
     });
     let ei = 0;
@@ -3902,7 +3902,7 @@ async function proxyAllCheckNow() {
    * yang belum nyala diserahkan ke penjaga nyala (semua
    * barengan tiap menit); di sini hanya bukti akun ON yang
    * diperbarui supaya tidak kedaluwarsa. */
-  if (document.hidden) return { checked: false, hidden: true }; /* v1.5.39: watchdog skip saat tersembunyi */
+  if (document.hidden) return { checked: false, hidden: true }; /* v1.5.40: watchdog skip saat tersembunyi */
   if (st.busy || st.swapping || vpnBulkBusy || connRestoreBusy) return { checked: false };
   keepAllConnectionsOn().catch(() => {});
   const openIds = new Set(tabs.filter((t) => t.accountId && !sleepingTabs.has(t.tabId)).map((t) => t.accountId));
@@ -3920,7 +3920,7 @@ async function proxyAllCheckNow() {
   try {
     for (const acc of live) {
       if (vpnStateOf(acc).kind === 'on') {
-        /* v1.5.39: bukti IP segar (<=15 menit) tidak dites jaringan ulang. */
+        /* v1.5.40: bukti IP segar (<=15 menit) tidak dites jaringan ulang. */
         const proofAt = acc.vpnVerify && acc.vpnVerify.at;
         if (proofAt && (Date.now() - proofAt) <= 15 * 60 * 1000) continue;
         let alive = false; let testHit = null;
@@ -3952,7 +3952,7 @@ async function proxyAllCheckNow() {
     return { checked: true, swapped, failed };
   } finally { st.swapping = false; updateVpnAllButton(); }
 }
-const PROXY_WATCH_INTERVAL_MS = 10 * 60 * 1000; /* v1.5.39: watchdog proxy tiap 10 menit, skip document.hidden */
+const PROXY_WATCH_INTERVAL_MS = 10 * 60 * 1000; /* v1.5.40: watchdog proxy tiap 10 menit, skip document.hidden */
 function proxyAllWatchStart() {
   if (proxyAllWatchTimer) return;
   proxyAllWatchTimer = setInterval(() => { proxyAllCheckNow().catch(() => {}); }, PROXY_WATCH_INTERVAL_MS);
@@ -4274,7 +4274,7 @@ function layoutViewer() {
 async function switchTab(tabId) {
   const t = tabs.find((x) => x.tabId === tabId);
   if (!t) return;
-  if (sleepingTabs.has(tabId)) showAccountSkeleton(t.name); /* v1.5.39: bangun tab tidur = kerangka seketika */
+  if (sleepingTabs.has(tabId)) showAccountSkeleton(t.name); /* v1.5.40: bangun tab tidur = kerangka seketika */
   activeTabId = tabId;
   await window.istana.activateTab(t.isBlank ? null : tabId);
   /* v1.1.29: klik tab dari Dashboard harus menampilkan viewer-nya
@@ -4418,7 +4418,7 @@ async function ensureMuseEntryConnection(acc) {
 }
 
 async function openAccount(acc) {
-  showAccountSkeleton(acc && acc.name); /* v1.5.39: kerangka seketika, sebelum koneksi */
+  showAccountSkeleton(acc && acc.name); /* v1.5.40: kerangka seketika, sebelum koneksi */
   const vpnSt0 = vpnStateOf(acc);
   /* v1.5.13 PERFORMA: cek IP akun ini ditunda 3,5 detik supaya
    * halaman akun termuat dulu (dulu cek IP berebut proxy yang
@@ -4611,8 +4611,10 @@ async function recoverProxyPageError(data) {
       toast(acc.name + ': proxy mati dilepas, halaman dimuat ulang sendiri.');
       return;
     }
-    showPageErrorNote({ ...data, stage: 'proxy-recovering',
-      detail: 'Proxy mati — mengganti proxy hidup negara tempat Muse tersedia ' + countryNameOf(reconnectPlaceOf(acc).country) + ' untuk akun ini saja…' });
+    /* v1.5.40: banner error TIDAK ditampilkan selama perbaikan
+     * otomatis jalan; hanya alasan asli (toast) kalau semua
+     * kandidat proxy gagal. */
+    hideNote();
     /* v1.5.25: proxy mati reconnect WAJIB negara tempat Muse
      * tersedia (US, Kanada, lalu lainnya), IP beda tiap akun —
      * semua mode termasuk tunnel/custom/VPN, tidak pernah
@@ -4718,7 +4720,7 @@ function syncTabLoadingBar() {
   if (!bar) return;
   bar.classList.toggle('on', !!(activeTabId && tabLoadingState.has(activeTabId)));
 }
-/* v1.5.39 RINGAN + BUKA INSTAN: kerangka/skeleton loading tampil
+/* v1.5.40 RINGAN + BUKA INSTAN: kerangka/skeleton loading tampil
  * seketika saat klik BUKA (sebelum koneksi/halaman selesai, klik
  * tidak diblokir — pointer-events none), hilang saat halaman
  * tab aktif selesai dimuat (did-stop-loading) atau timeout aman
@@ -7737,7 +7739,7 @@ const CODEX_VIDEO_HOTSPOTS = [
 function agentCodexVideoHTML(a) {
   return agentVideoStageHTML(a, 'assets/agent-codex.mp4', CODEX_VIDEO_HOTSPOTS);
 }
-/* v1.5.39: 42 foto hub final user (21 tampilan awal + 21 klik/
+/* v1.5.40: 42 foto hub final user (21 tampilan awal + 21 klik/
  * peta workflow) di renderer/assets/hub/, terkompres lebar 1600
  * kualitas 80 (total jauh di bawah ukuran asli). Tampilan awal
  * hub 21 agent = foto awal agent itu; klik fitur = foto klik
@@ -8073,7 +8075,7 @@ function agentFeatureViewHTML(a, f) {
   let out = '<div class="agent-feature-head">'
     + '<button type="button" class="agent-feature-back" data-prov-act="agent-feature-back" data-agent="' + esc(a.id) + '">← Kembali ke tampilan awal ' + esc(a.name) + '</button>'
     + '<div class="agent-feature-title"><b>' + esc(a.name) + ' — ' + esc(f.label) + '</b><span>' + esc(f.sub || '') + ' • Advanced Workflow Map fitur ini, klik node untuk menjalankan</span></div></div>';
-  /* v1.5.39: tampilan klik = foto klik (peta workflow) agent ini,
+  /* v1.5.40: tampilan klik = foto klik (peta workflow) agent ini,
    * node-node transparan aktif di atasnya; panel/aksi fitur nyata
    * (kanvas node, panel ahli, status) tetap di bawahnya. */
   out += agentPhotoStageHTML(a, true);
@@ -8301,7 +8303,7 @@ function renderAgentHubPage(id, feature, forceInitial) {
     agentRefreshCliStatus(a);
     return;
   }
-  /* v1.5.39: tampilan awal hub 21 agent = foto awal final agent
+  /* v1.5.40: tampilan awal hub 21 agent = foto awal final agent
    * itu + hotspot transparan aktif (kartu/modul/robot/tombol
    * oranye/EXECUTE) ke fitur ahli via openAgentFeature. Klik
    * fitur masuk foto klik (peta workflow) + panel nyata. */
@@ -8813,7 +8815,7 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-talk-next') { const lines = (window.AGENT_TALK || {})[el.dataset.agent] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); const tx = document.getElementById('agentTalkText'); if (tx) tx.textContent = lines[i]; } return; }
   /* v1.5.33: chip video Gemini CLI — buka Menu Perintah hub terisi
    * prompt chip itu, tinggal lengkapi lalu Jalankan. */
-  /* v1.5.39: robot di foto hub diklik — ucapan khas bergantian + Menu Perintah agent itu. */
+  /* v1.5.40: robot di foto hub diklik — ucapan khas bergantian + Menu Perintah agent itu. */
   if (act === 'agent-hub-robot') { const a = window.agentById(el.dataset.agent); const lines = (window.AGENT_TALK || {})[el.dataset.agent] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); toast(lines[i]); } if (a) openAgentCommand(a.id, null); return; }
   if (act === 'agent-menu-left' || act === 'agent-menu-right' || act === 'agent-menu-expert') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, act === 'agent-menu-left' ? 'left' : act === 'agent-menu-right' ? 'right' : 'expert', Number(el.dataset.idx)); return; }
   if (act === 'agent-chip') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'chip', Number(el.dataset.idx)); return; }

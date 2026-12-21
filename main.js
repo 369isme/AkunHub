@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.39';
+const APP_VERSION = '1.5.40';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -178,8 +178,8 @@ const SLEEP_CHECK_MS = 15000; /* v1.5.13: periksa tiap 30 detik (loop murah) sup
 const SLEEP_MINUTES_MIN = 0; /* 0 = tidak pernah tidur otomatis */
 const SLEEP_MINUTES_MAX = 120;
 const SLEEP_MINUTES_DEFAULT = 5; /* v1.1.49: profil baru tidur lebih cepat (pengaturan tersimpan user tetap dihormati) */
-const MAX_LIVE_BACKGROUND_TABS = 0; /* v1.5.39 RINGAN KAYAK KAPAS (user setuju): hanya tab aktif yang hidup. Tab latar ditidurkan sesudah grace singkat BACKGROUND_SLEEP_GRACE_MS (klik balik cepat tetap instan), view di-destroy, tab + partition/sesi login tetap, klik bangun lagi. Pengecualian: tab sibuk Group Room/render (busyUntil) dan tab dengan unduhan aktif (activeDownloads) tidak pernah ditidurkan. Tab Tidur=Mati tetap dihormati (tanpa batas). */
-const BACKGROUND_SLEEP_GRACE_MS = 12000; /* v1.5.39: grace tab latar 12 detik (<=15 detik) sebelum tidur */
+const MAX_LIVE_BACKGROUND_TABS = 0; /* v1.5.40 RINGAN KAYAK KAPAS (user setuju): hanya tab aktif yang hidup. Tab latar ditidurkan sesudah grace singkat BACKGROUND_SLEEP_GRACE_MS (klik balik cepat tetap instan), view di-destroy, tab + partition/sesi login tetap, klik bangun lagi. Pengecualian: tab sibuk Group Room/render (busyUntil) dan tab dengan unduhan aktif (activeDownloads) tidak pernah ditidurkan. Tab Tidur=Mati tetap dihormati (tanpa batas). */
+const BACKGROUND_SLEEP_GRACE_MS = 12000; /* v1.5.40: grace tab latar 12 detik (<=15 detik) sebelum tidur */
 let sleepMinutes = SLEEP_MINUTES_DEFAULT;
 let sleepTimer = null;
 function clampSleepMinutes(v) {
@@ -294,7 +294,7 @@ function hardenSession(partition) {
       sendDl('media:download-progress',{filename:path.basename(savePath),state:'progressing',percent:0,path:savePath});
       try{item.resume();}catch(err){}
     })();
-    /* v1.5.39: tab dengan unduhan aktif tidak ditidurkan (activeDownloads). */
+    /* v1.5.40: tab dengan unduhan aktif tidak ditidurkan (activeDownloads). */
     let dlTab=null; for (const t of views.values()) { if (t.view && t.view.webContents === webContents) { dlTab=t; break; } }
     if (dlTab) dlTab.activeDownloads=(dlTab.activeDownloads||0)+1;
     item.on('updated',(_e,state)=>{ const total=item.getTotalBytes()||0, got=item.getReceivedBytes()||0; sendDl('media:download-progress',{filename:path.basename(savePath||name),state,percent:total?Math.round(got/total*100):0,received:got,total,path:savePath}); });
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.39' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.40' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2673,7 +2673,7 @@ async function activateTab(tabId) {
     if (activeTabId && views.has(activeTabId)) views.get(activeTabId).lastActiveAt = Date.now();
     hideAllViews();
     activeTabId = tabId && views.has(tabId) ? tabId : null;
-    scheduleBackgroundSleep(); /* v1.5.39: tab yang ditinggal tidur sesudah grace */
+    scheduleBackgroundSleep(); /* v1.5.40: tab yang ditinggal tidur sesudah grace */
     return { ok: true, activeTabId, tabId: activeTabId };
   }
   const target = views.get(tabId);
@@ -2688,7 +2688,7 @@ async function activateTab(tabId) {
   mainWindow.contentView.addChildView(tab.view);
   applyBoundsToActive();
   sendTabUpdate(tabId);
-  enforceLiveTabCap(); /* v1.5.39: MAX_LIVE_BACKGROUND_TABS=0, tab latar tidur sesudah grace, sesi tetap */
+  enforceLiveTabCap(); /* v1.5.40: MAX_LIVE_BACKGROUND_TABS=0, tab latar tidur sesudah grace, sesi tetap */
   scheduleBackgroundSleep();
   return { ok: true, activeTabId, tabId };
 }
@@ -2857,7 +2857,7 @@ function attachTabEvents(tabId, tab) {
           wc.reload();
         }
       } catch (err) { /* abaikan */ }
-    }, 20000); /* v1.5.39: watchdog halaman putih 20 detik, muat ulang SEKALI (loadRetried), tidak loop */
+    }, 20000); /* v1.5.40: watchdog halaman putih 20 detik, muat ulang SEKALI (loadRetried), tidak loop */
     if (tab.loadWatchdog && typeof tab.loadWatchdog.unref === 'function') tab.loadWatchdog.unref();
   });
   wc.on('did-stop-loading', () => {
@@ -2925,8 +2925,18 @@ function attachTabEvents(tabId, tab) {
      * proxy hidup (negara Muse tersedia, US dulu) atau melepas
      * proxy mati lalu memuat ulang halaman sendiri. */
     const desc = String(errorDescription || '');
+    /* v1.5.40: ERR_CERT_AUTHORITY_INVALID dsb dari proxy rusak
+     * (mis. proxy Belanda menyodorkan sertifikat tidak sah) =
+     * proxy mati, ganti proxy hidup otomatis. Keamanan
+     * sertifikat TIDAK dilonggarkan: tidak ada ignore cert
+     * errors, sertifikat tetap diverifikasi Chromium penuh.
+     * Tanpa proxy di tab ini, error sertifikat adalah error
+     * situs asli dan dilaporkan apa adanya. */
+    const isCertError = /ERR_CERT_/.test(desc)
+      || (errorCode <= -200 && errorCode >= -219);
     const isProxyError = /ERR_(PROXY|TUNNEL|SOCKS)_/.test(desc)
-      || [-130, -111, -120, -115, -136].includes(errorCode);
+      || [-130, -111, -120, -115, -136].includes(errorCode)
+      || (isCertError && !!tab.proxy);
     if (isProxyError) {
       sendPageError(tabId, tab, 'proxy-failed',
         'Proxy akun ini mati (' + desc + ') — mengganti proxy hidup / melepasnya dan memuat ulang sendiri…',
@@ -3067,7 +3077,7 @@ function sleepBackgroundTabs() {
  * kirim/panen, render — busyUntil) tidak pernah ditidurkan.
  * Pengaturan Tab Tidur = Mati (0) tetap dihormati: tanpa batas. */
 let backgroundSleepTimer = null;
-/* v1.5.39: jadwalkan peniduran tab latar tepat sesudah grace
+/* v1.5.40: jadwalkan peniduran tab latar tepat sesudah grace
  * berakhir, tanpa timer berkala berat (satu timeout, unref). */
 function scheduleBackgroundSleep() {
   if (backgroundSleepTimer) return;
@@ -3104,7 +3114,7 @@ function checkTabSleep() {
   for (const [tabId, tab] of views) {
     if (tabId === activeTabId || tab.sleeping || !tab.view) continue;
     if (tab.busyUntil && tab.busyUntil > now) continue; /* v1.1.49: sedang kirim/panen/render */
-    if (tab.activeDownloads > 0) continue; /* v1.5.39: unduhan aktif tidak ditidurkan */
+    if (tab.activeDownloads > 0) continue; /* v1.5.40: unduhan aktif tidak ditidurkan */
     if (tab.throttling === false) setTabThrottling(tab, true); /* v1.1.60: kerja selesai, hemat lagi */
     const idleMs = now - (tab.lastActiveAt || now);
     if (idleMs >= limitMs) sleepTab(tabId);
@@ -3221,7 +3231,7 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
   views.set(tabId, tab);
   createViewForTab(tab);
   /* v1.1.45: Ctrl+klik = tab latar, tidak merebut tampilan. */
-  if (!background) await activateTab(tabId); else scheduleBackgroundSleep(); /* v1.5.39: tab latar baru tidur sesudah grace kecuali sibuk/unduhan */
+  if (!background) await activateTab(tabId); else scheduleBackgroundSleep(); /* v1.5.40: tab latar baru tidur sesudah grace kecuali sibuk/unduhan */
   preconnectOrigin(safePartition, target.toString());
   tab.view.webContents.loadURL(target.toString());
   /* v1.1.29: tab yang dibuat dari main (tautan luar dari tab akun)
