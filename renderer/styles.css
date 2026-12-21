@@ -3418,8 +3418,6 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-pill-toggle:focus-visible,.vpn-pill-pick:focus-visible{outline:2px solid #2dd4bf;outline-offset:1px}
 .vpn-pill-chev{font-size:10px;opacity:.75;flex:0 0 auto}
 /* v1.5.22: panah bawah pill ikon SVG jelas, bukan ▾ teks/v. */
-.vpn-pill-arrow{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:0}
-.vpn-pill-arrow-icon{display:block;width:14px;height:14px;overflow:visible}
 /* v1.5.12: label jalur jelas di pill kartu/address bar — VPN
  * (violet, VPN Sistem pihak ketiga) vs Proxy (cyan, Bawaan
  * AkunHub/proxy sendiri latar belakang). Model screenshot user:
@@ -3753,3 +3751,21 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-all-status{overflow-wrap:break-word}
 .vpn-country-name,.vpn-picker-name{overflow-wrap:break-word}
 .vpn-country-head span{overflow-wrap:break-word}
+
+/* v1.5.24 (user: ON sudah benar pas nyala tapi pill kebesaran/
+ * makan tempat karena dua baris): ON ringkas SATU baris, tinggi
+ * normal — jarak/font pill dikecilkan secukupnya, AS (Amerika
+ * Serikat), kepotong di kartu sempit tidak apa-apa, tidak membungkus. OFF tidak
+ * diubah (merah pendek OFF VPN/Proxy + satu panah). */
+.vpn-pill-on{flex-wrap:nowrap;white-space:nowrap;gap:1px;padding:3px 7px 3px 6px;font-size:11px;letter-spacing:0}
+.vpn-pill-on .vpn-pill-toggle{gap:4px;padding:2px 2px}
+.vpn-pill-on .vpn-pill-state{margin-right:0}
+.vpn-pill-on .vpn-pill-kindbtn{padding:2px 1px}
+.vpn-pill-on .vpn-pill-kind{font-size:10px;padding:2px 5px;letter-spacing:0}
+.vpn-pill-on .vpn-pill-mid{padding:2px 1px}
+.vpn-pill-on .vpn-pill-country-btn{flex-wrap:nowrap;gap:4px;padding:2px 1px;min-width:0}
+.vpn-pill-on .vpn-pill-flag{width:20px;height:14px}
+.vpn-pill-on .vpn-pill-country{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;min-width:0;font-size:10.5px;letter-spacing:-.2px;line-height:1}
+
+/* v1.5.24 (user: jangan panah ↓ besar, pakai segitiga kecil ▾ di kanan pill): chev kecil saja, ON/OFF. */
+.vpn-pill-chev{font-size:10px;line-height:1;opacity:.85;flex:0 0 auto}

@@ -813,7 +813,7 @@ function renderDashboard() {
          * provider/negara/kota tetap di tooltip baris ini. Logo,
          * label akun, pill, dan isi kartu lain tidak diubah. */
         const ipInfoCard = exitIpInfoOf(a);
-        const ipOnlyCard = ipInfoCard.ip ? ((ipInfoCard.on ? 'IP ' : 'IP terakhir ') + ipInfoCard.ip) : ipInfoCard.label;
+        const ipOnlyCard = ipInfoCard.ip ? ((ipInfoCard.on ? 'IP saat ini ' : 'IP terakhir ') + ipInfoCard.ip) : ipInfoCard.label;
         const proxyRow = '<div class="card-vpn-row">' + vpnPillHTML(a) + '</div>'
           + '<div class="card-proxy-sub' + (ipInfoCard.on ? '' : ' is-ip-off') + '" title="' + esc(accountVpnLabel(a)) + '">' + esc(ipOnlyCard) + '</div>';
         const noteRow = a.note ? '<div title="' + esc(a.note) + '" class="card-note">' + esc(a.note) + '</div>' : '';
@@ -1554,7 +1554,7 @@ function refreshAccountVpnUi(acc) {
           pill.outerHTML = vpnPillHTML(a);
           const card = btn.closest('.card');
           const sub = card ? card.querySelector('.card-proxy-sub') : null;
-          if (sub) { const ii = exitIpInfoOf(a); sub.textContent = ii.ip ? ((ii.on ? 'IP ' : 'IP terakhir ') + ii.ip) : ii.label; sub.classList.toggle('is-ip-off', !ii.on); }
+          if (sub) { const ii = exitIpInfoOf(a); sub.textContent = ii.ip ? ((ii.on ? 'IP saat ini ' : 'IP terakhir ') + ii.ip) : ii.label; sub.classList.toggle('is-ip-off', !ii.on); }
         }
       });
     });
@@ -1671,10 +1671,6 @@ function vpnPillKindOf(acc) {
   if (connModeOf(acc) === 'vpn' || vpnProviderOf(acc) === 'tunnel') return 'VPN';
   return 'Proxy';
 }
-/* v1.5.22 (user: tanda ▾ jangan kayak huruf v): ikon panah
- * bawah SVG asli dengan batang + kepala panah, bukan glyph
- * teks yang di sebagian font terbaca seperti huruf v. */
-const VPN_PILL_ARROW_ICON = '<span class="vpn-pill-arrow" aria-hidden="true"><svg class="vpn-pill-arrow-icon" viewBox="0 0 16 16" focusable="false"><path d="M8 2.75v8.5M4.25 8.25 8 12l3.75-3.75" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
 function vpnPillHTML(acc) {
   const st = vpnStateOf(acc);
   /* OFF yang benar-benar mati tetap menampilkan negara pilihan
@@ -1687,9 +1683,11 @@ function vpnPillHTML(acc) {
    * serikat ke panjangan jadi make singkatan di awal AS
    * (amerika serikat) jadinya"): nama negara panjang di pill
    * ditulis singkatan + nama utuh dalam kurung — Amerika
-   * Serikat jadi AS (Amerika Serikat) — tidak dipotong;
+   * Serikat jadi US (Amerika Serikat), berlaku semua negara
+   * panjang (KR (Korea Selatan), GB (Inggris Raya), AE (Uni
+   * Emirat Arab)); kepotong di kartu sempit tidak apa-apa;
    * nama pendek tetap seperti sebelumnya. */
-  const pillCountryLabel = country ? (countryNameOf(country).length > 11 ? (country === 'US' ? 'AS' : country) + ' (' + countryNameOf(country) + ')' : countryNameOf(country)) : '';
+  const pillCountryLabel = country ? (countryNameOf(country).length > 11 ? country + ' (' + countryNameOf(country) + ')' : countryNameOf(country)) : '';
   const countryName = country ? '<span class="vpn-pill-country">' + esc(pillCountryLabel) + '</span>' : '';
   /* v1.5.9 (user: tampilan tetap sebelumnya, tulisan hanya
    * ON/OFF; pas diklik saat OFF jadi ON): SATU pill, dua zona
@@ -1713,24 +1711,38 @@ function vpnPillHTML(acc) {
    * ubah semua (panel lengkap), kanan lambang+negara = ganti
    * negara saja (daftar simpel Muse tersedia, US dulu).
    * Titik+ON/OFF tetap nyala/mati langsung seperti sebelumnya.
-   * OFF tetap pendek: titik+OFF+VPN/Proxy+bendera+▾ saja,
-   * tanpa nama negara (user: "benderanya woy" — bendera
-   * negara pilihan tetap tampil juga saat OFF, klik bendera
-   * ganti negara). */
+   * OFF tetap pendek (koreksi user v1.5.24): titik+OFF
+   * VPN/Proxy+panah saja, tanpa gear/bendera/nama negara. */
   const otherKind = kindText === 'VPN' ? 'Proxy' : 'VPN';
   const kindTitle = 'Klik kiri: ganti ke ' + otherKind + (st.kind === 'on' || desiredPill.on
     ? ' sekarang untuk akun ini saja' + (otherKind === 'VPN' ? ' (VPN Bawaan tunnel di dalam AkunHub, negara keluar server terdekat)' : ' (Proxy Bawaan, negara bisa dipilih, IP beda tiap akun)')
     : ' — tetap OFF, klik ON untuk menyalakan jalur itu');
   const midTitle = 'Klik tengah: ubah semua (panel lengkap VPN/proxy, provider, negara, wilayah akun ini)';
   const countryTitle = 'Klik kanan: ganti negara saja' + (country ? ' (sekarang ' + countryNameOf(country) + ')' : '') + ' — daftar simpel tempat Muse tersedia, US dulu';
-  const midBtn = st.kind === 'on'
-    ? '<button type="button" class="vpn-pill-mid" data-vpn-pill="' + id + '" title="' + esc(midTitle) + '" aria-label="' + esc(midTitle) + '"><span class="vpn-pill-mid-ico" aria-hidden="true">⚙</span></button>'
-    : '<button type="button" class="vpn-pill-mid" data-vpn-pill="' + id + '" title="' + esc(midTitle) + '" aria-label="' + esc(midTitle) + '">' + VPN_PILL_ARROW_ICON + '</button>';
+  /* v1.5.24 (user: "kok di ganti?", koreksi terakhir menang):
+   * ON persis tampilan yang user nilai bagus — titik + ON +
+   * Proxy/VPN + gear ⚙ tengah + bendera + US (Amerika
+   * Serikat), segitiga kecil ▾ di kanan.
+   * OFF persis pill merah pendek v1.5.20 — titik + OFF
+   * VPN/Proxy (kedua kata tampil), segitiga kecil ▾ di kanan;
+   * tanpa gear, tanpa bendera, tanpa nama negara, tanpa
+   * panah ↓ besar. Segitiga kecil ▾ OFF membuka panel lengkap (ubah
+   * semua: provider/negara/wilayah), label VPN/Proxy tetap
+   * zona ganti jalur, titik+OFF tetap nyala langsung. */
+  const toggleBtn = '<button type="button" class="vpn-pill-toggle" data-vpn-pill-toggle="' + id + '" aria-pressed="' + (st.kind === 'on' ? 'true' : 'false') + '" title="' + esc(toggleTitle) + '" aria-label="' + esc(toggleTitle) + '"><span class="vpn-pill-dot"></span><span class="vpn-pill-state">' + stateText + '</span></button>';
+  if (st.kind !== 'on') {
+    return '<span class="vpn-pill' + cls + '" title="' + esc(kindText + ' • ' + accountVpnLabel(acc)) + '">'
+      + toggleBtn
+      + '<button type="button" class="vpn-pill-kindbtn" data-vpn-pill-kind="' + id + '" title="' + esc(kindTitle) + '" aria-label="' + esc(kindTitle) + '"><span class="vpn-pill-kind' + kindCls + '">VPN/Proxy</span></button>'
+      + '<button type="button" class="vpn-pill-mid" data-vpn-pill="' + id + '" title="' + esc(midTitle) + '" aria-label="' + esc(midTitle) + '"><span class="vpn-pill-chev" aria-hidden="true">▾</span></button>'
+      + '</span>';
+  }
+  const midBtn = '<button type="button" class="vpn-pill-mid" data-vpn-pill="' + id + '" title="' + esc(midTitle) + '" aria-label="' + esc(midTitle) + '"><span class="vpn-pill-mid-ico" aria-hidden="true">⚙</span></button>';
   const countryBtn = country
-    ? '<button type="button" class="vpn-pill-country-btn" data-vpn-pill-country="' + id + '" title="' + esc(countryTitle) + '" aria-label="' + esc(countryTitle) + '">' + flag + (st.kind === 'on' ? countryName : '') + VPN_PILL_ARROW_ICON + '</button>'
+    ? '<button type="button" class="vpn-pill-country-btn" data-vpn-pill-country="' + id + '" title="' + esc(countryTitle) + '" aria-label="' + esc(countryTitle) + '">' + flag + countryName + '<span class="vpn-pill-chev" aria-hidden="true">▾</span></button>'
     : '';
   return '<span class="vpn-pill' + cls + '" title="' + esc(kindText + ' • ' + accountVpnLabel(acc)) + '">'
-    + '<button type="button" class="vpn-pill-toggle" data-vpn-pill-toggle="' + id + '" aria-pressed="' + (st.kind === 'on' ? 'true' : 'false') + '" title="' + esc(toggleTitle) + '" aria-label="' + esc(toggleTitle) + '"><span class="vpn-pill-dot"></span><span class="vpn-pill-state">' + stateText + '</span></button>'
+    + toggleBtn
     + '<button type="button" class="vpn-pill-kindbtn" data-vpn-pill-kind="' + id + '" title="' + esc(kindTitle) + '" aria-label="' + esc(kindTitle) + '"><span class="vpn-pill-kind' + kindCls + '">' + kindText + '</span></button>'
     + midBtn + countryBtn + '</span>';
 }
@@ -2330,7 +2342,8 @@ function priorityPlaceOf(acc) {
   return place;
 }
 /* IP keluar akun untuk ditampilkan di kartu + daftar modal:
- * ON terbukti = IP aslinya, OFF = IP terakhir berlabel jujur,
+ * ON terbukti = "IP saat ini" (IP yang sedang dipakai),
+ * OFF = "IP terakhir" berlabel jujur,
  * belum pernah terbukti = disebut belum terbukti. */
 function exitIpInfoOf(acc) {
   if (!acc) return { ip: '', city: '', on: false, label: 'IP \u2014 belum terbukti' };
@@ -2339,7 +2352,7 @@ function exitIpInfoOf(acc) {
   const px = effectiveProxyOf(acc);
   const ip = (st.kind === 'on' && v.exitIp) || (px && px.exitIp) || v.exitIp || '';
   const city = v.city || (px && (px.city || px.region)) || '';
-  if (st.kind === 'on' && ip) return { ip, city, on: true, label: 'IP ' + ip + (city ? ' \u2022 ' + city : '') };
+  if (st.kind === 'on' && ip) return { ip, city, on: true, label: 'IP saat ini ' + ip + (city ? ' \u2022 ' + city : '') };
   if (ip) return { ip, city, on: false, label: 'IP terakhir ' + ip + (city ? ' \u2022 ' + city : '') };
   return { ip: '', city: '', on: false, label: 'IP \u2014 belum terbukti' };
 }
