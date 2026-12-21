@@ -3942,3 +3942,54 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .autostart-row input{margin-top:3px;width:17px;height:17px;flex:none;accent-color:#14b8a6}
 .autostart-row span{display:flex;flex-direction:column;gap:2px;font-size:13px;overflow-wrap:anywhere}
 .autostart-row small{font-size:11.5px;line-height:1.5;color:#c9d8d3;overflow-wrap:anywhere}
+
+/* v1.5.34 (user video: Pengendali masih kacau, tempelan kolom
+ * status tambah jelas, mis. "21 agent tersedia" dan kolom
+ * sejenisnya): tempelan tidak lagi kotak gelap bertepi keras.
+ * Latar kolom gradasi dua arah dari warna sampel bagian dalam
+ * kartunya sendiri (--stat-bg-l/r/t/b, disampel + dikompensasi
+ * filter video di controller-video.js) + semburat aksen warna
+ * kartu, tepi memudar HANYA di pinggir kolom (pusat tetap
+ * pekat menutup tulisan bawaan video, tidak dobel/berbayang),
+ * teks sejajar judul kartu (padding kiri 0,68cqw, tidak lagi
+ * terlalu kanan), tanpa blur. Penutup judul juga ditepikan
+ * memudar kanan/bawah, tidak kotak hitam. Video/robot utuh. */
+@property --stat-bg-t{syntax:"<color>";inherits:false;initial-value:rgb(24,30,72)}
+@property --stat-bg-b{syntax:"<color>";inherits:false;initial-value:rgb(14,18,48)}
+.ctrl-vid-stat{padding:0 .45cqw 0 .68cqw;border-radius:.6cqw;
+  transition:--stat-bg-l .35s ease,--stat-bg-r .35s ease,--stat-bg-t .35s ease,--stat-bg-b .35s ease}
+.ctrl-vid-stat::before{background:
+    radial-gradient(ellipse 85% 140% at 55% 50%,var(--stat-accent,rgba(56,89,199,.30)) 0%,transparent 62%),
+    linear-gradient(180deg,var(--stat-bg-t,rgb(24,30,72)) 0%,transparent 58%),
+    linear-gradient(180deg,transparent 42%,var(--stat-bg-b,rgb(14,18,48)) 100%),
+    linear-gradient(90deg,var(--stat-bg-l,rgb(16,23,54)),var(--stat-bg-r,rgb(21,30,70)));
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 4%,#000 93%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 15%,#000 85%,transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent 0%,#000 4%,#000 93%,transparent 100%),linear-gradient(180deg,transparent 0%,#000 15%,#000 85%,transparent 100%);
+  mask-composite:intersect}
+.ctrl-vid-title-cover{
+  -webkit-mask-image:linear-gradient(90deg,#000 82%,transparent 100%),linear-gradient(180deg,#000 78%,transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,#000 82%,transparent 100%),linear-gradient(180deg,#000 78%,transparent 100%);
+  mask-composite:intersect}
+
+/* v1.5.34: menu khas tiap AI agent + panel fitur canggih per agent.
+ * Ringan (CSS murni), tulisan membungkus tidak kepotong. */
+.agent-replica-module { flex-direction: column; gap: 2px; }
+.agent-replica-module-sub { font-size: .62cqw; font-weight: 600; color: #94a3b8; line-height: 1.15; text-align: center; }
+.agent-menu-status { margin-top: 12px; border: 1px solid #263244; border-radius: 14px; padding: 12px 14px; background: #0a0f16; display: flex; flex-direction: column; gap: 5px; }
+.agent-menu-status b { color: #e2e8f0; font-size: 14px; }
+.agent-menu-status span { color: #94a3b8; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.agent-menu-status-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.agent-menu-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.agent-menu-chip { border: 1px solid #134e4a; background: #04211e; color: #5eead4; border-radius: 999px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.agent-menu-chip:hover { background: #07332f; }
+.agent-feature-panel { margin-top: 12px; border: 1px solid #263244; border-radius: 14px; background: #070b11; padding: 12px 14px; }
+.agent-feature-panel > summary { cursor: pointer; color: #e2e8f0; font-weight: 800; font-size: 14px; }
+.agent-feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+.agent-feature-col h4 { margin: 0 0 8px; color: #5eead4; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.agent-feature-col p { color: #94a3b8; font-size: 12.5px; line-height: 1.5; margin: 0 0 8px; overflow-wrap: anywhere; }
+.agent-feature-btns { display: flex; flex-wrap: wrap; gap: 7px; }
+.agent-feature-btn { border: 1px solid #263244; background: #0d1420; color: #cbd5e1; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; font-weight: 650; cursor: pointer; text-align: left; }
+.agent-feature-btn:hover { border-color: #14b8a6; color: #fff; }
+.agent-feature-btn small { display: block; color: #7c8aa0; font-weight: 600; margin-top: 1px; }

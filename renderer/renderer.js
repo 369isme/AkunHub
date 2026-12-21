@@ -7597,6 +7597,159 @@ function openGeminiCommand(prompt) {
   if (input) { input.focus(); input.scrollIntoView({ block: 'nearest' }); }
 }
 
+
+/* v1.5.34: menu khas tiap AI agent (window.AGENT_MENU) — kemampuan
+ * asli agent itu dioptimalkan di AkunHub, bukan templat sama:
+ * kartu kiri/kanan/modul/chip/EXECUTE beda per agent, terhubung
+ * jalur nyata (CLI terdeteksi + folder proyek persetujuan
+ * eksplisit, akun layanan agent itu, Group Room peserta agent
+ * itu, Menu Perintah prompt khas). Status nyata di strip bawah
+ * stage; yang tidak bisa dari AkunHub jujur + jalan resminya. */
+function agentMenuOf(a) { return (window.AGENT_MENU || {})[a.id] || null; }
+function agentMenuLogoHTML(spec) {
+  if (!spec) return agentIconSVG('doc', '#8b9bb4');
+  if (spec.startsWith('file:')) return '<img src="' + esc(spec.slice(5)) + '" alt="" />';
+  if (spec.startsWith('icon:')) return agentIconSVG(spec.slice(5), '#a5b4fc');
+  return agentLogoHTML({ kind: spec });
+}
+function agentMenuStatusHTML(a) {
+  const m = agentMenuOf(a);
+  if (!m) return '';
+  const own = m.own && m.own.length ? agentAccountCount(m.own) : 0;
+  const ownText = m.own && m.own.length
+    ? 'Akun ' + m.own.join('/') + ': ' + own + (own ? ' (login di tab akunnya)' : ' — belum ada, klik kartu akun untuk tambah/login')
+    : 'Tanpa akun layanan khusus — model dari kartu kiri';
+  const cliText = m.cli
+    ? '<span id="agentCliStatus">CLI ' + esc(m.cli) + ': memeriksa terpasang…</span>'
+    : 'Tanpa CLI AkunHub — jalan di aplikasi/web resminya, AkunHub membuka akun + prompt khasnya';
+  return '<div class="agent-menu-status"><b>' + esc(a.name) + ' — ' + esc(m.route) + '</b><span>' + esc(m.cap) + '</span>'
+    + '<span>' + cliText + ' • ' + esc(ownText) + '</span>'
+    + '<span class="agent-menu-status-btns">'
+    + (m.cli ? '<button type="button" class="prov-btn primary" data-prov-act="agent-cli-run" data-agent="' + esc(a.id) + '">▶ Jalankan ' + esc(m.cli) + '</button>'
+      + '<button type="button" class="prov-btn" data-prov-act="agent-cli-install" data-agent="' + esc(a.id) + '">Pasang resmi</button>' : '')
+    + '<button type="button" class="prov-btn" data-prov-act="agent-group" data-agent="' + esc(a.id) + '">Group Room peserta ' + esc(a.name) + '</button>'
+    + '<button type="button" class="prov-btn" data-prov-act="agent-command" data-agent="' + esc(a.id) + '">✦ Suruh AI Agent</button>'
+    + '</span></div>'
+    + '<div class="agent-menu-chips">' + m.chips.map((c, i) => '<button type="button" class="agent-menu-chip" data-prov-act="agent-chip" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(c.label) + '</button>').join('') + '</div>';
+}
+
+/* Panel fitur khas per agent: kemampuan, contoh tugas satu klik,
+ * integrasi nyata, status/jalur, jadwal — semua tombol aktif,
+ * isinya beda per agent mengikuti AGENT_MENU. */
+function agentFeaturePanelHTML(a) {
+  const m = agentMenuOf(a);
+  if (!m) return '';
+  const itemBtn = (it, side, i) => '<button type="button" class="agent-feature-btn" data-prov-act="agent-menu-' + side + '" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(it.label) + '<small>' + esc(it.sub || '') + '</small></button>';
+  const jadwal = a.id === 'n8n'
+    ? '<p>Alur + jadwal nyata di daftar Otomasi di bawah hub ini; buat baru lewat chip atau EXECUTE.</p>'
+    : '<p>Agent ini tidak dijadwalkan langsung dari hub-nya; jadwalkan lewat n8n (pemicu waktu) atau Group Room. Tombol ini membuka Menu Perintah n8n terisi rencana jadwal untuk ' + esc(a.name) + '.</p>'
+      + '<div class="agent-feature-btns"><button type="button" class="agent-feature-btn" data-prov-act="agent-schedule" data-agent="' + esc(a.id) + '">Jadwalkan via n8n<small>Prompt jadwal khas ' + esc(a.name) + '</small></button></div>';
+  return '<details class="agent-feature-panel" open><summary>Fitur khas ' + esc(a.name) + ' — ' + esc(m.route) + '</summary>'
+    + '<div class="agent-feature-grid">'
+    + '<div class="agent-feature-col"><h4>Kemampuan dioptimalkan</h4><p>' + esc(m.cap) + '</p><div class="agent-feature-btns">'
+    + m.modules.map((mm, i) => '<button type="button" class="agent-feature-btn" data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" data-label="' + esc(mm.label) + '">' + esc(mm.label) + '<small>' + esc(mm.sub) + '</small></button>').join('')
+    + '</div></div>'
+    + '<div class="agent-feature-col"><h4>Contoh tugas satu klik</h4><p>Klik = Menu Perintah terbuka terisi prompt khas; Jalankan mengirim ke jalur nyata agent ini.</p><div class="agent-feature-btns">'
+    + m.chips.map((c, i) => '<button type="button" class="agent-feature-btn" data-prov-act="agent-chip" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(c.label) + '</button>').join('')
+    + '</div></div>'
+    + '<div class="agent-feature-col"><h4>Model & akun relevan</h4><div class="agent-feature-btns">'
+    + m.left.map((it, i) => itemBtn(it, 'left', i)).join('') + '</div></div>'
+    + '<div class="agent-feature-col"><h4>Integrasi & aksi khas</h4><div class="agent-feature-btns">'
+    + m.right.map((it, i) => itemBtn(it, 'right', i)).join('') + '</div></div>'
+    + '<div class="agent-feature-col"><h4>Status & jalur nyata</h4><p>' + (m.cli
+      ? 'CLI ' + esc(m.cli) + ' terdeteksi di status strip di atas (terpasang+versi / belum). Jalankan di folder proyek pilihanmu, perintah persis + persetujuan sebelum install/jalan.'
+      : 'Berjalan di aplikasi/web resminya; AkunHub membuka akun/layanannya di tab sendiri dan mengirim prompt khas lewat Group Room/Menu Perintah bila jalurnya ada.')
+    + '</p><div class="agent-feature-btns">'
+    + (m.cli ? '<button type="button" class="agent-feature-btn" data-prov-act="agent-cli-run" data-agent="' + esc(a.id) + '">▶ Jalankan CLI</button><button type="button" class="agent-feature-btn" data-prov-act="agent-cli-install" data-agent="' + esc(a.id) + '">Pasang resmi</button>' : '')
+    + '<button type="button" class="agent-feature-btn" data-prov-act="agent-group" data-agent="' + esc(a.id) + '">Group Room</button>'
+    + '<button type="button" class="agent-feature-btn" data-prov-act="agent-command" data-agent="' + esc(a.id) + '">✦ Suruh AI Agent</button>'
+    + '</div></div>'
+    + '<div class="agent-feature-col"><h4>Jadwal & otomasi</h4>' + jadwal + '</div>'
+    + '</div></details>';
+}
+function agentRefreshCliStatus(a) {
+  const m = agentMenuOf(a);
+  const el = document.getElementById('agentCliStatus');
+  if (!m || !m.cli || !el || !window.istana.cliDetect) return;
+  const apply = () => {
+    const d = (cliDetectCache || []).find((x) => x.name === m.cli);
+    const cur = document.getElementById('agentCliStatus');
+    if (!cur || !d) return;
+    cur.textContent = d.status === 'installed' ? 'CLI ' + m.cli + ': terpasang ✓ ' + (d.version || '')
+      : d.status === 'missing' ? 'CLI ' + m.cli + ': belum terpasang — tombol Pasang resmi (perintah persis + persetujuanmu)'
+      : 'CLI ' + m.cli + ': tidak bisa dideteksi otomatis' + (d.error ? ' (' + d.error + ')' : '');
+  };
+  if (cliDetectCache) { apply(); return; }
+  window.istana.cliDetect().then((r) => { cliDetectCache = (r && r.tools) || []; apply(); }).catch(() => { cliDetectCache = []; apply(); });
+}
+function openAgentCommand(agentId, prompt) {
+  if (typeof commandState !== 'function' || typeof commandRerenderPanel !== 'function') return;
+  const key = 'agent:' + agentId;
+  const st = commandState(key);
+  st.open = true;
+  if (prompt != null) st.text = prompt;
+  commandRerenderPanel(key);
+  const input = document.querySelector('#cmd-panel-agent-' + agentId + ' .cmd-input');
+  if (input) { input.focus(); input.scrollIntoView({ block: 'nearest' }); }
+}
+async function agentCliRun(a) {
+  const m = agentMenuOf(a);
+  const c = m && m.cli ? CLI_TOOLS.find((x) => x.name === m.cli) : null;
+  if (!c) { toast(a.name + ' tidak punya CLI yang dijalankan AkunHub — buka aplikasi/web resminya.'); return; }
+  if (!cliFolder) {
+    const r = await window.istana.cliPickFolder();
+    if (!r || !r.ok) { toast('Pilih folder proyek dulu untuk menjalankan ' + c.name + '.'); return; }
+    cliFolder = r.folder;
+  }
+  const ok = await window.istana.confirm('Jalankan ' + c.name + ' di terminal yang terlihat?\n\nFolder proyek: ' + cliFolder + '\nPerintah CLI resmi ' + c.name + ' berjalan di folder itu; kamu bisa menghentikannya di terminal.');
+  if (!ok || !ok.confirmed) return;
+  const r = await window.istana.cliRun({ name: c.name, confirmed: true, folder: cliFolder, useRouter: cliUseRouter });
+  toast(r && r.ok ? c.name + ' dijalankan di terminal folder proyek.' : String((r && r.error) || 'Gagal menjalankan ' + c.name + '.'));
+  logEvent('Agent ' + a.name + ' CLI dijalankan: ' + c.name);
+}
+async function agentCliInstall(a) {
+  const m = agentMenuOf(a);
+  const c = m && m.cli ? CLI_TOOLS.find((x) => x.name === m.cli) : null;
+  if (!c) { toast(a.name + ' dipasang dari situs/aplikasi resminya.'); return; }
+  const ok = await window.istana.confirm('Install ' + c.name + '?\n\nPerintah persis yang akan dijalankan di terminal yang terlihat (kamu bisa menghentikannya):\n\n' + c.cmd);
+  if (!ok || !ok.confirmed) return;
+  const r = await window.istana.cliInstall({ name: c.name, confirmed: true, folder: cliFolder || undefined });
+  toast(r && r.ok ? 'Terminal install ' + c.name + ' dibuka — lihat outputnya di sana.' : String((r && r.error) || 'Gagal membuka terminal install.'));
+  cliDetectCache = null;
+}
+async function agentMenuAct(a, item) {
+  if (!a || !item) return;
+  const act = item.act; const arg = item.arg;
+  if (act === 'cli-run') { await agentCliRun(a); return; }
+  if (act === 'cli-install') { await agentCliInstall(a); return; }
+  if (act === 'command') { openAgentCommand(a.id, arg || ''); return; }
+  if (act === 'group') { agentOpenGroup(a, arg || ''); return; }
+  if (act === 'docs') { try { await window.istana.openExternal(AGENT_DOCS_URL[a.id] || 'https://docs.n8n.io/'); } catch (e) { toast(String((e && e.message) || e)); } return; }
+  if (act === 'primary' || act === 'automation') { await openAgentPrimary(a); return; }
+  if (act === 'module') { showAgentModule(a.id, 0, arg || item.label); return; }
+  if (act === 'url') { await openBrowserTabInternal({ url: arg, partition: 'persist:browser', name: item.label, serviceId: 'browser', accountId: 'browser' }); return; }
+  if (act === 'account') {
+    const svc = agentServiceByNames(arg || []);
+    if (svc) {
+      const list = accounts.filter((x) => x.serviceId === svc.id);
+      if (list.length > 0) { await openAccount(list[0]); return; }
+      await openBrowserTabInternal({ url: svc.url, partition: 'persist:browser', name: svc.name, serviceId: svc.id, accountId: 'browser' });
+      return;
+    }
+    toast('Layanan ' + item.label + ' belum ditambahkan — tambahkan dari Providers, lalu login di tabnya.');
+    showHomePage('providers');
+  }
+}
+function agentOpenGroup(a, prompt) {
+  groupMode = 'personal';
+  groupPersonal = new Set(['agent:' + a.id]);
+  groupTarget = 'all';
+  showHomePage('group');
+  const input = $('#groupInput');
+  if (input && prompt) input.value = prompt;
+  toast('Group Room: peserta ' + a.name + ' dipilih. ' + (['claude-code', 'codex', 'gemini-cli'].includes(a.id) ? 'Pilih folder proyek CLI di Group Room, lalu Kirim.' : 'Lengkapi perintahnya lalu Kirim.'));
+}
+
 /* v1.4.3: perbaikan visual replika — latar nebula dari frame video
  * n8n sendiri (agent-replica-bg.webp, blur+gelap), tepi robot
  * feather, kartu putih robot polos (logo+nama n8n terhapus dari
@@ -7641,23 +7794,29 @@ function agentReplicaStageHTML(a) {
   out += '<svg class="agent-replica-wires" viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true">'
     + '<path d="M445 205 C470 245 540 250 590 262" /><path d="M640 205 L640 258" /><path d="M835 205 C810 245 740 250 690 262" />'
     + '<path class="agent-replica-arrow" d="M640 655 L640 692 M628 680 L640 694 L652 680" /></svg>';
-  out += AGENT_REPLICA_MODULES.map((m, i) => '<button type="button" class="agent-replica-card agent-replica-module" style="' + pos(m) + '" data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" data-label="' + esc(m.label) + '" title="' + esc(m.label) + '">'
-    + '<span class="agent-replica-module-ico">' + agentIconSVG(m.icon, '#c084fc') + '</span><span>' + esc(m.label) + '</span></button>').join('');
-  out += AGENT_REPLICA_PROVIDERS.map((p, i) => {
-    const n = agentAccountCount(p.names);
-    const st = n > 0 ? '<span class="agent-replica-status ok">● ' + n + (n === 1 ? ' account' : ' accounts') + '</span>'
-      : '<span class="agent-replica-status idle">○ No accounts yet</span>';
-    return '<button type="button" class="agent-replica-card agent-replica-provider' + (n > 0 ? ' has' : '') + '" style="' + pos(p) + ';--rep-color:' + esc(p.color) + '" data-prov-act="agent-replica-provider" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(p.label) + '">'
-      + '<span class="agent-replica-provider-logo">' + agentLogoHTML(p.logo) + '</span>'
+  const menu = agentMenuOf(a);
+  const modulePos = AGENT_REPLICA_MODULES;
+  out += (menu ? menu.modules : AGENT_REPLICA_MODULES).map((m, i) => '<button type="button" class="agent-replica-card agent-replica-module" style="' + pos(modulePos[i]) + '" data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" data-label="' + esc(m.label) + '" title="' + esc(m.label + (m.sub ? ' — ' + m.sub : '')) + '">'
+    + '<span class="agent-replica-module-ico">' + agentIconSVG(m.icon, '#c084fc') + '</span><span>' + esc(m.label) + '</span>'
+    + (m.sub ? '<span class="agent-replica-module-sub">' + esc(m.sub) + '</span>' : '') + '</button>').join('');
+  const leftPos = AGENT_REPLICA_PROVIDERS;
+  out += (menu ? menu.left : AGENT_REPLICA_PROVIDERS).map((p, i) => {
+    const n = p.act === 'account' ? agentAccountCount(p.arg || []) : 0;
+    const st = p.act === 'account'
+      ? (n > 0 ? '<span class="agent-replica-status ok">● ' + n + (n === 1 ? ' account' : ' accounts') + '</span>' : '<span class="agent-replica-status idle">○ No accounts yet</span>')
+      : '<span class="agent-replica-status via">' + esc(p.sub || '') + '</span>';
+    return '<button type="button" class="agent-replica-card agent-replica-provider' + (n > 0 ? ' has' : '') + '" style="' + pos(leftPos[i]) + '" data-prov-act="agent-menu-left" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(p.label + (p.sub ? ' — ' + p.sub : '')) + '">'
+      + '<span class="agent-replica-provider-logo">' + agentMenuLogoHTML(p.logo) + '</span>'
       + '<span class="agent-replica-provider-line"><b>' + esc(p.label) + '</b>' + st + '</span></button>';
   }).join('');
-  out += AGENT_REPLICA_INTEGRATIONS.map((g, i) => {
-    const n = g.svcNames ? agentAccountCount(g.svcNames) : 0;
-    const st = g.svcNames
+  const rightPos = AGENT_REPLICA_INTEGRATIONS;
+  out += (menu ? menu.right : AGENT_REPLICA_INTEGRATIONS).map((g, i) => {
+    const n = g.act === 'account' ? agentAccountCount(g.arg || []) : 0;
+    const st = g.act === 'account'
       ? (n > 0 ? '<span class="agent-replica-status ok">● ' + n + (n === 1 ? ' account' : ' accounts') + '</span>' : '<span class="agent-replica-status idle">○ No accounts yet</span>')
-      : '<span class="agent-replica-status via">' + esc(g.openLabel || 'Buka layanan') + '</span>';
-    return '<button type="button" class="agent-replica-card agent-replica-integration' + (n > 0 ? ' has' : '') + '" style="' + pos(g) + '" data-prov-act="agent-replica-integration" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(g.label) + '">'
-      + '<span class="agent-replica-integration-logo">' + agentLogoHTML(g.logo) + '</span>'
+      : '<span class="agent-replica-status via">' + esc(g.sub || 'Buka layanan') + '</span>';
+    return '<button type="button" class="agent-replica-card agent-replica-integration' + (n > 0 ? ' has' : '') + '" style="' + pos(rightPos[i]) + '" data-prov-act="agent-menu-right" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(g.label + (g.sub ? ' — ' + g.sub : '')) + '">'
+      + '<span class="agent-replica-integration-logo">' + agentMenuLogoHTML(g.logo) + '</span>'
       + '<span class="agent-replica-integration-text"><b>' + esc(g.label) + '</b>' + st + '</span></button>';
   }).join('');
   /* robot lingkar persis video: 3 frame asli video bergantian halus */
@@ -7668,7 +7827,7 @@ function agentReplicaStageHTML(a) {
     + '<span class="agent-replica-center-logo">' + agentCenterLogoHTML(a) + '</span>'
     + '<span class="agent-replica-center-name' + (a.center.title.length > 10 ? ' long' : '') + '">' + esc(a.center.title) + '</span>'
     + '<span class="agent-replica-center-sub">AI AGENT</span></button>';
-  out += '<button type="button" class="agent-replica-exec" data-prov-act="agent-action" data-agent="' + esc(a.id) + '">EXECUTE ACTIONS</button>';
+  out += '<button type="button" class="agent-replica-exec" data-prov-act="agent-action" data-agent="' + esc(a.id) + '">' + esc(menu ? menu.execLabel : 'EXECUTE ACTIONS') + '</button>';
   out += '</div>';
   return out;
 }
@@ -7687,12 +7846,15 @@ function renderAgentHubPage(id) {
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
       + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
+    out += agentMenuStatusHTML(a);
+  out += agentFeaturePanelHTML(a);
     if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
     if (typeof automationListHTML === 'function') out += automationListHTML();
     out += '</div>';
     el.innerHTML = out;
     bindCustomLogoFallbacks();
     const nv = el.querySelector('.agent-vid');
+    agentRefreshCliStatus(a);
     if (nv) { const unmute = () => { nv.muted = false; nv.play().catch(() => {}); }; nv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
     return;
   }
@@ -7702,6 +7864,8 @@ function renderAgentHubPage(id) {
      * semua dari video identik; klik lewat lapisan transparan. */
     out += agentGeminiVideoHTML(a);
     out += agentGeminiCountsHTML(a);
+    out += agentMenuStatusHTML(a);
+  out += agentFeaturePanelHTML(a);
     out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
@@ -7711,11 +7875,14 @@ function renderAgentHubPage(id) {
     el.innerHTML = out;
     bindCustomLogoFallbacks();
     const gv = el.querySelector('.agent-vid');
+    agentRefreshCliStatus(a);
     if (gv) { const unmute = () => { gv.muted = false; gv.play().catch(() => {}); }; gv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
     return;
   }
   /* v1.4.1: replika 100% video n8n untuk semua agent lain. */
   out += agentReplicaStageHTML(a);
+  out += agentMenuStatusHTML(a);
+  out += agentFeaturePanelHTML(a);
   /* v1.1.33: detail modul — modal diisi showAgentModule() saat modul
    * atas diklik; disembunyikan (hidden) sampai ada yang diklik. */
   out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
@@ -7731,6 +7898,7 @@ function renderAgentHubPage(id) {
   out += '</div>';
   el.innerHTML = out;
   bindCustomLogoFallbacks();
+  agentRefreshCliStatus(a);
   requestAnimationFrame(() => drawAgentWires());
 }
 /* ---------------- Detail modul agen (v1.1.33) ----------------
@@ -7854,6 +8022,14 @@ function agentModuleDetailHTML(a, m) {
     const what = label === 'EDITOR' ? 'editor kode' : 'browser';
     return agentModuleNote('Antigravity punya ' + what + ' sendiri di dalam IDE-nya — AkunHub tidak menjalankan ' + what + ' agen di aplikasi ini. Buka IDE-nya untuk memakai ' + what + 'nya. (AkunHub sendiri membuka layanan di tab internal.)')
       + '<p>' + primaryBtn + ' ' + docsBtn + '</p>';
+  }
+  const menu = agentMenuOf(a);
+  const mm = menu ? menu.modules.find((x) => x.label === label) : null;
+  if (mm) {
+    return agentModuleNote('<b>' + esc(a.name) + ' — ' + esc(mm.label) + ':</b> ' + esc(mm.sub) + '. ' + esc(menu.cap))
+      + cliBlock
+      + '<p>' + primaryBtn + ' ' + openBtn('agent-command', 'data-agent="' + esc(a.id) + '"', '✦ Suruh AI Agent') + ' '
+      + openBtn('agent-group', 'data-agent="' + esc(a.id) + '"', 'Group Room') + ' ' + docsBtn + '</p>';
   }
   return agentModuleNote('Modul "' + label + '" belum punya tampilan isi sendiri di AkunHub — tidak ada data palsu yang ditampilkan. Buka agennya untuk memakai modul ini di layanan aslinya.')
     + '<p>' + primaryBtn + '</p>';
@@ -7983,6 +8159,13 @@ async function openAgentIntegration(agent, idx) {
   if (g.url) await openBrowserTabInternal({ url: g.url, partition: 'persist:browser', name: g.label, serviceId: 'browser', accountId: 'browser' });
 }
 async function openAgentAction(agent) {
+  const m = agentMenuOf(agent);
+  if (m) {
+    if (m.execAct === 'cli-run') { await agentCliRun(agent); return; }
+    if (m.execAct === 'command') { openAgentCommand(agent.id, m.execArg || ''); return; }
+    await openAgentPrimary(agent);
+    return;
+  }
   if (agent.execTarget === 'cli') { showHomePage('cli'); return; }
   await openAgentPrimary(agent);
 }
@@ -8208,6 +8391,13 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-talk-next') { const lines = (window.AGENT_TALK || {})[el.dataset.agent] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); const tx = document.getElementById('agentTalkText'); if (tx) tx.textContent = lines[i]; } return; }
   /* v1.5.33: chip video Gemini CLI — buka Menu Perintah hub terisi
    * prompt chip itu, tinggal lengkapi lalu Jalankan. */
+  if (act === 'agent-menu-left' || act === 'agent-menu-right') { const a = window.agentById(el.dataset.agent); const m = a && agentMenuOf(a); if (a && m) await agentMenuAct(a, (act === 'agent-menu-left' ? m.left : m.right)[Number(el.dataset.idx)]); return; }
+  if (act === 'agent-chip') { const a = window.agentById(el.dataset.agent); const m = a && agentMenuOf(a); if (a && m && m.chips[Number(el.dataset.idx)]) openAgentCommand(a.id, m.chips[Number(el.dataset.idx)].prompt); return; }
+  if (act === 'agent-schedule') { const a = window.agentById(el.dataset.agent); if (a) { showHomePage('agent-n8n'); setTimeout(() => openAgentCommand('n8n', 'Buat otomasi n8n terjadwal untuk tugas ' + a.name + ': '), 60); } return; }
+  if (act === 'agent-group') { const a = window.agentById(el.dataset.agent); if (a) agentOpenGroup(a, ''); return; }
+  if (act === 'agent-command') { const a = window.agentById(el.dataset.agent); if (a) openAgentCommand(a.id, null); return; }
+  if (act === 'agent-cli-run') { const a = window.agentById(el.dataset.agent); if (a) await agentCliRun(a); return; }
+  if (act === 'agent-cli-install') { const a = window.agentById(el.dataset.agent); if (a) await agentCliInstall(a); return; }
   if (act === 'agent-gemini-chip') { openGeminiCommand(GEMINI_CHIP_PROMPTS[Number(el.dataset.idx)] || ''); return; }
   /* v1.5.33: robot video Gemini CLI diklik — bicara (ucapan khas
    * bergantian) + buka Menu Perintah hub yang ada. */

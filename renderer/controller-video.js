@@ -572,6 +572,7 @@ function controllerVideoPlace(el, r, tr) {
 let controllerVideoDomCache = null;
 let controllerVideoLastZoomSig = '';
 let controllerVideoLastStatsAt = 0;
+let controllerVideoLastSampleAt = 0;
 function controllerVideoDom() {
   const c = controllerVideoDomCache;
   if (c && c.wrap.isConnected && c.video.isConnected) return c;
@@ -627,41 +628,57 @@ function controllerVideoSampleCardColors(dom, cfg, tr) {
     ctx.drawImage(v, 0, 0, 320, 180);
     const img = ctx.getImageData(0, 0, 320, 180).data;
     const median = (vals) => { vals.sort((a, b) => a - b); return vals[Math.floor(vals.length / 2)] || 0; };
+    /* v1.5.34 (user video: tempelan kolom status masih kacau,
+     * kotak gelap tidak nyatu, mis. kolom "21 agent tersedia"):
+     * warna disampel dari SELURUH bagian dalam kartu di sekitar
+     * kolom status (strip atas di bawah judul + strip bawah
+     * kartu), bukan cuma tepi kolomnya, piksel terang teks/glow
+     * dibuang, median kiri/kanan/atas/bawah jadi gradasi dua
+     * arah --stat-bg-l/r/t/b. Warna sampel dikompensasi filter
+     * CSS video (contrast/saturate/brightness) — dulu sampel
+     * mentah tanpa filter jadi lebih gelap dari kartu aslinya,
+     * itu sebabnya tempelan kelihatan kotak hitam. */
+    const lift = (rgb) => {
+      let [r0, g0, b0] = rgb;
+      r0 = (r0 - 128) * 1.07 + 128; g0 = (g0 - 128) * 1.07 + 128; b0 = (b0 - 128) * 1.07 + 128;
+      const gray = 0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0;
+      const sat = (v) => Math.max(0, Math.min(255, Math.round((gray + (v - gray) * 1.2) * 1.02)));
+      return [sat(r0), sat(g0), sat(b0)];
+    };
     dom.stats.forEach((el) => {
       const card = cfg.overlay.find((o) => o.kind === el.dataset.stat);
       if (!card) return;
-      /* Rect kolom status yang sama persis dengan penempatan,
-       * sudah termasuk zoom video saat ini. */
-      const X = (tr[0] * (card.x + 3.95) + tr[1]) / 100 * 320;
-      const Y = (tr[2] * (card.y + 4.55) + tr[3]) / 100 * 180;
-      const W = tr[0] * (card.w - 4.15) / 100 * 320;
-      const H = tr[2] * 5.4 / 100 * 180;
-      const sides = [[], []];
+      /* Rect bagian dalam kartu kanan logo, sudah termasuk zoom. */
+      const X = (tr[0] * (card.x + 4.35) + tr[1]) / 100 * 320;
+      const W = tr[0] * (card.w - 4.7) / 100 * 320;
+      const rows = [0.5, 1.3, 2.1, 3.0, 3.8, 9.3, 10.0]; /* % frame dari atas kartu: di atas + di bawah baris status bawaan */
+      const sides = [[], []]; const tops = []; const bots = [];
       for (let i = 0; i <= 24; i += 1) {
-        const x = Math.round(X + W * (0.06 + 0.88 * i / 24));
+        const x = Math.round(X + W * (0.04 + 0.92 * i / 24));
         if (x < 0 || x >= 320) continue;
-        [0.06, 0.14, 0.86, 0.94].forEach((fy) => {
-          const y = Math.round(Y + H * fy);
+        rows.forEach((dy) => {
+          const y = Math.round((tr[2] * (card.y + dy) + tr[3]) / 100 * 180);
           if (y < 0 || y >= 180) return;
-          const p = (y * 320 + x) * 4;
-          const r0 = img[p], g0 = img[p + 1], b0 = img[p + 2];
-          const lum = 0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0;
-          if (lum > 150) return; /* glow/teks/border terang bukan warna dalam kartu */
+          const pp = (y * 320 + x) * 4;
+          const r0 = img[pp], g0 = img[pp + 1], b0 = img[pp + 2];
+          if (0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0 > 115) return;
           sides[x < X + W / 2 ? 0 : 1].push([r0, g0, b0]);
+          (dy < 5 ? tops : bots).push([r0, g0, b0]);
         });
       }
-      const cols = sides.map((pts) => {
-        if (pts.length < 4) return null;
-        return [0, 1, 2].map((ch) => median(pts.map((q) => q[ch])));
-      });
-      if (!cols[0] && !cols[1]) return;
-      const left = cols[0] || cols[1];
-      const right = cols[1] || cols[0];
-      const sig = left.join(',') + '|' + right.join(',');
+      const med = (pts) => pts.length < 4 ? null : lift([0, 1, 2].map((ch) => median(pts.map((q) => q[ch]))));
+      const left = med(sides[0]) || med(sides[1]);
+      const right = med(sides[1]) || med(sides[0]);
+      if (!left || !right) return;
+      const top = med(tops) || left;
+      const bot = med(bots) || right;
+      const sig = [left, right, top, bot].map((c) => c.join(',')).join('|');
       if (el.dataset.statBg === sig) return;
       el.dataset.statBg = sig;
-      el.style.setProperty('--stat-bg-l', 'rgb(' + left[0] + ',' + left[1] + ',' + left[2] + ')');
-      el.style.setProperty('--stat-bg-r', 'rgb(' + right[0] + ',' + right[1] + ',' + right[2] + ')');
+      el.style.setProperty('--stat-bg-l', 'rgb(' + left.join(',') + ')');
+      el.style.setProperty('--stat-bg-r', 'rgb(' + right.join(',') + ')');
+      el.style.setProperty('--stat-bg-t', 'rgb(' + top.join(',') + ')');
+      el.style.setProperty('--stat-bg-b', 'rgb(' + bot.join(',') + ')');
     });
     /* v1.5.25 (user: kotak judul Pengendali kayak di-blur
      * belakangnya, kotak hitam menutup tulisan): latar penutup
@@ -734,8 +751,13 @@ function controllerVideoZoomApply() {
     controllerVideoLastStatsAt = now;
     controllerVideoCardStatsRefresh();
     controllerVideoStatusRefresh();
-    /* v1.5.20: warna kolom status mengikuti kartu aslinya di
-     * frame ini (zoom/warna berubah = ikut berubah), 1x/detik. */
+  }
+  /* v1.5.34: warna kolom status disampel ulang tiap 350ms
+   * (kanvas kecil 320x180, ringan) supaya saat video zoom /
+   * warna kartu berubah tempelan langsung ikut, tidak
+   * tertinggal jadi kotak gelap. */
+  if (now - controllerVideoLastSampleAt >= 350) {
+    controllerVideoLastSampleAt = now;
     controllerVideoSampleCardColors(dom, cfg, tr);
   }
   if (sig === controllerVideoLastZoomSig) return;
@@ -756,19 +778,19 @@ function controllerVideoZoomApply() {
   /* Angka asli ketujuh kartu mengikuti zoom tiap video:
    * penempatan per kind yang sama (terukur menutup angka
    * bawaan video di semua 9 video, judul kartu tetap asli).
-   * v1.5.14 (user: angka asli jangan terlalu dekat logo):
-   * lapisan penutup tetap mulai di x+3,95 menutup tulisan
-   * bawaan video sampai bersih (tanpa ghosting), tetapi teks
-   * angka aslinya digeser jauh ke kanan lewat padding kiri
-   * 2,35cqw di CSS — jarak aman jelas dari logo kartu di
-   * SEMUA kartu/video, logo tidak tertutup. Lebar sampai tepi
-   * kanan kartu + huruf sedikit lebih kecil supaya angka
-   * panjang tetap muat satu baris. */
-  const statFont = (0.9 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
+   * v1.5.34 (user video: tempelan kolom status masih kacau,
+   * kotak gelap, tulisan terlalu kanan): kolom mulai di
+   * x+4,35 (tepat kanan logo, logo tidak tertutup), teks
+   * sejajar judul kartu lewat padding kiri 0,68cqw di CSS,
+   * kolom lebih tinggi (h 5,85) supaya tepi memudar di CSS
+   * berada di atas/bawah tulisan bawaan video — pusat kolom
+   * tetap pekat menutup tulisan bawaan sampai bersih tanpa
+   * dobel/berbayang, tepinya menyatu ke dalam kartu. */
+  const statFont = (0.95 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
   dom.stats.forEach((el) => {
     const card = cfg.overlay.find((o) => o.kind === el.dataset.stat);
     if (!card) return;
-    controllerVideoPlace(el, { x: card.x + 3.95, y: card.y + 4.55, w: card.w - 4.15, h: 5.4 }, tr);
+    controllerVideoPlace(el, { x: card.x + 4.35, y: card.y + 4.3, w: card.w - 4.7, h: 5.85 }, tr);
     if (el.style.fontSize !== statFont) el.style.fontSize = statFont;
   });
   const repairOpacity = repair.toFixed(3);
