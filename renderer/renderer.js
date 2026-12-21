@@ -1036,6 +1036,24 @@ function setConnDesired(acc, on, mode, provider, country, region) {
     at: Date.now(),
   };
 }
+/* v1.5.27 (user: "proxy/VPN jangan mati kecuali dimatikan"):
+ * pilihan ON tersimpan permanen — putus/proxy mati/restart
+ * aplikasi/laptop nyala lagi wajib nyambung lagi otomatis ke
+ * negara tersedia (US/Kanada dulu) IP beda, dicoba terus tanpa
+ * batas berhenti (jeda ringan membesar, langsung coba lagi
+ * saat jaringan kembali), tidak boleh menyerah jadi OFF
+ * sendiri. Satu-satunya yang mematikan: user menekan OFF —
+ * dan OFF manual itu TETAP mati, tidak dinyalakan lagi sendiri
+ * oleh penjaga/watchdog/gerbang masuk/pemulihan proxy mati,
+ * termasuk akun Muse (menggantikan kunci lama Muse selalu
+ * dinyalakan lagi). Akun Muse yang belum pernah memilih
+ * tetap dijaga nyala seperti sebelumnya. */
+function hasExplicitConnChoice(acc) {
+  return !!(acc && acc.connDesired && typeof acc.connDesired === 'object' && typeof acc.connDesired.on === 'boolean');
+}
+function isManualOff(acc) {
+  return hasExplicitConnChoice(acc) && acc.connDesired.on === false;
+}
 function proxyOfAccount(accId) {
   const a = accounts.find((x) => x.id === accId);
   return effectiveProxyOf(a);
@@ -1536,9 +1554,9 @@ function accountVpnLabel(acc) {
       + (acc.vpnFallbackFrom ? ' • pengganti karena ' + VPN_PROVIDERS[acc.vpnFallbackFrom].label + ' belum terhubung' : '');
   }
   if (st.kind === 'checking') {
-    return 'OFF — mengecek IP keluar… pilihan ' + (st.wanted ? placeFlagLabel(st.wanted, '') : 'negara mana saja') + ' • ' + providerLabel + ' — pilihan ON tersimpan, menyala sendiri sesudah aplikasi/laptop dibuka lagi; belum disebut aktif sebelum terbukti';
+    return 'Menyambung lagi… mengecek IP keluar, pilihan ' + (st.wanted ? placeFlagLabel(st.wanted, '') : 'negara mana saja') + ' • ' + providerLabel + ' — pilihan ON tersimpan permanen, dicoba terus sampai terbukti; belum disebut ON sebelum IP keluar terbukti';
   }
-  return 'OFF — ' + vpnFailReason(acc) + ' • ' + providerLabel
+  return 'Menyambung lagi… ' + vpnFailReason(acc) + ' • ' + providerLabel + ' — pilihan ON tidak dimatikan, dicoba lagi otomatis terus sampai nyala (matikan hanya lewat tombol OFF/Matikan)'
     + (connModeOf(acc) === 'vpn' ? ' • hubungkan aplikasi VPN-nya ke negara pilihan, AkunHub mengecek ulang otomatis' : '');
 }
 /* Cek IP keluar akun ini sekarang. fallback=true (jalur aktivasi):
@@ -1738,7 +1756,7 @@ function vpnPillHTML(acc) {
   const toggleTitle = st.kind === 'on'
     ? 'Klik untuk matikan ' + kindText + ' akun ini (tetap OFF sesudah aplikasi/laptop dibuka lagi)'
     : (desiredPill.on
-      ? 'Pilihan ON tersimpan' + (country ? ' ke ' + countryNameOf(country) : '') + ' — menyala sendiri sesudah aplikasi/laptop dibuka lagi, lagi dicoba otomatis. Klik untuk coba sekarang; matikan lewat panel bendera kalau mau membatalkan'
+      ? 'Pilihan ON tersimpan permanen' + (country ? ' ke ' + countryNameOf(country) : '') + ' — lagi menyambung lagi, dicoba terus sampai terbukti, tidak mati sendiri. Klik untuk coba sekarang; matikan manual lewat gear panel kalau mau berhenti'
       : 'Klik untuk nyalakan Proxy Bawaan akun ini saja' + (country ? ' ke ' + countryNameOf(country) : '') + ' di latar belakang AkunHub — tetap ON sesudah aplikasi/laptop dibuka lagi, ON hijau hanya sesudah IP keluar terbukti');
   /* v1.5.21 (ide user: pill tiga zona versi simpel) — kiri
    * label VPN/Proxy = ganti VPN/proxy langsung, tengah =
@@ -1801,6 +1819,130 @@ const VPN_PROVIDER_LOGOS = {
   tunnelbear: { src: 'assets/vpn/tunnelbear.png', tile: 'mi-orange' },
   hotspot: { src: 'assets/vpn/hotspot.png', tile: 'mi-green' },
 };
+/* v1.5.27 (user memilih: Urban extension per profil Chrome,
+ * beda IP): satu akun = satu profil Chrome sendiri, extension
+ * Urban di profil itu pilih negara US/Kanada, IP tiap profil
+ * bisa beda. Ini DI LUAR tab AkunHub: login sekali per profil,
+ * negara/extension tersimpan di profilnya. AkunHub tidak bisa
+ * dan tidak mengklaim bisa menyalakan extension dari luar —
+ * Connect tetap user klik di profil itu. Peringatan jujur:
+ * extension Urban pernah dilaporkan mengumpulkan percakapan
+ * AI, hati-hati untuk akun AI. Status jujur saja: Profil
+ * belum dibuat / Profil sudah dibuat (folder Default ada);
+ * tidak ada klaim Urban aktif/IP beda sebelum user Cek IP di
+ * profilnya. Ringan: hanya profil yang diklik yang dibuka. */
+let urbanStatusCache = null;
+function urbanCountryOf(acc) {
+  const c = acc && acc.urbanCountry;
+  return MUSE_COUNTRIES.includes(c) ? c : 'US';
+}
+function urbanCountryOptions(selected) {
+  return MUSE_COUNTRIES.map((code) =>
+    '<option value="' + code + '"' + (code === selected ? ' selected' : '') + '>'
+    + esc(countryNameOf(code)) + ' (' + code + ')' + (code === 'US' ? ' — prioritas' : (code === 'CA' ? ' — prioritas berikutnya' : '')) + '</option>'
+  ).join('');
+}
+async function refreshUrbanStatus() {
+  try {
+    urbanStatusCache = await window.istana.urbanStatus({ accountIds: accounts.map((a) => a.id) });
+  } catch (e) { urbanStatusCache = null; }
+  return urbanStatusCache;
+}
+function urbanProfileCreated(acc) {
+  return !!(urbanStatusCache && urbanStatusCache.profiles && urbanStatusCache.profiles[acc.id] && urbanStatusCache.profiles[acc.id].created);
+}
+function urbanGuideSteps(country) {
+  return '<ol class="vpn-panel-steps urban-steps">'
+    + '<li>Profil pertama kali: halaman resmi <b>Urban VPN Proxy</b> di Chrome Web Store ikut terbuka — pasang extension-nya sendiri di profil itu (AkunHub tidak memasang diam-diam).</li>'
+    + '<li>Klik ikon <b>Urban</b> di profil Chrome itu, pilih <b>' + esc(countryNameOf(country)) + '</b>, klik <b>Connect</b>.</li>'
+    + '<li>Login layanan akun ini sekali di profil itu; negara + extension tersimpan di profilnya.</li>'
+    + '<li>Klik <b>Cek IP</b> untuk melihat IP + negara profil itu sendiri — beda profil, IP-nya bisa beda.</li></ol>';
+}
+function urbanWarningHTML() {
+  return '<div class="urban-warning">⚠ Extension Urban pernah dilaporkan mengumpulkan percakapan AI — hati-hati untuk akun AI. Ini di luar tab AkunHub dan AkunHub tidak bisa menyalakan extension dari luar; Connect tetap kamu klik di profil itu.</div>';
+}
+async function openUrbanProfile(acc, checkIp) {
+  if (!acc) return;
+  const r = await window.istana.urbanOpen({ accountId: acc.id, url: accountUrl(acc), checkIp: !!checkIp }).catch((e) => ({ ok: false, error: cleanNetError(e) }));
+  if (!r || !r.ok) {
+    toast('Urban profil ' + acc.name + ': ' + ((r && r.error) || 'gagal dibuka'));
+    return;
+  }
+  toast(r.firstRun
+    ? 'Profil Chrome baru untuk ' + acc.name + ' dibuka + halaman resmi Urban VPN Proxy — pasang extension-nya, pilih ' + countryNameOf(urbanCountryOf(acc)) + ', Connect, lalu Cek IP.'
+    : 'Profil Chrome ' + acc.name + ' dibuka' + (checkIp ? ' + halaman Cek IP — lihat IP + negara profil itu di sana' : ' — klik ikon Urban, pilih ' + countryNameOf(urbanCountryOf(acc)) + ', Connect') + '.');
+  setTimeout(async () => { await refreshUrbanStatus(); fillUrbanPanel(); renderUrbanModalList(); }, 2500);
+}
+async function deleteUrbanProfile(acc) {
+  if (!acc) return;
+  const c = await window.istana.confirm('Hapus profil Chrome Urban untuk "' + acc.name + '"?\n\nFolder profilnya (login + extension di profil itu) dihapus. Akun AkunHub-nya TIDAK dihapus. Tutup dulu Chrome profil itu kalau masih terbuka.');
+  if (!c || !c.confirmed) return;
+  const r = await window.istana.urbanDelete({ accountId: acc.id }).catch((e) => ({ ok: false, error: cleanNetError(e) }));
+  toast(r && r.ok ? 'Profil Urban ' + acc.name + ' dihapus. Akun AkunHub tetap ada.' : ('Gagal hapus profil: ' + ((r && r.error) || 'tidak diketahui')));
+  await refreshUrbanStatus(); fillUrbanPanel(); renderUrbanModalList();
+}
+function fillUrbanPanel() {
+  const box = document.getElementById('vpnPanelUrban');
+  const acc = accounts.find((a) => a.id === vpnPanelAccId);
+  if (!box || !acc) return;
+  const created = urbanProfileCreated(acc);
+  const chromeFound = urbanStatusCache ? urbanStatusCache.chromeFound : null;
+  const country = urbanCountryOf(acc);
+  box.innerHTML = '<div class="urban-head"><span class="vpn-provider-logo mi-rose"><img src="assets/vpn/urban.svg" alt="" /></span>'
+    + '<b>Urban extension per profil Chrome — beda IP</b></div>'
+    + '<div class="urban-note">Satu akun = satu profil Chrome sendiri. Extension Urban di profil itu pilih negara US/Kanada, jadi IP tiap profil bisa beda. Di luar tab AkunHub, login sekali per profil.</div>'
+    + urbanWarningHTML()
+    + '<div class="urban-state">' + (chromeFound === false
+      ? 'Chrome tidak ditemukan di PC ini — pasang Chrome dulu dari google.com/chrome.'
+      : (created ? '● Profil sudah dibuat untuk akun ini' : '○ Profil belum dibuat untuk akun ini'))
+    + ' • negara pilihan: ' + flagImgCls(country, 'vpn-panel-flag') + esc(countryNameOf(country)) + '</div>'
+    + '<label class="vpn-panel-label">Negara Urban profil ini</label>'
+    + '<select id="vpnPanelUrbanCountry" class="vpn-panel-select">' + urbanCountryOptions(country) + '</select>'
+    + '<div class="vpn-panel-btns"><button type="button" class="vpn-panel-btn is-urban" data-urban-panel="open">Buka profil Urban Chrome</button>'
+    + '<button type="button" class="vpn-panel-btn" data-urban-panel="cek-ip">Cek IP</button>'
+    + (created ? '<button type="button" class="vpn-panel-btn" data-urban-panel="delete">Hapus profil</button>' : '') + '</div>'
+    + urbanGuideSteps(country);
+  const sel = box.querySelector('#vpnPanelUrbanCountry');
+  sel.addEventListener('change', async () => {
+    acc.urbanCountry = sel.value;
+    await persist();
+    fillUrbanPanel();
+    toast('Negara Urban profil ' + acc.name + ' disimpan: ' + countryNameOf(sel.value) + ' — pilih negara yang sama di extension Urban profil itu, lalu Connect.');
+  });
+  refreshVpnPicker(sel);
+}
+function renderUrbanModalList() {
+  const box = $('#urbanProfileList');
+  if (!box) return;
+  const list = aiAccountsForVpn();
+  const createdCount = urbanStatusCache ? urbanStatusCache.createdCount : list.filter((a) => urbanProfileCreated(a)).length;
+  const head = $('#urbanProfileSummary');
+  if (head) {
+    head.textContent = 'Profil Urban sudah dibuat: ' + createdCount + ' dari ' + list.length + ' akun'
+      + (urbanStatusCache && !urbanStatusCache.chromeFound ? ' • Chrome tidak ditemukan di PC ini' : '');
+  }
+  box.innerHTML = list.length ? list.map((acc) => {
+    const svc = svcById(acc.serviceId);
+    const created = urbanProfileCreated(acc);
+    const country = urbanCountryOf(acc);
+    return '<div class="urban-row">'
+      + '<span class="vpn-bulk-name"><b>' + esc(acc.name) + '</b><small>' + esc(svc ? svc.name : acc.serviceId) + '</small>' + labelCapsule(acc) + '</span>'
+      + '<span class="urban-row-state' + (created ? ' is-created' : '') + '">' + (created ? '● Profil sudah dibuat' : '○ Profil belum dibuat') + '</span>'
+      + '<select class="urban-row-country" data-urban-country="' + esc(acc.id) + '" aria-label="Negara Urban ' + esc(acc.name) + '">' + urbanCountryOptions(country) + '</select>'
+      + '<button type="button" class="btn-ghost urban-row-btn" data-urban-open="' + esc(acc.id) + '">Buka</button>'
+      + '<button type="button" class="btn-ghost urban-row-btn" data-urban-cekip="' + esc(acc.id) + '">Cek IP</button>'
+      + (created ? '<button type="button" class="btn-ghost urban-row-btn" data-urban-delete="' + esc(acc.id) + '">Hapus profil</button>' : '')
+      + '</div>';
+  }).join('') : '<p class="field-note">Tidak ada akun AI.</p>';
+}
+async function prepareUrbanSelected() {
+  const selected = aiAccountsForVpn().filter((acc) => vpnBulkSelected.has(acc.id));
+  if (!selected.length) { toast('Centang dulu akun yang mau disiapkan folder profil Urban-nya.'); return; }
+  const r = await window.istana.urbanPrepare({ accountIds: selected.map((a) => a.id) }).catch((e) => ({ ok: false, prepared: 0, error: cleanNetError(e) }));
+  toast('Folder profil Urban disiapkan untuk ' + ((r && r.prepared) || 0) + ' akun terpilih. Chrome tetap dibuka satu-satu lewat tombol Buka — membuka banyak profil Chrome sekaligus makan RAM.');
+  await refreshUrbanStatus(); renderUrbanModalList();
+}
+
 function vpnPanelEl() {
   let el = document.getElementById('vpnPillPanel');
   if (el) return el;
@@ -1836,6 +1978,7 @@ function vpnPanelEl() {
     + '<div class="vpn-panel-ipcheck" id="vpnPanelIpCheck" aria-live="polite"></div>'
     + '<div class="vpn-panel-install" id="vpnPanelInstall" hidden><button type="button" class="vpn-panel-btn is-install" data-vpn-panel="install" id="vpnPanelInstallBtn">Unduh aplikasi Windows resmi</button>'
     + '<ol class="vpn-panel-steps" id="vpnPanelSteps"></ol></div>'
+    + '<div class="vpn-panel-urban" id="vpnPanelUrban"></div>'
     + '<div class="vpn-panel-status" id="vpnPanelStatus"></div>'
     + '<div class="vpn-panel-note" id="vpnPanelNote"></div>'
     + '<div class="vpn-panel-note">Proxy terverifikasi, bukan tunnel VPN.</div>';
@@ -1880,6 +2023,15 @@ function vpnPanelEl() {
     else fillVpnPanel(true);
   });
   el.addEventListener('click', async (e) => {
+    const ub = e.target.closest('[data-urban-panel]');
+    if (ub) {
+      const uacc = accounts.find((a) => a.id === vpnPanelAccId);
+      if (!uacc) return;
+      if (ub.dataset.urbanPanel === 'open') await openUrbanProfile(uacc, false);
+      else if (ub.dataset.urbanPanel === 'cek-ip') await openUrbanProfile(uacc, true);
+      else if (ub.dataset.urbanPanel === 'delete') await deleteUrbanProfile(uacc);
+      return;
+    }
     const b = e.target.closest('[data-vpn-panel]');
     if (!b) return;
     const acc = accounts.find((a) => a.id === vpnPanelAccId);
@@ -1892,7 +2044,9 @@ function vpnPanelEl() {
       sel.focus();
       return;
     }
-    if (b.dataset.vpnPanel === 'off' || (b.dataset.vpnPanel === 'on' && vpnStateOf(acc).kind === 'on')) {
+    if (b.dataset.vpnPanel === 'off' || (b.dataset.vpnPanel === 'on' && (vpnStateOf(acc).kind === 'on' || connDesiredOf(acc).on))) {
+      /* v1.5.27: pilihan ON yang lagi menyambung lagi juga bisa
+       * dimatikan manual dari sini — sesudah itu tetap mati. */
       await turnOffAccountVpn(acc);
       fillVpnPanel(false);
       return;
@@ -2012,7 +2166,7 @@ function fillVpnPanel(keepChoice) {
     : provider === 'bawaan'
     ? 'Coba proxy dulu, simpel: Bawaan AkunHub jalan di latar belakang untuk akun ini saja (semua layanan AI, bukan Muse saja), tanpa unduh aplikasi VPN. VPN provider lain tetap ada di pilihan atas. Negara/provider akun lain tidak berubah. ON hijau hanya sesudah IP keluar terbukti negara pilihan. Tanda negara langsung ● Tersedia / ✕ Tidak tersedia dari cek ringan di latar belakang (maks 4 uji bersamaan, hasil disimpan 10 menit, panel tetap bisa diklik ON/OFF kapan saja tanpa menunggu). Negara ✕ Tidak tersedia tetap bisa diklik ON — dicari kandidat lain dari semua sumber, ON hanya kalau IP keluarnya terbukti negara itu. Kota/wilayah pilihan diusahakan dulu; kalau tidak ketemu yang hidup, dipakai kota lain di negara yang sama dan kota aslinya ditampilkan (negara tidak diganti diam-diam). IP keluar tiap akun wajib beda-beda: IP yang sudah dipakai akun lain tidak diberikan ke akun ini. Pilihan ON/OFF tersimpan: sesudah AkunHub ditutup atau laptop dimatikan lalu dibuka lagi, akun ON menyala sendiri ke negara yang sama (proxy tersimpan dicoba dulu, pengganti negara sama kalau mati) dan akun OFF tetap OFF, sampai kamu sendiri mengubahnya. Jujur: proxy terverifikasi, bukan tunnel VPN. Tunnel beneran tanpa aplikasi laptop butuh server + config (mis. WireGuard dari akun Proton) atau WARP yang tidak bisa pilih negara — belum dibundel, jadi jalur ini tidak disebut tunnel.'
     : VPN_PROVIDERS[provider].label + ' adalah VPN seluruh Windows dari aplikasi resminya. AkunHub mengecek IP keluar akun ini; kalau masih negara asal, dicoba jalur Bawaan negara yang sama, kalau tetap gagal tetap OFF dengan alasannya di sini.';
-  el.querySelector('[data-vpn-panel="on"]').textContent = st.kind === 'on' ? 'Matikan' : (provider === 'bawaan' ? 'Coba Proxy Bawaan Dulu (US)' : (provider === 'tunnel' ? 'Nyalakan VPN Bawaan' : 'Nyalakan VPN'));
+  el.querySelector('[data-vpn-panel="on"]').textContent = st.kind === 'on' ? 'Matikan' : (connDesiredOf(acc).on ? 'Matikan (berhenti menyambung lagi)' : (provider === 'bawaan' ? 'Coba Proxy Bawaan Dulu (US)' : (provider === 'tunnel' ? 'Nyalakan VPN Bawaan' : 'Nyalakan VPN')));
   /* v1.5.11 (user nyasar ke ekstensi Chrome yang tidak bisa
    * dipasang di AkunHub): panel pihak ketiga menampilkan tombol
    * unduh aplikasi Windows resmi + panduan aktifkan langkah demi
@@ -2056,6 +2210,8 @@ function fillVpnPanel(keepChoice) {
    * Tersedia/Berbayar/Tidak tersedia, sama seperti menu VPN lain. */
   refreshVpnPicker(countrySel);
   refreshVpnPicker(el.querySelector('#vpnPanelRegion'));
+  fillUrbanPanel();
+  if (!urbanStatusCache) refreshUrbanStatus().then(() => fillUrbanPanel());
   if (!el.hidden) measureViewerTop(); /* tinggi panel berubah: halaman tab tetap di bawah panel */
 }
 
@@ -2251,9 +2407,7 @@ async function turnOffAccountVpn(acc, opts) {
   await persist(); render(); renderTabStrip(); updateAddressBar();
   const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
   if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
-  if (!(opts && opts.quiet)) toast(acc.serviceId === 'muse'
-    ? 'VPN ' + acc.name + ' dimatikan sesaat — akun Muse dikunci selalu nyala, penjaga nyala menyalakannya lagi otomatis ke negara tempat Muse tersedia (IP beda dari akun lain).'
-    : 'VPN dimatikan untuk ' + acc.name + ' (kembali langsung, tetap OFF sesudah aplikasi dibuka lagi).');
+  if (!(opts && opts.quiet)) toast('VPN/Proxy dimatikan untuk ' + acc.name + ' — OFF manual ini tetap mati, tidak dinyalakan lagi sendiri, termasuk sesudah aplikasi/laptop dibuka lagi. Klik ON kalau mau menyalakan lagi.');
 }
 function refreshVpnPanelIfOpen(acc) { if (vpnPanelAccId === acc.id) fillVpnPanel(false); }
 /* v1.5.20 (ERR_PROXY_CONNECTION_FAILED sering mengganggu):
@@ -2824,6 +2978,7 @@ let connKeeperBusy = false;
 let connKeeperTimer = null;
 function museKeepOnTarget(acc) {
   if (!acc || acc.serviceId !== 'muse') return false;
+  if (isManualOff(acc)) return false; /* v1.5.27: OFF manual tetap mati */
   const st = vpnStateOf(acc);
   const mode = connModeOf(acc);
   if (st.kind === 'on' && isMuseCountry(st.exitCountry) && (mode === 'free' || mode === 'custom')) return false;
@@ -2835,7 +2990,7 @@ async function keepAllConnectionsOn() {
   try {
     const expiring = accounts.filter((acc) => {
       const v = acc.vpnVerify;
-      return (acc.serviceId === 'muse' || connDesiredOf(acc).on)
+      return !isManualOff(acc) && (acc.serviceId === 'muse' || connDesiredOf(acc).on)
         && v && v.status === 'verified' && v.at && (Date.now() - v.at) > 7 * 60 * 1000
         && !vpnToggleBusy.has(acc.id);
     });
@@ -2887,9 +3042,24 @@ async function keepAllConnectionsOn() {
     return { on, failed, total: freeItems.length + others.length };
   } finally { connKeeperBusy = false; }
 }
-function startConnKeeper() {
+/* v1.5.27: penjaga tidak pernah menyerah — selama masih ada
+ * akun pilihan-ON yang belum terbukti, ronde berikutnya selalu
+ * dijadwalkan; jeda ringan membesar 1→2→5 menit (maks) supaya
+ * tidak lemot, dan kembali 1 menit begitu semua nyala. Jaringan
+ * kembali online = langsung coba lagi (lihat startConnRestore). */
+let connKeeperDelayMs = 60 * 1000;
+function scheduleConnKeeper() {
   if (connKeeperTimer) return;
-  connKeeperTimer = setInterval(() => { keepAllConnectionsOn().catch(() => {}); }, 60 * 1000);
+  connKeeperTimer = setTimeout(async () => {
+    connKeeperTimer = null;
+    const r = await keepAllConnectionsOn().catch(() => null);
+    if (r && r.failed > 0) connKeeperDelayMs = Math.min(connKeeperDelayMs * 2, 5 * 60 * 1000);
+    else connKeeperDelayMs = 60 * 1000;
+    scheduleConnKeeper();
+  }, connKeeperDelayMs);
+}
+function startConnKeeper() {
+  scheduleConnKeeper();
 }
 let connRestoreStarted = false;
 function startConnRestore() {
@@ -2906,7 +3076,12 @@ function startConnRestore() {
     if (r && r.failed > 0) scheduleConnRestoreRetry(1);
   }, 1500);
   startConnKeeper();
-  window.addEventListener('online', () => { keepAllConnectionsOn().catch(() => {}); });
+  window.addEventListener('online', () => {
+    /* Jaringan kembali: langsung coba lagi, jeda direset. */
+    connKeeperDelayMs = 60 * 1000;
+    keepAllConnectionsOn().catch(() => {});
+    restoreSavedConnections({ announce: false }).catch(() => {});
+  });
 }
 
 /* v1.5.9 (user: pas diklik saat OFF jadi ON): satu klik titik+
@@ -3256,6 +3431,8 @@ function fillVpnAllModal() {
   const rep = $('#vpnAllReport');
   if (rep && !vpnBulkBusy) rep.textContent = vpnAll.lastReport || '';
   renderVpnBulkList();
+  renderUrbanModalList();
+  if (!urbanStatusCache) refreshUrbanStatus().then(() => renderUrbanModalList());
   updateVpnAllButton();
 }
 async function vpnBulkActivateSelected() {
@@ -3544,6 +3721,28 @@ function closeVpnAllModal() {
 }
 $('#vpnAllBtn').addEventListener('click', openVpnAllModal);
 $('#vpnAllClose').addEventListener('click', closeVpnAllModal);
+/* v1.5.27: daftar Urban per profil di modal VPN per akun. */
+$('#urbanProfileList').addEventListener('click', async (e) => {
+  const openBtn = e.target.closest('[data-urban-open]');
+  const cekBtn = e.target.closest('[data-urban-cekip]');
+  const delBtn = e.target.closest('[data-urban-delete]');
+  const id = (openBtn && openBtn.dataset.urbanOpen) || (cekBtn && cekBtn.dataset.urbanCekip) || (delBtn && delBtn.dataset.urbanDelete);
+  if (!id) return;
+  const acc = accounts.find((a) => a.id === id);
+  if (!acc) return;
+  if (delBtn) await deleteUrbanProfile(acc);
+  else await openUrbanProfile(acc, !!cekBtn);
+});
+$('#urbanProfileList').addEventListener('change', async (e) => {
+  const sel = e.target.closest('[data-urban-country]');
+  if (!sel) return;
+  const acc = accounts.find((a) => a.id === sel.dataset.urbanCountry);
+  if (!acc) return;
+  acc.urbanCountry = sel.value;
+  await persist();
+  toast('Negara Urban profil ' + acc.name + ' disimpan: ' + countryNameOf(sel.value) + ' — pilih negara yang sama di extension Urban profil itu, lalu Connect.');
+});
+$('#urbanPrepareSelected').addEventListener('click', () => { prepareUrbanSelected().catch((err) => toast(cleanNetError(err))); });
 $('#vpnBulkList').addEventListener('change', (e) => {
   const cb = e.target.closest('[data-vpn-bulk-id]');
   if (!cb) return;
@@ -3938,6 +4137,7 @@ async function closeOtherTabs(tabId) {
 const museEntryBusy = new Set();
 async function ensureMuseEntryConnection(acc) {
   if (!acc || acc.serviceId !== 'muse') return { ok: true, skipped: true };
+  if (isManualOff(acc)) return { ok: true, skipped: true, reason: 'OFF manual user, tetap mati' };
   if (museEntryBusy.has(acc.id) || vpnToggleBusy.has(acc.id)) return { ok: false, skipped: true, reason: 'lagi diproses' };
   const st = vpnStateOf(acc);
   const mode = connModeOf(acc);
@@ -4152,7 +4352,7 @@ async function recoverProxyPageError(data) {
   };
   try {
     const desired = connDesiredOf(acc);
-    if (!desired.on && acc.serviceId !== 'muse') {
+    if (isManualOff(acc) || (!desired.on && acc.serviceId !== 'muse')) {
       proxyPageDirectReleaseAt.set(acc.id, Date.now());
       await releaseDeadProxyFromOpenTabs(acc);
       hideNote();

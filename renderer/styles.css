@@ -3886,3 +3886,23 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .sync-offer-bar{position:fixed;z-index:415;top:118px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 28px);box-sizing:border-box;padding:12px 16px;border-radius:16px;background:var(--card);border:1.5px solid rgba(45,212,191,.65);box-shadow:0 18px 50px rgba(0,0,0,.65);color:var(--text);display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
 .sync-offer-bar[hidden]{display:none}
 .sync-offer-text{font-size:14.5px;overflow-wrap:anywhere}
+
+/* v1.5.27: Urban extension per profil Chrome (panel + modal). */
+.vpn-panel-urban{margin:12px 0;padding:12px;border:1px solid rgba(244,114,182,.45);border-radius:12px;background:rgba(244,114,182,.07)}
+.urban-head{display:flex;align-items:center;gap:9px;font-size:13.5px;flex-wrap:wrap}
+.urban-head .vpn-provider-logo{width:30px;height:30px;flex:none}
+.urban-head .vpn-provider-logo img{width:20px;height:20px}
+.urban-note{font-size:11.5px;line-height:1.5;color:#c9d8d3;margin:8px 0;overflow-wrap:anywhere}
+.urban-warning{font-size:11.5px;line-height:1.5;color:#fde68a;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.45);border-radius:9px;padding:8px 10px;margin:8px 0;overflow-wrap:anywhere}
+.urban-state{font-size:12px;font-weight:700;margin:8px 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vpn-panel-btn.is-urban{background:#be185d;color:#fff;border-color:#f472b6}
+.urban-steps{margin-top:8px}
+.urban-modal{margin-top:16px;padding-top:14px;border-top:1px solid var(--line2)}
+.urban-modal h4{display:flex;align-items:center;gap:9px;font-size:15px;margin:0 0 8px;flex-wrap:wrap}
+.urban-modal-logo{width:24px;height:24px;flex:none}
+.urban-profile-list{display:flex;flex-direction:column;gap:7px;max-height:320px;overflow-y:auto;margin:8px 0}
+.urban-row{display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid var(--line2);border-radius:10px;background:var(--hover);flex-wrap:wrap}
+.urban-row-state{flex:none;font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;background:#3f3f46;color:#e4e4e7}
+.urban-row-state.is-created{background:#0d3b2e;color:#5eead4}
+.urban-row-country{flex:1;min-width:150px;max-width:230px;padding:7px;border-radius:9px;background:var(--modal-bg);color:var(--text);border:1px solid var(--line2);font-size:13px}
+.urban-row-btn{flex:none;padding:7px 11px}

@@ -35,7 +35,7 @@
  * label email (hanya teks penanda, BUKAN bukti login), catatan,
  * favorit, dan waktu terakhir dibuka — di accounts.json di folder
  * userData. Password HANYA tersimpan kalau user menyimpannya sendiri
- * di menu Sinkronisasi/Pengelola Sandi (v1.5.26): brankas terenkripsi
+ * di menu Sinkronisasi/Pengelola Sandi (v1.5.27): brankas terenkripsi
  * AES-256-GCM kunci kata sandi utama (scrypt), tidak pernah plaintext,
  * tidak pernah dicatat di log, dan sesi/cookie login tidak dipindah
  * antar perangkat.
@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.26';
+const APP_VERSION = '1.5.27';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1107,7 +1107,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.26' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.27' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1582,7 +1582,7 @@ function saveStore(data) {
 
 
 /* ------------------------------------------------------------------ */
-/*  Sinkronisasi + Pengelola Sandi (v1.5.26)                           */
+/*  Sinkronisasi + Pengelola Sandi (v1.5.27)                           */
 /*  Brankas login terenkripsi AES-256-GCM, kunci turunan kata sandi    */
 /*  utama (scrypt) — modul sync-vault.js. Password tidak pernah        */
 /*  dikirim ke renderer kecuali user menekan Tampilkan/Salin sesudah   */
@@ -1592,6 +1592,8 @@ function saveStore(data) {
 /*  pengaturan + login tersimpan terenkripsi.                          */
 /* ------------------------------------------------------------------ */
 const syncVault = require('./sync-vault.js');
+/* v1.5.27: Urban extension per profil Chrome (beda IP per akun). */
+const urbanProfiles = require('./urban-profiles.js');
 const SYNC_FILE_NAME = 'akunhub-sinkronisasi.terenkripsi.json';
 const SYNC_BUILTIN_SERVICES = [
   { id: 'muse', name: 'Muse AI', url: 'https://muse.ai' },
@@ -1769,7 +1771,7 @@ function syncCleanEntry(input, existing) {
 }
 
 
-/* v1.5.26 tawaran simpan sesudah login: kandidat login yang baru
+/* v1.5.27 tawaran simpan sesudah login: kandidat login yang baru
  * dipakai hanya hidup di memori main (maks 2 menit), tidak disimpan
  * sebelum user menekan Simpan, password tidak dikirim ke renderer.
  * Tawaran hanya muncul kalau form login benar-benar hilang dari
@@ -3044,13 +3046,13 @@ ipcMain.handle('store:save', (_event, data) => {
    * timer di memori supaya tidak perlu restart aplikasi. */
   if (data.settings && data.settings.tabSleepMinutes != null) sleepMinutes = clampSleepMinutes(data.settings.tabSleepMinutes);
   const saved = saveStore(data);
-  /* v1.5.26: perubahan data = auto sinkron terenkripsi (kalau aktif). */
+  /* v1.5.27: perubahan data = auto sinkron terenkripsi (kalau aktif). */
   try { syncMarkLocalChanged(); } catch (err) { /* status jujur di menu Sinkronisasi */ }
   return saved;
 });
 
 
-/* v1.5.26: Sinkronisasi + Pengelola Sandi. */
+/* v1.5.27: Sinkronisasi + Pengelola Sandi. */
 ipcMain.handle('sync:status', () => syncStatus());
 ipcMain.handle('sync:create-vault', (_event, payload) => {
   const master = String(payload && payload.masterPassword || '');
@@ -3304,7 +3306,7 @@ ipcMain.handle('sync:autofill', async (_event, payload) => {
 });
 
 
-/* v1.5.26: kandidat login dari viewer-preload + jawaban tawaran. */
+/* v1.5.27: kandidat login dari viewer-preload + jawaban tawaran. */
 ipcMain.on('sync:login-submitted', (event, payload) => {
   try {
     let foundTab = null;
@@ -3439,6 +3441,104 @@ ipcMain.handle('shell:open-external', async (_event, payload) => {
   if (!allowed(VPN_PROVIDER_URLS) && !allowed(DOC_URLS)) throw new Error('URL tidak diizinkan.');
   await shell.openExternal(url);
   return { ok: true };
+});
+
+/* ------------------------------------------------------------------ */
+/* v1.5.27: Urban extension per profil Chrome — beda IP per akun.     */
+/* Satu akun = satu folder profil Chrome sendiri di                   */
+/* %APPDATA%/AkunHub/urban-profiles/<accountId>. Extension tidak      */
+/* dipasang diam-diam: profil pertama kali hanya membuka halaman      */
+/* resmi Urban VPN Proxy di Chrome Web Store untuk user pasang        */
+/* sendiri. Hanya profil yang diklik yang dibuka (ringan); membuka    */
+/* banyak profil Chrome makan RAM, UI memperingatkan itu.             */
+/* ------------------------------------------------------------------ */
+function findChromeExe() {
+  for (const candidate of urbanProfiles.chromeCandidates(process.env)) {
+    try { if (fs.existsSync(candidate)) return candidate; } catch (e) { /* lanjut */ }
+  }
+  /* Registry App Paths (per-mesin lalu per-user). */
+  if (process.platform === 'win32') {
+    const { execFileSync } = require('node:child_process');
+    for (const hive of ['HKLM', 'HKCU']) {
+      try {
+        const out = execFileSync('reg.exe', ['query', hive + '\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe', '/ve'], { encoding: 'utf8', windowsHide: true, timeout: 4000 });
+        const m = out.match(/REG_SZ\s+(.+chrome\.exe)/i);
+        if (m && fs.existsSync(m[1].trim())) return m[1].trim();
+      } catch (e) { /* Chrome tidak terdaftar di hive ini */ }
+    }
+  }
+  return '';
+}
+function urbanProfileState(accountId) {
+  const dir = urbanProfiles.urbanProfileDir(app.getPath('userData'), accountId);
+  if (!dir) return { created: false, dir: '' };
+  let created = false;
+  try { created = fs.existsSync(path.join(dir, 'Default')); } catch (e) { created = false; }
+  return { created, dir };
+}
+ipcMain.handle('urban:status', async (_event, payload) => {
+  const ids = Array.isArray(payload && payload.accountIds) ? payload.accountIds.slice(0, 500) : [];
+  const profiles = {};
+  let createdCount = 0;
+  ids.forEach((id) => {
+    const st = urbanProfileState(id);
+    profiles[String(id)] = st;
+    if (st.created) createdCount += 1;
+  });
+  const chromePath = findChromeExe();
+  return { ok: true, chromeFound: !!chromePath, chromePath, profiles, createdCount };
+});
+ipcMain.handle('urban:open', async (_event, payload) => {
+  const accountId = urbanProfiles.sanitizeAccountId(payload && payload.accountId);
+  if (!accountId) return { ok: false, error: 'Data akun tidak lengkap.' };
+  const chromePath = findChromeExe();
+  if (!chromePath) {
+    return { ok: false, chromeFound: false, error: 'Chrome tidak ditemukan di PC ini. Pasang Chrome dulu dari halaman resmi Google, lalu coba lagi.', downloadUrl: urbanProfiles.CHROME_DOWNLOAD_URL };
+  }
+  const dir = urbanProfiles.urbanProfileDir(app.getPath('userData'), accountId);
+  const firstRun = !urbanProfileState(accountId).created;
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return { ok: false, error: 'Folder profil tidak bisa dibuat: ' + e.message }; }
+  const urls = urbanProfiles.urbanOpenUrls({
+    serviceUrl: payload && payload.url,
+    firstRun,
+    checkIp: !!(payload && payload.checkIp),
+  });
+  try {
+    const child = spawn(chromePath, urbanProfiles.chromeLaunchArgs(dir, urls), { detached: true, stdio: 'ignore', windowsHide: false });
+    child.on('error', () => {});
+    child.unref();
+  } catch (e) {
+    return { ok: false, error: 'Chrome tidak bisa dibuka: ' + e.message };
+  }
+  return { ok: true, chromeFound: true, firstRun, dir, urls };
+});
+ipcMain.handle('urban:prepare', async (_event, payload) => {
+  /* Centang banyak: hanya menyiapkan folder profil, Chrome
+   * tetap dibuka satu-satu pilihan user (ringan). */
+  const ids = Array.isArray(payload && payload.accountIds) ? payload.accountIds.slice(0, 500) : [];
+  let prepared = 0;
+  const failures = [];
+  ids.forEach((id) => {
+    const dir = urbanProfiles.urbanProfileDir(app.getPath('userData'), id);
+    if (!dir) { failures.push(String(id)); return; }
+    try { fs.mkdirSync(dir, { recursive: true }); prepared += 1; } catch (e) { failures.push(String(id)); }
+  });
+  return { ok: failures.length === 0, prepared, failures };
+});
+ipcMain.handle('urban:delete', async (_event, payload) => {
+  /* Hapus profil hanya sesudah konfirmasi eksplisit di UI.
+   * Penjaga path: yang dihapus wajib di dalam urban-profiles. */
+  const accountId = urbanProfiles.sanitizeAccountId(payload && payload.accountId);
+  if (!accountId) return { ok: false, error: 'Data akun tidak lengkap.' };
+  const root = path.resolve(urbanProfiles.urbanProfilesRoot(app.getPath('userData')));
+  const dir = path.resolve(urbanProfiles.urbanProfileDir(app.getPath('userData'), accountId));
+  if (!dir.startsWith(root + path.sep)) return { ok: false, error: 'Folder profil tidak aman, tidak dihapus.' };
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: 'Profil tidak bisa dihapus (mungkin Chrome profil itu masih terbuka, tutup dulu): ' + e.message };
+  }
 });
 
 /* v1.1.28: layar Providers — tes keterjangkauan, tes endpoint

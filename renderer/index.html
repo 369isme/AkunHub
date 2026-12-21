@@ -472,6 +472,16 @@
       </div>
       <p class="field-note"><b>Coba proxy dulu, simpel — jalur utama Bawaan AkunHub</b>, <b>tanpa unduh aplikasi VPN</b> dan tanpa VPN di laptop. Satuan: klik pill <b>OFF</b> di kartu akun. Banyak sekaligus: centang di atas lalu <b>Nyalakan terpilih</b> — tiap akun tetap dicek sendiri-sendiri, pill jadi <b>ON</b> hijau hanya sesudah IP keluar akun itu terbukti negara pilihannya; gagal tetap <b>OFF</b> dengan alasan aslinya di laporan bawah, kandidat bersih berikutnya dicoba otomatis. Klik bendera + nama negara di pill untuk memilih provider, negara, dan wilayah akun itu.</p>
       <p class="field-note">Jujur: <b>Proxy Bawaan</b> adalah proxy terverifikasi per akun (negara tempat Muse tersedia bisa dipilih, US dulu, IP beda tiap akun). <b>VPN Bawaan</b> adalah tunnel WireGuard beneran di dalam AkunHub (tanpa unduh aplikasi laptop) — satu tunnel melayani semua akun terpilih, jadi semua berbagi IP keluar yang sama dan <b>negara keluar tidak bisa dipilih</b> (server terdekat, dari Indonesia biasanya tetap Indonesia — dan Indonesia: Muse tidak tersedia). Provider lain (Urban, Proton, dll.) tetap bisa dipilih per akun di panel pill, tapi itu aplikasi VPN laptop seluruh Windows.</p>
+      <div class="urban-modal">
+        <h4><img src="assets/vpn/urban.svg" alt="" class="urban-modal-logo" /> Urban extension per profil Chrome — beda IP</h4>
+        <p class="field-note">Satu akun = satu profil Chrome sendiri, extension Urban di profil itu pilih negara <b>US/Kanada</b>, jadi IP tiap profil bisa beda. Ini <b>di luar tab AkunHub</b>: login sekali per profil, negara + extension tersimpan di profilnya, dan AkunHub <b>tidak bisa menyalakan extension dari luar</b> — Connect tetap kamu klik di profil itu. Profil pertama kali ikut membuka halaman resmi Urban VPN Proxy di Chrome Web Store untuk kamu pasang sendiri. <b>⚠ Extension Urban pernah dilaporkan mengumpulkan percakapan AI — hati-hati untuk akun AI.</b> Ringan: hanya profil yang diklik yang dibuka; membuka banyak profil Chrome sekaligus makan RAM. Status di bawah jujur folder profilnya saja — Urban aktif/IP beda baru terbukti sesudah kamu <b>Cek IP</b> di profil itu.</p>
+        <div class="vpn-bulk-tools">
+          <span class="vpn-bulk-summary" id="urbanProfileSummary" aria-live="polite"></span>
+          <button type="button" class="btn-ghost" id="urbanPrepareSelected">Siapkan folder profil akun tercentang</button>
+        </div>
+        <div class="urban-profile-list" id="urbanProfileList" role="group" aria-label="Profil Urban Chrome per akun"></div>
+        <p class="field-note">Langkah per profil: <b>Buka</b> → pasang extension Urban (profil pertama) → klik ikon Urban → pilih negara tersimpan akun itu → <b>Connect</b> → <b>Cek IP</b>. Hapus profil hanya dengan konfirmasi dan tidak menghapus akun AkunHub.</p>
+      </div>
       <p class="vpn-all-report" id="vpnAllReport" aria-live="polite"></p>
       <div class="modal-row vpn-all-actions">
         <button type="button" class="btn-ok" id="vpnAllClose">Tutup</button>

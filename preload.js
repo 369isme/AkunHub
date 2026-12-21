@@ -58,6 +58,11 @@ contextBridge.exposeInMainWorld('istana', {
     ipcRenderer.on('free-proxy:availability-progress', (_event, data) => callback(data));
   },
   verifyVpnExit: (payload) => ipcRenderer.invoke('vpn:verify-exit', payload),
+  /* v1.5.27: Urban extension per profil Chrome. */
+  urbanStatus: (payload) => ipcRenderer.invoke('urban:status', payload),
+  urbanOpen: (payload) => ipcRenderer.invoke('urban:open', payload),
+  urbanPrepare: (payload) => ipcRenderer.invoke('urban:prepare', payload),
+  urbanDelete: (payload) => ipcRenderer.invoke('urban:delete', payload),
   ensureVpnTunnel: () => ipcRenderer.invoke('vpn-tunnel:ensure'),
   vpnTunnelStatus: () => ipcRenderer.invoke('vpn-tunnel:status'),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', { url }),
