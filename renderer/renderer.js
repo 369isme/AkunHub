@@ -36,6 +36,7 @@ const SERVICE_GROUP_BY_NAME = {
   'open interpreter': 'agent', 'openclaw': 'agent', 'hermes': 'agent',
   'hermes agent': 'agent', 'manus': 'agent', 'cue by manus': 'agent',
   'replit agent': 'agent', 'kilo code': 'agent', 'kiro': 'agent', 'kiro ai': 'agent',
+  'github copilot': 'agent', 'opencode': 'agent',
   'qwen code': 'agent', 'glm coding': 'agent', 'minimax coding': 'agent',
   /* AI */
   'muse': 'ai', 'muse ai': 'ai', 'flow': 'ai', 'suno': 'ai', 'elevenlabs': 'ai',
@@ -49,6 +50,7 @@ const SERVICE_GROUP_BY_NAME = {
   'ernie': 'ai', 'llama': 'ai', 'inflection pi': 'ai', 'amazon nova': 'ai',
   'ai21 jamba': 'ai', 'siliconflow': 'ai', 'hyperbolic': 'ai', 'nebius ai': 'ai',
   'nvidia nim': 'ai', 'iflow ai': 'ai', 'alibaba chat': 'ai',
+  'glm china': 'ai', 'minimax china': 'ai', 'alibaba': 'ai', 'alibaba intl': 'ai',
   /* Lainnya / Akun */
   'gmail': 'akun', 'outlook': 'akun', 'proton': 'akun', 'proton mail': 'akun',
   'shopee': 'akun', 'chrome': 'akun', 'tokopedia': 'akun', 'lazada': 'akun',
@@ -147,6 +149,50 @@ function bindCustomLogoFallbacks() {
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const svcById = (id) => SERVICES.find((s) => s.id === id) || null;
+/* v1.5.41 (user: proxy/VPN HANYA untuk layanan AI dan AI agent;
+ * medsos/marketplace/email/layanan lain tidak usah proxy/VPN):
+ * SATU gerbang kategori untuk semua jalur proxy/VPN. Kelompok
+ * dikenal (nama/host, termasuk GitHub Copilot = agent walau
+ * host-nya github.com) menang; layanan tak dikenal mengikuti
+ * tab pilihan user (tab AI = AI, Media Sosial/Akun = bukan).
+ * Non-AI: pill ON/OFF tidak tampil sama sekali (kartu, address
+ * bar, tab, menu, Edit Akun, Proxy Pools), koneksi langsung
+ * (proxy sesi dilepas/tidak dipasang), auto-connect/keeper/
+ * reconnect/watchdog tidak jalan, pilihan ON lama tersimpan
+ * dimatikan saat data dimuat tanpa menghapus akun/sesinya.
+ * AI + AI agent: aturan lama persis (US dulu, Kanada
+ * berikutnya, IP unik, ON hanya bukti IP, OFF manual tetap
+ * OFF, reconnect otomatis, cert-error ganti proxy). */
+function serviceProxyGroup(svc) {
+  if (!svc) return null;
+  const known = svc.group || serviceGroupOf(svc.name, svc.url);
+  if (known) return known;
+  return svc.tab === 'ai' ? 'ai' : (svc.tab === 'sosial' ? 'sosial' : 'akun');
+}
+function proxyAllowedForService(svc) {
+  const group = serviceProxyGroup(svc);
+  return group === 'ai' || group === 'agent';
+}
+function proxyAllowedForAccount(acc) {
+  return !!(acc && proxyAllowedForService(svcById(acc.serviceId)));
+}
+function disableStoredProxyForNonAiAccounts() {
+  let changed = 0;
+  for (const acc of accounts) {
+    if (!svcById(acc.serviceId) || proxyAllowedForAccount(acc)) continue;
+    const had = (acc.connMode && acc.connMode !== 'direct')
+      || (acc.connDesired && acc.connDesired.on)
+      || acc.freeProxy || acc.tunnelProxy || acc.vpnVerify
+      || (acc.proxy && acc.proxy.enabled);
+    if (!had) continue;
+    acc.connMode = 'direct'; acc.freeProxy = null;
+    delete acc.tunnelProxy; delete acc.vpnVerify; delete acc.vpnFallbackFrom; delete acc.vpnToggleRestore;
+    if (acc.proxy) acc.proxy.enabled = false; /* host/port sendiri disimpan, hanya dimatikan */
+    setConnDesired(acc, false, 'direct', 'bawaan', '', '');
+    changed += 1;
+  }
+  return changed;
+}
 
 /* v1.5.9: maskot header dashboard dibuang (logo dobel); satu logo robot teal di sidebar saja. */
 
@@ -550,17 +596,22 @@ async function loadAccounts() {
          * dimuat — user tidak perlu menyuruh memindahkan lagi. */
         window.__servicesRegrouped = mergeServices();
       }
+      /* v1.5.41: pilihan ON lama akun non-AI dimatikan di sini
+       * (sesudah layanan custom digabung, jadi kategorinya
+       * pasti) — akun + sesi loginnya tetap utuh. */
+      window.__nonAiProxyDisabled = disableStoredProxyForNonAiAccounts();
       applyZoom();
       applyRows();
       applyTheme();
       applyContentWidth();
-      if (window.__emptySlotsRemoved > 0 || window.__servicesRegrouped > 0) {
+      if (window.__emptySlotsRemoved > 0 || window.__servicesRegrouped > 0 || window.__nonAiProxyDisabled > 0) {
         /* v1.5.22 (user: menu AI 5 menit kosong): simpan hasil
          * migrasi di latar belakang — dashboard TIDAK menunggu
          * simpan selesai untuk tampil. */
         persist().catch(() => {});
         if (window.__emptySlotsRemoved > 0) logEvent('Kartu KOSONG dihilangkan: ' + window.__emptySlotsRemoved + ' slot kosong dihapus dari daftar, kartu terisi utuh.');
         if (window.__servicesRegrouped > 0) logEvent('Layanan dipindah ke kelompoknya: ' + window.__servicesRegrouped + ' layanan (media sosial/AI agent/AI/lainnya), akun dan sesi login utuh.');
+        if (window.__nonAiProxyDisabled > 0) logEvent('Proxy/VPN hanya untuk AI dan AI agent: pilihan ON lama ' + window.__nonAiProxyDisabled + ' akun non-AI dimatikan, koneksinya langsung, akun dan sesi login utuh.');
       }
       return;
     }
@@ -826,8 +877,12 @@ function renderDashboard() {
          * label akun, pill, dan isi kartu lain tidak diubah. */
         const ipInfoCard = exitIpInfoOf(a);
         const ipOnlyCard = ipInfoCard.ip ? ((ipInfoCard.on ? 'IP saat ini ' : 'IP terakhir ') + ipInfoCard.ip) : ipInfoCard.label;
-        const proxyRow = '<div class="card-vpn-row">' + vpnPillHTML(a) + '</div>'
-          + '<div class="card-proxy-sub' + (ipInfoCard.on ? '' : ' is-ip-off') + '" title="' + esc(accountVpnLabel(a)) + '">' + esc(ipOnlyCard) + '</div>';
+        /* v1.5.41: non-AI tanpa pill ON/OFF dan tanpa baris IP
+         * proxy sama sekali di kartu. */
+        const proxyRow = proxyAllowedForAccount(a)
+          ? '<div class="card-vpn-row">' + vpnPillHTML(a) + '</div>'
+            + '<div class="card-proxy-sub' + (ipInfoCard.on ? '' : ' is-ip-off') + '" title="' + esc(accountVpnLabel(a)) + '">' + esc(ipOnlyCard) + '</div>'
+          : '';
         const noteRow = a.note ? '<div title="' + esc(a.note) + '" class="card-note">' + esc(a.note) + '</div>' : '';
         const lastRow = a.lastOpened ? '<div class="card-last">Terakhir dibuka: ' + esc(fmtLast(a.lastOpened)) + '</div>' : '';
         /* v1.1.37: nama akun polos seperti semula (tanpa pill
@@ -976,6 +1031,7 @@ function measureViewerTop() {
  * Akun lama tanpa connMode: yang proxy-nya nyala dianggap 'custom'. */
 function connModeOf(acc) {
   if (!acc) return 'direct';
+  if (!proxyAllowedForAccount(acc)) return 'direct'; /* v1.5.41: non-AI selalu langsung */
   if (acc.connMode === 'free' || acc.connMode === 'custom' || acc.connMode === 'vpn' || acc.connMode === 'tunnel' || acc.connMode === 'direct') return acc.connMode;
   return (acc.proxy && acc.proxy.enabled && acc.proxy.host) ? 'custom' : 'direct';
 }
@@ -984,6 +1040,7 @@ function connModeOf(acc) {
  * dan saat membuka tab (openViewer). */
 function effectiveProxyOf(acc) {
   if (!acc) return null;
+  if (!proxyAllowedForAccount(acc)) return null; /* v1.5.41: proxy sesi non-AI tidak pernah dipasang */
   const mode = connModeOf(acc);
   if (mode === 'free' && acc.freeProxy && acc.freeProxy.host) {
     return { enabled: true, type: acc.freeProxy.type || 'http', host: acc.freeProxy.host, port: acc.freeProxy.port, country: acc.freeProxy.country || '', countryName: acc.freeProxy.countryName || '', region: acc.freeProxy.region || '', city: acc.freeProxy.city || '', exitIp: acc.freeProxy.exitIp || '', free: true };
@@ -1019,6 +1076,7 @@ function effectiveProxyOf(acc) {
  * ikut dipulihkan sendiri. */
 function connDesiredOf(acc) {
   if (!acc) return { on: false, mode: 'direct', provider: 'bawaan', country: '', region: '' };
+  if (!proxyAllowedForAccount(acc)) return { on: false, mode: 'direct', provider: 'bawaan', country: '', region: '' }; /* v1.5.41: ON lama non-AI diabaikan */
   const d = (acc.connDesired && typeof acc.connDesired === 'object') ? acc.connDesired : null;
   if (d && typeof d.on === 'boolean') {
     return {
@@ -1040,6 +1098,7 @@ function connDesiredOf(acc) {
 }
 function setConnDesired(acc, on, mode, provider, country, region) {
   if (!acc) return;
+  if (!proxyAllowedForAccount(acc)) { on = false; mode = 'direct'; } /* v1.5.41: non-AI tidak bisa dinyalakan lagi dari jalur mana pun */
   acc.connDesired = {
     on: !!on,
     mode: on ? (mode || 'free') : 'direct',
@@ -1471,7 +1530,7 @@ function vpnCountsPerAccount() {
    * Suno, ElevenLabs, Dola, Manus, n8n, layanan AI custom),
    * bukan Muse saja. */
   const list = ((typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts : [])
-    .filter((acc) => { const svc = svcById(acc.serviceId); return !svc || svc.tab === 'ai'; });
+    .filter((acc) => proxyAllowedForAccount(acc));
   let on = 0;
   list.forEach((acc) => { if (vpnStateOf(acc).kind === 'on') on += 1; });
   return { on, off: list.length - on, total: list.length };
@@ -1625,7 +1684,7 @@ function refreshAccountVpnUi(acc, immediate) {
   else vpnUiRefreshTimer = setTimeout(runRefresh, 200);
 }
 async function verifyAccountVpn(acc, opts) {
-  if (!acc) return { kind: 'off' };
+  if (!acc || !proxyAllowedForAccount(acc)) return { kind: 'off' }; /* v1.5.41: non-AI tidak dicek IP/proxy */
   if (vpnVerifyInFlight.has(acc.id)) return vpnVerifyInFlight.get(acc.id);
   const run = (async () => {
     const wanted = vpnWantedCountry(acc);
@@ -1687,6 +1746,7 @@ async function verifyOpenAccountVpn() {
   if (vpnVerifySweepBusy || document.hidden) return;
   const openIds = new Set(tabs.filter((t) => t.accountId && !sleepingTabs.has(t.tabId)).map((t) => t.accountId));
   const list = accounts.filter((acc) => {
+    if (!proxyAllowedForAccount(acc)) return false;
     if (!openIds.has(acc.id)) return false;
     const st = vpnStateOf(acc);
     return st.kind === 'failed' || (st.kind === 'checking' && st.stale);
@@ -1735,6 +1795,7 @@ function vpnPillKindOf(acc) {
   return 'Proxy';
 }
 function vpnPillHTML(acc) {
+  if (!proxyAllowedForAccount(acc)) return ''; /* v1.5.41: pill non-AI tidak tampil sama sekali */
   const st = vpnStateOf(acc);
   /* OFF yang benar-benar mati tetap menampilkan negara pilihan
    * terakhir, supaya jelas satu klik OFF akan menyala ke mana. */
@@ -1874,6 +1935,7 @@ function urbanWarningHTML() {
   return '<div class="urban-warning">⚠ Extension Urban pernah dilaporkan mengumpulkan percakapan AI — hati-hati untuk akun AI. Ini di luar tab AkunHub dan AkunHub tidak bisa menyalakan extension dari luar; Connect tetap kamu klik di profil itu.</div>';
 }
 async function openUrbanProfile(acc, checkIp) {
+  if (!proxyAllowedForAccount(acc)) return; /* v1.5.41: Urban hanya akun AI/AI agent */
   if (!acc) return;
   const r = await window.istana.urbanOpen({ accountId: acc.id, url: accountUrl(acc), checkIp: !!checkIp }).catch((e) => ({ ok: false, error: cleanNetError(e) }));
   if (!r || !r.ok) {
@@ -2456,6 +2518,7 @@ let vpnPanelProxyBusy = false;
  * negara dicek dua sumber di main; hasil jujur apa adanya. */
 const lastIpCheckByAcc = new Map();
 async function checkAccountIpNow(acc) {
+  if (!proxyAllowedForAccount(acc)) return;
   const el = vpnPanelEl();
   const box = el.querySelector('#vpnPanelIpCheck');
   if (box) box.textContent = 'Mengecek IP keluar ' + acc.name + '…';
@@ -2485,6 +2548,7 @@ async function checkAccountIpNow(acc) {
   if (box2) box2.innerHTML = msgHtml;
 }
 async function testAccountProxyNow(acc) {
+  if (!proxyAllowedForAccount(acc)) return;
   if (vpnPanelProxyBusy) { toast('Proxy lagi dicek \u2014 tunggu sebentar ya.'); return; }
   vpnPanelProxyBusy = true; fillVpnPanel(true);
   const entry = vpnPlaceEntry(acc, 'bawaan');
@@ -2496,6 +2560,7 @@ async function testAccountProxyNow(acc) {
   } finally { vpnPanelProxyBusy = false; fillVpnPanel(true); }
 }
 function openVpnPillPanel(acc, anchorEl) {
+  if (!proxyAllowedForAccount(acc)) return;
   const el = vpnPanelEl();
   vpnPanelAccId = acc.id;
   fillVpnPanel(false);
@@ -2585,7 +2650,7 @@ const reservedExitIps = new Map(); /* ip -> accountId */
 function exitIpsInUse(exceptId) {
   const ips = new Set(); const hosts = new Set();
   for (const other of (Array.isArray(accounts) ? accounts : [])) {
-    if (!other || other.id === exceptId) continue;
+    if (!other || other.id === exceptId || !proxyAllowedForAccount(other)) continue;
     /* v1.5.22: hanya akun yang benar-benar ON yang IP/host-nya
      * dikecualikan. Dulu host/IP lama akun OFF (36 akun berbagi
      * IP terakhir yang sama) ikut di-exclude, jadi pencarian
@@ -2636,6 +2701,7 @@ function museUniqueIpProof() {
   return { total: muse.length, on: onEntries.length, unique, manualOff: muse.filter((a) => isManualOff(a)).length };
 }
 async function activateBawaanWithRetry(acc, country, region, opts) {
+  if (!proxyAllowedForAccount(acc)) return { ok: false, skipped: true, reason: 'proxy/VPN hanya untuk AI dan AI agent' };
   /* v1.5.20: pilihan ON user dicatat dulu sebelum mencari, jadi
    * walau pencarian ini gagal / aplikasi ditutup di tengah,
    * pilihan ON-nya tetap tersimpan dan dipulihkan sendiri. */
@@ -2705,7 +2771,7 @@ async function activateBawaanWithRetry(acc, country, region, opts) {
  * sesudah IP keluar akun itu terbukti negara yang tampil. */
 async function activateManyBawaan(items, opts) {
   const results = new Map();
-  let pending = items.slice();
+  let pending = items.filter((item) => proxyAllowedForAccount(item.acc)); /* v1.5.41: non-AI tidak ikut kolam */
   const deadHosts = [];
   /* v1.5.23: ronde ditambah 2 -> 4 dengan kandidat segar tiap
    * ronde — yang belum kebagian tidak berhenti OFF, dicoba lagi
@@ -2830,6 +2896,7 @@ async function activateBawaanMuseFallback(acc, country, region, opts) {
  * belum pernah terbukti = disebut belum terbukti. */
 function exitIpInfoOf(acc) {
   if (!acc) return { ip: '', city: '', on: false, label: 'IP \u2014 belum terbukti' };
+  if (!proxyAllowedForAccount(acc)) return { ip: '', city: '', on: false, label: '' };
   const st = vpnStateOf(acc);
   const v = st.verify || {};
   const px = effectiveProxyOf(acc);
@@ -2847,6 +2914,7 @@ function exitIpInfoOf(acc) {
  * ini terbukti lewat tunnel; negara yang tampil negara keluar
  * aslinya (tidak bisa dipilih, dinyatakan jujur). */
 async function activateTunnelAccount(acc, opts) {
+  if (!proxyAllowedForAccount(acc)) return { ok: false, skipped: true, reason: 'proxy/VPN hanya untuk AI dan AI agent' };
   setConnDesired(acc, true, 'tunnel', 'tunnel', '', '');
   let r = null;
   try { r = await window.istana.ensureVpnTunnel(); }
@@ -2877,6 +2945,7 @@ async function activateTunnelAccount(acc, opts) {
  * Akun Muse + negara tempat Muse tidak tersedia: ditolak, tidak
  * pernah dinyalakan ke Indonesia/negara tidak tersedia. */
 function applyVpnPanelChoice(acc) {
+  if (!proxyAllowedForAccount(acc)) return;
   const el = vpnPanelEl();
   let provider = el.querySelector('#vpnPanelProvider').value || 'bawaan';
   const country = el.querySelector('#vpnPanelCountry').value || 'US';
@@ -2894,6 +2963,7 @@ function applyVpnPanelChoice(acc) {
   activateAccountVpn(acc, provider, provider === 'tunnel' ? '' : country, provider === 'tunnel' ? '' : region, { fromPanelPick: true });
 }
 async function activateAccountVpnFromPanel(acc) {
+  if (!proxyAllowedForAccount(acc)) return;
   const el = vpnPanelEl();
   const provider = el.querySelector('#vpnPanelProvider').value || 'bawaan';
   const country = el.querySelector('#vpnPanelCountry').value || 'US';
@@ -2911,7 +2981,7 @@ async function activateAccountVpnFromPanel(acc) {
 const vpnActionBusy = new Set();
 const vpnActionQueued = new Map(); /* accId -> {type, provider, country, region, opts} */
 async function activateAccountVpn(acc, provider, country, region, opts) {
-  if (!acc) return;
+  if (!acc || !proxyAllowedForAccount(acc)) return;
   if (vpnActionBusy.has(acc.id) || (vpnToggleBusy.has(acc.id) && !(opts && opts.fromToggle))) {
     vpnActionQueued.set(acc.id, { type: 'activate', provider, country, region, opts });
     setVpnPending(acc, 'antre pilihan terakhir');
@@ -3016,6 +3086,7 @@ let connRestoreBusy = false;
 let connRestoreLastReport = '';
 let connRestoreRetryTimer = null;
 async function restoreAccountConnection(acc) {
+  if (!proxyAllowedForAccount(acc)) return { ok: false, skipped: true, reason: 'proxy/VPN hanya untuk AI dan AI agent' };
   const desired = connDesiredOf(acc);
   if (!desired.on) return { ok: false, skipped: true, reason: 'pilihan OFF tersimpan' };
   if (vpnStateOf(acc).kind === 'on') return { ok: true, already: true };
@@ -3076,7 +3147,7 @@ async function restoreAccountConnection(acc) {
 }
 async function restoreSavedConnections(opts) {
   if (connRestoreBusy || vpnBulkBusy) return { total: 0, on: 0, failed: 0, busy: true };
-  const list = accounts.filter((acc) => connDesiredOf(acc).on && vpnStateOf(acc).kind !== 'on');
+  const list = accounts.filter((acc) => proxyAllowedForAccount(acc) && connDesiredOf(acc).on && vpnStateOf(acc).kind !== 'on');
   if (!list.length) { connRestoreLastReport = ''; return { total: 0, on: 0, failed: 0 }; }
   connRestoreBusy = true;
   let on = 0; const failures = [];
@@ -3177,7 +3248,7 @@ async function keepAllConnectionsOn() {
   try {
     const expiring = accounts.filter((acc) => {
       const v = acc.vpnVerify;
-      return !isManualOff(acc) && (acc.serviceId === 'muse' || connDesiredOf(acc).on)
+      return proxyAllowedForAccount(acc) && !isManualOff(acc) && (acc.serviceId === 'muse' || connDesiredOf(acc).on)
         && v && v.status === 'verified' && v.at && (Date.now() - v.at) > 15 * 60 * 1000 /* v1.5.40: network hanya bukti stale >15 menit */
         && !vpnToggleBusy.has(acc.id);
     });
@@ -3189,6 +3260,7 @@ async function keepAllConnectionsOn() {
     const freeItems = [];
     const others = [];
     for (const acc of accounts) {
+      if (!proxyAllowedForAccount(acc)) continue; /* v1.5.41: keeper tidak menyentuh non-AI */
       if (vpnToggleBusy.has(acc.id)) continue;
       if (acc.serviceId === 'muse') {
         if (!museKeepOnTarget(acc)) continue;
@@ -3295,7 +3367,7 @@ function startConnRestore() {
  * Klik beruntun saat proses jalan diabaikan, tidak dobel. */
 const vpnToggleBusy = new Set();
 async function toggleAccountVpn(acc, anchorEl) {
-  if (!acc) return;
+  if (!acc || !proxyAllowedForAccount(acc)) return;
   if (vpnToggleBusy.has(acc.id) || vpnActionBusy.has(acc.id)) {
     /* Klik saat proses jalan: pilihan terakhir antre, tidak diabaikan. */
     const wantOff = vpnStateOf(acc).kind === 'on' || connDesiredOf(acc).on;
@@ -3392,7 +3464,7 @@ document.addEventListener('click', (e) => {
  *   jujur di daftar), provider laptop tetap providernya.
  * Titik+ON/OFF tidak berubah: nyala/mati langsung. */
 async function switchAccountRouteKind(acc) {
-  if (!acc) return;
+  if (!acc || !proxyAllowedForAccount(acc)) return;
   /* v1.5.25 sekali klik label VPN/Proxy = langsung ganti jalur
    * + nyalakan akun itu (termasuk dari OFF). Antrean pilihan
    * terakhir di activateAccountVpn menangani klik beruntun. */
@@ -3553,6 +3625,7 @@ function renderVpnCountryPop(acc) {
   refreshVpnCountryPop();
 }
 function openVpnCountryPop(acc, anchorEl) {
+  if (!proxyAllowedForAccount(acc)) return;
   const el = vpnCountryPopEl();
   vpnCountryPopAccId = acc.id;
   const panel = document.getElementById('vpnPillPanel');
@@ -3571,7 +3644,7 @@ function openVpnCountryPop(acc, anchorEl) {
   measureViewerTop(); /* v1.5.22: halaman tab native digeser turun, daftar negara tidak tertutup */
 }
 async function pickAccountCountrySimple(acc, country) {
-  if (!acc || !country) return;
+  if (!acc || !country || !proxyAllowedForAccount(acc)) return;
   /* v1.5.25 sekali klik negara = langsung pindah + nyalakan
    * akun itu (termasuk dari OFF), tanpa langkah tambahan.
    * Akun Muse + negara tempat Muse tidak tersedia ditolak. */
@@ -3600,8 +3673,10 @@ const vpnBulkSelected = new Set();
 let vpnBulkBusy = false;
 let vpnBulkQuery = '';
 function aiAccountsForVpn() {
+  /* v1.5.41: hanya akun AI + AI agent (kategori layanan),
+   * bukan medsos/marketplace/email/lainnya. */
   return ((typeof accounts !== 'undefined' && Array.isArray(accounts)) ? accounts : [])
-    .filter((acc) => { const svc = svcById(acc.serviceId); return !svc || svc.tab === 'ai'; });
+    .filter((acc) => proxyAllowedForAccount(acc));
 }
 function vpnBulkVisible() {
   const q = vpnBulkQuery.trim().toLowerCase();
@@ -3843,7 +3918,7 @@ function proxyAllState() {
 }
 function proxyAllDerived() {
   const st = proxyAllState();
-  const live = accounts.filter((a) => connModeOf(a) === 'free' && a.freeProxy && a.freeProxy.host);
+  const live = accounts.filter((a) => proxyAllowedForAccount(a) && connModeOf(a) === 'free' && a.freeProxy && a.freeProxy.host);
   const on = !!st.active && live.length > 0;
   const px = live.length ? live[0].freeProxy : null;
   return {
@@ -3911,7 +3986,7 @@ async function proxyAllCheckNow() {
    * tidak berubah diam-diam sesudah gagal sesaat; tetap ringan:
    * maks 2 tindakan per putaran 5 menit, akun pilihan-OFF tidak
    * pernah disentuh. */
-  const live = accounts.filter((a) => !vpnToggleBusy.has(a.id) && connDesiredOf(a).on
+  const live = accounts.filter((a) => proxyAllowedForAccount(a) && !vpnToggleBusy.has(a.id) && connDesiredOf(a).on
     && ((openIds.has(a.id) && connModeOf(a) === 'free' && a.freeProxy && a.freeProxy.host && vpnStateOf(a).kind === 'on')
       || vpnStateOf(a).kind !== 'on'));
   if (!live.length) return { checked: false };
@@ -4096,14 +4171,14 @@ function renderTabStrip() {
       labelHtml = esc(label);
     }
     const pageTitle = (t.title && t.title !== label) ? t.title : '';
-    el.title = [accName, pageTitle, t.currentUrl || t.url || '', tabAcc ? accountVpnLabel(tabAcc) : ''].filter(Boolean).join('\n') || label;
+    el.title = [accName, pageTitle, t.currentUrl || t.url || '', (tabAcc && proxyAllowedForAccount(tabAcc)) ? accountVpnLabel(tabAcc) : ''].filter(Boolean).join('\n') || label;
     const logo = (!t.isBlank && kind !== 'main' && t.favicon)
       ? '<span class="tab-logo"><img src="' + esc(t.favicon) + '" alt="" /></span>'
       : (kind === 'browser'
         ? '<span class="tab-logo">🌐</span>'
         : '<span class="tab-logo">' + window.logoForService(svcById(t.serviceId)) + '</span>');
     const px = proxyOfAccount(t.accountId);
-    if (tabAcc && vpnStateOf(tabAcc).kind === 'on') el.className += ' tab-proxy';
+    if (tabAcc && proxyAllowedForAccount(tabAcc) && vpnStateOf(tabAcc).kind === 'on') el.className += ' tab-proxy';
     /* v1.1.32: Tab Tidur — tab yang sedang tidur bertanda ☾ (view
      * di-destroy, partition tetap; klik = bangun lagi, tetap login). */
     const isSleeping = sleepingTabs.has(t.tabId);
@@ -4114,7 +4189,7 @@ function renderTabStrip() {
      * kecil penanda VPN/proxy akun ini nyala; mati = tidak ada
      * titik. Pill ON + bendera + nama negara di address bar. */
     const tabVpnSt = tabAcc ? vpnStateOf(tabAcc) : { kind: 'off' };
-    const vpnDot = (tabAcc && tabVpnSt.kind !== 'off')
+    const vpnDot = (tabAcc && proxyAllowedForAccount(tabAcc) && tabVpnSt.kind !== 'off')
       ? '<span class="tab-vpn-dot is-' + tabVpnSt.kind + '" title="' + esc(accountVpnLabel(tabAcc)) + '"></span>' : '';
     el.innerHTML = logo + '<span class="tab-label">' + labelHtml + '</span>' + sleepMark + pxBadge + vpnDot
       + '<button class="tab-close" data-close-tab="' + t.tabId + '" aria-label="Tutup tab">×</button>';
@@ -4155,13 +4230,13 @@ function updateViewerNote(t) {
     const bAcc = accounts.find((a) => a.id === t.accountId);
     key = 'blank:' + t.accountId;
     text = bAcc
-      ? 'Tab baru di sesi ' + bAcc.name + ' — ketik alamat di atas lalu Enter, login & proxy akun ini ikut dipakai.'
+      ? 'Tab baru di sesi ' + bAcc.name + ' — ketik alamat di atas lalu Enter, login' + (proxyAllowedForAccount(bAcc) ? ' & proxy' : '') + ' akun ini ikut dipakai.'
       : 'Tab baru internal — ketik alamat di atas lalu Enter, tidak terikat akun mana pun.';
     title = text;
   } else if (t) {
     const acc = accounts.find((a) => a.id === t.accountId);
     key = 'acc:' + t.serviceId + ':' + t.accountId;
-    const px = acc && acc.proxy && acc.proxy.enabled && acc.proxy.host ? acc.proxy : null;
+    const px = acc && proxyAllowedForAccount(acc) && acc.proxy && acc.proxy.enabled && acc.proxy.host ? acc.proxy : null;
     text = 'Sesi terpisah — login akun ini tersimpan hanya di sini'
       + (acc && acc.email ? ' • Label: ' + acc.email : '')
       + (px ? ' • Proxy aktif' + (px.countryName ? ' ' + px.countryName : '') : '')
@@ -4218,7 +4293,7 @@ function updateAddressBar() {
   if (pb) {
     const px = t ? proxyOfAccount(t.accountId) : null;
     const addrAcc = t ? accounts.find((a) => a.id === t.accountId) : null;
-    if (t && addrAcc) {
+    if (t && addrAcc && proxyAllowedForAccount(addrAcc)) {
       pb.style.display = 'inline-flex';
       pb.innerHTML = vpnPillHTML(addrAcc);
       pb.classList.toggle('vpn-off', !px && connModeOf(addrAcc) !== 'vpn');
@@ -4423,7 +4498,7 @@ async function openAccount(acc) {
   /* v1.5.13 PERFORMA: cek IP akun ini ditunda 3,5 detik supaya
    * halaman akun termuat dulu (dulu cek IP berebut proxy yang
    * sama dengan muatan halaman — ikut bikin Connecting lama). */
-  if (vpnSt0.kind === 'failed' || (vpnSt0.kind === 'checking' && vpnSt0.stale)) {
+  if (proxyAllowedForAccount(acc) && (vpnSt0.kind === 'failed' || (vpnSt0.kind === 'checking' && vpnSt0.stale))) {
     /* v1.5.20: akun pilihan-ON yang belum terbukti dipulihkan
      * (proxy tersimpan dulu, pengganti negara sama kalau mati),
      * bukan cuma dicek lalu dibiarkan OFF. */
@@ -4577,6 +4652,15 @@ async function recoverProxyPageError(data) {
   const tabId = data.tabId || activeTabId;
   if (!acc) {
     if (tabId) { try { await window.istana.setProxy({ tabId, proxy: null }); } catch (e) { /* abaikan */ } }
+    return;
+  }
+  if (!proxyAllowedForAccount(acc)) {
+    /* v1.5.41: non-AI tidak pernah diganti proxy — proxy lama
+     * yang masih nempel dilepas, halaman langsung. */
+    await releaseDeadProxyFromOpenTabs(acc);
+    pageErrorCtx = null;
+    const note0 = $('#viewerNote'); if (note0) note0.style.display = 'none';
+    measureViewerTop();
     return;
   }
   if (proxyPageRecoverBusy.has(acc.id)) return;
@@ -5472,6 +5556,7 @@ function updateFreeStatus() {
 }
 async function findFreeProxyForModal() {
   if (!modalCtx || !modalCtx.account) { toast('Buka dulu Edit akun untuk akun ini.'); return; }
+  if (!proxyAllowedForService(modalCtx.service)) return; /* v1.5.41: non-AI tanpa proxy */
   const btn = $('#fFreeFindBtn');
   if (btn) btn.disabled = true;
   const countrySel = $('#fFreeCountry');
@@ -5591,6 +5676,11 @@ function openModal(ctx) {
     ok.textContent = 'Hapus'; ok.className = 'btn-danger';
   } else {
     fields.style.display = 'block';
+    /* v1.5.41: kotak Koneksi/proxy hanya untuk AI + AI agent;
+     * medsos/marketplace/email/lainnya langsung, tanpa pilihan
+     * proxy/VPN di Edit/Tambah Akun. */
+    const proxyBox = document.querySelector('.proxy-box');
+    if (proxyBox) proxyBox.style.display = proxyAllowedForService(ctx.service) ? '' : 'none';
     ok.textContent = 'Simpan'; ok.className = 'btn-ok';
     if (ctx.mode === 'add') {
       title.textContent = 'Tambah Akun ' + ctx.service.name;
@@ -5645,9 +5735,10 @@ $('#modalOk').addEventListener('click', async () => {
     if (list.length >= MAX) { toast(svc.name + ' sudah penuh (' + MAX + ' akun)'); closeModal(); return; }
     const urlVal = $('#fUrl').value.trim();
     if (urlVal && !/^https:\/\//i.test(urlVal)) { toast('URL harus diawali https://'); return; }
-    const proxy = proxyFromForm();
+    const proxyAllowedSvc = proxyAllowedForService(svc);
+    const proxy = proxyAllowedSvc ? proxyFromForm() : { enabled: false, type: 'http', host: '', port: '', country: '', countryName: '', region: '' };
     if (!proxy) return;
-    const connMode = connModeFromForm();
+    const connMode = proxyAllowedSvc ? connModeFromForm() : 'direct';
     accounts.push({
       id: nextId(svc.id), serviceId: svc.id,
       name: $('#fName').value.trim() || nextName(svc),
@@ -5672,7 +5763,9 @@ $('#modalOk').addEventListener('click', async () => {
     const oldName = modalCtx.account.name;
     const newName = $('#fName').value.trim() || oldName;
     if (isEmptySlotAccount({ name: newName, email: $('#fEmail').value })) { toast('Kartu KOSONG tidak disimpan — isi label email akunnya dulu.'); return; }
-    const proxy = proxyFromForm();
+    const proxyAllowedSvc = proxyAllowedForService(svc);
+    const proxy = proxyAllowedSvc ? proxyFromForm()
+      : { ...(modalCtx.account.proxy || { type: 'http', host: '', port: '', country: '', countryName: '', region: '' }), enabled: false };
     if (!proxy) return;
     modalCtx.account.name = newName;
     modalCtx.account.email = $('#fEmail').value.trim();
@@ -5680,7 +5773,8 @@ $('#modalOk').addEventListener('click', async () => {
     modalCtx.account.url = urlVal;
     modalCtx.account.note = $('#fNote').value.trim();
     modalCtx.account.proxy = proxy;
-    modalCtx.account.connMode = connModeFromForm();
+    modalCtx.account.connMode = proxyAllowedSvc ? connModeFromForm() : 'direct';
+    if (!proxyAllowedSvc) { modalCtx.account.freeProxy = null; delete modalCtx.account.tunnelProxy; delete modalCtx.account.vpnVerify; }
     if (modalCtx.account.connMode === 'free') modalCtx.account.freeProxy = pendingFreeProxy;
     modalCtx.account.freeCountry = ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '';
     setConnDesired(modalCtx.account, modalCtx.account.connMode !== 'direct', modalCtx.account.connMode, 'bawaan', modalCtx.account.freeCountry || '', '');
@@ -5714,6 +5808,16 @@ function vpnMenuLabel(acc, arrow) { const place = vpnPlaceOf(acc); return 'VPN �
 function hideMenu() { menuEl.classList.remove('show'); menuCtx = null; }
 function showMenu(x, y, acc) {
   menuCtx = acc;
+  /* v1.5.41: menu ••• akun non-AI tanpa baris proxy/VPN sama
+   * sekali (termasuk pemisahnya); AI/AI agent persis seperti
+   * sebelumnya. */
+  const proxyAllowedMenu = proxyAllowedForAccount(acc);
+  ['proxy', 'freeproxy', 'vpn', 'vpnplace'].forEach((act) => {
+    const b = menuEl.querySelector('[data-act="' + act + '"]');
+    if (b) b.style.display = proxyAllowedMenu ? '' : 'none';
+  });
+  const menuProxySep = $('#menuProxySep');
+  if (menuProxySep) menuProxySep.style.display = proxyAllowedMenu ? '' : 'none';
   setMenuLabel('fav', acc.fav ? 'Hapus dari favorit' : 'Tandai favorit');
   if (typeof syncMenuStatus === 'function') syncMenuStatus(acc);
   setMenuLabel('proxy', (acc.proxy && acc.proxy.enabled) ? 'Matikan proxy' : 'Nyalakan proxy');
@@ -5789,7 +5893,7 @@ function fillMenuVpnPlace(acc) {
   refreshVpnPickers();
 }
 async function saveMenuVpnPlace() {
-  if (!menuCtx) return;
+  if (!menuCtx || !proxyAllowedForAccount(menuCtx)) return;
   const acc = menuCtx;
   acc.vpnProvider = $('#menuVpnProvider').value || 'bawaan';
   const entry = vpnPlaceEntry(acc, acc.vpnProvider);
@@ -5821,7 +5925,7 @@ $('#menuVpnCountry').addEventListener('change', async () => {
 });
 $('#menuVpnRegion').addEventListener('change', saveMenuVpnPlace);
 $('#menuVpnApply').addEventListener('click', async () => {
-  if (!menuCtx) return;
+  if (!menuCtx || !proxyAllowedForAccount(menuCtx)) return;
   const acc = menuCtx;
   await saveMenuVpnPlace();
   hideMenu();
@@ -5852,6 +5956,7 @@ menuEl.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b || !menuCtx) return;
   const acc = menuCtx; const svc = svcById(acc.serviceId); const act = b.dataset.act;
+  if (!proxyAllowedForAccount(acc) && ['proxy', 'freeproxy', 'vpn', 'vpnplace'].includes(act)) return;
   if (act === 'vpnplace') {
     const box = $('#menuVpnPlace');
     box.hidden = !box.hidden;
@@ -7038,15 +7143,19 @@ function renderProxyPoolsPage() {
   const el = $('#page-proxy-pools');
   if (!el) return;
   let out = provHead('page.proxyPools.title', 'page.proxyPools.sub');
-  if (!accounts.length) {
-    out += '<div class="prov-empty">Belum ada akun sama sekali. Tambahkan akun di Dashboard — nanti semua akun + status proxy-nya muncul di sini.</div>';
+  /* v1.5.41: Proxy Pools hanya akun AI + AI agent; akun
+   * medsos/marketplace/email/lainnya koneksi langsung dan
+   * tidak tampil di sini sama sekali. */
+  const poolAccounts = accounts.filter((a) => proxyAllowedForAccount(a));
+  if (!poolAccounts.length) {
+    out += '<div class="prov-empty">Belum ada akun AI / AI agent. Tambahkan akun AI di Dashboard — nanti akun AI + status proxy-nya muncul di sini. Akun media sosial, marketplace, email, dan layanan lain koneksi langsung tanpa proxy/VPN.</div>';
     el.innerHTML = out; return;
   }
-  const counts = { direct: 0, free: 0, custom: 0, vpn: 0 };
-  accounts.forEach((a) => { counts[connModeOf(a)] += 1; });
-  out += '<p class="prov-note"><b>' + accounts.length + ' akun</b> — Langsung: ' + counts.direct + ' • Proxy: ' + counts.free + ' • Proxy Sendiri: ' + counts.custom + ' • VPN Sistem: ' + counts.vpn + '. Ganti mode / negara / ON-OFF langsung di sini, tersinkron dengan Edit Akun. VPN Sistem = koneksi langsung lewat aplikasi VPN di Windows (AkunHub tidak punya server VPN sendiri).</p>';
+  const counts = { direct: 0, free: 0, custom: 0, vpn: 0, tunnel: 0 };
+  poolAccounts.forEach((a) => { counts[connModeOf(a)] = (counts[connModeOf(a)] || 0) + 1; });
+  out += '<p class="prov-note"><b>' + poolAccounts.length + ' akun AI / AI agent</b> (media sosial, marketplace, email &amp; layanan lain langsung tanpa proxy/VPN, tidak tampil di sini) — Langsung: ' + counts.direct + ' • Proxy: ' + counts.free + ' • Proxy Sendiri: ' + counts.custom + ' • VPN Sistem: ' + counts.vpn + '. Ganti mode / negara / ON-OFF langsung di sini, tersinkron dengan Edit Akun. VPN Sistem = koneksi langsung lewat aplikasi VPN di Windows (AkunHub tidak punya server VPN sendiri).</p>';
   out += '<table class="prov-table pool-table"><thead><tr><th>Akun</th><th>Mode koneksi</th><th>Negara proxy</th><th>Server / tempat</th><th>Status</th><th></th></tr></thead><tbody>';
-  for (const a of accounts) {
+  for (const a of poolAccounts) {
     const svc = svcById(a.serviceId);
     const px = effectiveProxyOf(a);
     const mode = connModeOf(a);
@@ -7074,7 +7183,7 @@ function renderProxyPoolsPage() {
         + '<td>' + esc([px.countryName || px.country, px.region].filter(Boolean).join(' — ') || 'tidak diketahui') + '</td>'
         + '<td>' + esc(px.ms != null ? px.ms + ' ms' : '-') + (px.uptime != null ? '<br><span style="color:var(--muted)">uptime ' + esc(px.uptime) + '%</span>' : '') + '</td>'
         + '<td>' + esc(px.source || '-') + '</td>'
-        + '<td><select id="poolInstallAcc-' + i + '">' + accounts.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>').join('') + '</select></td>'
+        + '<td><select id="poolInstallAcc-' + i + '">' + poolAccounts.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>').join('') + '</select></td>'
         + '<td><button type="button" class="prov-btn primary" data-prov-act="pool-install-free" data-idx="' + i + '">Pasang</button></td></tr>').join('')
       + '</tbody></table>';
   } else if (poolFreeList) {
@@ -7084,6 +7193,7 @@ function renderProxyPoolsPage() {
   bindCustomLogoFallbacks();
 }
 async function poolApplyMode(acc, mode) {
+  if (!proxyAllowedForAccount(acc)) return;
   if (mode === 'free') {
     toast(t('toast.searchingFree'));
     setConnDesired(acc, true, 'free', 'bawaan', acc.freeCountry || '', '');
@@ -7115,7 +7225,7 @@ async function poolApplyMode(acc, mode) {
 }
 async function togglePoolProxy(accId) {
   const acc = accounts.find((a) => a.id === accId);
-  if (!acc) return;
+  if (!acc || !proxyAllowedForAccount(acc)) return;
   const mode = connModeOf(acc);
   if (mode === 'free') {
     acc.connMode = 'direct'; acc.freeProxy = null;
@@ -8617,10 +8727,10 @@ function buktiRinganHTML() {
   const rows = [
     ['Tab hidup', liveTabs + ' dari ' + tabs.length + ' tab (' + sleepTabs + ' tidur)'],
     ['Akun VPN/Proxy', 'ON ' + counts.on + ' • OFF ' + counts.off + ' dari ' + counts.total + ' akun AI'],
-    ['IP keluar unik', (() => { const ips = accounts.filter((a) => a.vpnVerify && a.vpnVerify.status === 'verified' && a.vpnVerify.exitIp).map((a) => a.vpnVerify.exitIp); return new Set(ips).size + ' IP beda dari ' + ips.length + ' akun terbukti ON'; })()],
+    ['IP keluar unik', (() => { const ips = accounts.filter((a) => proxyAllowedForAccount(a) && a.vpnVerify && a.vpnVerify.status === 'verified' && a.vpnVerify.exitIp).map((a) => a.vpnVerify.exitIp); return new Set(ips).size + ' IP beda dari ' + ips.length + ' akun terbukti ON'; })()],
     ['Cek IP terakhir', lastCheck ? (lastCheck.name + ' • ' + new Date(lastCheck.at).toLocaleTimeString('id-ID') + (lastCheck.country ? ' • ' + lastCheck.country : '') + ' • ' + lastCheck.status) : 'belum ada cek IP di sesi ini'],
     ['Beban latar sekarang', busy.length ? busy.join(', ') : 'idle — tidak ada cek massal jalan'],
-    ['Pilihan ON tersimpan', (() => { const d = accounts.filter((a) => connDesiredOf(a).on); const proven = d.filter((a) => vpnStateOf(a).kind === 'on').length; return proven + ' terbukti ON dari ' + d.length + ' akun pilihan ON (dipulihkan sendiri sesudah aplikasi/laptop dibuka lagi)'; })()],
+    ['Pilihan ON tersimpan', (() => { const d = accounts.filter((a) => proxyAllowedForAccount(a) && connDesiredOf(a).on); const proven = d.filter((a) => vpnStateOf(a).kind === 'on').length; return proven + ' terbukti ON dari ' + d.length + ' akun pilihan ON (dipulihkan sendiri sesudah aplikasi/laptop dibuka lagi)'; })()],
     ['Cek IP latar', 'hanya tab terbuka, 1 per 1, tiap 5 menit'],
   ];
   return '<div class="prov-setting-row bukti-ringan"><div class="prov-setting-text"><b>Bukti Ringan</b><span>'
@@ -8910,7 +9020,7 @@ $('#homeContent').addEventListener('click', async (e) => {
     const px = poolFreeList && poolFreeList.proxies[Number(el.dataset.idx)];
     const sel = document.getElementById('poolInstallAcc-' + el.dataset.idx);
     const acc = sel ? accounts.find((a) => a.id === sel.value) : null;
-    if (!px || !acc) return;
+    if (!px || !acc || !proxyAllowedForAccount(acc)) return;
     acc.connMode = 'free'; acc.freeProxy = px; acc.freeCountry = px.country || acc.freeCountry || '';
     setConnDesired(acc, true, 'free', 'bawaan', acc.freeCountry || '', '');
     await persist(); render(); renderTabStrip();

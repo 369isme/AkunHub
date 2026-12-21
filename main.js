@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.40';
+const APP_VERSION = '1.5.41';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.40' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.41' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1281,6 +1281,16 @@ async function testCompatible(kind, baseUrl, apiKey) {
   } finally { clearTimeout(timer); }
 }
 
+/* v1.5.41 (user: proxy/VPN HANYA untuk AI dan AI agent):
+ * pertahanan lapis kedua di main untuk layanan bawaan non-AI
+ * (media sosial + email/marketplace/lainnya) — proxy apa pun
+ * yang dikirim renderer untuk layanan ini dibuang, sesinya
+ * selalu direct. Layanan custom dikategorikan renderer
+ * (proxyAllowedForAccount) sebelum proxy dikirim ke sini. */
+const NON_AI_BUILTIN_SERVICE_IDS = new Set(['youtube', 'instagram', 'threads', 'facebook', 'tiktok', 'gmail', 'outlook', 'proton', 'shopee', 'chrome']);
+function proxyForService(serviceId, proxy) {
+  return NON_AI_BUILTIN_SERVICE_IDS.has(String(serviceId || '')) ? null : (proxy || null);
+}
 const appliedProxyRules = new Map();
 async function applyProxy(partition, proxy) {
   if (proxy && proxy.host && proxy.port && proxy.username) {
@@ -3128,6 +3138,7 @@ function startSleepTimer() {
 }
 
 async function openViewer({ serviceId, accountId, name, url, proxy }) {
+  proxy = proxyForService(serviceId, proxy); /* v1.5.41: non-AI direct */
   if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
   if (!serviceId || !accountId || !url) return { ok: false, error: 'Data akun tidak lengkap.' };
   let target;
@@ -3146,6 +3157,7 @@ async function openViewer({ serviceId, accountId, name, url, proxy }) {
      * hanya saat user sendiri membuka akunnya (Buka Akun / BUKA). */
     existing.hidden = false;
     existing.name = name || existing.name;
+    existing.proxy = proxy;
     // Terapkan ulang proxy akun ini (mis. baru diubah di modal Edit).
     await applyProxy(existing.partition, proxy);
     await activateTab(tabId);
@@ -3192,6 +3204,7 @@ let browserTabCounter = 0;
  * tidak pernah dicampur dengan partition browser umum.
  */
 async function openBrowserTab({ url, partition, name, serviceId, accountId, proxy, notify, background }) {
+  proxy = proxyForService(serviceId, proxy); /* v1.5.41: tab anak non-AI direct */
   if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
   if (!url) return { ok: false, error: 'URL tidak ada.' };
   let target;
@@ -3652,6 +3665,7 @@ ipcMain.handle('free-proxy:warm', async (_event, payload) => warmFreeProxyCache(
 ipcMain.handle('free-proxy:stats', async () => ({ ...proxyStats, liveCached: freshLiveProxies().length }));
 ipcMain.handle('free-proxy:find', async (_event, payload) => {
   if (!payload || !payload.serviceId || !payload.accountId) throw new Error('Data akun tidak lengkap.');
+  if (NON_AI_BUILTIN_SERVICE_IDS.has(String(payload.serviceId))) throw new Error('Proxy/VPN hanya untuk layanan AI dan AI agent.');
   return findFreeProxy(payload.serviceId, payload.accountId, payload.country || '', payload.region || '', payload.exclude || [], payload.excludeIps || []);
 });
 /* v1.4.8: uji ulang proxy yang sedang aktif (watchdog
@@ -3670,7 +3684,7 @@ ipcMain.handle('vpn:verify-exit', async (_event, payload) => {
   const serviceId = String((payload && payload.serviceId) || '').replace(/[^a-zA-Z0-9_-]/g, '-');
   const accountId = String((payload && payload.accountId) || '').replace(/[^a-zA-Z0-9_-]/g, '-');
   if (!serviceId || !accountId) throw new Error('Data akun tidak lengkap.');
-  return verifyExitIp('persist:' + serviceId + '-' + accountId, payload && payload.proxy ? payload.proxy : null);
+  return verifyExitIp('persist:' + serviceId + '-' + accountId, proxyForService(serviceId, payload && payload.proxy ? payload.proxy : null));
 });
 ipcMain.handle('shell:open-external', async (_event, payload) => {
   const url = String((payload && payload.url) || '');
@@ -3971,7 +3985,7 @@ ipcMain.handle('viewer:set-proxy', async (_event, payload) => {
   // supaya proxy baru dipakai.
   const { tab } = resolveTab(payload);
   if (!tab) return { ok: false, error: 'Tab tidak ditemukan.' };
-  const proxy = payload && typeof payload === 'object' ? payload.proxy : null;
+  const proxy = proxyForService(tab.serviceId, payload && typeof payload === 'object' ? payload.proxy : null);
   const r = await applyProxy(tab.partition, proxy);
   if (!r.ok) return r;
   tab.proxy = proxy || null;
@@ -4262,6 +4276,7 @@ function detachGroupView(tab) {
   tab.groupOffscreen = false;
 }
 async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl, prewarm }) {
+  proxy = proxyForService(serviceId, proxy); /* v1.5.41: non-AI direct */
   if (!mainWindow) return { ok: false, error: 'Jendela utama belum siap.' };
   let target;
   try { target = new URL(url); } catch (err) { return { ok: false, error: 'URL layanan tidak valid.' }; }
@@ -4270,6 +4285,7 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
   if (views.has(tabId)) {
     const tab = views.get(tabId);
     tab.busyUntil = Date.now() + 180000; /* v1.1.57: tandai sibuk SEBELUM apa pun */
+    tab.proxy = proxy;
     await applyProxy(tab.partition, proxy);
     if (tab.sleeping || !tab.view) await wakeTab(tabId);
     setTabThrottling(tab, false); /* v1.1.60: bekerja = tanpa throttle */
