@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.37';
+const APP_VERSION = '1.5.38';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -178,7 +178,7 @@ const SLEEP_CHECK_MS = 30000; /* v1.5.13: periksa tiap 30 detik (loop murah) sup
 const SLEEP_MINUTES_MIN = 0; /* 0 = tidak pernah tidur otomatis */
 const SLEEP_MINUTES_MAX = 120;
 const SLEEP_MINUTES_DEFAULT = 5; /* v1.1.49: profil baru tidur lebih cepat (pengaturan tersimpan user tetap dihormati) */
-const MAX_LIVE_BACKGROUND_TABS = 1; /* v1.5.37 PERFORMA (user screenshot tab Muse putih loading lama, "buat seringan mungkin"): view latar hidup 2 -> 1, jadi paling banyak 2 halaman SPA hidup (1 aktif + 1 sebelumnya supaya tombol kembali/tab terakhir tetap instan), sisanya tidur (view di-destroy, sesi tetap login, klik bangun). Tab aktif + tab sibuk Group Room/render tidak pernah ditidurkan; Tab Tidur=Mati tetap dihormati (tanpa batas). */
+const MAX_LIVE_BACKGROUND_TABS = 1; /* v1.5.38 PERFORMA (user screenshot tab Muse putih loading lama, "buat seringan mungkin"): view latar hidup 2 -> 1, jadi paling banyak 2 halaman SPA hidup (1 aktif + 1 sebelumnya supaya tombol kembali/tab terakhir tetap instan), sisanya tidur (view di-destroy, sesi tetap login, klik bangun). Tab aktif + tab sibuk Group Room/render tidak pernah ditidurkan; Tab Tidur=Mati tetap dihormati (tanpa batas). */
 let sleepMinutes = SLEEP_MINUTES_DEFAULT;
 let sleepTimer = null;
 function clampSleepMinutes(v) {
@@ -1242,7 +1242,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.37' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.38' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2565,7 +2565,7 @@ function attachPopupHandlers(contents, partition, isPopup, ownerTab) {
   }
 }
 
-/* v1.5.37: preconnect seperlunya — hangatkan koneksi origin tujuan
+/* v1.5.38: preconnect seperlunya — hangatkan koneksi origin tujuan
  * di sesi partition akun itu (proxy akun ikut) sesaat sebelum
  * loadURL, supaya buka/bangun akun terasa instan. Hanya origin
  * halaman itu sendiri, 2 soket; gagal = abaikan. */
@@ -2827,7 +2827,7 @@ async function repairAccountPage(payload) {
 
 function attachTabEvents(tabId, tab) {
   const wc = tab.view.webContents;
-  /* v1.5.37: indikator loading ringan + watchdog halaman putih.
+  /* v1.5.38: indikator loading ringan + watchdog halaman putih.
    * did-start/stop-loading diteruskan ke renderer (bar tipis di
    * bawah address bar, hanya tab aktif yang ditampilkan). Kalau
    * halaman masih loading >30 detik tanpa selesai (putih macet),

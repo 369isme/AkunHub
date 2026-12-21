@@ -7590,29 +7590,49 @@ function agentTalkHTML(a) {
  * tiap tombol/kartu video. Layout video statis (robot bergerak, tanpa
  * zoom), koordinat % dari frame 1280x720. Semua klik ke fungsi nyata
  * yang sama seperti diagram lama. */
+/* v1.5.38: lapisan label ahli di atas kartu video asli n8n/Gemini/
+ * Codex — label generik bawaan video (Slack/CRM/Database/Email/
+ * API/Docs, MEMORY/TOOLS/VECTOR STORE, chip umum, EXECUTE ACTIONS)
+ * digantikan fitur ahli khas agent itu, menyatu dengan kartu video
+ * (kaca gradien hitam-ungu jiplak colour Gemini CLI, tepi neon
+ * violet/cyan, logo asli/ikon fitur). Video asli tetap bergerak
+ * byte-identik di belakang; klik kartu masuk Advanced Workflow
+ * Map fitur ahli itu (agent-menu-right/left, agent-module,
+ * agent-chip), tombol kembali ke video awal. */
+function agentVideoStageHTML(a, src, hotspots) {
+  const hot = hotspots.map((h) => {
+    const expert = h.expert
+      ? '<span class="agent-vid-expert kind-' + esc(h.kind || 'right') + '">'
+        + (h.logo ? '<span class="agent-vid-expert-logo">' + agentMenuLogoHTML(h.logo) + '</span>' : '')
+        + '<span class="agent-vid-expert-text"><b>' + esc(h.expert) + '</b>'
+        + (h.sub ? '<small>' + esc(h.sub) + '</small>' : '') + '</span></span>'
+      : '';
+    return '<button type="button" class="agent-vid-hot' + (h.expert ? ' has-expert' : '') + '" data-prov-act="' + h.act + '" data-agent="' + esc(a.id) + '"'
+      + (h.idx != null ? ' data-idx="' + h.idx + '"' : '') + ' data-label="' + esc(h.label) + '" aria-label="' + esc(h.label) + '" title="' + esc(h.label + (h.sub ? ' — ' + h.sub : '')) + '"'
+      + ' style="left:' + h.x + '%;top:' + h.y + '%;width:' + h.w + '%;height:' + h.h + '%">' + expert + '</button>';
+  }).join('');
+  return '<div class="agent-vid-stage"><video class="agent-vid" src="' + src + '" autoplay loop muted playsinline></video>' + hot + '</div>';
+}
 const N8N_VIDEO_HOTSPOTS = [
   { act: 'agent-back', label: '← AI Agent', x: 2.9, y: 6.1, w: 8.8, h: 5.1 },
   { act: 'agent-primary', label: 'Buka n8n', x: 86.2, y: 5.8, w: 9.6, h: 6.0 },
-  { act: 'agent-module', idx: 0, label: 'MEMORY', x: 28.6, y: 16.3, w: 12.7, h: 11.4 },
-  { act: 'agent-module', idx: 1, label: 'TOOLS', x: 42.8, y: 16.3, w: 12.7, h: 11.4 },
-  { act: 'agent-module', idx: 2, label: 'VECTOR STORE', x: 57.1, y: 16.3, w: 12.7, h: 11.4 },
-  { act: 'agent-provider', idx: 0, label: 'OpenAI', x: 4.0, y: 30.2, w: 19.1, h: 13.6 },
-  { act: 'agent-provider', idx: 1, label: 'Claude', x: 4.0, y: 45.7, w: 19.1, h: 13.6 },
-  { act: 'agent-provider', idx: 2, label: 'Gemini', x: 4.0, y: 61.2, w: 19.1, h: 14.3 },
-  { act: 'agent-provider', idx: 3, label: 'DeepSeek', x: 4.0, y: 77.2, w: 19.1, h: 13.7 },
-  { act: 'agent-integration', idx: 0, label: 'Slack', x: 75.2, y: 32.1, w: 19.0, h: 8.5 },
-  { act: 'agent-integration', idx: 1, label: 'CRM', x: 75.2, y: 42.0, w: 19.0, h: 8.5 },
-  { act: 'agent-integration', idx: 2, label: 'Database', x: 75.2, y: 51.9, w: 19.0, h: 8.5 },
-  { act: 'agent-integration', idx: 3, label: 'Email', x: 75.2, y: 61.7, w: 19.0, h: 8.5 },
-  { act: 'agent-integration', idx: 4, label: 'API', x: 75.2, y: 71.6, w: 19.0, h: 8.5 },
-  { act: 'agent-integration', idx: 5, label: 'Docs', x: 75.2, y: 81.4, w: 19.0, h: 8.5 },
-  { act: 'agent-action', label: 'EXECUTE ACTIONS', x: 38.8, y: 95.8, w: 22.4, h: 4.2 },
+  { act: 'agent-module', idx: 0, label: 'WEBHOOK TRIGGER', expert: 'Webhook Trigger', sub: 'HTTP endpoint intake', logo: 'icon:bolt', kind: 'module', x: 28.6, y: 16.3, w: 12.7, h: 11.4 },
+  { act: 'agent-module', idx: 1, label: 'AI AGENT NODE', expert: 'AI Agent Node', sub: 'Tool-calling workflow agent', logo: 'icon:brain', kind: 'module', x: 42.8, y: 16.3, w: 12.7, h: 11.4 },
+  { act: 'agent-module', idx: 2, label: 'RAG VECTOR STORE', expert: 'RAG Vector Store', sub: 'Embeddings & retrieval', logo: 'icon:vector', kind: 'module', x: 57.1, y: 16.3, w: 12.7, h: 11.4 },
+  { act: 'agent-menu-left', idx: 0, label: 'Cron Trigger', expert: 'Cron Trigger', sub: 'Scheduled workflow', logo: 'icon:check', kind: 'leftfeat', x: 4.0, y: 30.2, w: 19.1, h: 13.6 },
+  { act: 'agent-menu-left', idx: 1, label: 'HTTP Request', expert: 'HTTP Request', sub: 'REST API call', logo: 'icon:globe', kind: 'leftfeat', x: 4.0, y: 45.7, w: 19.1, h: 13.6 },
+  { act: 'agent-menu-left', idx: 2, label: 'Code Node', expert: 'Code Node', sub: 'Custom JavaScript', logo: 'icon:terminal', kind: 'leftfeat', x: 4.0, y: 61.2, w: 19.1, h: 14.3 },
+  { act: 'agent-menu-left', idx: 3, label: 'Human Approval', expert: 'Human Approval', sub: 'Approve before execute', logo: 'icon:shield', kind: 'leftfeat', x: 4.0, y: 77.2, w: 19.1, h: 13.7 },
+  { act: 'agent-menu-right', idx: 0, label: 'Credential Vault', expert: 'Credential Vault', sub: 'Encrypted credentials', logo: 'icon:shield', kind: 'right', x: 75.2, y: 32.1, w: 19.0, h: 8.5 },
+  { act: 'agent-menu-right', idx: 1, label: 'Execution Log', expert: 'Execution Log', sub: 'Run history & debug', logo: 'icon:chart', kind: 'right', x: 75.2, y: 42.0, w: 19.0, h: 8.5 },
+  { act: 'agent-menu-right', idx: 2, label: 'Queue Mode', expert: 'Queue Mode', sub: 'Redis worker scaling', logo: 'icon:router', kind: 'right', x: 75.2, y: 51.9, w: 19.0, h: 8.5 },
+  { act: 'agent-menu-right', idx: 3, label: 'Error Workflow', expert: 'Error Workflow', sub: 'Failure handler branch', logo: 'icon:bolt', kind: 'right', x: 75.2, y: 61.7, w: 19.0, h: 8.5 },
+  { act: 'agent-menu-right', idx: 4, label: 'Sub-Workflow', expert: 'Sub-Workflow', sub: 'Reusable workflow call', logo: 'icon:git', kind: 'right', x: 75.2, y: 71.6, w: 19.0, h: 8.5 },
+  { act: 'agent-menu-right', idx: 5, label: 'n8n Account', expert: 'n8n Account', sub: 'Live account', logo: 'file:assets/n8n.png', kind: 'right', x: 75.2, y: 81.4, w: 19.0, h: 8.5 },
+  { act: 'agent-action', label: 'EXECUTE — Workflow Automation', expert: 'EXECUTE — Workflow Automation', kind: 'exec', x: 38.8, y: 93.6, w: 22.4, h: 5.6 },
 ];
 function agentN8nVideoHTML(a) {
-  const hot = N8N_VIDEO_HOTSPOTS.map((h) => '<button type="button" class="agent-vid-hot" data-prov-act="' + h.act + '" data-agent="' + esc(a.id) + '"'
-    + (h.idx != null ? ' data-idx="' + h.idx + '"' : '') + ' data-label="' + esc(h.label) + '" aria-label="' + esc(h.label) + '" title="' + esc(h.label) + '"'
-    + ' style="left:' + h.x + '%;top:' + h.y + '%;width:' + h.w + '%;height:' + h.h + '%"></button>').join('');
-  return '<div class="agent-vid-stage"><video class="agent-vid" src="assets/agent-n8n.mp4" autoplay loop muted playsinline></video>' + hot + '</div>';
+  return agentVideoStageHTML(a, 'assets/agent-n8n.mp4', N8N_VIDEO_HOTSPOTS);
 }
 
 /* v1.5.33: halaman Gemini CLI = video asli kiriman user
@@ -7626,39 +7646,36 @@ function agentN8nVideoHTML(a) {
 const GEMINI_VIDEO_HOTSPOTS = [
   { act: 'agent-back', label: '← AI Agent', x: 4.7, y: 7.2, w: 8.6, h: 5.0 },
   { act: 'agent-primary', label: 'Buka Gemini CLI', x: 85.4, y: 6.1, w: 10.0, h: 6.0 },
-  { act: 'agent-module', idx: 0, label: 'MEMORY', x: 29.8, y: 16.4, w: 12.4, h: 11.1 },
-  { act: 'agent-module', idx: 1, label: 'TOOLS', x: 43.6, y: 16.4, w: 12.4, h: 11.1 },
-  { act: 'agent-module', idx: 2, label: 'VECTOR STORE', x: 57.5, y: 16.4, w: 12.4, h: 11.1 },
+  { act: 'agent-module', idx: 0, label: 'GROUNDING ENGINE', expert: 'Grounding Engine', sub: 'Live Google Search grounding', logo: 'icon:search', kind: 'module', x: 29.8, y: 16.4, w: 12.4, h: 11.1 },
+  { act: 'agent-module', idx: 1, label: 'CONTEXT WINDOW', expert: 'Context Window', sub: '1M-token long context', logo: 'icon:brain', kind: 'module', x: 43.6, y: 16.4, w: 12.4, h: 11.1 },
+  { act: 'agent-module', idx: 2, label: 'VECTOR RAG', expert: 'Vector RAG', sub: 'Embeddings & retrieval', logo: 'icon:vector', kind: 'module', x: 57.5, y: 16.4, w: 12.4, h: 11.1 },
   { act: 'agent-gemini-robot', label: 'Robot Gemini CLI — bicara / perintah', x: 38.7, y: 36.0, w: 22.7, h: 43.7 },
-  { act: 'agent-provider', idx: 0, label: 'OpenAI', x: 5.7, y: 29.2, w: 18.7, h: 13.2 },
-  { act: 'agent-provider', idx: 1, label: 'Claude', x: 5.7, y: 44.2, w: 18.7, h: 13.2 },
-  { act: 'agent-provider', idx: 2, label: 'Gemini', x: 5.7, y: 59.2, w: 18.7, h: 13.2 },
-  { act: 'agent-provider', idx: 3, label: 'DeepSeek', x: 5.7, y: 74.2, w: 18.7, h: 13.2 },
-  { act: 'agent-replica-integration', idx: 0, label: 'Slack', x: 75.2, y: 31.3, w: 18.6, h: 7.7 },
-  { act: 'agent-replica-integration', idx: 1, label: 'CRM', x: 75.2, y: 41.3, w: 18.6, h: 7.7 },
-  { act: 'agent-replica-integration', idx: 2, label: 'Database', x: 75.2, y: 51.3, w: 18.6, h: 7.7 },
-  { act: 'agent-replica-integration', idx: 3, label: 'Email', x: 75.2, y: 61.3, w: 18.6, h: 7.7 },
-  { act: 'agent-replica-integration', idx: 4, label: 'API', x: 75.2, y: 71.3, w: 18.6, h: 7.7 },
-  { act: 'agent-replica-integration', idx: 5, label: 'Docs', x: 75.2, y: 81.3, w: 18.6, h: 7.7 },
-  { act: 'agent-gemini-chip', idx: 0, label: 'Website & Aplikasi', x: 31.2, y: 84.9, w: 8.2, h: 4.3 },
-  { act: 'agent-gemini-chip', idx: 1, label: 'Riset Informasi', x: 39.6, y: 84.9, w: 6.8, h: 4.3 },
-  { act: 'agent-gemini-chip', idx: 2, label: 'Konten & Dokumen', x: 46.6, y: 84.9, w: 8.4, h: 4.3 },
-  { act: 'agent-gemini-chip', idx: 3, label: 'Analisis Data', x: 55.2, y: 84.9, w: 6.4, h: 4.3 },
-  { act: 'agent-gemini-chip', idx: 4, label: 'Otomasi Layanan', x: 61.8, y: 84.9, w: 8.4, h: 4.3 },
-  { act: 'agent-action', label: 'EXECUTE ACTIONS', x: 39.7, y: 90.0, w: 21.9, h: 4.7 },
+  { act: 'agent-menu-left', idx: 0, label: 'OpenAI', expert: 'OpenAI', sub: 'Alt inference backend', kind: 'provider', x: 5.7, y: 29.2, w: 18.7, h: 13.2 },
+  { act: 'agent-menu-left', idx: 1, label: 'Claude', expert: 'Claude', sub: 'Alt inference backend', kind: 'provider', x: 5.7, y: 44.2, w: 18.7, h: 13.2 },
+  { act: 'agent-menu-left', idx: 2, label: 'Gemini', expert: 'Gemini', sub: 'Primary Gemini account', kind: 'provider', x: 5.7, y: 59.2, w: 18.7, h: 13.2 },
+  { act: 'agent-menu-left', idx: 3, label: 'DeepSeek', expert: 'DeepSeek', sub: 'Alt inference backend', kind: 'provider', x: 5.7, y: 74.2, w: 18.7, h: 13.2 },
+  { act: 'agent-menu-right', idx: 0, label: 'Web Grounding', expert: 'Web Grounding', sub: 'Live search citations', logo: 'icon:search', kind: 'right', x: 75.2, y: 31.3, w: 18.6, h: 7.7 },
+  { act: 'agent-menu-right', idx: 1, label: 'Long-Context', expert: 'Long-Context', sub: 'Whole-codebase context', logo: 'icon:brain', kind: 'right', x: 75.2, y: 41.3, w: 18.6, h: 7.7 },
+  { act: 'agent-menu-right', idx: 2, label: 'RAG Pipeline', expert: 'RAG Pipeline', sub: 'Embeddings & retrieval', logo: 'icon:vector', kind: 'right', x: 75.2, y: 51.3, w: 18.6, h: 7.7 },
+  { act: 'agent-menu-right', idx: 3, label: 'Multimodal Input', expert: 'Multimodal Input', sub: 'Image, audio & video', logo: 'icon:browser', kind: 'right', x: 75.2, y: 61.3, w: 18.6, h: 7.7 },
+  { act: 'agent-menu-right', idx: 4, label: 'MCP Integration', expert: 'MCP Integration', sub: 'Tool server protocol', logo: 'icon:mcp', kind: 'right', x: 75.2, y: 71.3, w: 18.6, h: 7.7 },
+  { act: 'agent-menu-right', idx: 5, label: 'Gemini Docs', expert: 'Gemini Docs', sub: 'Official documentation', logo: 'icon:doc', kind: 'right', x: 75.2, y: 81.3, w: 18.6, h: 7.7 },
+  { act: 'agent-gemini-chip', idx: 0, label: 'Grounded Research', expert: 'Grounded Research', kind: 'chip', x: 31.2, y: 84.9, w: 8.2, h: 4.3 },
+  { act: 'agent-gemini-chip', idx: 1, label: 'Codebase Analysis', expert: 'Codebase Analysis', kind: 'chip', x: 39.6, y: 84.9, w: 6.8, h: 4.3 },
+  { act: 'agent-gemini-chip', idx: 2, label: 'Multimodal Brief', expert: 'Multimodal Brief', kind: 'chip', x: 46.6, y: 84.9, w: 8.4, h: 4.3 },
+  { act: 'agent-gemini-chip', idx: 3, label: 'Tool Server Setup', expert: 'Tool Server Setup', kind: 'chip', x: 55.2, y: 84.9, w: 6.4, h: 4.3 },
+  { act: 'agent-gemini-chip', idx: 4, label: 'Workspace Docs', expert: 'Workspace Docs', kind: 'chip', x: 61.8, y: 84.9, w: 8.4, h: 4.3 },
+  { act: 'agent-action', label: 'EXECUTE — Gemini Session', expert: 'EXECUTE — Gemini Session', kind: 'exec', x: 39.7, y: 90.0, w: 21.9, h: 4.7 },
 ];
 const GEMINI_CHIP_PROMPTS = [
-  'Buat website & aplikasi: ',
-  'Riset informasi terbaru tentang: ',
-  'Buat konten & dokumen: ',
-  'Analisis data: ',
-  'Buat otomasi layanan: ',
+  'Riset informasi terbaru dengan web grounding + sitasi tentang: ',
+  'Analisis codebase dengan long-context Gemini CLI: ',
+  'Buat brief multimodal dari gambar/dokumen: ',
+  'Rancang MCP toolchain untuk Gemini CLI: ',
+  'Buat dokumen workspace dari konteks proyek: ',
 ];
 function agentGeminiVideoHTML(a) {
-  const hot = GEMINI_VIDEO_HOTSPOTS.map((h) => '<button type="button" class="agent-vid-hot" data-prov-act="' + h.act + '" data-agent="' + esc(a.id) + '"'
-    + (h.idx != null ? ' data-idx="' + h.idx + '"' : '') + ' data-label="' + esc(h.label) + '" aria-label="' + esc(h.label) + '" title="' + esc(h.label) + '"'
-    + ' style="left:' + h.x + '%;top:' + h.y + '%;width:' + h.w + '%;height:' + h.h + '%"></button>').join('');
-  return '<div class="agent-vid-stage"><video class="agent-vid" src="assets/agent-gemini-cli.mp4" autoplay loop muted playsinline></video>' + hot + '</div>';
+  return agentVideoStageHTML(a, 'assets/agent-gemini-cli.mp4', GEMINI_VIDEO_HOTSPOTS);
 }
 
 /* v1.5.36: halaman Codex = video asli kiriman user
@@ -7669,27 +7686,24 @@ function agentGeminiVideoHTML(a) {
 const CODEX_VIDEO_HOTSPOTS = [
   { act: 'agent-back', label: '← AI Agent', x: 5.9, y: 14.3, w: 9.2, h: 4.6 },
   { act: 'agent-primary', label: 'Buka Codex', x: 84.2, y: 13.8, w: 9.3, h: 5.4 },
-  { act: 'agent-module', idx: 0, label: 'MEMORY', x: 30.0, y: 22.3, w: 12.5, h: 9.8 },
-  { act: 'agent-module', idx: 1, label: 'TOOLS', x: 44.0, y: 22.3, w: 12.5, h: 9.8 },
-  { act: 'agent-module', idx: 2, label: 'VECTOR STORE', x: 57.8, y: 22.3, w: 12.5, h: 9.8 },
-  { act: 'agent-action', label: 'Robot Codex — EXECUTE ACTIONS', x: 39.0, y: 32.0, w: 22.0, h: 48.0 },
-  { act: 'agent-provider', idx: 0, label: 'OpenAI', x: 7.0, y: 27.5, w: 18.0, h: 13.5 },
-  { act: 'agent-provider', idx: 1, label: 'Claude', x: 7.0, y: 42.8, w: 18.0, h: 13.5 },
-  { act: 'agent-provider', idx: 2, label: 'Gemini', x: 7.0, y: 57.8, w: 18.0, h: 13.5 },
-  { act: 'agent-provider', idx: 3, label: 'DeepSeek', x: 7.0, y: 72.8, w: 18.0, h: 13.5 },
-  { act: 'agent-replica-integration', idx: 0, label: 'Slack', x: 74.0, y: 28.0, w: 18.0, h: 8.6 },
-  { act: 'agent-replica-integration', idx: 1, label: 'CRM', x: 74.0, y: 38.2, w: 18.0, h: 8.6 },
-  { act: 'agent-replica-integration', idx: 2, label: 'Database', x: 74.0, y: 48.4, w: 18.0, h: 8.6 },
-  { act: 'agent-replica-integration', idx: 3, label: 'Email', x: 74.0, y: 58.6, w: 18.0, h: 8.6 },
-  { act: 'agent-replica-integration', idx: 4, label: 'API', x: 74.0, y: 68.8, w: 18.0, h: 8.6 },
-  { act: 'agent-replica-integration', idx: 5, label: 'Docs', x: 74.0, y: 79.0, w: 18.0, h: 8.6 },
-  { act: 'agent-action', label: 'EXECUTE ACTIONS', x: 39.5, y: 88.5, w: 21.0, h: 4.8 },
+  { act: 'agent-module', idx: 0, label: 'SANDBOX RUNTIME', expert: 'Sandbox Runtime', sub: 'Isolated task execution', logo: 'icon:shield', kind: 'module', x: 30.0, y: 22.3, w: 12.5, h: 9.8 },
+  { act: 'agent-module', idx: 1, label: 'REVIEW ENGINE', expert: 'Review Engine', sub: 'Diff inspection', logo: 'icon:editor', kind: 'module', x: 44.0, y: 22.3, w: 12.5, h: 9.8 },
+  { act: 'agent-module', idx: 2, label: 'REPO RULES', expert: 'Repo Rules', sub: 'AGENTS.md instructions', logo: 'icon:doc', kind: 'module', x: 57.8, y: 22.3, w: 12.5, h: 9.8 },
+  { act: 'agent-action', label: 'Robot Codex — EXECUTE — Codex Session', x: 39.0, y: 32.0, w: 22.0, h: 48.0 },
+  { act: 'agent-menu-left', idx: 0, label: 'ChatGPT', expert: 'ChatGPT', sub: 'Subscription account', kind: 'provider', x: 7.0, y: 27.5, w: 18.0, h: 13.5 },
+  { act: 'agent-menu-left', idx: 1, label: 'OpenAI API', expert: 'OpenAI API', sub: 'API key / model backend', kind: 'provider', x: 7.0, y: 42.8, w: 18.0, h: 13.5 },
+  { act: 'agent-menu-left', idx: 2, label: 'CLI Session', expert: 'CLI Session', sub: 'Workspace session', kind: 'provider', x: 7.0, y: 57.8, w: 18.0, h: 13.5 },
+  { act: 'agent-menu-left', idx: 3, label: 'Install Muse', expert: 'Install Muse', sub: 'Official installer', kind: 'provider', x: 7.0, y: 72.8, w: 18.0, h: 13.5 },
+  { act: 'agent-menu-right', idx: 0, label: 'Sandbox Execution', expert: 'Sandbox Execution', sub: 'Isolated task runtime', logo: 'icon:shield', kind: 'right', x: 74.0, y: 28.6, w: 18.0, h: 9.4 },
+  { act: 'agent-menu-right', idx: 1, label: 'Diff Review', expert: 'Diff Review', sub: 'Change inspection', logo: 'icon:editor', kind: 'right', x: 74.0, y: 38.4, w: 18.0, h: 9.4 },
+  { act: 'agent-menu-right', idx: 2, label: 'MCP Tools', expert: 'MCP Tools', sub: 'Tool server protocol', logo: 'icon:mcp', kind: 'right', x: 74.0, y: 48.2, w: 18.0, h: 9.4 },
+  { act: 'agent-menu-right', idx: 3, label: 'PR Workflow', expert: 'PR Workflow', sub: 'Merge-ready pull request', logo: 'icon:git', kind: 'right', x: 74.0, y: 58.0, w: 18.0, h: 9.4 },
+  { act: 'agent-menu-right', idx: 4, label: 'AGENTS.md Rules', expert: 'AGENTS.md Rules', sub: 'Repo instruction file', logo: 'icon:doc', kind: 'right', x: 74.0, y: 67.8, w: 18.0, h: 9.4 },
+  { act: 'agent-menu-right', idx: 5, label: 'Test Suite', expert: 'Test Suite', sub: 'Run & author tests', logo: 'icon:check', kind: 'right', x: 74.0, y: 77.6, w: 18.0, h: 9.4 },
+  { act: 'agent-action', label: 'EXECUTE — Codex Session', expert: 'EXECUTE — Codex Session', kind: 'exec', x: 39.5, y: 86.6, w: 21.0, h: 6.6 },
 ];
 function agentCodexVideoHTML(a) {
-  const hot = CODEX_VIDEO_HOTSPOTS.map((h) => '<button type="button" class="agent-vid-hot" data-prov-act="' + h.act + '" data-agent="' + esc(a.id) + '"'
-    + (h.idx != null ? ' data-idx="' + h.idx + '"' : '') + ' data-label="' + esc(h.label) + '" aria-label="' + esc(h.label) + '" title="' + esc(h.label) + '"'
-    + ' style="left:' + h.x + '%;top:' + h.y + '%;width:' + h.w + '%;height:' + h.h + '%"></button>').join('');
-  return '<div class="agent-vid-stage"><video class="agent-vid" src="assets/agent-codex.mp4" autoplay loop muted playsinline></video>' + hot + '</div>';
+  return agentVideoStageHTML(a, 'assets/agent-codex.mp4', CODEX_VIDEO_HOTSPOTS);
 }
 /* Jumlah akun nyata hub Gemini CLI, di bawah video (tidak menutupi
  * tulisan video) — dihitung dari store, bukan angka bawaan video. */
@@ -7755,7 +7769,7 @@ function agentFeaturePanelHTML(a) {
     ? '<p>Alur + jadwal nyata di daftar Otomasi di bawah hub ini; buat baru lewat chip atau EXECUTE.</p>'
     : '<p>Agent ini tidak dijadwalkan langsung dari hub-nya; jadwalkan lewat n8n (pemicu waktu) atau Group Room. Tombol ini membuka Menu Perintah n8n terisi rencana jadwal untuk ' + esc(a.name) + '.</p>'
       + '<div class="agent-feature-btns"><button type="button" class="agent-feature-btn" data-prov-act="agent-schedule" data-agent="' + esc(a.id) + '">Schedule via n8n<small>Cron prompt ' + esc(a.name) + '</small></button></div>';
-  return '<details class="agent-feature-panel"><summary>Expert Features — ' + esc(a.name) + ' — ' + esc(m.route) + '</summary>'
+  return '<details class="agent-feature-panel"><summary>Expert Features — ' + esc(a.name) + ' — ' + esc(m.route) + ' — ' + (m.modules.length + m.right.length + m.chips.length + (m.expert || []).length) + ' fitur ahli</summary>'
     + '<div class="agent-feature-grid">'
     + '<div class="agent-feature-col"><h4>Optimized Capabilities</h4><p>' + esc(m.cap) + '</p><div class="agent-feature-btns">'
     + m.modules.map((mm, i) => '<button type="button" class="agent-feature-btn" data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" data-label="' + esc(mm.label) + '">' + esc(mm.label) + '<small>' + esc(mm.sub) + '</small></button>').join('')
@@ -7767,6 +7781,8 @@ function agentFeaturePanelHTML(a) {
     + m.left.map((it, i) => itemBtn(it, 'left', i)).join('') + '</div></div>'
     + '<div class="agent-feature-col"><h4>Integrations & Expert Actions</h4><div class="agent-feature-btns">'
     + m.right.map((it, i) => itemBtn(it, 'right', i)).join('') + '</div></div>'
+    + '<div class="agent-feature-col"><h4>More Expert Features (' + (m.expert || []).length + ')</h4><p>Fitur ahli khas ' + esc(a.name) + ' — klik masuk peta workflow fitur itu, node-nya jalan nyata.</p><div class="agent-feature-btns">'
+    + (m.expert || []).map((it, i) => itemBtn(it, 'expert', i)).join('') + '</div></div>'
     + '<div class="agent-feature-col"><h4>Status & Execution Route</h4><p>' + (m.cli
       ? 'CLI ' + esc(m.cli) + ' terdeteksi di status strip di atas (terpasang+versi / belum). Jalankan di folder proyek pilihanmu, perintah persis + persetujuan sebelum install/jalan.'
       : 'Berjalan di aplikasi/web resminya; AkunHub membuka akun/layanannya di tab sendiri dan mengirim expert prompt lewat Group Room/Menu Perintah bila jalurnya ada.')
@@ -7887,7 +7903,7 @@ function agentFlowPanelHTML(a) {
 let agentFeatureState = null; /* { agentId, feature, tpl } */
 function agentFeatureOf(a, kind, idx, labelOverride) {
   const m = agentMenuOf(a);
-  if (kind === 'left' || kind === 'right') { const it = m && m[kind][idx]; return it ? { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo } : null; }
+  if (kind === 'left' || kind === 'right' || kind === 'expert') { const it = m && (m[kind] || [])[idx]; return it ? { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo } : null; }
   if (kind === 'module') { const mm = (m ? m.modules : a.modules)[idx] || {}; const label = labelOverride || mm.label; return label ? { label, sub: mm.sub || 'Modul ' + a.name, act: 'module', arg: label, logo: 'icon:' + (mm.icon || 'doc') } : null; }
   if (kind === 'provider') { const vp = AGENT_REPLICA_PROVIDERS[idx]; const it = m && m.left[idx]; if (vp && (!it || !it.label.startsWith(vp.label))) return { label: vp.label, sub: 'Live account', act: 'account', arg: vp.names, logoObj: vp.logo }; if (it) return { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo }; const p = a.providers[idx]; return p ? { label: p.label, sub: 'Live account', act: 'account', arg: p.names, logo: p.logo && p.logo.kind ? p.logo.kind : null } : null; }
   if (kind === 'integration') { const g = a.integrations[idx]; if (!g) return null; return { label: g.label, sub: g.via ? 'Via ' + g.via : (g.svcNames ? 'Akun ' + g.svcNames.join('/') : 'Launch Service'), act: g.via ? 'primary' : (g.svcNames ? 'account' : 'url'), arg: g.svcNames || g.url || null, logoObj: g.logo }; }
@@ -7920,6 +7936,7 @@ function agentFeatureTpl(a, f) {
     m.modules.forEach((mm, i) => { const id = 'modul' + i; nodes.push([id, mm.label, mm.sub || '', 'data', 'icon:' + (mm.icon || 'doc'), 'module', mm.label]); edges.push(['ai', id]); });
     m.right.forEach((it, i) => { const id = 'khas' + i; nodes.push([id, it.label, it.sub || '', 'integrasi', it.logo || 'icon:doc', it.act, it.arg]); edges.push(['ai', id]); });
     m.chips.forEach((c, i) => { const id = 'chip' + i; nodes.push([id, c.label, 'Tugas khas ' + a.name, 'keluaran', 'icon:send', 'command', c.prompt]); edges.push(['ai', id]); });
+    (m.expert || []).forEach((it, i) => { const id = 'expert' + i; nodes.push([id, it.label, it.sub || '', 'integrasi', it.logo || 'icon:doc', it.act, it.arg]); edges.push(['ai', id]); });
   }
   return { name: f.label, desc: 'Peta workflow fitur ' + f.label + ' di ' + a.name + ' — klik node untuk menjalankan jalur nyatanya.', nodes, edges };
 }
@@ -8135,7 +8152,7 @@ function agentReplicaStageHTML(a) {
     + '<span class="agent-replica-center-logo">' + agentCenterLogoHTML(a) + '</span>'
     + '<span class="agent-replica-center-name' + (a.center.title.length > 10 ? ' long' : '') + '">' + esc(a.center.title) + '</span>'
     + '<span class="agent-replica-center-sub">AI AGENT</span></button>';
-  if (menu && menu.chips && menu.chips.length) out += '<div class="agent-replica-chips">' + menu.chips.map((c, i) => '<button type="button" class="agent-replica-chip" data-prov-act="agent-chip" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(c.label) + '</button>').join('') + '</div>';
+  if (menu && menu.chips && menu.chips.length) out += '<div class="agent-replica-chips">' + menu.chips.slice(0, 4).map((c, i) => '<button type="button" class="agent-replica-chip" data-prov-act="agent-chip" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(c.label) + '</button>').join('') + '</div>';
   out += '<button type="button" class="agent-replica-exec" data-prov-act="agent-action" data-agent="' + esc(a.id) + '" title="' + esc(menu ? menu.execLabel : 'EXECUTE ACTIONS') + '">EXECUTE ACTIONS</button>';
   out += '</div>';
   return out;
@@ -8170,7 +8187,7 @@ function renderAgentHubPage(id, feature, forceInitial) {
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
       + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
-    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, EXECUTE) untuk masuk advanced workflow map fitur itu.</div>';
+    out += '<div class="agent-first-hint">Klik 12 fitur ahli di video (Webhook Trigger, Cron Trigger, AI Agent Node, RAG Vector Store, Credential Vault, Execution Log, Queue Mode, Error Workflow, Sub-Workflow, HTTP Request, Code Node, Human Approval) untuk masuk advanced workflow map fitur itu.</div>';
     if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
     out += '</div>';
     el.innerHTML = out;
@@ -8185,7 +8202,7 @@ function renderAgentHubPage(id, feature, forceInitial) {
      * mirip n8n — robot bergerak, gelembung kata, chip, akhir READY
      * semua dari video identik; klik lewat lapisan transparan. */
     out += agentGeminiVideoHTML(a);
-    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, chip, EXECUTE) untuk masuk advanced workflow map fitur itu.</div>';
+    out += '<div class="agent-first-hint">Klik fitur ahli di video (Web Grounding, Long-Context, RAG Pipeline, Multimodal Input, MCP Integration, Gemini Docs, chip) untuk masuk advanced workflow map fitur itu.</div>';
     out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
@@ -8203,7 +8220,7 @@ function renderAgentHubPage(id, feature, forceInitial) {
     /* v1.5.36: Codex memakai video asli user, klik fitur masuk
      * advanced workflow map Codex, kembali ke video awal. */
     out += agentCodexVideoHTML(a);
-    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, EXECUTE) untuk masuk advanced workflow map fitur itu.</div>';
+    out += '<div class="agent-first-hint">Klik fitur ahli di video (Sandbox Execution, Diff Review, MCP Tools, PR Workflow, AGENTS.md Rules, Test Suite) untuk masuk advanced workflow map fitur itu.</div>';
     out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
@@ -8729,7 +8746,7 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-talk-next') { const lines = (window.AGENT_TALK || {})[el.dataset.agent] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); const tx = document.getElementById('agentTalkText'); if (tx) tx.textContent = lines[i]; } return; }
   /* v1.5.33: chip video Gemini CLI — buka Menu Perintah hub terisi
    * prompt chip itu, tinggal lengkapi lalu Jalankan. */
-  if (act === 'agent-menu-left' || act === 'agent-menu-right') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, act === 'agent-menu-left' ? 'left' : 'right', Number(el.dataset.idx)); return; }
+  if (act === 'agent-menu-left' || act === 'agent-menu-right' || act === 'agent-menu-expert') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, act === 'agent-menu-left' ? 'left' : act === 'agent-menu-right' ? 'right' : 'expert', Number(el.dataset.idx)); return; }
   if (act === 'agent-chip') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'chip', Number(el.dataset.idx)); return; }
   if (act === 'agent-schedule') { const a = window.agentById(el.dataset.agent); if (a) { showHomePage('agent-n8n'); setTimeout(() => openAgentCommand('n8n', 'Buat otomasi n8n terjadwal untuk tugas ' + a.name + ': '), 60); } return; }
   /* v1.5.35: Advanced Workflow Map — tab template, zoom, klik node. */

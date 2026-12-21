@@ -3019,11 +3019,50 @@ body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 @media (prefers-reduced-motion:reduce){.ctrl-vid-hot{transition:none}.ctrl-vid-hot:active{transform:none}}
 
 /* v1.4.0: halaman n8n video asli + hotspot interaktif; panel kata agent */
-.agent-vid-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#050514}
+.agent-vid-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#050514;container-type:inline-size}
 .agent-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .agent-vid-hot{position:absolute;background:transparent;border:2px solid transparent;border-radius:14px;cursor:pointer;padding:0;transition:box-shadow .18s ease,border-color .18s ease,transform .12s ease}
 .agent-vid-hot:hover{border-color:rgba(45,212,191,.9);box-shadow:0 0 22px rgba(45,212,191,.55),inset 0 0 18px rgba(139,92,246,.35)}
 .agent-vid-hot:active{transform:scale(.975);box-shadow:0 0 30px rgba(45,212,191,.8),inset 0 0 24px rgba(139,92,246,.5)}
+/* v1.5.38: lapisan label ahli menyatu kartu video asli — kaca
+ * gradien hitam-ungu jiplak colour Gemini CLI (#000015/#06063f),
+ * tepi neon violet/cyan, kilau diagonal, bayangan dalam; label
+ * generik video tertutup label fitur ahli khas agent itu. */
+.agent-vid-hot.has-expert{border-color:transparent}
+.agent-vid-expert{position:absolute;inset:1.5%;display:flex;align-items:center;gap:.85cqw;padding:.55cqw .95cqw;border-radius:1.05cqw;border:1px solid rgba(139,92,246,.85);background:linear-gradient(160deg,rgba(30,27,92,.96),rgba(6,6,38,.97) 62%,rgba(10,0,54,.97));box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 1.6cqw rgba(124,58,237,.35),0 .45cqw 1.3cqw rgba(0,0,0,.5),0 0 1.1cqw rgba(99,102,241,.35);color:#f2f4ff;text-align:left;overflow:hidden;pointer-events:none}
+.agent-vid-expert::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.14),transparent 42%);pointer-events:none}
+.agent-vid-hot:hover .agent-vid-expert{border-color:rgba(56,225,255,.95);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 1.8cqw rgba(124,58,237,.5),0 0 1.7cqw rgba(56,225,255,.55)}
+.agent-vid-expert-logo{flex:0 0 auto;width:2.9cqw;height:2.9cqw;display:grid;place-items:center;border-radius:.75cqw;background:rgba(255,255,255,.94);overflow:hidden;box-shadow:0 0 .9cqw rgba(139,92,246,.45)}
+.agent-vid-expert-logo img,.agent-vid-expert-logo svg{width:2.15cqw;height:2.15cqw;object-fit:contain}
+.agent-vid-expert-text{display:flex;flex-direction:column;gap:.12cqw;min-width:0;position:relative}
+.agent-vid-expert-text b{font-size:1.28cqw;line-height:1.12;font-weight:800;letter-spacing:.01em;overflow-wrap:anywhere}
+.agent-vid-expert-text small{font-size:.92cqw;line-height:1.15;color:#e879f9;font-weight:700;overflow-wrap:anywhere}
+.agent-vid-expert.kind-module{flex-direction:column;justify-content:center;gap:.45cqw;text-align:center;padding:.6cqw .7cqw}
+.agent-vid-expert.kind-module .agent-vid-expert-logo{width:3.1cqw;height:3.1cqw;background:rgba(139,92,246,.22);border:1px solid rgba(192,132,252,.6)}
+.agent-vid-expert.kind-module .agent-vid-expert-logo svg{width:2.3cqw;height:2.3cqw}
+.agent-vid-expert.kind-module .agent-vid-expert-text{align-items:center}
+.agent-vid-expert.kind-module .agent-vid-expert-text b{font-size:1.12cqw;text-transform:uppercase;letter-spacing:.04em}
+.agent-vid-expert.kind-module .agent-vid-expert-text small{color:#a5b4fc;font-size:.85cqw}
+.agent-vid-expert.kind-leftfeat{flex-direction:column;justify-content:center;gap:.5cqw;text-align:center;padding:.7cqw .9cqw}
+.agent-vid-expert.kind-leftfeat .agent-vid-expert-logo{width:3.6cqw;height:3.6cqw;background:rgba(139,92,246,.22);border:1px solid rgba(192,132,252,.6)}
+.agent-vid-expert.kind-leftfeat .agent-vid-expert-logo svg{width:2.7cqw;height:2.7cqw}
+.agent-vid-expert.kind-leftfeat .agent-vid-expert-text{align-items:center}
+.agent-vid-expert.kind-leftfeat .agent-vid-expert-text b{font-size:1.45cqw}
+.agent-vid-expert.kind-leftfeat .agent-vid-expert-text small{color:#c4b5fd;font-size:.95cqw}
+.agent-vid-expert.kind-module .agent-vid-expert-logo,.agent-vid-expert.kind-leftfeat .agent-vid-expert-logo{background:transparent;border:none;box-shadow:none;width:3.9cqw;height:3.9cqw}
+.agent-vid-expert.kind-module .agent-vid-expert-logo svg,.agent-vid-expert.kind-leftfeat .agent-vid-expert-logo svg{width:3.4cqw;height:3.4cqw;filter:drop-shadow(0 0 .7cqw rgba(232,121,249,.8))}
+.agent-vid-expert.kind-right .agent-vid-expert-logo:has(svg){background:transparent;box-shadow:none}
+.agent-vid-expert.kind-right .agent-vid-expert-logo svg{width:2.7cqw;height:2.7cqw;filter:drop-shadow(0 0 .6cqw rgba(139,92,246,.8))}
+.agent-vid-expert.kind-provider{inset:auto 3.5% 3% 3.5%;min-height:52%;justify-content:center;justify-content:center;text-align:center;padding:.55cqw .8cqw;border-radius:.9cqw}
+.agent-vid-expert.kind-provider .agent-vid-expert-text{align-items:center}
+.agent-vid-expert.kind-provider .agent-vid-expert-text b{font-size:1.22cqw}
+.agent-vid-expert.kind-provider .agent-vid-expert-text small{color:#c4b5fd;font-size:.88cqw}
+.agent-vid-expert.kind-chip{inset:2%;justify-content:center;text-align:center;border-radius:999px;padding:.3cqw .55cqw;background:linear-gradient(90deg,rgba(76,29,149,.96),rgba(43,7,115,.97));border-color:rgba(192,132,252,.9)}
+.agent-vid-expert.kind-chip .agent-vid-expert-text{align-items:center}
+.agent-vid-expert.kind-chip .agent-vid-expert-text b{font-size:.84cqw;line-height:1.12}
+.agent-vid-expert.kind-exec{inset:2%;justify-content:center;text-align:center;border-radius:999px;background:linear-gradient(90deg,rgba(76,29,149,.97),rgba(43,7,115,.98));border-color:rgba(232,121,249,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 1.6cqw rgba(168,85,247,.55)}
+.agent-vid-expert.kind-exec .agent-vid-expert-text{align-items:center}
+.agent-vid-expert.kind-exec .agent-vid-expert-text b{font-size:1.05cqw;letter-spacing:.06em;white-space:nowrap}
 /* v1.5.33: jumlah akun nyata hub Gemini CLI, di bawah video */
 .agent-gemini-counts{margin-top:10px;padding:8px 14px;border:1px solid #2b2b5e;border-radius:10px;background:#0a0a24;color:#c6cbe0;font-size:13px;font-weight:700;text-align:center}
 .agent-talk{display:flex;align-items:center;gap:14px;margin-top:14px;padding:12px 16px;background:linear-gradient(90deg,rgba(124,58,237,.18),rgba(56,189,248,.12));border:1px solid #2b2b5e;border-radius:14px;color:#e6e9f2}

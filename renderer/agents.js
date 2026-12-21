@@ -777,109 +777,98 @@ window.AGENT_MENU = {
   "own": [
    "n8n"
   ],
-  "cap": "Workflow automation kelas produksi: webhook trigger, AI agent node, credential vault, execution log, queue mode, cron scheduling.",
+  "cap": "Workflow automation kelas produksi: webhook trigger, cron trigger, AI agent node, RAG vector store, credential vault, execution log, queue mode, error workflow, sub-workflow, HTTP request, code node, human approval.",
   "modules": [
    {
-    "icon": "brain",
-    "label": "MEMORY",
-    "sub": "Execution context"
+    "icon": "bolt",
+    "label": "WEBHOOK TRIGGER",
+    "sub": "HTTP endpoint intake"
    },
    {
-    "icon": "tools",
-    "label": "TOOLS",
-    "sub": "Node library"
+    "icon": "brain",
+    "label": "AI AGENT NODE",
+    "sub": "Tool-calling workflow agent"
    },
    {
     "icon": "vector",
-    "label": "VECTOR STORE",
-    "sub": "Embeddings & RAG"
+    "label": "RAG VECTOR STORE",
+    "sub": "Embeddings & retrieval"
    }
   ],
   "left": [
-   {
-    "label": "OpenAI",
-    "sub": "Workflow inference model",
-    "act": "account",
-    "arg": [
-     "OpenAI",
-     "ChatGPT"
-    ],
-    "logo": "openai"
-   },
-   {
-    "label": "Claude",
-    "sub": "Workflow inference model",
-    "act": "account",
-    "arg": [
-     "Claude",
-     "Anthropic"
-    ],
-    "logo": "claude"
-   },
-   {
-    "label": "Gemini",
-    "sub": "Workflow inference model",
-    "act": "account",
-    "arg": [
-     "Gemini",
-     "Google AI Studio"
-    ],
-    "logo": "gemini"
-   },
-   {
-    "label": "DeepSeek",
-    "sub": "Workflow inference model",
-    "act": "account",
-    "arg": [
-     "DeepSeek"
-    ],
-    "logo": "file:assets/providers/deepseek.svg"
-   }
-  ],
-  "right": [
-   {
-    "label": "Slack",
-    "sub": "n8n node",
-    "act": "primary",
-    "arg": null,
-    "logo": "file:assets/slack.svg"
-   },
-   {
-    "label": "CRM",
-    "sub": "n8n node",
-    "act": "primary",
-    "arg": null,
-    "logo": "file:assets/salesforce.svg"
-   },
-   {
-    "label": "Database",
-    "sub": "n8n node",
-    "act": "primary",
-    "arg": null,
-    "logo": "icon:database"
-   },
-   {
-    "label": "Email",
-    "sub": "Gmail account",
-    "act": "account",
-    "arg": [
-     "Gmail"
-    ],
-    "logo": "file:assets/gmail.svg"
-   },
-   {
-    "label": "Webhook Trigger",
-    "sub": "HTTP endpoint",
-    "act": "command",
-    "arg": "Buat otomasi n8n dengan webhook: ",
-    "logo": "icon:gear"
-   },
    {
     "label": "Cron Trigger",
     "sub": "Scheduled workflow",
     "act": "automation",
     "arg": null,
     "logo": "icon:check"
+   },
+   {
+    "label": "HTTP Request",
+    "sub": "REST API call",
+    "act": "command",
+    "arg": "Buat otomasi n8n dengan HTTP Request node untuk: ",
+    "logo": "icon:globe"
+   },
+   {
+    "label": "Code Node",
+    "sub": "Custom JavaScript",
+    "act": "command",
+    "arg": "Buat otomasi n8n dengan Code node JavaScript untuk: ",
+    "logo": "icon:terminal"
+   },
+   {
+    "label": "Human Approval",
+    "sub": "Approve before execute",
+    "act": "command",
+    "arg": "Buat otomasi n8n dengan human approval sebelum eksekusi untuk: ",
+    "logo": "icon:shield"
+   }
+  ],
+  "right": [
+   {
+    "label": "Credential Vault",
+    "sub": "Encrypted credentials",
+    "act": "command",
+    "arg": "Rancang otomasi n8n: kredensial apa saja yang perlu disimpan di credential vault untuk: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Execution Log",
+    "sub": "Run history & debug",
+    "act": "command",
+    "arg": "Buat otomasi n8n dengan execution log + error handling untuk: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Queue Mode",
+    "sub": "Redis worker scaling",
+    "act": "command",
+    "arg": "Rancang otomasi n8n queue mode (main + worker) untuk beban: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Error Workflow",
+    "sub": "Failure handler branch",
+    "act": "command",
+    "arg": "Buat otomasi n8n dengan error workflow untuk: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Sub-Workflow",
+    "sub": "Reusable workflow call",
+    "act": "command",
+    "arg": "Buat otomasi n8n dengan sub-workflow untuk: ",
+    "logo": "icon:git"
+   },
+   {
+    "label": "n8n Account",
+    "sub": "Live account",
+    "act": "account",
+    "arg": [
+     "n8n"
+    ],
+    "logo": "file:assets/n8n.png"
    }
   ],
   "chips": [
@@ -898,6 +887,80 @@ window.AGENT_MENU = {
    {
     "label": "Price Monitoring",
     "prompt": "Buat otomasi n8n: pantau perubahan harga/halaman dan beri tahu saya"
+   },
+   {
+    "label": "Lead Routing Pipeline",
+    "prompt": "Kerjakan tugas Lead Routing Pipeline: "
+   },
+   {
+    "label": "Support Triage Pipeline",
+    "prompt": "Kerjakan tugas Support Triage Pipeline: "
+   },
+   {
+    "label": "Content Repurposing Flow",
+    "prompt": "Kerjakan tugas Content Repurposing Flow: "
+   },
+   {
+    "label": "CRM Sync Pipeline",
+    "prompt": "Kerjakan tugas CRM Sync Pipeline: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Expression Engine",
+    "sub": "{{ }} data mapping",
+    "act": "command",
+    "arg": "Gunakan fitur Expression Engine ({{ }} data mapping) di n8n untuk: ",
+    "logo": "icon:gear"
+   },
+   {
+    "label": "Data Pinning",
+    "sub": "Pin node output",
+    "act": "command",
+    "arg": "Gunakan fitur Data Pinning (Pin node output) di n8n untuk: ",
+    "logo": "icon:check"
+   },
+   {
+    "label": "Wait & Resume",
+    "sub": "Pause for webhook",
+    "act": "command",
+    "arg": "Gunakan fitur Wait & Resume (Pause for webhook) di n8n untuk: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Binary Data Handling",
+    "sub": "Files & attachments",
+    "act": "command",
+    "arg": "Gunakan fitur Binary Data Handling (Files & attachments) di n8n untuk: ",
+    "logo": "icon:file"
+   },
+   {
+    "label": "Merge Node",
+    "sub": "Combine branches",
+    "act": "command",
+    "arg": "Gunakan fitur Merge Node (Combine branches) di n8n untuk: ",
+    "logo": "icon:git"
+   },
+   {
+    "label": "Split In Batches",
+    "sub": "Loop over items",
+    "act": "command",
+    "arg": "Gunakan fitur Split In Batches (Loop over items) di n8n untuk: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Switch Router Node",
+    "sub": "Conditional routing",
+    "act": "command",
+    "arg": "Gunakan fitur Switch Router Node (Conditional routing) di n8n untuk: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Set Fields Node",
+    "sub": "Edit item fields",
+    "act": "command",
+    "arg": "Gunakan fitur Set Fields Node (Edit item fields) di n8n untuk: ",
+    "logo": "icon:editor"
    }
   ]
  },
@@ -913,7 +976,7 @@ window.AGENT_MENU = {
   "modules": [
    {
     "icon": "terminal",
-    "label": "TERMINAL",
+    "label": "AGENTIC CLI",
     "sub": "Agentic CLI session"
    },
    {
@@ -923,7 +986,7 @@ window.AGENT_MENU = {
    },
    {
     "icon": "mcp",
-    "label": "MCP INTEGRATION",
+    "label": "MCP TOOLCHAIN",
     "sub": "MCP tool servers"
    }
   ],
@@ -962,21 +1025,21 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "VS Code",
+    "label": "VS Code Extension",
     "sub": "Code editor",
     "act": "url",
     "arg": "https://code.visualstudio.com/",
     "logo": "file:assets/vscode.svg"
    },
    {
-    "label": "GitHub",
+    "label": "Claude Code Repo",
     "sub": "Repository & PR",
     "act": "url",
     "arg": "https://github.com/",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "Diff Review",
+    "label": "Change Review",
     "sub": "Expert Prompt",
     "act": "command",
     "arg": "Review perubahan kode terakhir, cari bug dan risiko, beri perbaikan: ",
@@ -990,14 +1053,14 @@ window.AGENT_MENU = {
     "logo": "icon:editor"
    },
    {
-    "label": "MCP INTEGRATION",
+    "label": "MCP Registry",
     "sub": "Server configuration",
     "act": "module",
     "arg": "MCP INTEGRATION",
     "logo": "icon:mcp"
    },
    {
-    "label": "Documentation",
+    "label": "Claude Code Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -1014,12 +1077,86 @@ window.AGENT_MENU = {
     "prompt": "Tambahkan fitur ini lengkap dengan tesnya: "
    },
    {
-    "label": "PR Review",
+    "label": "Diff Audit",
     "prompt": "Review diff terakhir seperti reviewer senior"
    },
    {
     "label": "Safe Refactoring",
     "prompt": "Refactor bagian ini tanpa mengubah perilaku, buktikan dengan tes: "
+   },
+   {
+    "label": "Monorepo Migration",
+    "prompt": "Kerjakan tugas Monorepo Migration: "
+   },
+   {
+    "label": "Flaky Test Hunt",
+    "prompt": "Kerjakan tugas Flaky Test Hunt: "
+   },
+   {
+    "label": "API Contract Audit",
+    "prompt": "Kerjakan tugas API Contract Audit: "
+   },
+   {
+    "label": "Dependency Upgrade",
+    "prompt": "Kerjakan tugas Dependency Upgrade: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Claude Subagents",
+    "sub": "Parallel task agents",
+    "act": "command",
+    "arg": "Gunakan fitur Claude Subagents (Parallel task agents) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Hooks Automation",
+    "sub": "Pre/post tool hooks",
+    "act": "command",
+    "arg": "Gunakan fitur Hooks Automation (Pre/post tool hooks) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Slash Commands",
+    "sub": "Custom /commands",
+    "act": "command",
+    "arg": "Gunakan fitur Slash Commands (Custom /commands) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Checkpoint Rewind",
+    "sub": "Undo to checkpoint",
+    "act": "command",
+    "arg": "Gunakan fitur Checkpoint Rewind (Undo to checkpoint) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Headless Print Mode",
+    "sub": "claude -p scripting",
+    "act": "command",
+    "arg": "Gunakan fitur Headless Print Mode (claude -p scripting) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Extended Thinking",
+    "sub": "Deep reasoning budget",
+    "act": "command",
+    "arg": "Gunakan fitur Extended Thinking (Deep reasoning budget) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Permission Modes",
+    "sub": "Plan/accept/bypass",
+    "act": "command",
+    "arg": "Gunakan fitur Permission Modes (Plan/accept/bypass) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Session Resume",
+    "sub": "Continue past session",
+    "act": "command",
+    "arg": "Gunakan fitur Session Resume (Continue past session) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -1032,22 +1169,22 @@ window.AGENT_MENU = {
    "ChatGPT",
    "OpenAI"
   ],
-  "cap": "OpenAI agentic coding: sandbox execution, diff review, AGENTS.md rules, MCP tools, skill synthesis, PR workflow.",
+  "cap": "OpenAI agentic coding: sandbox execution, diff review, MCP tools, PR workflow, AGENTS.md rules, test suite.",
   "modules": [
    {
-    "icon": "terminal",
-    "label": "TERMINAL",
-    "sub": "Agentic CLI session"
+    "icon": "shield",
+    "label": "SANDBOX RUNTIME",
+    "sub": "Isolated task execution"
    },
    {
-    "icon": "shield",
-    "label": "SANDBOX EXECUTION",
-    "sub": "Isolated execution"
+    "icon": "editor",
+    "label": "REVIEW ENGINE",
+    "sub": "Diff inspection"
    },
    {
     "icon": "doc",
-    "label": "AGENTS.MD",
-    "sub": "Repository rules"
+    "label": "REPO RULES",
+    "sub": "AGENTS.md instructions"
    }
   ],
   "left": [
@@ -1077,7 +1214,7 @@ window.AGENT_MENU = {
     "logo": "icon:terminal"
    },
    {
-    "label": "Install CLI",
+    "label": "Install Muse",
     "sub": "Official installer",
     "act": "cli-install",
     "arg": null,
@@ -1086,98 +1223,171 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "Repository",
-    "sub": "GitHub repo & PR",
-    "act": "url",
-    "arg": "https://github.com/",
-    "logo": "file:assets/github.svg"
-   },
-   {
-    "label": "Code Implementation",
-    "sub": "Feature implementation",
+    "label": "Sandbox Execution",
+    "sub": "Isolated task runtime",
     "act": "command",
-    "arg": "Ubah kode repo ini untuk fitur berikut, jalankan tes: ",
-    "logo": "icon:bolt"
+    "arg": "Kerjakan tugas coding ini di sandbox Codex: ",
+    "logo": "icon:shield"
    },
    {
-    "label": "Review Diff",
+    "label": "Diff Review",
     "sub": "Change inspection",
     "act": "command",
-    "arg": "Review diff ini, temukan bug/risiko dan perbaiki: ",
-    "logo": "icon:search"
+    "arg": "Review diff perubahan ini, cari bug + regresi: ",
+    "logo": "icon:editor"
    },
    {
-    "label": "Root-Cause Fix",
-    "sub": "Symptom to root cause",
+    "label": "MCP Tools",
+    "sub": "Tool server protocol",
     "act": "command",
-    "arg": "Perbaiki bug ini dari gejala sampai akar masalah, tambah tes regresi: ",
-    "logo": "icon:send"
+    "arg": "Pakai MCP tools Codex untuk tugas: ",
+    "logo": "icon:mcp"
+   },
+   {
+    "label": "PR Workflow",
+    "sub": "Merge-ready pull request",
+    "act": "command",
+    "arg": "Siapkan pull request merge-ready untuk: ",
+    "logo": "icon:git"
+   },
+   {
+    "label": "AGENTS.md Rules",
+    "sub": "Repo instruction file",
+    "act": "command",
+    "arg": "Tulis/perbarui AGENTS.md rules untuk repo: ",
+    "logo": "icon:doc"
    },
    {
     "label": "Test Suite",
     "sub": "Run & author tests",
     "act": "command",
-    "arg": "Jalankan tes repo ini dan tulis tes yang kurang: ",
-    "logo": "icon:gear"
-   },
-   {
-    "label": "PR Workflow",
-    "sub": "Merge-ready",
-    "act": "command",
-    "arg": "Siapkan pull request dari perubahan ini: ringkasan, tes, risiko: ",
-    "arg": null,
-    "logo": "icon:doc"
+    "arg": "Jalankan + tulis test suite untuk: ",
+    "logo": "icon:check"
    }
   ],
   "chips": [
    {
-    "label": "Sandbox Execution",
-    "prompt": "Jalankan di terminal folder proyek, jelaskan tiap perintah: "
+    "label": "Repo Task Brief",
+    "prompt": "Kerjakan tugas repo ini sampai merge-ready: "
    },
    {
-    "label": "MCP Tools",
-    "prompt": "Configure MCP tools for Codex di repo ini: "
+    "label": "Diff Review Pass",
+    "prompt": "Review diff ini secara ketat: "
    },
    {
-    "label": "Skill Synthesis",
-    "prompt": "Buat skill Codex untuk tugas berulang ini: "
+    "label": "Test-First Fix",
+    "prompt": "Perbaiki bug ini test-first, buktikan dengan test suite: "
    },
    {
-    "label": "AGENTS.md Rules",
-    "prompt": "Tulis/perbarui AGENTS.md repo ini: aturan, perintah tes, gaya kode: "
+    "label": "PR-Ready Patch",
+    "prompt": "Buat patch PR-ready untuk: "
+   },
+   {
+    "label": "Legacy Refactor",
+    "prompt": "Kerjakan tugas Legacy Refactor: "
+   },
+   {
+    "label": "Security Patch",
+    "prompt": "Kerjakan tugas Security Patch: "
+   },
+   {
+    "label": "Perf Profiling",
+    "prompt": "Kerjakan tugas Perf Profiling: "
+   },
+   {
+    "label": "Docs From Code",
+    "prompt": "Kerjakan tugas Docs From Code: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Cloud Task Queue",
+    "sub": "Async cloud runs",
+    "act": "command",
+    "arg": "Gunakan fitur Cloud Task Queue (Async cloud runs) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Worktree Isolation",
+    "sub": "Parallel branch work",
+    "act": "command",
+    "arg": "Gunakan fitur Worktree Isolation (Parallel branch work) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Approval Policy",
+    "sub": "Command approvals",
+    "act": "command",
+    "arg": "Gunakan fitur Approval Policy (Command approvals) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Codex Skills",
+    "sub": "Reusable skill packs",
+    "act": "command",
+    "arg": "Gunakan fitur Codex Skills (Reusable skill packs) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Review Comments Loop",
+    "sub": "Address PR feedback",
+    "act": "command",
+    "arg": "Gunakan fitur Review Comments Loop (Address PR feedback) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Parallel Task Threads",
+    "sub": "Multi-task execution",
+    "act": "command",
+    "arg": "Gunakan fitur Parallel Task Threads (Multi-task execution) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Environment Setup",
+    "sub": "Setup script & cache",
+    "act": "command",
+    "arg": "Gunakan fitur Environment Setup (Setup script & cache) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Network Policy",
+    "sub": "Sandbox egress rules",
+    "act": "command",
+    "arg": "Gunakan fitur Network Policy (Sandbox egress rules) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
  "gemini-cli": {
   "route": "Google CLI + Web Grounding",
   "cli": "Gemini CLI",
-  "execLabel": "EXECUTE ACTIONS",
+  "execLabel": "EXECUTE — Gemini Session",
   "execAct": "cli-run",
   "own": [
    "Gemini"
   ],
-  "cap": "Google agentic CLI: web grounding, long-context reasoning, MCP integration, tool calling, Gemini account backend.",
+  "cap": "Google agentic CLI: web grounding, long-context reasoning, RAG pipeline, multimodal input, MCP integration, Gemini account backend.",
   "modules": [
    {
-    "icon": "brain",
-    "label": "MEMORY",
-    "sub": "Long-context memory"
+    "icon": "search",
+    "label": "GROUNDING ENGINE",
+    "sub": "Live Google Search grounding"
    },
    {
-    "icon": "tools",
-    "label": "TOOLS",
-    "sub": "Tool calling"
+    "icon": "brain",
+    "label": "CONTEXT WINDOW",
+    "sub": "1M-token long context"
    },
    {
     "icon": "vector",
-    "label": "VECTOR STORE",
-    "sub": "RAG knowledge base"
+    "label": "VECTOR RAG",
+    "sub": "Embeddings & retrieval"
    }
   ],
   "left": [
    {
     "label": "OpenAI",
-    "sub": "Live account",
+    "sub": "Alt inference backend",
     "act": "account",
     "arg": [
      "OpenAI",
@@ -1187,7 +1397,7 @@ window.AGENT_MENU = {
    },
    {
     "label": "Claude",
-    "sub": "Live account",
+    "sub": "Alt inference backend",
     "act": "account",
     "arg": [
      "Claude",
@@ -1197,7 +1407,7 @@ window.AGENT_MENU = {
    },
    {
     "label": "Gemini",
-    "sub": "Primary account",
+    "sub": "Primary Gemini account",
     "act": "account",
     "arg": [
      "Gemini",
@@ -1207,7 +1417,7 @@ window.AGENT_MENU = {
    },
    {
     "label": "DeepSeek",
-    "sub": "Live account",
+    "sub": "Alt inference backend",
     "act": "account",
     "arg": [
      "DeepSeek"
@@ -1217,44 +1427,42 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "Slack",
-    "sub": "Launch Service",
-    "act": "url",
-    "arg": "https://slack.com/",
-    "logo": "file:assets/slack.svg"
+    "label": "Web Grounding",
+    "sub": "Live search citations",
+    "act": "command",
+    "arg": "Riset dengan web grounding + sitasi sumber tentang: ",
+    "logo": "icon:search"
    },
    {
-    "label": "CRM",
-    "sub": "Launch Service",
-    "act": "url",
-    "arg": "https://www.salesforce.com/",
-    "logo": "file:assets/salesforce.svg"
+    "label": "Long-Context",
+    "sub": "Whole-codebase context",
+    "act": "command",
+    "arg": "Analisis konteks panjang (repo/dokumen besar): ",
+    "logo": "icon:brain"
    },
    {
-    "label": "Database",
-    "sub": "Inspect Module",
-    "act": "module",
-    "arg": "VECTOR STORE",
-    "logo": "icon:database"
+    "label": "RAG Pipeline",
+    "sub": "Embeddings & retrieval",
+    "act": "command",
+    "arg": "Rancang RAG pipeline Gemini (embedding, chunking, retrieval) untuk: ",
+    "logo": "icon:vector"
    },
    {
-    "label": "Email",
-    "sub": "Gmail account",
-    "act": "account",
-    "arg": [
-     "Gmail"
-    ],
-    "logo": "file:assets/gmail.svg"
+    "label": "Multimodal Input",
+    "sub": "Image, audio & video",
+    "act": "command",
+    "arg": "Analisis multimodal (gambar/audio/video) untuk: ",
+    "logo": "icon:browser"
    },
    {
-    "label": "API",
-    "sub": "API documentation",
-    "act": "url",
-    "arg": "https://geminicli.com/docs/",
-    "logo": "icon:gear"
+    "label": "MCP Integration",
+    "sub": "Tool server protocol",
+    "act": "command",
+    "arg": "Hubungkan MCP server ke Gemini CLI untuk: ",
+    "logo": "icon:mcp"
    },
    {
-    "label": "Documentation",
+    "label": "Gemini Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -1263,24 +1471,98 @@ window.AGENT_MENU = {
   ],
   "chips": [
    {
-    "label": "Website & Aplikasi",
-    "prompt": "Buat website & aplikasi: "
+    "label": "Grounded Research",
+    "prompt": "Riset informasi terbaru dengan web grounding + sitasi tentang: "
    },
    {
-    "label": "Riset Informasi",
-    "prompt": "Riset informasi terbaru tentang: "
+    "label": "Codebase Analysis",
+    "prompt": "Analisis codebase dengan long-context Gemini CLI: "
    },
    {
-    "label": "Konten & Dokumen",
-    "prompt": "Buat konten & dokumen: "
+    "label": "Multimodal Brief",
+    "prompt": "Buat brief multimodal dari gambar/dokumen: "
    },
    {
-    "label": "Analisis Data",
-    "prompt": "Analisis data: "
+    "label": "Tool Server Setup",
+    "prompt": "Rancang MCP toolchain untuk Gemini CLI: "
    },
    {
-    "label": "Otomasi Layanan",
-    "prompt": "Buat otomasi layanan: "
+    "label": "Workspace Docs",
+    "prompt": "Buat dokumen workspace dari konteks proyek: "
+   },
+   {
+    "label": "PDF Deep Dive",
+    "prompt": "Kerjakan tugas PDF Deep Dive: "
+   },
+   {
+    "label": "Repo Onboarding",
+    "prompt": "Kerjakan tugas Repo Onboarding: "
+   },
+   {
+    "label": "Log Forensics",
+    "prompt": "Kerjakan tugas Log Forensics: "
+   },
+   {
+    "label": "Spec To Scaffold",
+    "prompt": "Kerjakan tugas Spec To Scaffold: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Checkpoint Restore",
+    "sub": "Session checkpoints",
+    "act": "command",
+    "arg": "Gunakan fitur Checkpoint Restore (Session checkpoints) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Gemini Sandbox",
+    "sub": "Sandboxed execution",
+    "act": "command",
+    "arg": "Gunakan fitur Gemini Sandbox (Sandboxed execution) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Extensions Gallery",
+    "sub": "CLI extensions",
+    "act": "command",
+    "arg": "Gunakan fitur Extensions Gallery (CLI extensions) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Custom Slash Commands",
+    "sub": "TOML command files",
+    "act": "command",
+    "arg": "Gunakan fitur Custom Slash Commands (TOML command files) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Shell Mode",
+    "sub": "! shell passthrough",
+    "act": "command",
+    "arg": "Gunakan fitur Shell Mode (! shell passthrough) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "File Mentions",
+    "sub": "@ file context",
+    "act": "command",
+    "arg": "Gunakan fitur File Mentions (@ file context) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Context Compression",
+    "sub": "Auto-compress history",
+    "act": "command",
+    "arg": "Gunakan fitur Context Compression (Auto-compress history) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Trusted Folders",
+    "sub": "Workspace trust gate",
+    "act": "command",
+    "arg": "Gunakan fitur Trusted Folders (Workspace trust gate) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -1296,17 +1578,17 @@ window.AGENT_MENU = {
   "modules": [
    {
     "icon": "editor",
-    "label": "AGENT EDITOR",
+    "label": "MISSION CONTROL",
     "sub": "Agentic editing"
    },
    {
     "icon": "browser",
-    "label": "BROWSER CONTROL",
+    "label": "BROWSER AGENT",
     "sub": "Browser verification"
    },
    {
     "icon": "terminal",
-    "label": "TERMINAL",
+    "label": "INTEGRATED TERMINAL",
     "sub": "Project commands"
    }
   ],
@@ -1357,7 +1639,7 @@ window.AGENT_MENU = {
     "logo": "file:assets/figma.svg"
    },
    {
-    "label": "GitHub",
+    "label": "Antigravity Repo",
     "sub": "Repository",
     "act": "url",
     "arg": "https://github.com/",
@@ -1378,14 +1660,14 @@ window.AGENT_MENU = {
     "logo": "icon:browser"
    },
    {
-    "label": "MCP INTEGRATION",
+    "label": "MCP Extensions",
     "sub": "In-IDE configuration",
     "act": "module",
     "arg": "MCP INTEGRATION",
     "logo": "icon:mcp"
    },
    {
-    "label": "Documentation",
+    "label": "Antigravity Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -1398,7 +1680,7 @@ window.AGENT_MENU = {
     "prompt": "Rancang aplikasi dari nol: "
    },
    {
-    "label": "UI Remediation",
+    "label": "UI Verification",
     "prompt": "Perbaiki UI ini, jelaskan perubahan per layar: "
    },
    {
@@ -1408,6 +1690,80 @@ window.AGENT_MENU = {
    {
     "label": "Artifact Planning",
     "prompt": "Buat rencana tugas + artefak buktinya: "
+   },
+   {
+    "label": "Landing Page Build",
+    "prompt": "Kerjakan tugas Landing Page Build: "
+   },
+   {
+    "label": "Dashboard Clone",
+    "prompt": "Kerjakan tugas Dashboard Clone: "
+   },
+   {
+    "label": "Bug Repro Video",
+    "prompt": "Kerjakan tugas Bug Repro Video: "
+   },
+   {
+    "label": "Design System Audit",
+    "prompt": "Kerjakan tugas Design System Audit: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Mission Manager",
+    "sub": "Agent mission control",
+    "act": "command",
+    "arg": "Gunakan fitur Mission Manager (Agent mission control) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Artifact Review",
+    "sub": "Plans & walkthroughs",
+    "act": "command",
+    "arg": "Gunakan fitur Artifact Review (Plans & walkthroughs) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Browser Recording",
+    "sub": "Verify in browser",
+    "act": "command",
+    "arg": "Gunakan fitur Browser Recording (Verify in browser) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Agent Inbox",
+    "sub": "Async agent updates",
+    "act": "command",
+    "arg": "Gunakan fitur Agent Inbox (Async agent updates) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Multi-Agent Missions",
+    "sub": "Parallel agents",
+    "act": "command",
+    "arg": "Gunakan fitur Multi-Agent Missions (Parallel agents) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Knowledge Items",
+    "sub": "Learned context",
+    "act": "command",
+    "arg": "Gunakan fitur Knowledge Items (Learned context) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Rules & Workflows",
+    "sub": "Workspace rules",
+    "act": "command",
+    "arg": "Gunakan fitur Rules & Workflows (Workspace rules) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Terminal Policy",
+    "sub": "Command allowlist",
+    "act": "command",
+    "arg": "Gunakan fitur Terminal Policy (Command allowlist) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -1510,7 +1866,7 @@ window.AGENT_MENU = {
     "logo": "icon:browser"
    },
    {
-    "label": "Documentation",
+    "label": "Manus Docs",
     "sub": "Official guide",
     "act": "docs",
     "arg": null,
@@ -1533,6 +1889,80 @@ window.AGENT_MENU = {
    {
     "label": "Task Automation",
     "prompt": "Otomatiskan tugas berulang ini, langkahnya: "
+   },
+   {
+    "label": "Market Sizing",
+    "prompt": "Kerjakan tugas Market Sizing: "
+   },
+   {
+    "label": "Pricing Teardown",
+    "prompt": "Kerjakan tugas Pricing Teardown: "
+   },
+   {
+    "label": "Grant Proposal",
+    "prompt": "Kerjakan tugas Grant Proposal: "
+   },
+   {
+    "label": "Trip Itinerary Pro",
+    "prompt": "Kerjakan tugas Trip Itinerary Pro: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Wide Research",
+    "sub": "Parallel deep research",
+    "act": "command",
+    "arg": "Gunakan fitur Wide Research (Parallel deep research) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Manus Slides",
+    "sub": "Deck from prompt",
+    "act": "command",
+    "arg": "Gunakan fitur Manus Slides (Deck from prompt) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Manus Website Builder",
+    "sub": "Site generation",
+    "act": "command",
+    "arg": "Gunakan fitur Manus Website Builder (Site generation) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Data Visualization",
+    "sub": "Charts & dashboards",
+    "act": "command",
+    "arg": "Gunakan fitur Data Visualization (Charts & dashboards) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Manus Scheduled Tasks",
+    "sub": "Recurring agent tasks",
+    "act": "command",
+    "arg": "Gunakan fitur Manus Scheduled Tasks (Recurring agent tasks) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Mail Manus",
+    "sub": "Email-to-task",
+    "act": "command",
+    "arg": "Gunakan fitur Mail Manus (Email-to-task) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Manus Browser Operator",
+    "sub": "Web task execution",
+    "act": "command",
+    "arg": "Gunakan fitur Manus Browser Operator (Web task execution) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Share Replay",
+    "sub": "Session replay link",
+    "act": "command",
+    "arg": "Gunakan fitur Share Replay (Session replay link) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -1546,17 +1976,17 @@ window.AGENT_MENU = {
   "modules": [
    {
     "icon": "terminal",
-    "label": "TERMINAL",
+    "label": "GATEWAY TERMINAL",
     "sub": "Local runtime"
    },
    {
     "icon": "tools",
-    "label": "SKILL SYNTHESIS",
+    "label": "SKILL FORGE",
     "sub": "Skill registry"
    },
    {
     "icon": "mcp",
-    "label": "MCP INTEGRATION",
+    "label": "MCP BRIDGE",
     "sub": "External MCP tools"
    }
   ],
@@ -1601,21 +2031,21 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "Install CLI",
+    "label": "Install OpenClaw",
     "sub": "Official installer",
     "act": "cli-install",
     "arg": null,
     "logo": "icon:tools"
    },
    {
-    "label": "GitHub",
+    "label": "OpenClaw Repo",
     "sub": "Official repository",
     "act": "url",
     "arg": "https://github.com/openclaw/openclaw",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "OpenRouter",
+    "label": "Model Gateway",
     "sub": "Model routing",
     "act": "url",
     "arg": "https://openrouter.ai/",
@@ -1629,14 +2059,14 @@ window.AGENT_MENU = {
     "logo": "icon:gear"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · OpenClaw",
     "sub": "Orchestrated session · OpenClaw",
     "act": "group",
     "arg": "Kerjakan dengan OpenClaw: ",
     "logo": "icon:send"
    },
    {
-    "label": "Documentation",
+    "label": "OpenClaw Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -1649,7 +2079,7 @@ window.AGENT_MENU = {
     "prompt": "Bantu bereskan folder ini, usulkan dulu sebelum memindah: "
    },
    {
-    "label": "Cron Automation",
+    "label": "Cron Jobs",
     "prompt": "Susun jadwal + pengingat harian untuk: "
    },
    {
@@ -1657,8 +2087,82 @@ window.AGENT_MENU = {
     "prompt": "Pantau informasi ini dan ringkas perubahan pentingnya: "
    },
    {
-    "label": "Skill Synthesis",
+    "label": "Skill Creation",
     "prompt": "Buat skill OpenClaw untuk tugas ini: "
+   },
+   {
+    "label": "Inbox Zero Agent",
+    "prompt": "Kerjakan tugas Inbox Zero Agent: "
+   },
+   {
+    "label": "Home Automation",
+    "prompt": "Kerjakan tugas Home Automation: "
+   },
+   {
+    "label": "Price Watch Agent",
+    "prompt": "Kerjakan tugas Price Watch Agent: "
+   },
+   {
+    "label": "Daily Briefing Agent",
+    "prompt": "Kerjakan tugas Daily Briefing Agent: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Channel Routing",
+    "sub": "Multi-channel gateway",
+    "act": "command",
+    "arg": "Gunakan fitur Channel Routing (Multi-channel gateway) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Heartbeat Wake",
+    "sub": "Proactive check-ins",
+    "act": "command",
+    "arg": "Gunakan fitur Heartbeat Wake (Proactive check-ins) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Canvas Host",
+    "sub": "Live canvas UI",
+    "act": "command",
+    "arg": "Gunakan fitur Canvas Host (Live canvas UI) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Voice Wake",
+    "sub": "Wake-word control",
+    "act": "command",
+    "arg": "Gunakan fitur Voice Wake (Wake-word control) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Node Pairing",
+    "sub": "Paired devices",
+    "act": "command",
+    "arg": "Gunakan fitur Node Pairing (Paired devices) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Session Pruning",
+    "sub": "Context maintenance",
+    "act": "command",
+    "arg": "Gunakan fitur Session Pruning (Context maintenance) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Container Isolation",
+    "sub": "Sandboxed sessions",
+    "act": "command",
+    "arg": "Gunakan fitur Container Isolation (Sandboxed sessions) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Plugin SDK",
+    "sub": "Custom plugins",
+    "act": "command",
+    "arg": "Gunakan fitur Plugin SDK (Custom plugins) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -1726,42 +2230,42 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "Install CLI",
+    "label": "Install Hermes Agent",
     "sub": "Official installer",
     "act": "cli-install",
     "arg": null,
     "logo": "icon:tools"
    },
    {
-    "label": "GitHub",
+    "label": "Hermes Repo",
     "sub": "NousResearch repository",
     "act": "url",
     "arg": "https://github.com/NousResearch/hermes-agent",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "Persistent Memory",
+    "label": "Memory Write-Back",
     "sub": "Memory write-back",
     "act": "command",
     "arg": "Ingat preferensi ini untuk tugas berikutnya, lalu konfirmasi ringkas: ",
     "logo": "icon:brain"
    },
    {
-    "label": "Skill Synthesis",
+    "label": "Skill Library",
     "sub": "Expert Prompt",
     "act": "command",
     "arg": "Pelajari tugas ini jadi skill yang bisa diulang: ",
     "logo": "icon:check"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · Hermes",
     "sub": "Orchestrated session · Hermes",
     "act": "group",
     "arg": "Kerjakan dengan Hermes Agent: ",
     "logo": "icon:send"
    },
    {
-    "label": "Documentation",
+    "label": "Hermes Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -1782,8 +2286,82 @@ window.AGENT_MENU = {
     "prompt": "Kelola proyek ini tahap demi tahap: "
    },
    {
-    "label": "System Automation",
+    "label": "Ops Automation",
     "prompt": "Otomatiskan pekerjaan PC ini dengan izin tiap langkah berisiko: "
+   },
+   {
+    "label": "Memory Audit",
+    "prompt": "Kerjakan tugas Memory Audit: "
+   },
+   {
+    "label": "Skill Evolution",
+    "prompt": "Kerjakan tugas Skill Evolution: "
+   },
+   {
+    "label": "Multi-Platform Relay",
+    "prompt": "Kerjakan tugas Multi-Platform Relay: "
+   },
+   {
+    "label": "Research Memory Loop",
+    "prompt": "Kerjakan tugas Research Memory Loop: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "FTS5 Session Search",
+    "sub": "Recall past sessions",
+    "act": "command",
+    "arg": "Gunakan fitur FTS5 Session Search (Recall past sessions) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Honcho User Model",
+    "sub": "Dialectic user profile",
+    "act": "command",
+    "arg": "Gunakan fitur Honcho User Model (Dialectic user profile) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Trajectory Compression",
+    "sub": "Long-run compression",
+    "act": "command",
+    "arg": "Gunakan fitur Trajectory Compression (Long-run compression) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "RL Training Export",
+    "sub": "Trajectory datasets",
+    "act": "command",
+    "arg": "Gunakan fitur RL Training Export (Trajectory datasets) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Gateway Platforms",
+    "sub": "Telegram/Discord/etc",
+    "act": "command",
+    "arg": "Gunakan fitur Gateway Platforms (Telegram/Discord/etc) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Hermes Voice Mode",
+    "sub": "Talk to Hermes",
+    "act": "command",
+    "arg": "Gunakan fitur Hermes Voice Mode (Talk to Hermes) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Hermes Browser Automation",
+    "sub": "Web tool control",
+    "act": "command",
+    "arg": "Gunakan fitur Hermes Browser Automation (Web tool control) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Hermes Code Sandbox",
+    "sub": "Isolated code exec",
+    "act": "command",
+    "arg": "Gunakan fitur Hermes Code Sandbox (Isolated code exec) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -1868,7 +2446,7 @@ window.AGENT_MENU = {
     "logo": "icon:gear"
    },
    {
-    "label": "PR Review",
+    "label": "Review Inbox",
     "sub": "Expert Prompt",
     "act": "command",
     "arg": "Buat checklist review PR hasil Devin untuk: ",
@@ -1882,7 +2460,7 @@ window.AGENT_MENU = {
     "logo": "icon:browser"
    },
    {
-    "label": "Documentation",
+    "label": "Devin Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -1905,6 +2483,80 @@ window.AGENT_MENU = {
    {
     "label": "Review Plan",
     "prompt": "Rencana review hasil Devin: "
+   },
+   {
+    "label": "Migration Epic",
+    "prompt": "Kerjakan tugas Migration Epic: "
+   },
+   {
+    "label": "Flaky CI Fix",
+    "prompt": "Kerjakan tugas Flaky CI Fix: "
+   },
+   {
+    "label": "Repo Onboarding Devin",
+    "prompt": "Kerjakan tugas Repo Onboarding Devin: "
+   },
+   {
+    "label": "Security Remediation",
+    "prompt": "Kerjakan tugas Security Remediation: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Devin Wiki",
+    "sub": "Repo knowledge base",
+    "act": "command",
+    "arg": "Gunakan fitur Devin Wiki (Repo knowledge base) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Devin Search",
+    "sub": "Codebase Q&A",
+    "act": "command",
+    "arg": "Gunakan fitur Devin Search (Codebase Q&A) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Devin Playbooks",
+    "sub": "Reusable procedures",
+    "act": "command",
+    "arg": "Gunakan fitur Devin Playbooks (Reusable procedures) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Knowledge Onboarding",
+    "sub": "Teach Devin your repo",
+    "act": "command",
+    "arg": "Gunakan fitur Knowledge Onboarding (Teach Devin your repo) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Session Insights",
+    "sub": "Run analytics",
+    "act": "command",
+    "arg": "Gunakan fitur Session Insights (Run analytics) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "ACU Budgeting",
+    "sub": "Compute budget control",
+    "act": "command",
+    "arg": "Gunakan fitur ACU Budgeting (Compute budget control) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Snapshot Environment",
+    "sub": "Prebuilt dev env",
+    "act": "command",
+    "arg": "Gunakan fitur Snapshot Environment (Prebuilt dev env) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Interactive Planning",
+    "sub": "Approve the plan",
+    "act": "command",
+    "arg": "Gunakan fitur Interactive Planning (Approve the plan) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -1920,7 +2572,7 @@ window.AGENT_MENU = {
   "modules": [
    {
     "icon": "editor",
-    "label": "AGENT EDITOR",
+    "label": "COMPOSER AGENT",
     "sub": "Multi-file editing"
    },
    {
@@ -1930,7 +2582,7 @@ window.AGENT_MENU = {
    },
    {
     "icon": "terminal",
-    "label": "TERMINAL",
+    "label": "AGENT TERMINAL",
     "sub": "Tests & commands"
    }
   ],
@@ -1973,14 +2625,14 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "GitHub",
+    "label": "Cursor Repo",
     "sub": "Repository",
     "act": "url",
     "arg": "https://github.com/",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "VS Code",
+    "label": "VS Code Import",
     "sub": "Upstream editor",
     "act": "url",
     "arg": "https://code.visualstudio.com/",
@@ -2008,7 +2660,7 @@ window.AGENT_MENU = {
     "logo": "icon:search"
    },
    {
-    "label": "Documentation",
+    "label": "Cursor Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -2031,6 +2683,80 @@ window.AGENT_MENU = {
    {
     "label": "Codebase Mapping",
     "prompt": "Pertanyaan codebase untuk Cursor: "
+   },
+   {
+    "label": "Multi-File Feature",
+    "prompt": "Kerjakan tugas Multi-File Feature: "
+   },
+   {
+    "label": "Design To Code",
+    "prompt": "Kerjakan tugas Design To Code: "
+   },
+   {
+    "label": "Unit Test Sprint",
+    "prompt": "Kerjakan tugas Unit Test Sprint: "
+   },
+   {
+    "label": "Legacy Modernization",
+    "prompt": "Kerjakan tugas Legacy Modernization: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Tab Completion",
+    "sub": "Predictive edits",
+    "act": "command",
+    "arg": "Gunakan fitur Tab Completion (Predictive edits) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Inline Edit Cmd-K",
+    "sub": "In-editor generation",
+    "act": "command",
+    "arg": "Gunakan fitur Inline Edit Cmd-K (In-editor generation) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Rules For AI",
+    "sub": "Project rule files",
+    "act": "command",
+    "arg": "Gunakan fitur Rules For AI (Project rule files) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Codebase Embeddings",
+    "sub": "Semantic index",
+    "act": "command",
+    "arg": "Gunakan fitur Codebase Embeddings (Semantic index) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Cursor Background Agents",
+    "sub": "Async cloud agents",
+    "act": "command",
+    "arg": "Gunakan fitur Cursor Background Agents (Async cloud agents) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Bugbot Review",
+    "sub": "Automated PR review",
+    "act": "command",
+    "arg": "Gunakan fitur Bugbot Review (Automated PR review) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Cursor MCP Marketplace",
+    "sub": "Tool integrations",
+    "act": "command",
+    "arg": "Gunakan fitur Cursor MCP Marketplace (Tool integrations) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Cursor Privacy Mode",
+    "sub": "Zero-retention mode",
+    "act": "command",
+    "arg": "Gunakan fitur Cursor Privacy Mode (Zero-retention mode) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -2051,7 +2777,7 @@ window.AGENT_MENU = {
    },
    {
     "icon": "brain",
-    "label": "PERSISTENT MEMORY",
+    "label": "CASCADE MEMORY",
     "sub": "Project context"
    },
    {
@@ -2099,7 +2825,7 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "GitHub",
+    "label": "Windsurf Repo",
     "sub": "Repository",
     "act": "url",
     "arg": "https://github.com/",
@@ -2113,28 +2839,28 @@ window.AGENT_MENU = {
     "logo": "icon:bolt"
    },
    {
-    "label": "UI Remediation",
+    "label": "UI Polish",
     "sub": "Expert Prompt",
     "act": "command",
     "arg": "Prompt Windsurf perbaiki UI ini, cek pratinjaunya: ",
     "logo": "icon:editor"
    },
    {
-    "label": "Cascade Memory",
+    "label": "Memory Timeline",
     "sub": "Expert Prompt",
     "act": "command",
     "arg": "Susun memori/aturan Cascade untuk proyek ini: ",
     "logo": "icon:brain"
    },
    {
-    "label": "Web",
+    "label": "Windsurf Web",
     "sub": "Official site",
     "act": "url",
     "arg": "https://windsurf.com/",
     "logo": "icon:browser"
    },
    {
-    "label": "Documentation",
+    "label": "Windsurf Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -2157,6 +2883,80 @@ window.AGENT_MENU = {
    {
     "label": "UI Migration",
     "prompt": "Rencana migrasi UI di Windsurf: "
+   },
+   {
+    "label": "Prototype Sprint",
+    "prompt": "Kerjakan tugas Prototype Sprint: "
+   },
+   {
+    "label": "Responsive Polish",
+    "prompt": "Kerjakan tugas Responsive Polish: "
+   },
+   {
+    "label": "Animation Pass",
+    "prompt": "Kerjakan tugas Animation Pass: "
+   },
+   {
+    "label": "Accessibility Fix",
+    "prompt": "Kerjakan tugas Accessibility Fix: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Cascade Flows",
+    "sub": "Agentic flow state",
+    "act": "command",
+    "arg": "Gunakan fitur Cascade Flows (Agentic flow state) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Supercomplete",
+    "sub": "Predictive completion",
+    "act": "command",
+    "arg": "Gunakan fitur Supercomplete (Predictive completion) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Tab Jump",
+    "sub": "Next-edit prediction",
+    "act": "command",
+    "arg": "Gunakan fitur Tab Jump (Next-edit prediction) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Windsurf Rules Engine",
+    "sub": "Cascade rules",
+    "act": "command",
+    "arg": "Gunakan fitur Windsurf Rules Engine (Cascade rules) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Deploy Preview",
+    "sub": "Live app preview",
+    "act": "command",
+    "arg": "Gunakan fitur Deploy Preview (Live app preview) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Windsurf App Deploys",
+    "sub": "One-click deploy",
+    "act": "command",
+    "arg": "Gunakan fitur Windsurf App Deploys (One-click deploy) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Context Pinning",
+    "sub": "Pin files to Cascade",
+    "act": "command",
+    "arg": "Gunakan fitur Context Pinning (Pin files to Cascade) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Lint Fix Loop",
+    "sub": "Auto-fix diagnostics",
+    "act": "command",
+    "arg": "Gunakan fitur Lint Fix Loop (Auto-fix diagnostics) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -2172,7 +2972,7 @@ window.AGENT_MENU = {
   "modules": [
    {
     "icon": "bolt",
-    "label": "APP GENERATION",
+    "label": "APP BUILDER",
     "sub": "Prompt-to-app"
    },
    {
@@ -2220,7 +3020,7 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "App Generation",
+    "label": "Prompt-to-App",
     "sub": "Expert Prompt",
     "act": "command",
     "arg": "Tulis prompt Replit Agent untuk aplikasi ini, lengkap layar + data: ",
@@ -2248,14 +3048,14 @@ window.AGENT_MENU = {
     "logo": "icon:send"
    },
    {
-    "label": "Database",
+    "label": "Replit Database",
     "sub": "Replit managed",
     "act": "url",
     "arg": "https://replit.com/",
     "logo": "icon:database"
    },
    {
-    "label": "Documentation",
+    "label": "Replit Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -2278,6 +3078,80 @@ window.AGENT_MENU = {
    {
     "label": "Web Game Build",
     "prompt": "Prompt Replit game web: "
+   },
+   {
+    "label": "SaaS Starter",
+    "prompt": "Kerjakan tugas SaaS Starter: "
+   },
+   {
+    "label": "API Backend",
+    "prompt": "Kerjakan tugas API Backend: "
+   },
+   {
+    "label": "Chatbot App",
+    "prompt": "Kerjakan tugas Chatbot App: "
+   },
+   {
+    "label": "Portfolio Site Pro",
+    "prompt": "Kerjakan tugas Portfolio Site Pro: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Agent Checkpoints",
+    "sub": "Rollback agent steps",
+    "act": "command",
+    "arg": "Gunakan fitur Agent Checkpoints (Rollback agent steps) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Replit Auth",
+    "sub": "Built-in user auth",
+    "act": "command",
+    "arg": "Gunakan fitur Replit Auth (Built-in user auth) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Object Storage",
+    "sub": "File storage buckets",
+    "act": "command",
+    "arg": "Gunakan fitur Object Storage (File storage buckets) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Postgres Console",
+    "sub": "Managed database UI",
+    "act": "command",
+    "arg": "Gunakan fitur Postgres Console (Managed database UI) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Replit Secrets Manager",
+    "sub": "Env secrets vault",
+    "act": "command",
+    "arg": "Gunakan fitur Replit Secrets Manager (Env secrets vault) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Custom Domains",
+    "sub": "Connect your domain",
+    "act": "command",
+    "arg": "Gunakan fitur Custom Domains (Connect your domain) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Reserved VM Deploy",
+    "sub": "Always-on hosting",
+    "act": "command",
+    "arg": "Gunakan fitur Reserved VM Deploy (Always-on hosting) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Multiplayer Editing",
+    "sub": "Realtime collab",
+    "act": "command",
+    "arg": "Gunakan fitur Multiplayer Editing (Realtime collab) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -2301,7 +3175,7 @@ window.AGENT_MENU = {
    },
    {
     "icon": "tools",
-    "label": "TOOLS",
+    "label": "CREW TOOLS",
     "sub": "Tool binding"
    }
   ],
@@ -2346,14 +3220,14 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "Install CLI",
+    "label": "Install CrewAI",
     "sub": "PyPI package",
     "act": "cli-install",
     "arg": null,
     "logo": "icon:tools"
    },
    {
-    "label": "GitHub",
+    "label": "CrewAI Repo",
     "sub": "CrewAI repository",
     "act": "url",
     "arg": "https://github.com/crewAIInc/crewAI",
@@ -2374,14 +3248,14 @@ window.AGENT_MENU = {
     "logo": "icon:send"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · CrewAI",
     "sub": "Crew session",
     "act": "group",
     "arg": "Jalankan sebagai tim CrewAI: ",
     "logo": "icon:brain"
    },
    {
-    "label": "Documentation",
+    "label": "CrewAI Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -2404,6 +3278,80 @@ window.AGENT_MENU = {
    {
     "label": "Business Crew",
     "prompt": "Crew pasar+strategi+keuangan untuk: "
+   },
+   {
+    "label": "Sales Crew",
+    "prompt": "Kerjakan tugas Sales Crew: "
+   },
+   {
+    "label": "Support Crew",
+    "prompt": "Kerjakan tugas Support Crew: "
+   },
+   {
+    "label": "Finance Crew",
+    "prompt": "Kerjakan tugas Finance Crew: "
+   },
+   {
+    "label": "Hiring Crew",
+    "prompt": "Kerjakan tugas Hiring Crew: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Flows Orchestration",
+    "sub": "Event-driven flows",
+    "act": "command",
+    "arg": "Gunakan fitur Flows Orchestration (Event-driven flows) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Crew Knowledge Sources",
+    "sub": "RAG knowledge",
+    "act": "command",
+    "arg": "Gunakan fitur Crew Knowledge Sources (RAG knowledge) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Crew Memory",
+    "sub": "Short/long-term memory",
+    "act": "command",
+    "arg": "Gunakan fitur Crew Memory (Short/long-term memory) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Crew Guardrails",
+    "sub": "Output validation",
+    "act": "command",
+    "arg": "Gunakan fitur Crew Guardrails (Output validation) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Crew Human Input",
+    "sub": "Human-in-the-loop",
+    "act": "command",
+    "arg": "Gunakan fitur Crew Human Input (Human-in-the-loop) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Async Crew Tasks",
+    "sub": "Parallel task exec",
+    "act": "command",
+    "arg": "Gunakan fitur Async Crew Tasks (Parallel task exec) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Hierarchical Process",
+    "sub": "Manager-led crew",
+    "act": "command",
+    "arg": "Gunakan fitur Hierarchical Process (Manager-led crew) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Crew Training",
+    "sub": "Train with feedback",
+    "act": "command",
+    "arg": "Gunakan fitur Crew Training (Train with feedback) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -2473,14 +3421,14 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "GitHub",
+    "label": "AutoGen Repo",
     "sub": "Microsoft repository",
     "act": "url",
     "arg": "https://github.com/microsoft/autogen",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "AutoGen Studio",
+    "label": "Studio Builder",
     "sub": "Visual team builder",
     "act": "url",
     "arg": "https://github.com/microsoft/autogen",
@@ -2501,14 +3449,14 @@ window.AGENT_MENU = {
     "logo": "icon:brain"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · AutoGen",
     "sub": "Crew session",
     "act": "group",
     "arg": "Jalankan diskusi multi-agen untuk: ",
     "logo": "icon:check"
    },
    {
-    "label": "Documentation",
+    "label": "AutoGen Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -2531,6 +3479,80 @@ window.AGENT_MENU = {
    {
     "label": "Research Debate",
     "prompt": "Debat riset AutoGen: "
+   },
+   {
+    "label": "Debate To Decision",
+    "prompt": "Kerjakan tugas Debate To Decision: "
+   },
+   {
+    "label": "AutoGen Research Team",
+    "prompt": "Kerjakan tugas AutoGen Research Team: "
+   },
+   {
+    "label": "Coding Pair Team",
+    "prompt": "Kerjakan tugas Coding Pair Team: "
+   },
+   {
+    "label": "Review Board",
+    "prompt": "Kerjakan tugas Review Board: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "GroupChat Manager",
+    "sub": "Multi-agent chat",
+    "act": "command",
+    "arg": "Gunakan fitur GroupChat Manager (Multi-agent chat) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Teachable Agent",
+    "sub": "Learn from feedback",
+    "act": "command",
+    "arg": "Gunakan fitur Teachable Agent (Learn from feedback) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "RetrieveChat",
+    "sub": "RAG conversation",
+    "act": "command",
+    "arg": "Gunakan fitur RetrieveChat (RAG conversation) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Docker Code Executor",
+    "sub": "Sandboxed code runs",
+    "act": "command",
+    "arg": "Gunakan fitur Docker Code Executor (Sandboxed code runs) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "AutoGen Function Calling",
+    "sub": "Tool use protocol",
+    "act": "command",
+    "arg": "Gunakan fitur AutoGen Function Calling (Tool use protocol) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Nested Chats",
+    "sub": "Sub-conversations",
+    "act": "command",
+    "arg": "Gunakan fitur Nested Chats (Sub-conversations) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Human Proxy Agent",
+    "sub": "Human in the loop",
+    "act": "command",
+    "arg": "Gunakan fitur Human Proxy Agent (Human in the loop) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "AgentChat Teams",
+    "sub": "Team presets",
+    "act": "command",
+    "arg": "Gunakan fitur AgentChat Teams (Team presets) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -2599,14 +3621,14 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "Install CLI",
+    "label": "Install LangGraph",
     "sub": "PyPI package",
     "act": "cli-install",
     "arg": null,
     "logo": "icon:tools"
    },
    {
-    "label": "GitHub",
+    "label": "LangGraph Repo",
     "sub": "LangGraph repository",
     "act": "url",
     "arg": "https://github.com/langchain-ai/langgraph",
@@ -2627,14 +3649,14 @@ window.AGENT_MENU = {
     "logo": "icon:git"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · LangGraph",
     "sub": "Orchestrated session · LangGraph",
     "act": "group",
     "arg": "Rancang alur LangGraph untuk: ",
     "logo": "icon:send"
    },
    {
-    "label": "Documentation",
+    "label": "LangGraph Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -2657,6 +3679,80 @@ window.AGENT_MENU = {
    {
     "label": "Approval Graph",
     "prompt": "Graf dengan persetujuan manusia: "
+   },
+   {
+    "label": "Support Agent Graph",
+    "prompt": "Kerjakan tugas Support Agent Graph: "
+   },
+   {
+    "label": "RAG Agent Graph",
+    "prompt": "Kerjakan tugas RAG Agent Graph: "
+   },
+   {
+    "label": "Supervisor Graph",
+    "prompt": "Kerjakan tugas Supervisor Graph: "
+   },
+   {
+    "label": "Reflection Graph",
+    "prompt": "Kerjakan tugas Reflection Graph: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Checkpointer",
+    "sub": "Durable state saves",
+    "act": "command",
+    "arg": "Gunakan fitur Checkpointer (Durable state saves) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Human Interrupt",
+    "sub": "Pause for approval",
+    "act": "command",
+    "arg": "Gunakan fitur Human Interrupt (Pause for approval) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Subgraphs",
+    "sub": "Nested graph modules",
+    "act": "command",
+    "arg": "Gunakan fitur Subgraphs (Nested graph modules) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Streaming Tokens",
+    "sub": "Token streaming",
+    "act": "command",
+    "arg": "Gunakan fitur Streaming Tokens (Token streaming) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Time Travel Debug",
+    "sub": "Replay past states",
+    "act": "command",
+    "arg": "Gunakan fitur Time Travel Debug (Replay past states) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "LangGraph Studio",
+    "sub": "Visual graph IDE",
+    "act": "command",
+    "arg": "Gunakan fitur LangGraph Studio (Visual graph IDE) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Persistent Threads",
+    "sub": "Conversation threads",
+    "act": "command",
+    "arg": "Gunakan fitur Persistent Threads (Conversation threads) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Conditional Edges",
+    "sub": "Branch routing",
+    "act": "command",
+    "arg": "Gunakan fitur Conditional Edges (Branch routing) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -2727,14 +3823,14 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "Install CLI",
+    "label": "Install Browser Use",
     "sub": "PyPI package",
     "act": "cli-install",
     "arg": null,
     "logo": "icon:tools"
    },
    {
-    "label": "GitHub",
+    "label": "Browser Use Repo",
     "sub": "Official repository",
     "act": "url",
     "arg": "https://github.com/browser-use/browser-use",
@@ -2748,21 +3844,21 @@ window.AGENT_MENU = {
     "logo": "icon:browser"
    },
    {
-    "label": "Data Extraction",
+    "label": "Structured Extraction",
     "sub": "Expert Prompt",
     "act": "command",
     "arg": "Rencanakan ekstraksi data web ini ke tabel: ",
     "logo": "icon:search"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · Browser Use",
     "sub": "Orchestrated session · Browser Use",
     "act": "group",
     "arg": "Kerjakan tugas browser ini: ",
     "logo": "icon:send"
    },
    {
-    "label": "Documentation",
+    "label": "Browser Use Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -2775,7 +3871,7 @@ window.AGENT_MENU = {
     "prompt": "Cari dan bandingkan di web: "
    },
    {
-    "label": "Form Automation",
+    "label": "Form Filling",
     "prompt": "Isi form ini, berhenti sebelum kirim: "
    },
    {
@@ -2785,6 +3881,80 @@ window.AGENT_MENU = {
    {
     "label": "List Extraction",
     "prompt": "Kumpulkan daftar dari situs ini: "
+   },
+   {
+    "label": "Price Comparison Run",
+    "prompt": "Kerjakan tugas Price Comparison Run: "
+   },
+   {
+    "label": "Form Submit Run",
+    "prompt": "Kerjakan tugas Form Submit Run: "
+   },
+   {
+    "label": "Lead Scraping Run",
+    "prompt": "Kerjakan tugas Lead Scraping Run: "
+   },
+   {
+    "label": "QA Clickthrough",
+    "prompt": "Kerjakan tugas QA Clickthrough: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "DOM Extraction",
+    "sub": "Structured page data",
+    "act": "command",
+    "arg": "Gunakan fitur DOM Extraction (Structured page data) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Browser Vision Mode",
+    "sub": "Screenshot reasoning",
+    "act": "command",
+    "arg": "Gunakan fitur Browser Vision Mode (Screenshot reasoning) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Stealth Browser",
+    "sub": "Anti-detection mode",
+    "act": "command",
+    "arg": "Gunakan fitur Stealth Browser (Anti-detection mode) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Browser Proxy Rotation",
+    "sub": "Rotating exit IPs",
+    "act": "command",
+    "arg": "Gunakan fitur Browser Proxy Rotation (Rotating exit IPs) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Browser Session Persistence",
+    "sub": "Saved login state",
+    "act": "command",
+    "arg": "Gunakan fitur Browser Session Persistence (Saved login state) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Action Caching",
+    "sub": "Replay fast paths",
+    "act": "command",
+    "arg": "Gunakan fitur Action Caching (Replay fast paths) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Parallel Browsers",
+    "sub": "Concurrent sessions",
+    "act": "command",
+    "arg": "Gunakan fitur Parallel Browsers (Concurrent sessions) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Browser Custom Tools",
+    "sub": "Extend agent actions",
+    "act": "command",
+    "arg": "Gunakan fitur Browser Custom Tools (Extend agent actions) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -2798,7 +3968,7 @@ window.AGENT_MENU = {
   "modules": [
    {
     "icon": "terminal",
-    "label": "SANDBOX EXECUTION",
+    "label": "DOCKER SANDBOX",
     "sub": "Isolated environment"
    },
    {
@@ -2853,21 +4023,21 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "Install CLI",
+    "label": "Install OpenHands",
     "sub": "PyPI package",
     "act": "cli-install",
     "arg": null,
     "logo": "icon:tools"
    },
    {
-    "label": "GitHub",
+    "label": "OpenHands Repo",
     "sub": "OpenHands repository",
     "act": "url",
     "arg": "https://github.com/All-Hands-AI/OpenHands",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "Docker",
+    "label": "Container Sandbox",
     "sub": "Container runtime",
     "act": "url",
     "arg": "https://www.docker.com/",
@@ -2881,14 +4051,14 @@ window.AGENT_MENU = {
     "logo": "icon:check"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · OpenHands",
     "sub": "Orchestrated session · OpenHands",
     "act": "group",
     "arg": "Kerjakan dengan OpenHands: ",
     "logo": "icon:send"
    },
    {
-    "label": "Documentation",
+    "label": "OpenHands Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -2897,11 +4067,11 @@ window.AGENT_MENU = {
   ],
   "chips": [
    {
-    "label": "Issue Resolution",
+    "label": "Issue Triage",
     "prompt": "Tugas OpenHands issue: "
    },
    {
-    "label": "Feature Implementation",
+    "label": "Feature Build",
     "prompt": "Tugas OpenHands fitur: "
    },
    {
@@ -2911,6 +4081,80 @@ window.AGENT_MENU = {
    {
     "label": "CI Remediation",
     "prompt": "Tugas OpenHands CI gagal: "
+   },
+   {
+    "label": "SWE-Style Fix",
+    "prompt": "Kerjakan tugas SWE-Style Fix: "
+   },
+   {
+    "label": "Refactor Service",
+    "prompt": "Kerjakan tugas Refactor Service: "
+   },
+   {
+    "label": "Coverage Expansion",
+    "prompt": "Kerjakan tugas Coverage Expansion: "
+   },
+   {
+    "label": "Dependency Bump",
+    "prompt": "Kerjakan tugas Dependency Bump: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Microagents",
+    "sub": "Repo micro-knowledge",
+    "act": "command",
+    "arg": "Gunakan fitur Microagents (Repo micro-knowledge) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "OpenHands Repo Instructions",
+    "sub": "AGENTS-style rules",
+    "act": "command",
+    "arg": "Gunakan fitur OpenHands Repo Instructions (AGENTS-style rules) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Runtime API",
+    "sub": "Sandbox control API",
+    "act": "command",
+    "arg": "Gunakan fitur Runtime API (Sandbox control API) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Event Stream",
+    "sub": "Agent action events",
+    "act": "command",
+    "arg": "Gunakan fitur Event Stream (Agent action events) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Browser Gym",
+    "sub": "Web interaction env",
+    "act": "command",
+    "arg": "Gunakan fitur Browser Gym (Web interaction env) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Condenser Memory",
+    "sub": "Context condensation",
+    "act": "command",
+    "arg": "Gunakan fitur Condenser Memory (Context condensation) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "OpenHands Security Analyzer",
+    "sub": "Risk scoring",
+    "act": "command",
+    "arg": "Gunakan fitur OpenHands Security Analyzer (Risk scoring) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "GitHub Resolver",
+    "sub": "Issue auto-fix bot",
+    "act": "command",
+    "arg": "Gunakan fitur GitHub Resolver (Issue auto-fix bot) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -2924,7 +4168,7 @@ window.AGENT_MENU = {
   "modules": [
    {
     "icon": "terminal",
-    "label": "TERMINAL",
+    "label": "PAIR TERMINAL",
     "sub": "Coding chat"
    },
    {
@@ -2934,7 +4178,7 @@ window.AGENT_MENU = {
    },
    {
     "icon": "brain",
-    "label": "MODEL ROUTING",
+    "label": "MODEL SWITCHING",
     "sub": "Model selection"
    }
   ],
@@ -2988,35 +4232,35 @@ window.AGENT_MENU = {
     "logo": "icon:terminal"
    },
    {
-    "label": "Install CLI",
+    "label": "Install Aider",
     "sub": "Official installer",
     "act": "cli-install",
     "arg": null,
     "logo": "icon:tools"
    },
    {
-    "label": "GitHub",
+    "label": "Aider Repo",
     "sub": "Aider repository",
     "act": "url",
     "arg": "https://github.com/Aider-AI/aider",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "OpenRouter",
+    "label": "OpenRouter Routing",
     "sub": "Alternative models",
     "act": "url",
     "arg": "https://openrouter.ai/",
     "logo": "file:assets/providers/openrouter.svg"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · Aider",
     "sub": "Orchestrated session · Aider",
     "act": "group",
     "arg": "Kerjakan pair coding dengan Aider: ",
     "logo": "icon:send"
    },
    {
-    "label": "Documentation",
+    "label": "Aider Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -3029,7 +4273,7 @@ window.AGENT_MENU = {
     "prompt": "Perintah Aider edit file ini: "
    },
    {
-    "label": "Test Coverage",
+    "label": "Coverage Loop",
     "prompt": "Perintah Aider tambah tes: "
    },
    {
@@ -3039,6 +4283,80 @@ window.AGENT_MENU = {
    {
     "label": "Diff Explanation",
     "prompt": "Minta Aider jelaskan diff terakhir"
+   },
+   {
+    "label": "Rename Refactor",
+    "prompt": "Kerjakan tugas Rename Refactor: "
+   },
+   {
+    "label": "Bugfix With Tests",
+    "prompt": "Kerjakan tugas Bugfix With Tests: "
+   },
+   {
+    "label": "Aider Docs Sync",
+    "prompt": "Kerjakan tugas Aider Docs Sync: "
+   },
+   {
+    "label": "Config Migration",
+    "prompt": "Kerjakan tugas Config Migration: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Architect Mode",
+    "sub": "Plan then edit",
+    "act": "command",
+    "arg": "Gunakan fitur Architect Mode (Plan then edit) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Editor Model Split",
+    "sub": "Architect/editor pair",
+    "act": "command",
+    "arg": "Gunakan fitur Editor Model Split (Architect/editor pair) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Repo Map",
+    "sub": "Codebase map context",
+    "act": "command",
+    "arg": "Gunakan fitur Repo Map (Codebase map context) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Auto Lint & Test",
+    "sub": "Fix after edit",
+    "act": "command",
+    "arg": "Gunakan fitur Auto Lint & Test (Fix after edit) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Aider Voice Coding",
+    "sub": "Voice commands",
+    "act": "command",
+    "arg": "Gunakan fitur Aider Voice Coding (Voice commands) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Aider Watch Mode",
+    "sub": "Comment-driven edits",
+    "act": "command",
+    "arg": "Gunakan fitur Aider Watch Mode (Comment-driven edits) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Commit Attribution",
+    "sub": "AI commit trailers",
+    "act": "command",
+    "arg": "Gunakan fitur Commit Attribution (AI commit trailers) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Reasoning Effort Tuning",
+    "sub": "Thinking budget",
+    "act": "command",
+    "arg": "Gunakan fitur Reasoning Effort Tuning (Thinking budget) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -3059,12 +4377,12 @@ window.AGENT_MENU = {
    },
    {
     "icon": "mcp",
-    "label": "MCP INTEGRATION",
+    "label": "MCP SERVERS",
     "sub": "MCP tools"
    },
    {
     "icon": "terminal",
-    "label": "TERMINAL",
+    "label": "APPROVAL TERMINAL",
     "sub": "Approval-gated"
    }
   ],
@@ -3110,14 +4428,14 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "VS Code",
+    "label": "VS Code Panel",
     "sub": "Code editor",
     "act": "url",
     "arg": "https://code.visualstudio.com/",
     "logo": "file:assets/vscode.svg"
    },
    {
-    "label": "GitHub",
+    "label": "Cline Repo",
     "sub": "Repository",
     "act": "url",
     "arg": "https://github.com/",
@@ -3138,14 +4456,14 @@ window.AGENT_MENU = {
     "logo": "icon:bolt"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · Cline",
     "sub": "Orchestrated session · Cline",
     "act": "group",
     "arg": "Kerjakan dengan Cline: ",
     "logo": "icon:send"
    },
    {
-    "label": "Documentation",
+    "label": "Cline Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -3168,6 +4486,80 @@ window.AGENT_MENU = {
    {
     "label": "Cline Rules",
     "prompt": "Buat aturan Cline repo ini"
+   },
+   {
+    "label": "Feature With Plan",
+    "prompt": "Kerjakan tugas Feature With Plan: "
+   },
+   {
+    "label": "Checkpointed Refactor",
+    "prompt": "Kerjakan tugas Checkpointed Refactor: "
+   },
+   {
+    "label": "Cline Browser QA",
+    "prompt": "Kerjakan tugas Cline Browser QA: "
+   },
+   {
+    "label": "MCP Build",
+    "prompt": "Kerjakan tugas MCP Build: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Cline Diff Editing",
+    "sub": "Reviewable diffs",
+    "act": "command",
+    "arg": "Gunakan fitur Cline Diff Editing (Reviewable diffs) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Cline Browser Tool",
+    "sub": "Headless browser",
+    "act": "command",
+    "arg": "Gunakan fitur Cline Browser Tool (Headless browser) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Checkpoint Compare",
+    "sub": "Diff checkpoints",
+    "act": "command",
+    "arg": "Gunakan fitur Checkpoint Compare (Diff checkpoints) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Focus Chain",
+    "sub": "Task list tracking",
+    "act": "command",
+    "arg": "Gunakan fitur Focus Chain (Task list tracking) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Auto-Approve Policy",
+    "sub": "Approval rules",
+    "act": "command",
+    "arg": "Gunakan fitur Auto-Approve Policy (Approval rules) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Cline MCP Marketplace",
+    "sub": "Tool marketplace",
+    "act": "command",
+    "arg": "Gunakan fitur Cline MCP Marketplace (Tool marketplace) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "Cline Context Mentions",
+    "sub": "@ file mentions",
+    "act": "command",
+    "arg": "Gunakan fitur Cline Context Mentions (@ file mentions) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "Cline Cost Tracking",
+    "sub": "Token cost meter",
+    "act": "command",
+    "arg": "Gunakan fitur Cline Cost Tracking (Token cost meter) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -3239,14 +4631,14 @@ window.AGENT_MENU = {
     "logo": "icon:tools"
    },
    {
-    "label": "GitHub",
+    "label": "AutoGPT Repo",
     "sub": "AutoGPT repository",
     "act": "url",
     "arg": "https://github.com/Significant-Gravitas/AutoGPT",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "Docker",
+    "label": "Container Runtime",
     "sub": "Container runtime",
     "act": "url",
     "arg": "https://www.docker.com/",
@@ -3267,7 +4659,7 @@ window.AGENT_MENU = {
     "logo": "icon:gear"
    },
    {
-    "label": "Documentation",
+    "label": "AutoGPT Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -3288,8 +4680,82 @@ window.AGENT_MENU = {
     "prompt": "Agent AutoGPT pantau: "
    },
    {
-    "label": "Docker Self-Host",
+    "label": "Self-Host Setup",
     "prompt": "Checklist self-host AutoGPT"
+   },
+   {
+    "label": "News Monitor Agent",
+    "prompt": "Kerjakan tugas News Monitor Agent: "
+   },
+   {
+    "label": "Research Autopilot",
+    "prompt": "Kerjakan tugas Research Autopilot: "
+   },
+   {
+    "label": "Social Scheduler Agent",
+    "prompt": "Kerjakan tugas Social Scheduler Agent: "
+   },
+   {
+    "label": "Data Pipeline Agent",
+    "prompt": "Kerjakan tugas Data Pipeline Agent: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Block Builder",
+    "sub": "Visual agent blocks",
+    "act": "command",
+    "arg": "Gunakan fitur Block Builder (Visual agent blocks) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "Agent Protocol",
+    "sub": "Standard agent API",
+    "act": "command",
+    "arg": "Gunakan fitur Agent Protocol (Standard agent API) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Marketplace Agents",
+    "sub": "Community agents",
+    "act": "command",
+    "arg": "Gunakan fitur Marketplace Agents (Community agents) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "Continuous Mode",
+    "sub": "Autonomous loop",
+    "act": "command",
+    "arg": "Gunakan fitur Continuous Mode (Autonomous loop) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "AutoGPT Vector Memory",
+    "sub": "Long-term memory",
+    "act": "command",
+    "arg": "Gunakan fitur AutoGPT Vector Memory (Long-term memory) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "AutoGPT Plugin System",
+    "sub": "Plugin extensions",
+    "act": "command",
+    "arg": "Gunakan fitur AutoGPT Plugin System (Plugin extensions) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "AutoGPT Budget Manager",
+    "sub": "Spend limits",
+    "act": "command",
+    "arg": "Gunakan fitur AutoGPT Budget Manager (Spend limits) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "AutoGPT Workspace Files",
+    "sub": "Agent file space",
+    "act": "command",
+    "arg": "Gunakan fitur AutoGPT Workspace Files (Agent file space) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  },
@@ -3303,7 +4769,7 @@ window.AGENT_MENU = {
   "modules": [
    {
     "icon": "terminal",
-    "label": "TERMINAL",
+    "label": "OS TERMINAL",
     "sub": "System commands"
    },
    {
@@ -3358,21 +4824,21 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "Install CLI",
+    "label": "Install Open Interpreter",
     "sub": "Official installer",
     "act": "cli-install",
     "arg": null,
     "logo": "icon:tools"
    },
    {
-    "label": "GitHub",
+    "label": "Open Interpreter Repo",
     "sub": "Official repository",
     "act": "url",
     "arg": "https://github.com/OpenInterpreter/open-interpreter",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "OpenRouter",
+    "label": "Any-Model Backend",
     "sub": "Alternative models",
     "act": "url",
     "arg": "https://openrouter.ai/",
@@ -3386,14 +4852,14 @@ window.AGENT_MENU = {
     "logo": "icon:terminal"
    },
    {
-    "label": "Group Room",
+    "label": "Group Room · Open Interpreter",
     "sub": "Orchestrated session · Interpreter",
     "act": "group",
     "arg": "Kerjakan dengan Open Interpreter: ",
     "logo": "icon:send"
    },
    {
-    "label": "Documentation",
+    "label": "Open Interpreter Docs",
     "sub": "Official documentation",
     "act": "docs",
     "arg": null,
@@ -3402,7 +4868,7 @@ window.AGENT_MENU = {
   ],
   "chips": [
    {
-    "label": "File Analysis",
+    "label": "Local File Ops",
     "prompt": "Analisis file ini di PC: "
    },
    {
@@ -3416,11 +4882,84 @@ window.AGENT_MENU = {
    {
     "label": "Data Cleanup",
     "prompt": "Bersihkan data ini jadi tabel rapi: "
+   },
+   {
+    "label": "Spreadsheet Cleanup",
+    "prompt": "Kerjakan tugas Spreadsheet Cleanup: "
+   },
+   {
+    "label": "Photo Organizer",
+    "prompt": "Kerjakan tugas Photo Organizer: "
+   },
+   {
+    "label": "System Diagnostics",
+    "prompt": "Kerjakan tugas System Diagnostics: "
+   },
+   {
+    "label": "Backup Automation",
+    "prompt": "Kerjakan tugas Backup Automation: "
+   }
+  ],
+  "expert": [
+   {
+    "label": "Local Model Ollama",
+    "sub": "Offline local LLM",
+    "act": "command",
+    "arg": "Gunakan fitur Local Model Ollama (Offline local LLM) untuk tugas ini: ",
+    "logo": "icon:bolt"
+   },
+   {
+    "label": "OI Vision Screenshot",
+    "sub": "See the screen",
+    "act": "command",
+    "arg": "Gunakan fitur OI Vision Screenshot (See the screen) untuk tugas ini: ",
+    "logo": "icon:brain"
+   },
+   {
+    "label": "Safe Mode Approval",
+    "sub": "Approve each run",
+    "act": "command",
+    "arg": "Gunakan fitur Safe Mode Approval (Approve each run) untuk tugas ini: ",
+    "logo": "icon:shield"
+   },
+   {
+    "label": "OI Profile Presets",
+    "sub": "Saved profiles",
+    "act": "command",
+    "arg": "Gunakan fitur OI Profile Presets (Saved profiles) untuk tugas ini: ",
+    "logo": "icon:chart"
+   },
+   {
+    "label": "Computer API",
+    "sub": "OS control API",
+    "act": "command",
+    "arg": "Gunakan fitur Computer API (OS control API) untuk tugas ini: ",
+    "logo": "icon:router"
+   },
+   {
+    "label": "Language Kernels",
+    "sub": "Python/JS/shell",
+    "act": "command",
+    "arg": "Gunakan fitur Language Kernels (Python/JS/shell) untuk tugas ini: ",
+    "logo": "icon:search"
+   },
+   {
+    "label": "OI Conversation History",
+    "sub": "Past sessions",
+    "act": "command",
+    "arg": "Gunakan fitur OI Conversation History (Past sessions) untuk tugas ini: ",
+    "logo": "icon:vector"
+   },
+   {
+    "label": "OI Offline Mode",
+    "sub": "No-cloud operation",
+    "act": "command",
+    "arg": "Gunakan fitur OI Offline Mode (No-cloud operation) untuk tugas ini: ",
+    "logo": "icon:mcp"
    }
   ]
  }
 };
-
 window.agentById = function (id) {
   return window.AGENTS.find((a) => a.id === id) || null;
 };
