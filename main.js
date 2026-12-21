@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.28';
+const APP_VERSION = '1.5.29';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -265,12 +265,14 @@ function hardenSession(partition) {
   if (hardenedSessions.has(partition)) return;
   hardenedSessions.add(partition);
   const ses = session.fromPartition(partition);
-  /* v1.5.23 copas (user: sering "Couldn't read copied text" pas
-   * Paste): hanya clipboard-read yang diizinkan sempit supaya
-   * tombol Paste bisa membaca teks tersalin; semua izin lain
+  /* v1.5.23 copas Paste + v1.5.29 copas Copy (user video:
+   * tombol copy kode Muse "Failed to copy code"): hanya dua
+   * izin clipboard yang diizinkan sempit — clipboard-read untuk
+   * Paste, clipboard-sanitized-write untuk Copy; semua izin lain
    * (kamera/mikrofon/lokasi/notifikasi/dll) tetap ditolak. */
-  try { ses.setPermissionRequestHandler((_wc, permission, callback) => callback(permission === 'clipboard-read')); } catch (err) { /* abaikan */ }
-  try { if (typeof ses.setPermissionCheckHandler === 'function') ses.setPermissionCheckHandler((_wc, permission) => permission === 'clipboard-read'); } catch (err) { /* abaikan */ }
+  const clipboardAllowed = (permission) => permission === 'clipboard-read' || permission === 'clipboard-sanitized-write';
+  try { ses.setPermissionRequestHandler((_wc, permission, callback) => callback(clipboardAllowed(permission))); } catch (err) { /* abaikan */ }
+  try { if (typeof ses.setPermissionCheckHandler === 'function') ses.setPermissionCheckHandler((_wc, permission) => clipboardAllowed(permission)); } catch (err) { /* abaikan */ }
   ses.on('will-download', (_event, item, webContents) => {
     const name = String(item.getFilename() || '');
     if (DANGEROUS_DOWNLOAD.test(name) && !(/\.(exe|msi)$/i.test(name) && isOfficialVpnInstaller(item, webContents))) {
@@ -1107,7 +1109,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.28' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.29' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
