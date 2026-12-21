@@ -30,12 +30,15 @@
  *    (persist:<serviceId>-<accountId>). Tidak pernah ada partition
  *    bersama. Partition tidak pernah diturunkan dari nama atau alamat surel.
  *
- * Aplikasi ini TIDAK PERNAH meminta, mengirim, atau menyimpan
- * password/kredensial apa pun. Login dilakukan user sendiri di dalam
- * WebContentsView, di halaman resmi tiap layanan (muse.ai, Google, dll).
- * Yang disimpan aplikasi hanyalah daftar akun: nama, label email
- * (hanya teks penanda, BUKAN bukti login), catatan, favorit, dan
- * waktu terakhir dibuka — di accounts.json di folder userData.
+ * Login dilakukan user sendiri di dalam WebContentsView, di halaman
+ * resmi tiap layanan (muse.ai, Google, dll). Daftar akun: nama,
+ * label email (hanya teks penanda, BUKAN bukti login), catatan,
+ * favorit, dan waktu terakhir dibuka — di accounts.json di folder
+ * userData. Password HANYA tersimpan kalau user menyimpannya sendiri
+ * di menu Sinkronisasi/Pengelola Sandi (v1.5.26): brankas terenkripsi
+ * AES-256-GCM kunci kata sandi utama (scrypt), tidak pernah plaintext,
+ * tidak pernah dicatat di log, dan sesi/cookie login tidak dipindah
+ * antar perangkat.
  * SATU pengecualian (v1.1.28, diminta eksplisit): API Key untuk
  * endpoint kompatibel (Providers > Add Anthropic/OpenAI Compatible).
  * Key itu disimpan di store yang sama, terenkripsi safeStorage OS
@@ -79,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.25';
+const APP_VERSION = '1.5.26';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1104,7 +1107,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.25' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.26' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1575,6 +1578,266 @@ function saveStore(data) {
   }
   fs.writeFileSync(storePath(), text, 'utf8');
   return clean;
+}
+
+
+/* ------------------------------------------------------------------ */
+/*  Sinkronisasi + Pengelola Sandi (v1.5.26)                           */
+/*  Brankas login terenkripsi AES-256-GCM, kunci turunan kata sandi    */
+/*  utama (scrypt) — modul sync-vault.js. Password tidak pernah        */
+/*  dikirim ke renderer kecuali user menekan Tampilkan/Salin sesudah   */
+/*  brankas dibuka, tidak pernah dicatat di log, file brankas dan      */
+/*  file sinkron tidak pernah plaintext. Sesi/cookie login TIDAK       */
+/*  dipindah antar perangkat; yang tersinkron daftar akun +            */
+/*  pengaturan + login tersimpan terenkripsi.                          */
+/* ------------------------------------------------------------------ */
+const syncVault = require('./sync-vault.js');
+const SYNC_FILE_NAME = 'akunhub-sinkronisasi.terenkripsi.json';
+const SYNC_BUILTIN_SERVICES = [
+  { id: 'muse', name: 'Muse AI', url: 'https://muse.ai' },
+  { id: 'flow', name: 'Flow', url: 'https://labs.google/fx/tools/flow' },
+  { id: 'suno', name: 'Suno', url: 'https://suno.com' },
+  { id: 'elevenlabs', name: 'ElevenLabs', url: 'https://elevenlabs.io' },
+  { id: 'claude', name: 'Claude', url: 'https://claude.ai' },
+  { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com' },
+  { id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com' },
+  { id: 'dola', name: 'Dola', url: 'https://www.dola.com' },
+  { id: 'manus', name: 'Cue by Manus', url: 'https://manus.im' },
+  { id: 'n8n', name: 'n8n', url: 'https://app.n8n.cloud' },
+  { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com' },
+  { id: 'instagram', name: 'Instagram', url: 'https://www.instagram.com' },
+  { id: 'threads', name: 'Threads', url: 'https://www.threads.net' },
+  { id: 'facebook', name: 'Facebook', url: 'https://www.facebook.com' },
+  { id: 'tiktok', name: 'TikTok', url: 'https://www.tiktok.com' },
+  { id: 'gmail', name: 'Gmail', url: 'https://mail.google.com' },
+  { id: 'outlook', name: 'Outlook', url: 'https://outlook.live.com' },
+  { id: 'proton', name: 'Proton Mail', url: 'https://mail.proton.me' },
+  { id: 'shopee', name: 'Shopee', url: 'https://shopee.co.id' },
+  { id: 'chrome', name: 'Chrome', url: 'https://www.google.com/chrome/' },
+];
+let syncKey = null;       /* Buffer kunci brankas saat terbuka, null = terkunci */
+let syncSalt = null;
+let syncEntries = [];     /* entri login (dengan password) hanya di memori main saat terbuka */
+let syncAutoTimer = null;
+
+function syncVaultPath() { return path.join(app.getPath('userData'), 'brankas-login.terenkripsi.json'); }
+function syncConfigPath() { return path.join(app.getPath('userData'), 'sinkronisasi.json'); }
+function syncConfigLoad() {
+  try {
+    const c = JSON.parse(fs.readFileSync(syncConfigPath(), 'utf8'));
+    if (c && typeof c === 'object') return c;
+  } catch (err) { /* belum ada */ }
+  return { enabled: false, folder: '', autoSync: true, lastSyncAt: '', lastError: '', localUpdatedAt: '' };
+}
+function syncConfigSave(patch) {
+  const c = { ...syncConfigLoad(), ...patch };
+  fs.mkdirSync(path.dirname(syncConfigPath()), { recursive: true });
+  fs.writeFileSync(syncConfigPath(), JSON.stringify(c, null, 2), 'utf8');
+  return c;
+}
+function syncServicesAll(store) {
+  const custom = (store && Array.isArray(store.customServices)) ? store.customServices : [];
+  return SYNC_BUILTIN_SERVICES.concat(custom.map((s) => ({ id: s.id, name: s.name, url: s.url })));
+}
+function syncVaultExists() { return fs.existsSync(syncVaultPath()); }
+function syncPersistVault() {
+  if (!syncKey || !syncSalt) throw new Error('Brankas terkunci — buka dulu dengan kata sandi utama.');
+  const fileObj = syncVault.encryptPayloadWithKey({ entries: syncEntries }, syncKey, syncSalt);
+  fs.mkdirSync(path.dirname(syncVaultPath()), { recursive: true });
+  fs.writeFileSync(syncVaultPath(), JSON.stringify(fileObj, null, 2), 'utf8');
+}
+function syncMarkLocalChanged() {
+  syncConfigSave({ localUpdatedAt: new Date().toISOString() });
+  syncScheduleAuto();
+}
+function syncScheduleAuto() {
+  const c = syncConfigLoad();
+  if (!c.enabled || !c.autoSync || !c.folder) return;
+  if (syncAutoTimer) clearTimeout(syncAutoTimer);
+  syncAutoTimer = setTimeout(() => {
+    syncAutoTimer = null;
+    syncNow().catch(() => { /* alasan asli tersimpan di status */ });
+  }, 1200);
+}
+function syncPayloadNow() {
+  const store = loadStore();
+  return { kind: 'akunhub-sinkronisasi', store, entries: syncEntries };
+}
+async function syncNow() {
+  const c = syncConfigLoad();
+  if (!c.enabled) return { ok: false, error: 'Sinkronisasi belum aktif.' };
+  if (!c.folder) { syncConfigSave({ lastError: 'Folder sinkron belum dipilih.' }); return { ok: false, error: 'Folder sinkron belum dipilih.' }; }
+  if (!syncKey || !syncSalt) {
+    syncConfigSave({ lastError: 'Brankas terkunci — buka dulu dengan kata sandi utama, lalu sinkron jalan lagi.' });
+    return { ok: false, error: 'Brankas terkunci — buka dulu dengan kata sandi utama.' };
+  }
+  const target = path.join(c.folder, SYNC_FILE_NAME);
+  try {
+    /* Konflik: versi di folder lebih baru dari perubahan lokal
+     * terakhir dan belum pernah kita sinkronkan — versi terbaru
+     * menang, jangan timpa; user diminta Pulihkan. */
+    if (fs.existsSync(target)) {
+      const existing = JSON.parse(fs.readFileSync(target, 'utf8'));
+      const existingAt = String(existing.updatedAt || '');
+      if (existingAt && existingAt > String(c.localUpdatedAt || '') && existingAt > String(c.lastSyncAt || '')) {
+        const msg = 'Ada versi lebih baru di folder sinkron (' + existingAt + ') — klik Pulihkan supaya tidak tertimpa.';
+        syncConfigSave({ lastError: msg });
+        return { ok: false, conflict: true, error: msg };
+      }
+    }
+    const now = new Date().toISOString();
+    const fileObj = syncVault.encryptPayloadWithKey(syncPayloadNow(), syncKey, syncSalt, now);
+    fs.mkdirSync(c.folder, { recursive: true });
+    const tmp = target + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(fileObj, null, 2), 'utf8');
+    fs.renameSync(tmp, target);
+    syncConfigSave({ lastSyncAt: now, lastError: '', localUpdatedAt: now });
+    return { ok: true, lastSyncAt: now, file: target };
+  } catch (err) {
+    syncConfigSave({ lastError: String(err && err.message || err) });
+    return { ok: false, error: String(err && err.message || err) };
+  }
+}
+function syncStatus() {
+  const c = syncConfigLoad();
+  const store = loadStore();
+  const services = syncServicesAll(store);
+  const accounts = Array.isArray(store.accounts) ? store.accounts : [];
+  const unlocked = !!(syncKey && syncSalt);
+  const entries = unlocked ? syncEntries.map(syncVault.publicEntry) : [];
+  /* Semua akun layanan apa pun otomatis masuk daftar sinkronisasi;
+   * status login tersimpan jujur per akun. */
+  const accountRows = accounts.map((a) => {
+    const svc = services.find((s) => s.id === a.serviceId);
+    const saved = unlocked && syncEntries.some((e) => e.accountId === a.id
+      || (e.serviceId === a.serviceId && String(a.email || '').trim()
+        && [e.gmail, e.username].some((v) => String(v || '').trim().toLowerCase() === String(a.email).trim().toLowerCase())));
+    return {
+      accountId: a.id, serviceId: a.serviceId,
+      serviceName: svc ? svc.name : a.serviceId,
+      name: a.name || '', email: a.email || '',
+      saved: unlocked ? !!saved : null,
+    };
+  });
+  return {
+    ok: true,
+    vaultExists: syncVaultExists(),
+    unlocked,
+    enabled: !!c.enabled,
+    folder: c.folder || '',
+    autoSync: c.autoSync !== false,
+    lastSyncAt: c.lastSyncAt || '',
+    lastError: c.lastError || '',
+    entries,
+    pendingAccountIds: Array.from(syncPendingLogins.keys()),
+    accounts: accountRows,
+    services,
+  };
+}
+function syncRequireUnlocked() {
+  if (!syncKey || !syncSalt) throw new Error('Brankas terkunci — buka dulu dengan kata sandi utama.');
+}
+function syncCleanEntry(input, existing) {
+  const store = loadStore();
+  const services = syncServicesAll(store);
+  const url = String(input.url || (existing && existing.url) || '').trim();
+  const username = String(input.username != null ? input.username : (existing && existing.username) || '').trim();
+  const gmail = String(input.gmail != null ? input.gmail : (existing && existing.gmail) || '').trim()
+    || (/@gmail\.com$/i.test(username) ? username : '');
+  const entry = {
+    id: (existing && existing.id) || ('login-' + crypto.randomBytes(8).toString('hex')),
+    accountId: String(input.accountId != null ? input.accountId : (existing && existing.accountId) || ''),
+    serviceId: String(input.serviceId != null ? input.serviceId : (existing && existing.serviceId) || ''),
+    site: String(input.site != null ? input.site : (existing && existing.site) || '').trim(),
+    url,
+    username,
+    gmail,
+    password: input.password ? String(input.password) : (existing ? existing.password : ''),
+    updatedAt: new Date().toISOString(),
+  };
+  if (!entry.serviceId && url) entry.serviceId = syncVault.serviceIdForUrl(url, services);
+  if (!entry.accountId) {
+    const m = syncVault.matchAccount(entry, store.accounts || [], services);
+    entry.accountId = m.accountId;
+    if (!entry.serviceId) entry.serviceId = m.serviceId;
+  }
+  if (!entry.site) {
+    const svc = services.find((s) => s.id === entry.serviceId);
+    entry.site = svc ? svc.name : (syncVault.hostOf(url) || 'Situs');
+  }
+  return entry;
+}
+
+
+/* v1.5.26 tawaran simpan sesudah login: kandidat login yang baru
+ * dipakai hanya hidup di memori main (maks 2 menit), tidak disimpan
+ * sebelum user menekan Simpan, password tidak dikirim ke renderer.
+ * Tawaran hanya muncul kalau form login benar-benar hilang dari
+ * halaman; kalau tidak yakin, tidak ada klaim berhasil dan tidak
+ * ada tawaran — simpan manual lewat tombol kunci tetap bisa. */
+const syncPendingLogins = new Map(); /* accountId -> kandidat */
+const syncPendingUsernames = new Map(); /* accountId -> {username, at} langkah email Google dll */
+function syncOfferCheck(tab, candidate) {
+  const delays = [2500, 6000, 12000];
+  delays.forEach((delay) => {
+    setTimeout(async () => {
+      try {
+        if (syncPendingLogins.get(candidate.accountId) !== candidate) return;
+        if (candidate.offered) return;
+        if (!tab.view || tab.view.webContents.isDestroyed()) return;
+        const r = await tab.view.webContents.executeJavaScript(
+          `(function(){ var ps=[].slice.call(document.querySelectorAll('input[type="password"]')).filter(function(el){ var r=el.getBoundingClientRect(); var st=getComputedStyle(el); return r.width>0&&r.height>0&&st.display!=='none'&&st.visibility!=='hidden'; }); return { passwordFields: ps.length, url: location.href }; })()`,
+          true,
+        );
+        if (!r || r.passwordFields > 0) return; /* form masih ada: tidak yakin, jangan tawarkan */
+        const c = syncConfigLoad();
+        if (Array.isArray(c.neverAsk) && c.neverAsk.includes(candidate.accountId)) return;
+        if (syncKey && syncEntries.some((e) => e.accountId === candidate.accountId
+          && String(e.username).toLowerCase() === String(candidate.username).toLowerCase()
+          && e.password === candidate.password)) {
+          syncPendingLogins.delete(candidate.accountId);
+          return; /* sudah tersimpan persis sama */
+        }
+        candidate.offered = true;
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('sync:offer-save', {
+            accountId: candidate.accountId,
+            serviceId: candidate.serviceId,
+            username: candidate.username,
+            gmail: candidate.gmail,
+          });
+        }
+      } catch (err) { /* tidak yakin: diam, simpan manual tetap bisa */ }
+    }, delay);
+  });
+  setTimeout(() => {
+    if (syncPendingLogins.get(candidate.accountId) === candidate) syncPendingLogins.delete(candidate.accountId);
+  }, 120000);
+}
+function syncSavePending(accountId) {
+  syncRequireUnlocked();
+  const candidate = syncPendingLogins.get(String(accountId || ''));
+  if (!candidate) throw new Error('Login yang baru dipakai sudah kedaluwarsa — simpan manual lewat tombol kunci.');
+  const store = loadStore();
+  const services = syncServicesAll(store);
+  const svc = services.find((s) => s.id === candidate.serviceId);
+  const existing = syncEntries.find((e) => e.accountId === candidate.accountId
+    && String(e.username).toLowerCase() === String(candidate.username).toLowerCase());
+  const entry = syncCleanEntry({
+    accountId: candidate.accountId,
+    serviceId: candidate.serviceId,
+    site: svc ? svc.name : syncVault.hostOf(candidate.url),
+    url: candidate.url,
+    username: candidate.username,
+    gmail: candidate.gmail,
+    password: candidate.password,
+  }, existing || null);
+  if (existing) syncEntries = syncEntries.map((e) => (e.id === entry.id ? entry : e));
+  else syncEntries.push(entry);
+  syncPersistVault();
+  syncPendingLogins.delete(candidate.accountId);
+  syncMarkLocalChanged();
+  return entry;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2780,7 +3043,328 @@ ipcMain.handle('store:save', (_event, data) => {
   /* v1.1.32: pengaturan Tab Tidur ikut tersimpan — perbarui nilai
    * timer di memori supaya tidak perlu restart aplikasi. */
   if (data.settings && data.settings.tabSleepMinutes != null) sleepMinutes = clampSleepMinutes(data.settings.tabSleepMinutes);
-  return saveStore(data);
+  const saved = saveStore(data);
+  /* v1.5.26: perubahan data = auto sinkron terenkripsi (kalau aktif). */
+  try { syncMarkLocalChanged(); } catch (err) { /* status jujur di menu Sinkronisasi */ }
+  return saved;
+});
+
+
+/* v1.5.26: Sinkronisasi + Pengelola Sandi. */
+ipcMain.handle('sync:status', () => syncStatus());
+ipcMain.handle('sync:create-vault', (_event, payload) => {
+  const master = String(payload && payload.masterPassword || '');
+  if (master.length < 8) return { ok: false, error: 'Kata sandi utama minimal 8 karakter.' };
+  if (syncVaultExists()) return { ok: false, error: 'Brankas sudah ada — buka dengan kata sandi utama, jangan buat baru.' };
+  const fileObj = syncVault.encryptPayload({ entries: [] }, master);
+  fs.mkdirSync(path.dirname(syncVaultPath()), { recursive: true });
+  fs.writeFileSync(syncVaultPath(), JSON.stringify(fileObj, null, 2), 'utf8');
+  const opened = syncVault.decryptPayload(fileObj, master);
+  syncKey = opened.key; syncSalt = opened.salt; syncEntries = [];
+  syncMarkLocalChanged();
+  return { ok: true, status: syncStatus() };
+});
+ipcMain.handle('sync:unlock', (_event, payload) => {
+  const master = String(payload && payload.masterPassword || '');
+  if (!syncVaultExists()) return { ok: false, error: 'Brankas belum dibuat — buat kata sandi utama dulu.' };
+  try {
+    const fileObj = JSON.parse(fs.readFileSync(syncVaultPath(), 'utf8'));
+    const opened = syncVault.decryptPayload(fileObj, master);
+    syncKey = opened.key; syncSalt = opened.salt;
+    syncEntries = Array.isArray(opened.payload.entries) ? opened.payload.entries : [];
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+  syncScheduleAuto();
+  return { ok: true, status: syncStatus() };
+});
+ipcMain.handle('sync:lock', () => {
+  if (syncKey) syncKey.fill(0);
+  syncKey = null; syncSalt = null; syncEntries = [];
+  return { ok: true, status: syncStatus() };
+});
+ipcMain.handle('sync:save-entry', (_event, payload) => {
+  try {
+    syncRequireUnlocked();
+    const input = payload || {};
+    const existing = input.id ? syncEntries.find((e) => e.id === input.id) : null;
+    if (input.id && !existing) return { ok: false, error: 'Login tersimpan itu tidak ketemu.' };
+    const entry = syncCleanEntry(input, existing);
+    if (!entry.username && !entry.gmail) return { ok: false, error: 'Isi username atau Gmail dulu.' };
+    if (!entry.password) return { ok: false, error: 'Isi password dulu.' };
+    if (existing) syncEntries = syncEntries.map((e) => (e.id === entry.id ? entry : e));
+    else syncEntries.push(entry);
+    syncPersistVault();
+    syncMarkLocalChanged();
+    return { ok: true, entry: syncVault.publicEntry(entry), status: syncStatus() };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('sync:delete-entry', (_event, payload) => {
+  try {
+    syncRequireUnlocked();
+    const id = String(payload && payload.id || '');
+    const before = syncEntries.length;
+    syncEntries = syncEntries.filter((e) => e.id !== id);
+    if (syncEntries.length === before) return { ok: false, error: 'Login tersimpan itu tidak ketemu.' };
+    syncPersistVault();
+    syncMarkLocalChanged();
+    return { ok: true, status: syncStatus() };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+/* Tampilkan/Salin: password hanya keluar sesudah brankas dibuka dan
+ * user menekan tombolnya sendiri. Tidak dicatat di log. */
+ipcMain.handle('sync:reveal', (_event, payload) => {
+  try {
+    syncRequireUnlocked();
+    const e = syncEntries.find((x) => x.id === String(payload && payload.id || ''));
+    if (!e) return { ok: false, error: 'Login tersimpan itu tidak ketemu.' };
+    return { ok: true, password: e.password };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('sync:pick-folder', async () => {
+  const r = await dialog.showOpenDialog(mainWindow, {
+    title: 'Pilih folder sinkron (mis. folder Google Drive di PC ini)',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  syncConfigSave({ folder: r.filePaths[0] });
+  return { ok: true, folder: r.filePaths[0], status: syncStatus() };
+});
+ipcMain.handle('sync:set-config', (_event, payload) => {
+  const patch = {};
+  if (payload && payload.enabled != null) patch.enabled = !!payload.enabled;
+  if (payload && payload.autoSync != null) patch.autoSync = !!payload.autoSync;
+  if (payload && typeof payload.folder === 'string') patch.folder = payload.folder;
+  syncConfigSave(patch);
+  if (patch.enabled) syncScheduleAuto();
+  return { ok: true, status: syncStatus() };
+});
+ipcMain.handle('sync:now', async () => {
+  const r = await syncNow();
+  return { ...r, status: syncStatus() };
+});
+ipcMain.handle('sync:restore', async (_event, payload) => {
+  const master = String(payload && payload.masterPassword || '');
+  if (!master) return { ok: false, error: 'Masukkan kata sandi utama untuk memulihkan.' };
+  const c = syncConfigLoad();
+  let file = c.folder ? path.join(c.folder, SYNC_FILE_NAME) : '';
+  if (!file || !fs.existsSync(file)) {
+    const r = await dialog.showOpenDialog(mainWindow, {
+      title: 'Pilih file sinkronisasi AkunHub terenkripsi',
+      filters: [{ name: 'Sinkronisasi AkunHub', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+    file = r.filePaths[0];
+  }
+  let opened;
+  try {
+    opened = syncVault.decryptPayload(JSON.parse(fs.readFileSync(file, 'utf8')), master);
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+  const data = opened.payload || {};
+  if (!data.store || !Array.isArray(data.store.accounts)) {
+    return { ok: false, error: 'Isi file sinkronisasi tidak lengkap (daftar akun tidak ada).' };
+  }
+  /* Cadangan data sekarang dulu — pulihkan tidak menghapus diam-diam. */
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupDir = path.join(app.getPath('userData'), 'cadangan-sinkronisasi-' + stamp);
+  fs.mkdirSync(backupDir, { recursive: true });
+  if (fs.existsSync(storePath())) fs.copyFileSync(storePath(), path.join(backupDir, 'accounts.json'));
+  if (syncVaultExists()) fs.copyFileSync(syncVaultPath(), path.join(backupDir, 'brankas-login.terenkripsi.json'));
+  saveStore(data.store);
+  syncKey = opened.key; syncSalt = opened.salt;
+  syncEntries = Array.isArray(data.entries) ? data.entries : [];
+  syncPersistVault();
+  syncConfigSave({ lastSyncAt: new Date().toISOString(), lastError: '', localUpdatedAt: new Date().toISOString() });
+  return { ok: true, backupDir, accountCount: data.store.accounts.length, entryCount: syncEntries.length, status: syncStatus() };
+});
+/* Impor dari Chrome: file CSV ekspor sandi dibaca lokal saja, tidak
+ * diunggah ke mana pun, password tidak ditampilkan/dicatat. */
+ipcMain.handle('sync:import-chrome', async () => {
+  try { syncRequireUnlocked(); } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  const r = await dialog.showOpenDialog(mainWindow, {
+    title: 'Pilih file CSV ekspor sandi Chrome',
+    filters: [{ name: 'CSV ekspor sandi Chrome', extensions: ['csv'] }],
+    properties: ['openFile'],
+  });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  let parsed;
+  try {
+    parsed = syncVault.parseChromeCsv(fs.readFileSync(r.filePaths[0], 'utf8'));
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+  const store = loadStore();
+  const services = syncServicesAll(store);
+  let imported = 0; let matched = 0; let updated = 0;
+  for (const raw of parsed.entries) {
+    const m = syncVault.matchAccount(raw, store.accounts || [], services);
+    const svc = services.find((s) => s.id === m.serviceId);
+    const entry = syncCleanEntry({
+      accountId: m.accountId,
+      serviceId: m.serviceId,
+      site: raw.site || (svc ? svc.name : syncVault.hostOf(raw.url)),
+      url: raw.url, username: raw.username, gmail: raw.gmail, password: raw.password,
+    }, null);
+    const dup = syncEntries.find((e) => e.url === entry.url
+      && String(e.username).toLowerCase() === String(entry.username).toLowerCase());
+    if (dup) {
+      entry.id = dup.id;
+      syncEntries = syncEntries.map((e) => (e.id === dup.id ? entry : e));
+      updated += 1;
+    } else {
+      syncEntries.push(entry);
+      imported += 1;
+    }
+    if (m.accountId) matched += 1;
+  }
+  syncPersistVault();
+  syncMarkLocalChanged();
+  return {
+    ok: true, imported, updated, matched,
+    total: parsed.entries.length, skipped: parsed.skipped,
+    fileName: path.basename(r.filePaths[0]),
+    status: syncStatus(),
+  };
+});
+ipcMain.handle('sync:export-encrypted', async () => {
+  try { syncRequireUnlocked(); } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  const r = await dialog.showSaveDialog(mainWindow, {
+    title: 'Ekspor terenkripsi',
+    defaultPath: SYNC_FILE_NAME,
+    buttonLabel: 'Ekspor',
+    filters: [{ name: 'Sinkronisasi AkunHub', extensions: ['json'] }],
+  });
+  if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+  const fileObj = syncVault.encryptPayloadWithKey(syncPayloadNow(), syncKey, syncSalt);
+  fs.writeFileSync(r.filePath, JSON.stringify(fileObj, null, 2), 'utf8');
+  return { ok: true, file: r.filePath };
+});
+/* Isi login tersimpan: hanya domain+akun yang cocok, user tetap
+ * menekan tombol login layanannya sendiri. Password jalan dari main
+ * langsung ke halaman akun itu, tidak lewat renderer. */
+ipcMain.handle('sync:autofill', async (_event, payload) => {
+  try { syncRequireUnlocked(); } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  const { tabId, tab } = resolveTab(payload || {});
+  if (!tab || !tab.view) return { ok: false, error: 'Tab akun belum terbuka.' };
+  const accountId = String(payload && payload.accountId || tab.accountId || '');
+  const serviceId = String(payload && payload.serviceId || tab.serviceId || '');
+  const store = loadStore();
+  const account = (store.accounts || []).find((a) => a.id === accountId);
+  const entry = syncEntries.find((e) => e.accountId && e.accountId === accountId)
+    || syncEntries.find((e) => e.serviceId === serviceId && account && String(account.email || '').trim()
+      && [e.gmail, e.username].some((v) => String(v || '').trim().toLowerCase() === String(account.email).trim().toLowerCase()));
+  if (!entry) return { ok: false, error: 'Belum ada login tersimpan untuk akun ini — simpan dulu di menu Sinkronisasi.' };
+  const pageUrl = tab.view.webContents.getURL();
+  if (!syncVault.autofillAllowed(entry, pageUrl, syncServicesAll(store))) {
+    return { ok: false, error: 'Domain halaman ini tidak cocok dengan login tersimpan akun ini — tidak diisi demi keamanan.' };
+  }
+  const script = `(function(){
+    var user = ${JSON.stringify(entry.gmail || entry.username || '')};
+    var pass = ${JSON.stringify(entry.password || '')};
+    function setVal(el, v){
+      if (!el || !v) return false;
+      var proto = el.constructor && el.constructor.prototype;
+      var desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+      if (desc && desc.set) desc.set.call(el, v); else el.value = v;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    }
+    function visible(el){
+      if (!el) return false;
+      var r = el.getBoundingClientRect();
+      var st = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden' && !el.disabled && !el.readOnly;
+    }
+    var inputs = Array.prototype.slice.call(document.querySelectorAll('input')).filter(visible);
+    var passEl = inputs.filter(function(el){ return el.type === 'password'; })[0] || null;
+    var userEl = inputs.filter(function(el){
+      var t = (el.type || 'text').toLowerCase();
+      if (['password','hidden','checkbox','radio','submit','button','file','search'].indexOf(t) >= 0) return false;
+      var hint = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.autocomplete || '') + ' ' + (el.placeholder || '')).toLowerCase();
+      return t === 'email' || /user|email|login|phone|akun|nama/.test(hint);
+    })[0] || inputs.filter(function(el){ return ['text','email','tel'].indexOf((el.type || 'text').toLowerCase()) >= 0; })[0] || null;
+    var filledUser = setVal(userEl, user);
+    var filledPass = setVal(passEl, pass);
+    if (passEl && filledPass) passEl.focus(); else if (userEl && filledUser) userEl.focus();
+    return { filledUser: filledUser, filledPass: filledPass };
+  })()`;
+  try {
+    const r = await tab.view.webContents.executeJavaScript(script, true);
+    if (!r || (!r.filledUser && !r.filledPass)) {
+      return { ok: false, error: 'Kolom email/password tidak ketemu di halaman ini — buka halaman login layanannya dulu.' };
+    }
+    return { ok: true, filledUser: !!r.filledUser, filledPass: !!r.filledPass, tabId };
+  } catch (err) {
+    return { ok: false, error: 'Gagal mengisi form: ' + String(err && err.message || err) };
+  }
+});
+
+
+/* v1.5.26: kandidat login dari viewer-preload + jawaban tawaran. */
+ipcMain.on('sync:login-submitted', (event, payload) => {
+  try {
+    let foundTab = null;
+    for (const tab of views.values()) {
+      if (tab.view && tab.view.webContents === event.sender) { foundTab = tab; break; }
+    }
+    if (!foundTab || !foundTab.accountId) return;
+    const username = String(payload && payload.username || '').trim();
+    const password = String(payload && payload.password || '');
+    if (username && !password) {
+      syncPendingUsernames.set(foundTab.accountId, { username, at: Date.now() });
+      return;
+    }
+    if (!password) return;
+    const remembered = syncPendingUsernames.get(foundTab.accountId);
+    const finalUsername = username || (remembered && Date.now() - remembered.at < 300000 ? remembered.username : '');
+    if (!finalUsername) return;
+    const candidate = {
+      accountId: foundTab.accountId,
+      serviceId: foundTab.serviceId || '',
+      username: finalUsername,
+      gmail: /@gmail\.com$/i.test(finalUsername) ? finalUsername : '',
+      password,
+      url: String(payload && payload.url || ''),
+      at: Date.now(),
+      offered: false,
+    };
+    syncPendingLogins.set(candidate.accountId, candidate);
+    syncOfferCheck(foundTab, candidate);
+  } catch (err) { /* diam: tawaran saja, bukan jalur kritis */ }
+});
+ipcMain.handle('sync:offer-answer', (_event, payload) => {
+  const accountId = String(payload && payload.accountId || '');
+  const action = String(payload && payload.action || '');
+  if (action === 'never') {
+    const c = syncConfigLoad();
+    const neverAsk = Array.isArray(c.neverAsk) ? c.neverAsk : [];
+    if (!neverAsk.includes(accountId)) neverAsk.push(accountId);
+    syncConfigSave({ neverAsk });
+    syncPendingLogins.delete(accountId);
+    return { ok: true };
+  }
+  if (action === 'later') {
+    syncPendingLogins.delete(accountId);
+    return { ok: true };
+  }
+  if (action === 'save') {
+    if (!syncKey || !syncSalt) return { ok: false, needUnlock: true, error: 'Buka brankas dulu untuk menyimpan login ini.' };
+    try {
+      const entry = syncSavePending(accountId);
+      return { ok: true, entry: syncVault.publicEntry(entry), status: syncStatus() };
+    } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+  }
+  return { ok: false, error: 'Pilihan tidak dikenal.' };
+});
+ipcMain.handle('sync:save-pending', (_event, payload) => {
+  try {
+    const entry = syncSavePending(String(payload && payload.accountId || ''));
+    return { ok: true, entry: syncVault.publicEntry(entry), status: syncStatus() };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
 ipcMain.handle('app:info', () => ({

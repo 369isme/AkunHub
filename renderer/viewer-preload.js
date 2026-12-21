@@ -68,3 +68,60 @@ window.addEventListener('keydown', (e) => {
     ipcRenderer.send('viewer:tab-shortcut', 'close-tab');
   }
 }, true);
+
+/* v1.5.26: tawaran "Simpan login ini?" sesudah login. Saat form
+ * login dikirim (submit / Enter di kolom password / klik tombol
+ * masuk), username+Gmail+password yang baru dipakai diteruskan ke
+ * main process SAJA (satu arah, isolated world — halaman layanan
+ * tidak bisa memanggil ini). Main yang memutuskan menawari simpan
+ * hanya kalau form login benar-benar hilang; password tidak pernah
+ * ditampilkan dan tidak disimpan sebelum user menekan Simpan. */
+function syncVisibleInput(el) {
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  const st = getComputedStyle(el);
+  return r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden' && !el.disabled;
+}
+function syncReadLoginFields(scope) {
+  const root = scope && scope.querySelectorAll ? scope : document;
+  const inputs = Array.prototype.slice.call(root.querySelectorAll('input')).filter(syncVisibleInput);
+  const passEl = inputs.filter((el) => el.type === 'password' && el.value)[0] || null;
+  const userEl = inputs.filter((el) => {
+    const t = (el.type || 'text').toLowerCase();
+    if (['password', 'hidden', 'checkbox', 'radio', 'submit', 'button', 'file', 'search'].indexOf(t) >= 0) return false;
+    const hint = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.autocomplete || '') + ' ' + (el.placeholder || '')).toLowerCase();
+    return (t === 'email' || /user|email|login|phone|akun|nama/.test(hint)) && el.value;
+  })[0] || null;
+  return {
+    username: userEl ? String(userEl.value).trim() : '',
+    password: passEl ? String(passEl.value) : '',
+  };
+}
+let syncLastSentAt = 0;
+function syncSendLogin(scope) {
+  const now = Date.now();
+  if (now - syncLastSentAt < 800) return;
+  const fields = syncReadLoginFields(scope);
+  if (!fields.username && !fields.password) return;
+  syncLastSentAt = now;
+  ipcRenderer.send('sync:login-submitted', {
+    username: fields.username,
+    password: fields.password,
+    url: location.href,
+  });
+}
+document.addEventListener('submit', (e) => { syncSendLogin(e.target); }, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target && e.target.type === 'password') syncSendLogin(e.target.form || document);
+}, true);
+document.addEventListener('click', (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"]') : null;
+  if (!btn) return;
+  const form = btn.form || (btn.closest ? btn.closest('form') : null);
+  const scope = form || document;
+  const hasPassword = Array.prototype.slice.call(scope.querySelectorAll('input[type="password"]'))
+    .some((el) => syncVisibleInput(el) && el.value);
+  if (!hasPassword) return;
+  const label = String(btn.textContent || btn.value || '').toLowerCase();
+  if (btn.type === 'submit' || /log ?in|masuk|sign ?in|lanjut|next|continue/.test(label)) syncSendLogin(scope);
+}, true);

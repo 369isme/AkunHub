@@ -945,7 +945,7 @@ function measureViewerTop() {
   const viewer = $('#viewer');
   const t = activeTab();
   if (viewer && viewer.style.display !== 'none' && t && !t.isBlank) {
-    ['vpnCountryPop', 'vpnPillPanel'].forEach((id) => {
+    ['vpnCountryPop', 'vpnPillPanel', 'syncLoginPanel', 'syncOfferBar'].forEach((id) => {
       const el = document.getElementById(id);
       if (el && !el.hidden) {
         const bottomDip = Math.round(el.getBoundingClientRect().bottom * zoomLevel / 100) + 8;
@@ -5091,6 +5091,7 @@ function openModal(ctx) {
       $('#fNote').value = ctx.account.note || '';
       fillProxyForm(ctx.account.proxy);
       fillConnForm(ctx.account);
+      if (typeof syncEditStatus === 'function') syncEditStatus(ctx.account);
     }
   }
   $('#modalScrim').classList.add('show');
@@ -5196,6 +5197,7 @@ function hideMenu() { menuEl.classList.remove('show'); menuCtx = null; }
 function showMenu(x, y, acc) {
   menuCtx = acc;
   setMenuLabel('fav', acc.fav ? 'Hapus dari favorit' : 'Tandai favorit');
+  if (typeof syncMenuStatus === 'function') syncMenuStatus(acc);
   setMenuLabel('proxy', (acc.proxy && acc.proxy.enabled) ? 'Matikan proxy' : 'Nyalakan proxy');
   setMenuLabel('freeproxy', 'Proxy', connModeOf(acc) === 'free' && vpnStateOf(acc).kind === 'on');
   setMenuLabel('vpn', 'VPN Sistem', connModeOf(acc) === 'vpn' && vpnStateOf(acc).kind === 'on');
@@ -5366,6 +5368,7 @@ menuEl.addEventListener('click', async (e) => {
     else toast('Gagal menidurkan tab: ' + String((r && r.error) || 'tidak diketahui'));
   }
   else if (act === 'edit') openModal({ mode: 'edit', service: svc, account: acc });
+  else if (act === 'savelogin') { if (typeof openSyncLoginPanel === 'function') openSyncLoginPanel(acc, null); }
   else if (act === 'fav') { acc.fav = !acc.fav; await persist(); render(); }
   else if (act === 'freeproxy') {
     /* v1.1.22: Proxy ON/OFF sekali klik. ON = cari proxy
@@ -5585,7 +5588,7 @@ const I18N = {
     'nav.quota': 'Quota Tracker', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'CLI Tools',
     'nav.tanpaBiaya': 'Free', 'nav.berbayar': 'Paid',
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Notes', 'nav.tugas': 'Tasks', 'nav.riwayat': 'Conversation History', 'nav.ringkasan': 'Daily Summary', 'nav.terjemahan': 'Translation', 'nav.riset': 'Web Research',
-    'nav.log': 'Console Log', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
+    'nav.log': 'Console Log', 'nav.sinkronisasi': 'Synchronization', 'nav.settings': 'Settings', 'nav.shutdown': 'Shutdown',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
     'side.running': 'AkunHub — running',
     'side.services': 'services', 'side.accounts': 'accounts',
@@ -5726,7 +5729,7 @@ const I18N = {
     'nav.quota': 'Pelacak Kuota', 'nav.group': 'Group Room', 'nav.render': 'Render Video', 'nav.studio': 'Studio', 'nav.vault': 'Media Vault', 'nav.tracker': 'Render Tracker', 'nav.mitm': 'MITM', 'nav.cli': 'Perkakas CLI',
     'nav.tanpaBiaya': 'Tanpa Biaya', 'nav.berbayar': 'Berbayar',
     'nav.prompts': 'Prompt Library', 'nav.catatan': 'Catatan', 'nav.tugas': 'Tugas', 'nav.riwayat': 'Riwayat Percakapan', 'nav.ringkasan': 'Ringkasan Harian', 'nav.terjemahan': 'Terjemahan', 'nav.riset': 'Riset Web',
-    'nav.log': 'Log Konsol', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
+    'nav.log': 'Log Konsol', 'nav.sinkronisasi': 'Sinkronisasi', 'nav.settings': 'Pengaturan', 'nav.shutdown': 'Matikan',
     'nav.debug': 'DEBUG', 'nav.system': 'SYSTEM',
     'side.running': 'AkunHub — berjalan',
     'side.services': 'layanan', 'side.accounts': 'akun',
@@ -5974,7 +5977,7 @@ function applySidebarLabels() {
     quota: 'nav.quota', group: 'nav.group', render: 'nav.render', studio: 'nav.studio', vault: 'nav.vault', tracker: 'nav.tracker', 'tanpa-biaya': 'nav.tanpaBiaya', berbayar: 'nav.berbayar',
     prompts: 'nav.prompts', catatan: 'nav.catatan', tugas: 'nav.tugas', riwayat: 'nav.riwayat', ringkasan: 'nav.ringkasan', terjemahan: 'nav.terjemahan', riset: 'nav.riset',
     mitm: 'nav.mitm', cli: 'nav.cli', log: 'nav.log',
-    settings: 'nav.settings', shutdown: 'nav.shutdown',
+    sinkronisasi: 'nav.sinkronisasi', settings: 'nav.settings', shutdown: 'nav.shutdown',
   };
   document.querySelectorAll('#sideNav .side-item').forEach((b) => {
     const k = map[b.dataset.page];
@@ -6039,6 +6042,7 @@ function showHomePage(page) {
   else if (page === 'mitm') renderMitmPage();
   else if (page === 'cli') renderCliPage();
   else if (page === 'log') renderLogPage();
+  else if (page === 'sinkronisasi') renderSyncPage();
   else if (page === 'settings') renderSettingsPage();
   else if (page === 'dashboard') render();
   showHome();

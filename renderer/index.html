@@ -70,6 +70,7 @@
         <div class="side-label" data-i18n="nav.debug">DEBUG</div>
         <button class="side-item" data-page="log"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/></svg><span>Console Log</span></button>
         <div class="side-label" data-i18n="nav.system">SYSTEM</div>
+        <button class="side-item" data-page="sinkronisasi"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"/><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"/><path d="M20 4v5h-5M4 20v-5h5"/></svg><span>Sinkronisasi</span></button>
         <button class="side-item" data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span>Settings</span></button>
         <button class="side-item" data-page="shutdown"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/></svg><span>Shutdown</span></button>
       </nav>
@@ -125,9 +126,10 @@
       login sendiri per akun (partition terpisah). Klik kartu 1 Muse AI (email A)
       akan membuka sesi email A, dan 2 Muse AI (email B) membuka sesi email B —
       keduanya tidak saling campur dan tetap login setelah aplikasi ditutup.
-      Login dilakukan kamu sendiri di halaman resmi tiap layanan. Aplikasi ini
-      <b>tidak menyimpan password apa pun</b> dan tidak menampilkan status
-      login — label email di kartu hanya penanda, bukan bukti login.
+      Login dilakukan kamu sendiri di halaman resmi tiap layanan. Password hanya
+      tersimpan kalau kamu menyimpannya sendiri di menu <b>Sinkronisasi</b>
+      (Pengelola Sandi), terenkripsi dengan kata sandi utama — kartu tidak
+      menampilkan status login, label email di kartu hanya penanda, bukan bukti login.
     </footer>
   </div>
 
@@ -162,6 +164,7 @@
     <section class="home-page" id="page-mitm" style="display:none"></section>
     <section class="home-page" id="page-cli" style="display:none"></section>
     <section class="home-page" id="page-log" style="display:none"></section>
+    <section class="home-page" id="page-sinkronisasi" style="display:none"></section>
     <section class="home-page" id="page-settings" style="display:none"></section>
     <!-- v1.1.65: pegangan tarik lebar konten, semua menu -->
     <div class="width-handle" id="widthHandleLeft" title="Seret untuk mengubah lebar konten (klik dua kali: reset)" role="separator" aria-label="Ubah lebar konten"></div>
@@ -189,8 +192,11 @@
         <button class="zoom-pill-label" id="zoomPillLabel" title="Zoom halaman — klik untuk reset ke 100% (Ctrl 0)">100%</button>
         <button class="zoom-pill-btn" id="zoomPillIn" title="Zoom in (Ctrl +)">+</button>
       </span>
+      <button type="button" class="abtn autofill-btn" id="autofillBtn" title="Simpan / isi login tersimpan akun ini (username + Gmail + password terenkripsi)">🔑</button>
       <span class="spacer"></span>
     </div>
+    <div class="sync-login-panel" id="syncLoginPanel" hidden></div>
+    <div class="sync-offer-bar" id="syncOfferBar" hidden></div>
     <div class="viewer-note" id="viewerNote" style="display:none"><span class="viewer-note-text" id="viewerNoteText"></span><button type="button" class="viewer-note-repair" id="viewerNoteRepair" style="display:none">Perbaiki halaman akun ini</button><button type="button" class="viewer-note-close" id="viewerNoteClose" aria-label="Tutup catatan sesi" title="Tutup">×</button></div>
   </div>
 
@@ -227,6 +233,7 @@
     <button data-act="sleep"><span class="mi mi-violet">☾</span><span class="ml">Tidurkan tab ini</span></button>
     <div class="msep"></div><button data-act="edit"><span class="mi mi-amber">✎</span><span class="ml">Edit akun</span></button>
     <button data-act="fav"><span class="mi mi-gold">★</span><span class="ml">Tandai favorit</span></button>
+    <button data-act="savelogin"><span class="mi mi-teal">🔑</span><span class="ml">Simpan Gmail &amp; Password</span><span class="mpill off" id="menuLoginPill">Belum</span></button>
     <div class="msep"></div><button data-act="proxy"><span class="mi mi-cyan">⬡</span><span class="ml">Nyalakan proxy</span></button>
     <button data-act="freeproxy"><span class="mi mi-cyan">⬡</span><span class="ml">Proxy</span><span class="mpill off">OFF</span></button>
     <button data-act="vpn"><span class="mi mi-green">🛡</span><span class="ml">VPN Sistem</span><span class="mpill off">OFF</span></button>
@@ -334,6 +341,12 @@
         <input id="fUrl" type="url" placeholder="https://..." />
         <label for="fNote">Catatan (opsional)</label>
         <input id="fNote" type="text" placeholder="cth. Akun untuk konten horror" />
+        <div class="sync-edit-box">
+          <span class="conn-title">🔑 Login tersimpan akun ini</span>
+          <span id="fLoginStatus" class="sync-saved-chip">Belum disimpan</span>
+          <button type="button" id="fSaveLoginBtn" class="sync-btn sync-btn-small">Simpan Gmail &amp; Password</button>
+          <p class="field-note">Username + Gmail + password disimpan terenkripsi di brankas Sinkronisasi untuk akun ini saja, bisa diisi otomatis di tab akunnya.</p>
+        </div>
         <div class="proxy-box">
           <div class="conn-box">
             <span class="conn-title">Koneksi akun ini</span>
@@ -374,8 +387,9 @@
           proxy B atau tanpa proxy. Proxy sendiri ber-username/password tetap didukung lewat auth proxy Chromium untuk host:port proxy itu. Kalau proxy salah atau
           tidak bisa dijangkau, halaman akun ini tidak akan terbuka.</p>
         </div>
-        <p class="field-note">Aplikasi tidak meminta password. Login dilakukan nanti
-        di dalam aplikasi, di halaman resmi layanan tersebut.</p>
+        <p class="field-note">Login dilakukan di dalam aplikasi, di halaman resmi layanan tersebut.
+        Password hanya tersimpan kalau kamu menyimpannya sendiri lewat tombol kunci di atas,
+        terenkripsi di brankas Sinkronisasi.</p>
       </div>
       <div class="modal-row">
         <button class="btn-cancel" id="modalCancel">Batal</button>
@@ -473,6 +487,7 @@
   <script src="presets.js"></script>
   <script src="agents.js"></script>
   <script src="renderer.js"></script>
+  <script src="sync.js"></script>
   <script src="group.js"></script>
   <script src="media.js"></script>
   <script src="work.js"></script>

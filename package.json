@@ -13,6 +13,7 @@
       "email.js",
       "cli-tools.js",
       "media.js",
+      "sync-vault.js",
       "router/**/*",
       "renderer/**/*",
       "package.json",
@@ -53,7 +54,7 @@
     "extraResources": [
       {
         "from": "build/icon.ico",
-        "to": "akunhub-shield-1.5.25.ico"
+        "to": "akunhub-shield-1.5.26.ico"
       },
       {
         "from": "build/wireproxy.exe",
@@ -83,7 +84,7 @@
     "start": "electron .",
     "verify": "node scripts/verify.js"
   },
-  "version": "1.5.25",
+  "version": "1.5.26",
   "dependencies": {
     "electron-updater": "^6.8.11"
   }
