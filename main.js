@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.38';
+const APP_VERSION = '1.5.39';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -174,11 +174,12 @@ let mainZoomFactor = 1;
 /*  lagi, user tetap login. Tidak ada angka/status palsu: yang         */
 /*  ditampilkan hanya tanda ☾ di tab yang memang sedang tidur.         */
 /* ------------------------------------------------------------------ */
-const SLEEP_CHECK_MS = 30000; /* v1.5.13: periksa tiap 30 detik (loop murah) supaya tab yang baru selesai bekerja/lewat batas cepat tidur */
+const SLEEP_CHECK_MS = 15000; /* v1.5.13: periksa tiap 30 detik (loop murah) supaya tab yang baru selesai bekerja/lewat batas cepat tidur */
 const SLEEP_MINUTES_MIN = 0; /* 0 = tidak pernah tidur otomatis */
 const SLEEP_MINUTES_MAX = 120;
 const SLEEP_MINUTES_DEFAULT = 5; /* v1.1.49: profil baru tidur lebih cepat (pengaturan tersimpan user tetap dihormati) */
-const MAX_LIVE_BACKGROUND_TABS = 1; /* v1.5.38 PERFORMA (user screenshot tab Muse putih loading lama, "buat seringan mungkin"): view latar hidup 2 -> 1, jadi paling banyak 2 halaman SPA hidup (1 aktif + 1 sebelumnya supaya tombol kembali/tab terakhir tetap instan), sisanya tidur (view di-destroy, sesi tetap login, klik bangun). Tab aktif + tab sibuk Group Room/render tidak pernah ditidurkan; Tab Tidur=Mati tetap dihormati (tanpa batas). */
+const MAX_LIVE_BACKGROUND_TABS = 0; /* v1.5.39 RINGAN KAYAK KAPAS (user setuju): hanya tab aktif yang hidup. Tab latar ditidurkan sesudah grace singkat BACKGROUND_SLEEP_GRACE_MS (klik balik cepat tetap instan), view di-destroy, tab + partition/sesi login tetap, klik bangun lagi. Pengecualian: tab sibuk Group Room/render (busyUntil) dan tab dengan unduhan aktif (activeDownloads) tidak pernah ditidurkan. Tab Tidur=Mati tetap dihormati (tanpa batas). */
+const BACKGROUND_SLEEP_GRACE_MS = 12000; /* v1.5.39: grace tab latar 12 detik (<=15 detik) sebelum tidur */
 let sleepMinutes = SLEEP_MINUTES_DEFAULT;
 let sleepTimer = null;
 function clampSleepMinutes(v) {
@@ -293,8 +294,12 @@ function hardenSession(partition) {
       sendDl('media:download-progress',{filename:path.basename(savePath),state:'progressing',percent:0,path:savePath});
       try{item.resume();}catch(err){}
     })();
+    /* v1.5.39: tab dengan unduhan aktif tidak ditidurkan (activeDownloads). */
+    let dlTab=null; for (const t of views.values()) { if (t.view && t.view.webContents === webContents) { dlTab=t; break; } }
+    if (dlTab) dlTab.activeDownloads=(dlTab.activeDownloads||0)+1;
     item.on('updated',(_e,state)=>{ const total=item.getTotalBytes()||0, got=item.getReceivedBytes()||0; sendDl('media:download-progress',{filename:path.basename(savePath||name),state,percent:total?Math.round(got/total*100):0,received:got,total,path:savePath}); });
     item.once('done', (_e, state) => {
+      if (dlTab) { dlTab.activeDownloads=Math.max(0,(dlTab.activeDownloads||1)-1); if (!dlTab.activeDownloads) scheduleBackgroundSleep(); }
       let size = 0;
       try { if (savePath && fs.existsSync(savePath)) size = fs.statSync(savePath).size; } catch (err) { /* abaikan */ }
       let serviceId = ''; let accountId = ''; let accountName = '';
@@ -1242,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.38' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.39' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2668,6 +2673,7 @@ async function activateTab(tabId) {
     if (activeTabId && views.has(activeTabId)) views.get(activeTabId).lastActiveAt = Date.now();
     hideAllViews();
     activeTabId = tabId && views.has(tabId) ? tabId : null;
+    scheduleBackgroundSleep(); /* v1.5.39: tab yang ditinggal tidur sesudah grace */
     return { ok: true, activeTabId, tabId: activeTabId };
   }
   const target = views.get(tabId);
@@ -2682,7 +2688,8 @@ async function activateTab(tabId) {
   mainWindow.contentView.addChildView(tab.view);
   applyBoundsToActive();
   sendTabUpdate(tabId);
-  enforceLiveTabCap(); /* v1.1.49: tab latar tertua tidur, sesi tetap */
+  enforceLiveTabCap(); /* v1.5.39: MAX_LIVE_BACKGROUND_TABS=0, tab latar tidur sesudah grace, sesi tetap */
+  scheduleBackgroundSleep();
   return { ok: true, activeTabId, tabId };
 }
 
@@ -2830,7 +2837,7 @@ function attachTabEvents(tabId, tab) {
   /* v1.5.38: indikator loading ringan + watchdog halaman putih.
    * did-start/stop-loading diteruskan ke renderer (bar tipis di
    * bawah address bar, hanya tab aktif yang ditampilkan). Kalau
-   * halaman masih loading >30 detik tanpa selesai (putih macet),
+   * halaman masih loading >20 detik tanpa selesai (putih macet),
    * muat ulang SEKALI otomatis; percobaan berikutnya tidak
    * diulang supaya tidak loop — user tetap bisa Refresh manual /
    * Perbaiki halaman. Flag direset tiap halaman berhasil selesai. */
@@ -2850,7 +2857,7 @@ function attachTabEvents(tabId, tab) {
           wc.reload();
         }
       } catch (err) { /* abaikan */ }
-    }, 30000);
+    }, 20000); /* v1.5.39: watchdog halaman putih 20 detik, muat ulang SEKALI (loadRetried), tidak loop */
     if (tab.loadWatchdog && typeof tab.loadWatchdog.unref === 'function') tab.loadWatchdog.unref();
   });
   wc.on('did-stop-loading', () => {
@@ -3059,15 +3066,28 @@ function sleepBackgroundTabs() {
  * bangun). Tab aktif dan tab yang sedang bekerja (Group Room
  * kirim/panen, render — busyUntil) tidak pernah ditidurkan.
  * Pengaturan Tab Tidur = Mati (0) tetap dihormati: tanpa batas. */
+let backgroundSleepTimer = null;
+/* v1.5.39: jadwalkan peniduran tab latar tepat sesudah grace
+ * berakhir, tanpa timer berkala berat (satu timeout, unref). */
+function scheduleBackgroundSleep() {
+  if (backgroundSleepTimer) return;
+  backgroundSleepTimer = setTimeout(() => { backgroundSleepTimer = null; enforceLiveTabCap(); }, BACKGROUND_SLEEP_GRACE_MS + 250);
+  if (backgroundSleepTimer && typeof backgroundSleepTimer.unref === 'function') backgroundSleepTimer.unref();
+}
 function enforceLiveTabCap() {
   if (!sleepMinutes || sleepMinutes <= 0) return 0;
   const now = Date.now();
   const live = [...views.entries()]
-    .filter(([id, tab]) => id !== activeTabId && tab.view && !tab.sleeping && !(tab.busyUntil && tab.busyUntil > now))
+    .filter(([id, tab]) => id !== activeTabId && tab.view && !tab.sleeping && !(tab.busyUntil && tab.busyUntil > now) && !(tab.activeDownloads > 0))
     .sort((a, b) => (a[1].lastActiveAt || 0) - (b[1].lastActiveAt || 0));
   let slept = 0;
   while (live.length > MAX_LIVE_BACKGROUND_TABS) {
-    const [id] = live.shift();
+    const [id, tab] = live[0];
+    /* Grace singkat: tab yang baru ditinggal (<12 detik) belum
+     * ditidurkan; timer scheduleBackgroundSleep menidurkannya
+     * begitu grace lewat. Tab sibuk/unduhan sudah disaring. */
+    if (now - (tab.lastActiveAt || 0) < BACKGROUND_SLEEP_GRACE_MS) { scheduleBackgroundSleep(); break; }
+    live.shift();
     const r = sleepTab(id);
     if (r && r.slept) slept += 1;
   }
@@ -3084,6 +3104,7 @@ function checkTabSleep() {
   for (const [tabId, tab] of views) {
     if (tabId === activeTabId || tab.sleeping || !tab.view) continue;
     if (tab.busyUntil && tab.busyUntil > now) continue; /* v1.1.49: sedang kirim/panen/render */
+    if (tab.activeDownloads > 0) continue; /* v1.5.39: unduhan aktif tidak ditidurkan */
     if (tab.throttling === false) setTabThrottling(tab, true); /* v1.1.60: kerja selesai, hemat lagi */
     const idleMs = now - (tab.lastActiveAt || now);
     if (idleMs >= limitMs) sleepTab(tabId);
@@ -3200,7 +3221,7 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
   views.set(tabId, tab);
   createViewForTab(tab);
   /* v1.1.45: Ctrl+klik = tab latar, tidak merebut tampilan. */
-  if (!background) await activateTab(tabId);
+  if (!background) await activateTab(tabId); else scheduleBackgroundSleep(); /* v1.5.39: tab latar baru tidur sesudah grace kecuali sibuk/unduhan */
   preconnectOrigin(safePartition, target.toString());
   tab.view.webContents.loadURL(target.toString());
   /* v1.1.29: tab yang dibuat dari main (tautan luar dari tab akun)

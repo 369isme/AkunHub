@@ -1293,7 +1293,7 @@ function placeFlagLabel(country, region) {
 function flagImgHTML(code) {
   const c = String(code || '').trim().toLowerCase();
   if (!/^[a-z]{2}$/.test(c)) return '<span class="flag-globe" aria-hidden="true">🌐</span>';
-  return '<img class="flag-img" src="assets/flags/' + c + '.svg" alt="" loading="lazy" />';
+  return '<img class="flag-img" src="assets/flags/' + c + '.svg" alt="" loading="lazy" decoding="async" />'; /* v1.5.39: logo lokal lazy+async */
 }
 /* v1.5.22 (user: "benderanya woy"): bendera negara asli tampil
  * di SEMUA tempat pill/modal/panel, jangan hilang — helper ini
@@ -1412,12 +1412,12 @@ function vpnAllEntry(provider) {
 function availKey(provider, country, region) {
   return provider + '|' + (country || 'ALL') + '|' + (region || '');
 }
-const AVAIL_FRESH_MS = 10 * 60 * 1000;
+const AVAIL_FRESH_MS = 15 * 60 * 1000; /* v1.5.39 ringan: bukti Tersedia segar 15 menit tidak dites ulang */
 /* v1.5.19 AKURAT: vonis Tidak tersedia cepat kedaluwarsa (2
  * menit) supaya dicek ulang dengan kandidat segar, tidak
  * menempel 10 menit sesudah kegagalan sesaat. Tersedia tetap
  * 10 menit. */
-const AVAIL_UNAVAIL_FRESH_MS = 2 * 60 * 1000;
+const AVAIL_UNAVAIL_FRESH_MS = 5 * 60 * 1000; /* v1.5.39: vonis Tidak tersedia dicek ulang sesudah 5 menit, bukan 2 */
 function availOf(provider, country, region) {
   const a = vpnAll.availability[availKey(provider, country, region)];
   if (!a || (a.status !== 'available' && a.status !== 'unavailable')) return 'unchecked';
@@ -1507,7 +1507,7 @@ function updateVpnAllButton() {
  * = CEK (amber) / BELUM AKTIF (merah lembut) + alasan asli,
  * tidak pernah hijau dari label saja. Bukti basi >10 menit
  * tidak dihitung; dicek ulang otomatis. */
-const VPN_VERIFY_FRESH_MS = 10 * 60 * 1000;
+const VPN_VERIFY_FRESH_MS = 20 * 60 * 1000; /* v1.5.39 ringan: bukti IP ON segar 20 menit; keeper baru tes jaringan lagi saat bukti stale >15 menit/gagal, ON tetap hanya sesudah IP terbukti */
 const vpnVerifyInFlight = new Map();
 function vpnWantedCountry(acc) {
   if (!acc) return '';
@@ -1680,7 +1680,7 @@ async function verifyAccountVpn(acc, opts) {
  * pill-nya kembali OFF jujur, dan membuka akunnya memicu cek
  * akun itu saja (openAccount). ON hijau tetap hanya sesudah IP
  * keluar terbukti negara pilihan — tidak ada ON palsu. */
-const VPN_VERIFY_INTERVAL_MS = 5 * 60 * 1000;
+const VPN_VERIFY_INTERVAL_MS = 10 * 60 * 1000; /* v1.5.39: verify latar tiap 10 menit, skip document.hidden, bukti segar tidak dites ulang */
 let vpnVerifyTimerStarted = false;
 let vpnVerifySweepBusy = false;
 async function verifyOpenAccountVpn() {
@@ -2410,8 +2410,9 @@ async function refreshAvailSweep(priorityCountry) {
    * cepat (2 menit) dengan kandidat segar, jangan ditahan
    * cache 10 menit. */
   const uncheckedMuse = MUSE_COUNTRIES.some((c) => availCountryOf('bawaan', c) === 'unchecked');
+  if (document.hidden) return; /* v1.5.39: cek ketersediaan latar skip saat tersembunyi */
   const guardMs = (prio && prio !== availSweepPriority) ? 0
-    : (uncheckedMuse ? 60 * 1000
+    : (uncheckedMuse ? 10 * 60 * 1000 /* v1.5.39: negara belum tercek tidak dipinda jaringan tiap menit */
       : (availSweepPriorityStatus === 'unavailable' ? AVAIL_UNAVAIL_FRESH_MS : AVAIL_FRESH_MS));
   if (availSweepBusy || (Date.now() - availSweepAt) < guardMs) return;
   if (!window.istana || !window.istana.checkFreeProxyAvailability) return;
@@ -3170,13 +3171,14 @@ function museKeepOnTarget(acc) {
   return true;
 }
 async function keepAllConnectionsOn() {
+  if (document.hidden) return { skipped: true, hidden: true }; /* v1.5.39: keeper lokal 60 detik tetap jalan, tes jaringan dilewati saat jendela tersembunyi; manual OFF tetap OFF, reconnect otomatis saat terlihat lagi */
   if (connKeeperBusy || vpnBulkBusy || connRestoreBusy) return { skipped: true };
   connKeeperBusy = true;
   try {
     const expiring = accounts.filter((acc) => {
       const v = acc.vpnVerify;
       return !isManualOff(acc) && (acc.serviceId === 'muse' || connDesiredOf(acc).on)
-        && v && v.status === 'verified' && v.at && (Date.now() - v.at) > 7 * 60 * 1000
+        && v && v.status === 'verified' && v.at && (Date.now() - v.at) > 15 * 60 * 1000 /* v1.5.39: network hanya bukti stale >15 menit */
         && !vpnToggleBusy.has(acc.id);
     });
     let ei = 0;
@@ -3900,6 +3902,7 @@ async function proxyAllCheckNow() {
    * yang belum nyala diserahkan ke penjaga nyala (semua
    * barengan tiap menit); di sini hanya bukti akun ON yang
    * diperbarui supaya tidak kedaluwarsa. */
+  if (document.hidden) return { checked: false, hidden: true }; /* v1.5.39: watchdog skip saat tersembunyi */
   if (st.busy || st.swapping || vpnBulkBusy || connRestoreBusy) return { checked: false };
   keepAllConnectionsOn().catch(() => {});
   const openIds = new Set(tabs.filter((t) => t.accountId && !sleepingTabs.has(t.tabId)).map((t) => t.accountId));
@@ -3917,6 +3920,9 @@ async function proxyAllCheckNow() {
   try {
     for (const acc of live) {
       if (vpnStateOf(acc).kind === 'on') {
+        /* v1.5.39: bukti IP segar (<=15 menit) tidak dites jaringan ulang. */
+        const proofAt = acc.vpnVerify && acc.vpnVerify.at;
+        if (proofAt && (Date.now() - proofAt) <= 15 * 60 * 1000) continue;
         let alive = false; let testHit = null;
         try {
           const r = await window.istana.testFreeProxy({ host: acc.freeProxy.host, port: acc.freeProxy.port });
@@ -3946,7 +3952,7 @@ async function proxyAllCheckNow() {
     return { checked: true, swapped, failed };
   } finally { st.swapping = false; updateVpnAllButton(); }
 }
-const PROXY_WATCH_INTERVAL_MS = 5 * 60 * 1000;
+const PROXY_WATCH_INTERVAL_MS = 10 * 60 * 1000; /* v1.5.39: watchdog proxy tiap 10 menit, skip document.hidden */
 function proxyAllWatchStart() {
   if (proxyAllWatchTimer) return;
   proxyAllWatchTimer = setInterval(() => { proxyAllCheckNow().catch(() => {}); }, PROXY_WATCH_INTERVAL_MS);
@@ -4268,6 +4274,7 @@ function layoutViewer() {
 async function switchTab(tabId) {
   const t = tabs.find((x) => x.tabId === tabId);
   if (!t) return;
+  if (sleepingTabs.has(tabId)) showAccountSkeleton(t.name); /* v1.5.39: bangun tab tidur = kerangka seketika */
   activeTabId = tabId;
   await window.istana.activateTab(t.isBlank ? null : tabId);
   /* v1.1.29: klik tab dari Dashboard harus menampilkan viewer-nya
@@ -4411,6 +4418,7 @@ async function ensureMuseEntryConnection(acc) {
 }
 
 async function openAccount(acc) {
+  showAccountSkeleton(acc && acc.name); /* v1.5.39: kerangka seketika, sebelum koneksi */
   const vpnSt0 = vpnStateOf(acc);
   /* v1.5.13 PERFORMA: cek IP akun ini ditunda 3,5 detik supaya
    * halaman akun termuat dulu (dulu cek IP berebut proxy yang
@@ -4425,7 +4433,7 @@ async function openAccount(acc) {
     }, 3500);
   }
   const svc = svcById(acc.serviceId);
-  if (!svc) return;
+  if (!svc) { hideAccountSkeleton(); return; }
   /* v1.5.23: akun Muse dipastikan IP beda + negara tempat
    * Muse tersedia SEBELUM halamannya dimuat. */
   await ensureMuseEntryConnection(acc);
@@ -4434,11 +4442,12 @@ async function openAccount(acc) {
   // Akun yang sama sudah terbuka: aktifkan tab lamanya, jangan duplikat.
   const existing = tabs.find((t) => t.tabId === tabId);
   if (existing) {
+    if (!sleepingTabs.has(tabId)) hideAccountSkeleton();
     await switchTab(tabId);
     return;
   }
   const res = await window.istana.openViewer({ serviceId: svc.id, accountId: acc.id, name: acc.name, url, proxy: effectiveProxyOf(acc) });
-  if (!res || !res.ok) { toast('Gagal membuka akun: ' + (res && res.error ? res.error : 'kesalahan tidak diketahui')); return; }
+  if (!res || !res.ok) { hideAccountSkeleton(); toast('Gagal membuka akun: ' + (res && res.error ? res.error : 'kesalahan tidak diketahui')); return; }
   const tab = {
     tabId: res.tabId || tabId, accountId: acc.id, serviceId: svc.id,
     name: acc.name, url, currentUrl: url, title: acc.name, kind: 'main', isNewTab: false,
@@ -4515,6 +4524,7 @@ async function closeViewer() {
  * belakang, view-nya disembunyikan saja. Sesi tidak hilang, dan
  * user bisa kembali ke tab lewat tombol "Tab" di toolbar dashboard. */
 async function showDashboardKeepTabs() {
+  hideAccountSkeleton();
   viewerNoteShowingKey = null; /* v1.1.96: banner sekali per akun — kembali ke menu mengakhiri tampilannya */
   await window.istana.activateTab(null);
   $('#viewer').style.display = 'none';
@@ -4708,11 +4718,32 @@ function syncTabLoadingBar() {
   if (!bar) return;
   bar.classList.toggle('on', !!(activeTabId && tabLoadingState.has(activeTabId)));
 }
+/* v1.5.39 RINGAN + BUKA INSTAN: kerangka/skeleton loading tampil
+ * seketika saat klik BUKA (sebelum koneksi/halaman selesai, klik
+ * tidak diblokir — pointer-events none), hilang saat halaman
+ * tab aktif selesai dimuat (did-stop-loading) atau timeout aman
+ * 25 detik. Bar loading tipis tab aktif tetap jalan di atasnya. */
+let accountSkeletonTimer = null;
+function showAccountSkeleton(name) {
+  const el = $('#accountSkeleton');
+  if (!el) return;
+  const t = $('#accountSkeletonName');
+  if (t) t.textContent = name ? ('Membuka ' + name + '…') : 'Membuka akun…';
+  el.hidden = false;
+  el.classList.add('on');
+  if (accountSkeletonTimer) clearTimeout(accountSkeletonTimer);
+  accountSkeletonTimer = setTimeout(hideAccountSkeleton, 25000);
+}
+function hideAccountSkeleton() {
+  const el = $('#accountSkeleton');
+  if (accountSkeletonTimer) { clearTimeout(accountSkeletonTimer); accountSkeletonTimer = null; }
+  if (el) { el.hidden = true; el.classList.remove('on'); }
+}
 if (window.istana && window.istana.onTabLoading) {
   window.istana.onTabLoading((data) => {
     if (!data || !data.tabId) return;
     if (data.loading) tabLoadingState.add(data.tabId);
-    else tabLoadingState.delete(data.tabId);
+    else { tabLoadingState.delete(data.tabId); if (data.tabId === activeTabId) hideAccountSkeleton(); }
     syncTabLoadingBar();
   });
 }
@@ -4880,8 +4911,9 @@ async function openCurrentPageInNewTab() {
 }
 
 async function openAccountInNewTab(acc) {
+  showAccountSkeleton(acc && acc.name);
   const svc = svcById(acc.serviceId);
-  if (!svc) return;
+  if (!svc) { hideAccountSkeleton(); return; }
   await ensureMuseEntryConnection(acc);
   await openBrowserTabInternal({
     url: accountUrl(acc), partition: partitionName(svc.id, acc.id),
@@ -7454,11 +7486,11 @@ function agentLogoHTML(logo) {
     if (window.P && window.P.openai) {
       return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + window.P.openai + '" fill="' + (logo.white ? '#fff' : '#10a37f') + '"/></svg>';
     }
-    return '<img src="assets/providers/openai.svg" class="agent-invert" alt="OpenAI" />';
+    return '<img src="assets/providers/openai.svg" class="agent-invert" alt="OpenAI" loading="lazy" decoding="async" />';
   }
   if (logo.kind === 'chrome') return window.logoSVG('chrome');
-  if (logo.kind === 'claude') return '<img src="assets/claude.svg" alt="Claude" />';
-  if (logo.kind === 'gemini') return '<img src="assets/gemini.png" alt="Gemini" />';
+  if (logo.kind === 'claude') return '<img src="assets/claude.svg" alt="Claude" loading="lazy" decoding="async" />';
+  if (logo.kind === 'gemini') return '<img src="assets/gemini.png" alt="Gemini" loading="lazy" decoding="async" />';
   if (logo.kind === 'file') return '<img src="' + esc(logo.src) + '" alt=""' + (logo.invert ? ' class="agent-invert"' : '') + ' />';
   if (logo.kind === 'generic') return agentIconSVG(logo.icon || 'doc', '#8b9bb4');
   return '';
@@ -7705,6 +7737,94 @@ const CODEX_VIDEO_HOTSPOTS = [
 function agentCodexVideoHTML(a) {
   return agentVideoStageHTML(a, 'assets/agent-codex.mp4', CODEX_VIDEO_HOTSPOTS);
 }
+/* v1.5.39: 42 foto hub final user (21 tampilan awal + 21 klik/
+ * peta workflow) di renderer/assets/hub/, terkompres lebar 1600
+ * kualitas 80 (total jauh di bawah ukuran asli). Tampilan awal
+ * hub 21 agent = foto awal agent itu; klik fitur = foto klik
+ * agent itu + tombol kembali + panel/aksi nyata di bawahnya.
+ * Tombol transparan aktif persis di posisi kartu/modul/chip/
+ * robot/tombol oranye foto, memetakan ke fitur ahli agent itu
+ * lewat openAgentFeature yang ada — TANPA overlay label yang
+ * menutupi/mengulang tulisan foto (logo Codex awan/Hermes anime
+ * tanpa background, tanpa volume, ikon tidak keulang sudah di
+ * foto). Foto hanya dimuat saat hub itu dibuka (satu img),
+ * bukan 42 sekaligus, dan tidak ada video tersembunyi yang
+ * diputar di hub foto. Video n8n/Gemini/Codex asli tetap di
+ * aset byte-identik (checksum verify tetap). */
+const AGENT_HUB_PHOTO = {
+  n8n: '01-n8n', 'claude-code': '02-claude-code', codex: '03-codex',
+  'gemini-cli': '04-gemini-cli', antigravity: '05-antigravity', manus: '06-manus',
+  openclaw: '07-openclaw', 'hermes-agent': '08-hermes', devin: '09-devin',
+  'cursor-agent': '10-cursor', windsurf: '11-windsurf', 'replit-agent': '12-replit',
+  crewai: '13-crewai', autogen: '14-autogen', langgraph: '15-langgraph',
+  'browser-use': '16-browser-use', openhands: '17-openhands', aider: '18-aider',
+  cline: '19-cline', autogpt: '20-autogpt', 'open-interpreter': '21-open-interpreter',
+};
+function agentHubPhotoSrc(a, klik) {
+  const base = a && AGENT_HUB_PHOTO[a.id];
+  return base ? 'assets/hub/' + base + (klik ? '-klik' : '') + '.webp' : '';
+}
+function agentPhotoHotspots(a) {
+  const m = agentMenuOf(a) || { modules: [], left: [], right: [], chips: [] };
+  const lbl = (arr, i, fb) => (arr && arr[i] && arr[i].label) || fb;
+  const hot = [
+    { act: 'agent-back', label: '← AI Agent', x: 4.7, y: 6.6, w: 8.6, h: 5.0 },
+    { act: 'agent-primary', label: (a.primary && a.primary.label) || ('Buka ' + a.name), x: 85.2, y: 6.2, w: 10.2, h: 5.8 },
+  ];
+  [[29.6, 16.1], [44.7, 16.1], [57.5, 16.1]].forEach((p, i) => {
+    hot.push({ act: 'agent-module', idx: i, label: lbl(m.modules, i, 'Modul ' + (i + 1)), dataLabel: lbl(m.modules, i, ''), x: p[0], y: p[1], w: 12.6, h: 11.6 });
+  });
+  [29.0, 43.9, 58.4, 73.4].forEach((y, i) => {
+    hot.push({ act: 'agent-menu-left', idx: i, label: lbl(m.left, i, 'Fitur kiri ' + (i + 1)), x: 5.6, y, w: 18.9, h: 13.7 });
+  });
+  [31.0, 40.8, 50.6, 60.3, 68.4, 77.4].forEach((y, i) => {
+    hot.push({ act: 'agent-menu-right', idx: i, label: lbl(m.right, i, 'Fitur kanan ' + (i + 1)), x: 75.1, y, w: 18.9, h: 8.6 });
+  });
+  hot.push({ act: 'agent-hub-robot', label: 'Robot ' + a.name + ' — bicara / perintah', x: 38.6, y: 34.0, w: 22.8, h: 50.0 });
+  hot.push({ act: 'agent-action', label: 'EXECUTE ACTIONS — ' + a.name, x: 39.5, y: 89.2, w: 22.2, h: 5.6 });
+  return hot;
+}
+function agentPhotoKlikHotspots(a) {
+  const m = agentMenuOf(a) || { modules: [], left: [], right: [], chips: [], expert: [] };
+  const lbl = (arr, i, fb) => (arr && arr[i] && arr[i].label) || fb;
+  const hot = [
+    { act: 'agent-feature-back', label: '← Kembali ke tampilan awal ' + a.name, x: 4.7, y: 6.6, w: 8.6, h: 5.0 },
+    { act: 'agent-primary', label: (a.primary && a.primary.label) || ('Buka ' + a.name), x: 85.2, y: 6.2, w: 10.2, h: 5.8 },
+  ];
+  [22.4, 41.9, 61.0].forEach((y, i) => {
+    hot.push({ act: 'agent-menu-left', idx: i, label: lbl(m.left, i, 'Node kiri ' + (i + 1)), x: 6.1, y, w: 14.2, h: 16.4 });
+  });
+  [23.0, 37.4, 50.9, 64.4].forEach((y, i) => {
+    if (i < 3) hot.push({ act: 'agent-module', idx: i, label: lbl(m.modules, i, 'Modul ' + (i + 1)), dataLabel: lbl(m.modules, i, ''), x: 47.5, y, w: 15.6, h: 13.6 });
+    else hot.push({ act: 'agent-menu-right', idx: 0, label: lbl(m.right, 0, 'Fitur kanan 1'), x: 47.5, y, w: 15.6, h: 13.6 });
+  });
+  [24.0, 42.4, 60.9].forEach((y, i) => {
+    hot.push({ act: 'agent-menu-right', idx: i + 1, label: lbl(m.right, i + 1, 'Node kanan ' + (i + 1)), x: 68.7, y, w: 12.2, h: 16.6 });
+  });
+  [24.0, 42.4, 60.9].forEach((y, i) => {
+    if (i < 2) hot.push({ act: 'agent-menu-right', idx: i + 4, label: lbl(m.right, i + 4, 'Node kanan ' + (i + 4)), x: 82.6, y, w: 11.7, h: 16.6 });
+    else hot.push({ act: 'agent-menu-expert', idx: 0, label: lbl(m.expert, 0, 'Fitur ahli ' + a.name), x: 82.6, y, w: 11.7, h: 16.6 });
+  });
+  [[16.8, 11.5], [29.0, 9.5], [40.0, 7.0], [47.8, 5.2], [53.7, 8.2], [62.8, 9.8], [73.2, 10.0]].forEach((p, i) => {
+    hot.push({ act: 'agent-chip', idx: i, label: lbl(m.chips, i, 'Chip tugas ' + (i + 1)), x: p[0], y: 82.1, w: p[1], h: 4.5 });
+  });
+  hot.push({ act: 'agent-hub-robot', label: 'Robot ' + a.name + ' — bicara / perintah', x: 28.2, y: 34.4, w: 17.0, h: 29.0 });
+  hot.push({ act: 'agent-action', label: 'EXECUTE WORKFLOW — ' + a.name, x: 39.5, y: 89.2, w: 22.2, h: 5.6 });
+  return hot;
+}
+function agentPhotoStageHTML(a, klik) {
+  const src = agentHubPhotoSrc(a, klik);
+  if (!src) return klik ? '' : agentReplicaStageHTML(a);
+  const hot = (klik ? agentPhotoKlikHotspots(a) : agentPhotoHotspots(a)).map((h) =>
+    '<button type="button" class="agent-photo-hot" data-prov-act="' + h.act + '" data-agent="' + esc(a.id) + '"'
+    + (h.idx != null ? ' data-idx="' + h.idx + '"' : '')
+    + (h.dataLabel ? ' data-label="' + esc(h.dataLabel) + '"' : '')
+    + ' aria-label="' + esc(h.label) + '" title="' + esc(h.label) + '"'
+    + ' style="left:' + h.x + '%;top:' + h.y + '%;width:' + h.w + '%;height:' + h.h + '%"></button>').join('');
+  return '<div class="agent-photo-stage" data-agent-photo="' + (klik ? 'klik' : 'awal') + '" data-agent="' + esc(a.id) + '">'
+    + '<img class="agent-photo-img" src="' + src + '" alt="' + esc(a.name) + ' AI Agent" decoding="async" fetchpriority="high" />'
+    + hot + '</div>';
+}
 /* Jumlah akun nyata hub Gemini CLI, di bawah video (tidak menutupi
  * tulisan video) — dihitung dari store, bukan angka bawaan video. */
 function agentGeminiCountsHTML(a) {
@@ -7733,7 +7853,7 @@ function openGeminiCommand(prompt) {
 function agentMenuOf(a) { return (window.AGENT_MENU || {})[a.id] || null; }
 function agentMenuLogoHTML(spec) {
   if (!spec) return agentIconSVG('doc', '#8b9bb4');
-  if (spec.startsWith('file:')) return '<img src="' + esc(spec.slice(5)) + '" alt="" />';
+  if (spec.startsWith('file:')) return '<img src="' + esc(spec.slice(5)) + '" alt="" loading="lazy" decoding="async" />';
   if (spec.startsWith('icon:')) return agentIconSVG(spec.slice(5), '#a5b4fc');
   return agentLogoHTML({ kind: spec });
 }
@@ -7953,6 +8073,10 @@ function agentFeatureViewHTML(a, f) {
   let out = '<div class="agent-feature-head">'
     + '<button type="button" class="agent-feature-back" data-prov-act="agent-feature-back" data-agent="' + esc(a.id) + '">← Kembali ke tampilan awal ' + esc(a.name) + '</button>'
     + '<div class="agent-feature-title"><b>' + esc(a.name) + ' — ' + esc(f.label) + '</b><span>' + esc(f.sub || '') + ' • Advanced Workflow Map fitur ini, klik node untuk menjalankan</span></div></div>';
+  /* v1.5.39: tampilan klik = foto klik (peta workflow) agent ini,
+   * node-node transparan aktif di atasnya; panel/aksi fitur nyata
+   * (kanvas node, panel ahli, status) tetap di bawahnya. */
+  out += agentPhotoStageHTML(a, true);
   out += '<section class="agent-flow-panel agent-feature-view" aria-label="Advanced Workflow Map ' + esc(f.label) + '">'
     + '<p class="agent-flow-desc">' + esc(tpl.desc) + ' Status node nyata; centang hanya sesudah node benar-benar dibuka/dijalankan.</p>'
     + agentFlowCanvasHTML(a, tpl, 'feature', 1) + '</section>';
@@ -8177,83 +8301,26 @@ function renderAgentHubPage(id, feature, forceInitial) {
     agentRefreshCliStatus(a);
     return;
   }
-  const execKey = a.execTarget === 'n8n' ? 'agent.execN8n' : a.execTarget === 'cli' ? 'agent.execCli' : 'agent.execPreset';
-  const execNote = execKey === 'agent.execPreset' ? t(execKey).replace('{name}', a.name) : t(execKey);
+  /* v1.5.39: tampilan awal hub 21 agent = foto awal final agent
+   * itu + hotspot transparan aktif (kartu/modul/robot/tombol
+   * oranye/EXECUTE) ke fitur ahli via openAgentFeature. Klik
+   * fitur masuk foto klik (peta workflow) + panel nyata. */
   let out = '<div class="agent-hub" style="--ag-accent:' + esc(a.accent) + '">';
-  if (a.id === 'n8n') {
-    /* v1.4.0: n8n memakai video asli user sebagai halamannya. */
-    out += agentN8nVideoHTML(a);
-    out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
-      + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
-      + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
-      + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
-    out += '<div class="agent-first-hint">Klik 12 fitur ahli di video (Webhook Trigger, Cron Trigger, AI Agent Node, RAG Vector Store, Credential Vault, Execution Log, Queue Mode, Error Workflow, Sub-Workflow, HTTP Request, Code Node, Human Approval) untuk masuk advanced workflow map fitur itu.</div>';
-    if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
-    out += '</div>';
-    el.innerHTML = out;
-    bindCustomLogoFallbacks();
-    const nv = el.querySelector('.agent-vid');
-    agentRefreshCliStatus(a);
-    if (nv) { const unmute = () => { nv.muted = false; nv.play().catch(() => {}); }; nv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
-    return;
-  }
-  if (a.id === 'gemini-cli') {
-    /* v1.5.33: Gemini CLI memakai video asli user sebagai halamannya,
-     * mirip n8n — robot bergerak, gelembung kata, chip, akhir READY
-     * semua dari video identik; klik lewat lapisan transparan. */
-    out += agentGeminiVideoHTML(a);
-    out += '<div class="agent-first-hint">Klik fitur ahli di video (Web Grounding, Long-Context, RAG Pipeline, Multimodal Input, MCP Integration, Gemini Docs, chip) untuk masuk advanced workflow map fitur itu.</div>';
-    out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
-      + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
-      + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
-      + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
-    if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
-    out += '</div>';
-    el.innerHTML = out;
-    bindCustomLogoFallbacks();
-    const gv = el.querySelector('.agent-vid');
-    agentRefreshCliStatus(a);
-    if (gv) { const unmute = () => { gv.muted = false; gv.play().catch(() => {}); }; gv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
-    return;
-  }
-  if (a.id === 'codex') {
-    /* v1.5.36: Codex memakai video asli user, klik fitur masuk
-     * advanced workflow map Codex, kembali ke video awal. */
-    out += agentCodexVideoHTML(a);
-    out += '<div class="agent-first-hint">Klik fitur ahli di video (Sandbox Execution, Diff Review, MCP Tools, PR Workflow, AGENTS.md Rules, Test Suite) untuk masuk advanced workflow map fitur itu.</div>';
-    out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
-      + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
-      + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
-      + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
-    if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
-    out += '</div>';
-    el.innerHTML = out;
-    bindCustomLogoFallbacks();
-    const cv = el.querySelector('.agent-vid');
-    agentRefreshCliStatus(a);
-    if (cv) { const unmute = () => { cv.muted = false; cv.play().catch(() => {}); }; cv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
-    return;
-  }
-  /* v1.4.1: replika 100% video n8n untuk semua agent lain. */
-  out += agentReplicaStageHTML(a);
-  out += '<div class="agent-first-hint">Klik kartu/fitur (modul, provider, integrasi, chip, EXECUTE ACTIONS) untuk masuk advanced workflow map fitur itu.</div>';
-  /* v1.1.33: detail modul — modal diisi showAgentModule() saat modul
-   * atas diklik; disembunyikan (hidden) sampai ada yang diklik. */
+  out += agentPhotoStageHTML(a, false);
+  out += '<div class="agent-first-hint">Klik kartu/fitur di foto (modul, kartu kiri/kanan, robot, tombol oranye, EXECUTE ACTIONS) untuk masuk peta workflow fitur itu.</div>';
+  if (a.id === 'gemini-cli' || a.id === 'codex') out += agentGeminiCountsHTML(a);
+  out += agentMenuStatusHTML(a);
+  out += agentFeaturePanelHTML(a);
   out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
     + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
     + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
     + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
-  out += '</div>';
-  /* v1.1.59: Menu Perintah SEMBUNYI di SEMUA hub agent —
-   * hanya pill kecil Suruh AI Agent; bar muncul saat dipencet, klik
-   * lagi tenggelam. Daftar otomasi khusus hub n8n. */
   if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
   if (a.id === 'n8n' && typeof automationListHTML === 'function') out += automationListHTML();
   out += '</div>';
   el.innerHTML = out;
   bindCustomLogoFallbacks();
   agentRefreshCliStatus(a);
-  requestAnimationFrame(() => drawAgentWires());
 }
 /* ---------------- Detail modul agen (v1.1.33) ----------------
  * Modul atas (MEMORY/TOOLS/VECTOR STORE, TERMINAL/FILE/GIT/MCP, ...)
@@ -8746,13 +8813,15 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-talk-next') { const lines = (window.AGENT_TALK || {})[el.dataset.agent] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); const tx = document.getElementById('agentTalkText'); if (tx) tx.textContent = lines[i]; } return; }
   /* v1.5.33: chip video Gemini CLI — buka Menu Perintah hub terisi
    * prompt chip itu, tinggal lengkapi lalu Jalankan. */
+  /* v1.5.39: robot di foto hub diklik — ucapan khas bergantian + Menu Perintah agent itu. */
+  if (act === 'agent-hub-robot') { const a = window.agentById(el.dataset.agent); const lines = (window.AGENT_TALK || {})[el.dataset.agent] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); toast(lines[i]); } if (a) openAgentCommand(a.id, null); return; }
   if (act === 'agent-menu-left' || act === 'agent-menu-right' || act === 'agent-menu-expert') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, act === 'agent-menu-left' ? 'left' : act === 'agent-menu-right' ? 'right' : 'expert', Number(el.dataset.idx)); return; }
   if (act === 'agent-chip') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'chip', Number(el.dataset.idx)); return; }
   if (act === 'agent-schedule') { const a = window.agentById(el.dataset.agent); if (a) { showHomePage('agent-n8n'); setTimeout(() => openAgentCommand('n8n', 'Buat otomasi n8n terjadwal untuk tugas ' + a.name + ': '), 60); } return; }
   /* v1.5.35: Advanced Workflow Map — tab template, zoom, klik node. */
   if (act === 'agent-flow-tab') { const a = window.agentById(el.dataset.agent); if (a) { const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 }; st.tpl = Number(el.dataset.idx) || 0; const fp = el.closest('.agent-flow-panel'); if (fp) fp.outerHTML = agentFlowPanelHTML(a); } return; }
   if (act === 'agent-flow-zoom') { const a = window.agentById(el.dataset.agent); if (a) { const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 }; const dir = Number(el.dataset.dir); st.zoom = dir === 0 ? 1 : Math.min(1.8, Math.max(0.45, Math.round((st.zoom + dir * 0.15) * 100) / 100)); const fp = el.closest('.agent-flow-panel'); if (fp) fp.outerHTML = agentFlowPanelHTML(a); } return; }
-  if (act === 'agent-flow-node') { const a = window.agentById(el.dataset.agent); if (a) await agentFlowNodeClick(a, Number(el.dataset.tpl) || 0, el.dataset.node, el); return; }
+  if (act === 'agent-flow-node') { const a = window.agentById(el.dataset.agent); if (a) await agentFlowNodeClick(a, el.dataset.tpl === 'feature' ? 'feature' : (Number(el.dataset.tpl) || 0), el.dataset.node, el); return; }
   if (act === 'agent-feature-back') { const a = window.agentById(el.dataset.agent); if (a) renderAgentHubPage(a.id, null, true); return; }
   if (act === 'agent-group') { const a = window.agentById(el.dataset.agent); if (a) agentOpenGroup(a, ''); return; }
   if (act === 'agent-command') { const a = window.agentById(el.dataset.agent); if (a) openAgentCommand(a.id, null); return; }

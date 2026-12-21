@@ -4286,3 +4286,26 @@ button.vpn-pill:hover{filter:brightness(1.15)}
   background-size:34px 34px,auto,auto,auto}
 .flow-node{background:linear-gradient(160deg,rgba(30,27,92,.94),rgba(6,6,38,.98) 68%);
   border-color:rgba(129,110,255,.85)}
+
+/* v1.5.39: hub foto final 21 agent — foto awal/klik memenuhi
+ * layar pertama, hotspot transparan aktif di kartu/modul/chip/
+ * robot/tombol oranye, tanpa overlay label menutupi foto.
+ * Ringan: satu img lokal, tanpa video tersembunyi. */
+.agent-photo-stage{position:relative;width:min(100%,calc((100dvh - 168px)*16/9));margin-inline:auto;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#050514;container-type:inline-size}
+.agent-photo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.agent-photo-hot{position:absolute;background:transparent;border:2px solid transparent;border-radius:14px;cursor:pointer;padding:0;transition:box-shadow .18s ease,border-color .18s ease,transform .12s ease}
+.agent-photo-hot:hover,.agent-photo-hot:focus-visible{border-color:rgba(45,212,191,.9);box-shadow:0 0 22px rgba(45,212,191,.55),inset 0 0 18px rgba(139,92,246,.35);outline:none}
+.agent-photo-hot:active{transform:scale(0.975);box-shadow:0 0 30px rgba(45,212,191,.8),inset 0 0 24px rgba(139,92,246,.5)}
+@media (prefers-reduced-motion:reduce){.agent-photo-hot{transition:none}.agent-photo-hot:active{transform:none}}
+
+/* v1.5.39: skeleton buka akun instan — kerangka tampil seketika
+ * saat klik BUKA, tidak memblokir klik, hilang saat termuat. */
+.account-skeleton{position:fixed;left:0;right:0;bottom:0;top:118px;z-index:60;pointer-events:none;background:linear-gradient(180deg,#070718,#03040f);padding:28px clamp(16px,6vw,90px)}
+.account-skeleton[hidden]{display:none}
+.account-skeleton-card{max-width:880px;margin:0 auto}
+.account-skeleton .sk-line{height:18px;border-radius:999px;margin:16px 0;background:linear-gradient(90deg,rgba(139,92,246,.18),rgba(45,212,191,.32),rgba(139,92,246,.18));background-size:200% 100%;animation:accountSkeletonShimmer 1.2s ease-in-out infinite}
+.account-skeleton .sk-title{height:auto;background:none;animation:none;color:#e6e9f2;font-size:20px;font-weight:800;margin:0 0 8px}
+.account-skeleton .sk-card{height:120px;border-radius:16px;margin:20px 0;background:linear-gradient(90deg,rgba(30,27,92,.55),rgba(45,212,191,.16),rgba(30,27,92,.55));background-size:200% 100%;animation:accountSkeletonShimmer 1.2s ease-in-out infinite;border:1px solid rgba(139,92,246,.35)}
+.account-skeleton .w70{width:70%}.account-skeleton .w45{width:45%}
+@keyframes accountSkeletonShimmer{0%{background-position:120% 0}100%{background-position:-80% 0}}
+@media (prefers-reduced-motion:reduce){.account-skeleton .sk-line,.account-skeleton .sk-card{animation:none}}
