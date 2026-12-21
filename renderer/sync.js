@@ -1,4 +1,10 @@
-/* AkunHub v1.5.28 — menu Sinkronisasi: Pengelola Sandi.
+/* AkunHub v1.5.32 — menu Sinkronisasi: Pengelola Sandi.
+ * SEMUA form simpan login di semua tempat (tombol kunci tab,
+ * kartu, Edit Akun, Pengelola Sandi Tambah/Edit, tawaran
+ * "Simpan login ini?") berlaku sama: isi langsung terkumpul
+ * ke Sinkronisasi kelompok layanannya, klik simpan menunjukkan
+ * "Tersimpan" lalu close sendiri; gagal = alasan asli tampil,
+ * form tidak close, isian tidak hilang.
  * SEMUA akun AkunHub disatukan berkelompok per layanan/situs
  * (semua Facebook di kelompok Facebook, semua Gmail di
  * accounts.google.com), kartu per akun gaya Chrome Password
@@ -449,6 +455,27 @@ function syncSetMsg(msg, kind) {
   syncUi.msg = msg || '';
   syncUi.msgKind = kind || 'info';
 }
+/* v1.5.32: bukti terkumpul — dari kartu nyata status sesudah
+ * simpan, hitung kelompok layanan itu (semua Instagram di
+ * Instagram, berlaku semua layanan). */
+function syncSavedGroupInfo(status, serviceId, site) {
+  const cards = (status && Array.isArray(status.cards)) ? status.cards : [];
+  const key = serviceId || String(site || '').toLowerCase();
+  const list = cards.filter((c) => syncGroupKeyOf(c) === key);
+  const svc = SERVICES.find((x) => x.id === serviceId);
+  const label = (list[0] && (list[0].serviceName || list[0].site)) || (svc ? svc.name : '') || site || 'layanan ini';
+  return {
+    key, label,
+    total: list.length,
+    saved: list.filter((c) => c.saved).length,
+  };
+}
+function syncSavedText(status, serviceId, site, accountName) {
+  const g = syncSavedGroupInfo(status, serviceId, site);
+  return '✓ Tersimpan' + (accountName ? ' — ' + accountName : '')
+    + ' terkumpul di Sinkronisasi kelompok ' + g.label
+    + (g.total ? ' (' + g.total + ' akun • ' + g.saved + ' tersimpan)' : '') + '.';
+}
 async function syncRefresh(view) {
   if (view) syncUi.view = view;
   await renderSyncPage();
@@ -501,10 +528,42 @@ document.addEventListener('click', async (e) => {
         password: val('syncFPassword'), note: val('syncFNote'), serviceId: val('syncFService'),
         site: val('syncFSite'), url: val('syncFUrl'), accountId: val('syncFAccount'),
       });
-      syncSetMsg(r.ok ? 'Login tersimpan terenkripsi.' : r.error, r.ok ? 'ok' : 'error');
-      if (r.ok) {
-        if (r.merged) syncSetMsg('Login tersimpan terenkripsi — duplikat nama/Gmail lengkap digabung jadi satu kartu.', 'ok');
-        syncUi.view = syncUi.groupKey ? 'site' : 'groups'; syncUi.formEntryId = ''; syncUi.formAccountId = '';
+      /* v1.5.32: sama kayak semua form — Tersimpan tampil di form
+       * + toast, lalu form close sendiri ke kelompok layanannya.
+       * Gagal: alasan asli di form, tidak close, isian tidak hilang
+       * (halaman tidak digambar ulang). Password kosong saat edit =
+       * password lama tidak diganti (main), tetap Tersimpan+close. */
+      syncUi.deferRefresh = true;
+      const formMsg = (text, kind) => {
+        let n = document.getElementById('syncFormMsg');
+        if (!n) {
+          n = document.createElement('div');
+          n.id = 'syncFormMsg';
+          const card = btn.closest('.sync-card');
+          if (card) card.insertBefore(n, card.firstChild.nextSibling);
+        }
+        n.className = 'sync-msg sync-msg-' + kind;
+        n.setAttribute('role', 'status');
+        n.textContent = text;
+      };
+      if (!r.ok) {
+        formMsg(r.error, 'error');
+        toast(r.error);
+      } else {
+        syncUi.status = r.status;
+        const entry = r.entry || {};
+        const text = syncSavedText(r.status, entry.serviceId || val('syncFService'), entry.site || val('syncFSite'), '')
+          + (r.merged ? ' Duplikat nama/Gmail lengkap digabung jadi satu kartu.' : '');
+        formMsg(text, 'ok');
+        toast(text);
+        syncSetMsg(text, 'ok');
+        const g = syncSavedGroupInfo(r.status, entry.serviceId || val('syncFService'), entry.site || val('syncFSite'));
+        setTimeout(() => {
+          syncUi.groupKey = g.key;
+          syncUi.view = g.total ? 'site' : 'groups';
+          syncUi.formEntryId = ''; syncUi.formAccountId = '';
+          renderSyncPage();
+        }, 900);
       }
     } else if (act === 'delete') {
       const c = await window.istana.confirm('Hapus login tersimpan ini dari brankas? Akun AkunHub-nya TIDAK dihapus, kartunya tetap tampil Belum disimpan.');
@@ -583,6 +642,7 @@ document.addEventListener('click', async (e) => {
   } finally {
     syncUi.busy = false;
   }
+  if (syncUi.deferRefresh) { syncUi.deferRefresh = false; return; }
   await syncRefresh();
 });
 
@@ -662,9 +722,9 @@ async function syncEditStatus(acc) {
     chip.classList.toggle('on', !!saved);
   } catch (err) { chip.textContent = 'Belum disimpan'; }
 }
-async function openSyncLoginPanel(acc, tab) {
+async function openSyncLoginPanel(acc, tab, opts) {
   if (!acc) return;
-  syncPanelCtx = { account: acc, tab: tab || null };
+  syncPanelCtx = { account: acc, tab: tab || null, pendingSave: !!(opts && opts.pendingSave) };
   const panel = document.getElementById('syncLoginPanel');
   if (!panel) return;
   let st;
@@ -675,7 +735,8 @@ async function openSyncLoginPanel(acc, tab) {
   let h = '<div class="sync-panel-head"><span class="sync-logo">' + syncLogoHTML(acc.serviceId, svc ? svc.name : acc.name) + '</span>'
     + '<div class="sync-group-text"><span class="sync-group-title">🔑 ' + esc(acc.name) + '</span>'
     + '<span class="sync-group-sub">' + esc(svc ? svc.name : acc.serviceId) + (acc.email ? ' • ' + esc(acc.email) : '') + '</span></div>'
-    + '<button type="button" class="sync-btn sync-btn-small" data-sync-panel="close" aria-label="Tutup">×</button></div>';
+    + '<button type="button" class="sync-btn sync-btn-small" data-sync-panel="close" aria-label="Tutup">×</button></div>'
+    + '<div id="syncPanelMsg" class="sync-msg" role="status" hidden></div>';
   if (!st.vaultExists || !st.unlocked) {
     h += '<p class="sync-note">' + (st.vaultExists
       ? 'Brankas terkunci — masukkan kata sandi utama untuk menyimpan/mengisi login akun ini.'
@@ -706,6 +767,25 @@ async function openSyncLoginPanel(acc, tab) {
   bindCustomLogoFallbacks();
   if (typeof measureViewerTop === 'function') measureViewerTop();
 }
+/* v1.5.32: status di form panel kunci (tab/kartu/Edit Akun sama):
+ * sukses = "Tersimpan/Terisi" tampil sebentar lalu close sendiri;
+ * gagal = alasan asli di form, tidak close, isian tidak hilang. */
+function syncPanelShowMsg(text, kind) {
+  const n = document.getElementById('syncPanelMsg');
+  if (n) {
+    n.className = 'sync-msg sync-msg-' + (kind || 'info');
+    n.textContent = text;
+    n.hidden = false;
+  }
+  toast(text);
+}
+function syncPanelDoneThenClose(text, acc) {
+  syncPanelShowMsg(text, 'ok');
+  syncEditStatus(acc);
+  syncMenuStatus(acc);
+  const ctx = syncPanelCtx;
+  setTimeout(() => { if (syncPanelCtx === ctx) closeSyncLoginPanel(); }, 900);
+}
 function closeSyncLoginPanel() {
   const panel = document.getElementById('syncLoginPanel');
   if (panel) { panel.hidden = true; panel.innerHTML = ''; }
@@ -726,18 +806,25 @@ document.addEventListener('click', async (e) => {
       const r = act === 'create'
         ? await window.istana.syncCreateVault({ masterPassword: master })
         : await window.istana.syncUnlock({ masterPassword: master });
-      if (!r.ok) { toast(r.error); return; }
+      if (!r.ok) { syncPanelShowMsg(r.error, 'error'); return; }
+      /* Brankas terkunci saat mau simpan: sesudah dibuka, simpan
+       * yang tadi diminta langsung jalan, lalu Tersimpan+close. */
+      if (syncPanelCtx.pendingSave) {
+        const saved = await window.istana.syncSavePending({ accountId: acc.id });
+        if (!saved.ok) { syncPanelShowMsg(saved.error, 'error'); return; }
+        syncUi.status = saved.status;
+        syncPanelDoneThenClose(syncSavedText(saved.status, acc.serviceId, '', acc.name), acc);
+        return;
+      }
       toast(act === 'create' ? 'Brankas dibuat dan terbuka.' : 'Brankas terbuka.');
       await openSyncLoginPanel(acc, tab);
       return;
     }
     if (act === 'save-pending') {
       const r = await window.istana.syncSavePending({ accountId: acc.id });
-      if (!r.ok) { toast(r.error); return; }
+      if (!r.ok) { syncPanelShowMsg(r.error, 'error'); return; }
       syncUi.status = r.status;
-      toast('Login ' + acc.name + ' tersimpan terenkripsi.');
-      await openSyncLoginPanel(acc, tab);
-      syncEditStatus(acc);
+      syncPanelDoneThenClose(syncSavedText(r.status, acc.serviceId, '', acc.name), acc);
       return;
     }
     if (act === 'save') {
@@ -751,23 +838,22 @@ document.addEventListener('click', async (e) => {
         username: val('syncPanelUsername'), gmail: val('syncPanelGmail'),
         password: val('syncPanelPassword'),
       });
-      if (!r.ok) { toast(r.error); return; }
+      if (!r.ok) { syncPanelShowMsg(r.error, 'error'); return; }
       syncUi.status = r.status;
-      toast('Login ' + acc.name + ' tersimpan terenkripsi.');
-      await openSyncLoginPanel(acc, tab);
-      syncEditStatus(acc);
+      syncPanelDoneThenClose(syncSavedText(r.status, acc.serviceId, '', acc.name)
+        + (r.merged ? ' Duplikat digabung jadi satu kartu.' : ''), acc);
       return;
     }
     if (act === 'autofill') {
-      if (!tab) { toast('Buka tab akun ini dulu, lalu tekan Isi login tersimpan.'); return; }
+      if (!tab) { syncPanelShowMsg('Buka tab akun ini dulu, lalu tekan Isi login tersimpan.', 'error'); return; }
       const r = await window.istana.syncAutofill({ tabId: tab.tabId, accountId: acc.id, serviceId: acc.serviceId });
       if (r.ok) {
-        toast('Login tersimpan terisi — tekan tombol login layanannya sendiri ya.');
-        closeSyncLoginPanel();
-      } else toast(r.error);
+        syncPanelDoneThenClose('✓ Terisi — login tersimpan ' + acc.name
+          + ' sudah diisi, tekan tombol login layanannya sendiri ya.', acc);
+      } else syncPanelShowMsg(r.error, 'error');
     }
   } catch (err) {
-    toast(String(err && err.message || err));
+    syncPanelShowMsg(String(err && err.message || err), 'error');
   }
 });
 document.addEventListener('keydown', (e) => {
@@ -836,17 +922,42 @@ document.addEventListener('click', async (e) => {
       if (bar) bar.hidden = true;
       syncOfferCtx = null;
       if (typeof measureViewerTop === 'function') measureViewerTop();
-      if (acc) await openSyncLoginPanel(acc, t && t.accountId === accountId ? t : null);
-      toast('Buka brankas dulu — login yang baru dipakai siap disimpan di panel kunci.');
+      if (acc) await openSyncLoginPanel(acc, t && t.accountId === accountId ? t : null, { pendingSave: true });
+      toast('Masukkan kata sandi utama — sesudah brankas terbuka login ini langsung tersimpan.');
       return;
     }
     if (r && r.ok) {
-      toast(action === 'save' ? 'Login tersimpan terenkripsi.'
-        : action === 'never' ? 'Siap, tidak ditanya lagi untuk akun ini.' : 'Siap, nanti saja.');
       if (r.status) syncUi.status = r.status;
-    } else if (r && r.error) toast(r.error);
+      const acc = accounts.find((a) => a.id === accountId);
+      const text = action === 'save'
+        ? syncSavedText(r.status, acc ? acc.serviceId : '', '', acc ? acc.name : '')
+        : action === 'never' ? 'Siap, tidak ditanya lagi untuk akun ini.' : 'Siap, nanti saja.';
+      toast(text);
+      if (action === 'save' && bar) {
+        /* Tersimpan tampil di bar sebentar, lalu close sendiri. */
+        bar.innerHTML = '<span class="sync-offer-text">' + esc(text) + '</span>';
+        const ctx = syncOfferCtx;
+        setTimeout(() => {
+          if (syncOfferCtx !== ctx) return;
+          bar.hidden = true; bar.innerHTML = '';
+          syncOfferCtx = null;
+          if (typeof measureViewerTop === 'function') measureViewerTop();
+        }, 900);
+        return;
+      }
+    } else if (r && r.error) {
+      /* Gagal: alasan asli tampil, bar tidak close. */
+      toast(r.error);
+      if (bar) {
+        let n = bar.querySelector('.sync-offer-error');
+        if (!n) { n = document.createElement('span'); n.className = 'sync-offer-error'; bar.appendChild(n); }
+        n.textContent = r.error;
+      }
+      return;
+    }
   } catch (err) {
     toast(String(err && err.message || err));
+    return;
   }
   if (bar) { bar.hidden = true; bar.innerHTML = ''; }
   syncOfferCtx = null;
