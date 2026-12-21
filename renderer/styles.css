@@ -4038,3 +4038,53 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .flow-node.kind-jadwal .flow-node-kind { background: #facc15; }
 .agent-flow-panel:not([open]) .flow-pulse, .agent-flow-panel:not([open]) .flow-node { animation: none; }
 @media (prefers-reduced-motion: reduce) { .flow-pulse, .flow-node { animation: none; } }
+
+/* v1.5.36: tampilan awal hub = pola gambar Gemini CLI memenuhi
+ * layar pertama; menu canggih di bawahnya, dibuka tombol/scroll. */
+.agent-hub .agent-vid-stage, .agent-hub .agent-replica-stage {
+  width: min(100%, calc((100dvh - 168px) * 16 / 9));
+  margin-inline: auto;
+}
+.agent-advanced-open {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  width: min(100%, calc((100dvh - 168px) * 16 / 9));
+  margin: 12px auto 0; padding: 11px 16px; cursor: pointer;
+  border: 1px solid rgba(139,92,246,.65); border-radius: 14px;
+  background: linear-gradient(90deg, rgba(124,58,237,.28), rgba(20,184,166,.20));
+  color: #eef1ff; font-family: inherit; font-size: 15px; font-weight: 800;
+  transition: box-shadow .18s ease, transform .12s ease;
+}
+.agent-advanced-open small { color: #aab6dd; font-size: 12px; font-weight: 600; }
+.agent-advanced-open:hover { box-shadow: 0 0 22px rgba(139,92,246,.5); }
+.agent-advanced-open:active { transform: scale(0.99); }
+.agent-advanced { scroll-margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .agent-advanced-open { transition: none; } }
+
+/* v1.5.36: video tampilan awal + masuk fitur peta workflow.
+ * Agent lain animasi bergerak pola video Gemini CLI: gelembung
+ * kata melayang, chip bawah, kartu menyala bergantian, garis
+ * mengalir, robot lingkar melayang halus. Klik fitur masuk
+ * tampilan peta workflow fitur itu + tombol kembali. */
+.agent-first-hint { width: min(100%, calc((100dvh - 168px) * 16 / 9)); margin: 10px auto 0; text-align: center; color: #94a3b8; font-size: 12.5px; line-height: 1.5; }
+.agent-replica-bubble { position: absolute; left: 57.5%; top: 29.5%; width: 16.5%; z-index: 3; padding: .8cqw 1cqw; border-radius: 1.1cqw; background: rgba(248,250,252,.94); color: #1e1b4b; font-size: .92cqw; font-weight: 700; line-height: 1.35; box-shadow: 0 .6cqw 1.8cqw rgba(0,0,0,.45); animation: agentBubbleFloat 4.5s ease-in-out infinite; pointer-events: none; }
+.agent-replica-bubble::after { content: ""; position: absolute; left: -1.1cqw; bottom: 18%; border: .65cqw solid transparent; border-right-color: rgba(248,250,252,.94); border-left: 0; }
+@keyframes agentBubbleFloat { 0%,100% { transform: translateY(0); opacity: .92; } 50% { transform: translateY(-.55cqw); opacity: 1; } }
+.agent-replica-chips { position: absolute; left: 50%; bottom: 7.6%; transform: translateX(-50%); z-index: 3; display: flex; gap: .55cqw; max-width: 49%; justify-content: center; }
+.agent-replica-chip { border: 1px solid rgba(167,139,250,.75); background: rgba(30,27,75,.88); color: #e9d5ff; border-radius: 999px; padding: .42cqw .85cqw; font-size: .82cqw; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; box-shadow: 0 0 14px rgba(139,92,246,.35); transition: box-shadow .18s ease, transform .12s ease; }
+.agent-replica-chip:hover { border-color: rgba(45,212,191,.95); box-shadow: 0 0 20px rgba(45,212,191,.55); }
+.agent-replica-chip:active { transform: scale(0.96); }
+.agent-replica-card { animation: agentCardGlowSeq 7.2s ease-in-out infinite; }
+@keyframes agentCardGlowSeq { 0%, 14%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.10), inset 0 0 1.6cqw rgba(124,58,237,.20), 0 .5cqw 1.4cqw rgba(0,0,0,.38), 0 0 1.1cqw rgba(99,102,241,.20); } 6% { border-color: rgba(45,212,191,.95); box-shadow: 0 0 24px rgba(45,212,191,.65), inset 0 0 20px rgba(139,92,246,.45); } }
+.agent-replica-wires path { animation: agentWireFlow 2.2s linear infinite; }
+@keyframes agentWireFlow { to { stroke-dashoffset: -16; } }
+.agent-replica-center { animation: agentRobotFloat 4.5s ease-in-out infinite; }
+@keyframes agentRobotFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-.45cqw); } }
+.agent-feature-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 12px; }
+.agent-feature-back { border: 1px solid rgba(139,92,246,.7); background: linear-gradient(90deg, rgba(124,58,237,.35), rgba(20,184,166,.22)); color: #eef1ff; border-radius: 12px; padding: 10px 16px; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; transition: box-shadow .18s ease, transform .12s ease; }
+.agent-feature-back:hover { box-shadow: 0 0 20px rgba(139,92,246,.55); }
+.agent-feature-back:active { transform: scale(0.98); }
+.agent-feature-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.agent-feature-title b { color: #fff; font-size: 19px; overflow-wrap: anywhere; }
+.agent-feature-title span { color: #94a3b8; font-size: 12.5px; overflow-wrap: anywhere; }
+.agent-feature-view { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .agent-replica-bubble, .agent-replica-card, .agent-replica-wires path, .agent-replica-center { animation: none; } }

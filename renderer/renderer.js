@@ -7580,6 +7580,37 @@ function agentGeminiVideoHTML(a) {
     + ' style="left:' + h.x + '%;top:' + h.y + '%;width:' + h.w + '%;height:' + h.h + '%"></button>').join('');
   return '<div class="agent-vid-stage"><video class="agent-vid" src="assets/agent-gemini-cli.mp4" autoplay loop muted playsinline></video>' + hot + '</div>';
 }
+
+/* v1.5.36: halaman Codex = video asli kiriman user
+ * (assets/agent-codex.mp4, byte-identik checksum sama, loop +
+ * audio asli) + lapisan klik transparan persis kartu/tombol
+ * video. Klik fitur masuk peta workflow canggih Codex, tombol
+ * kembali ke video awal. Koordinat % frame 1280x720. */
+const CODEX_VIDEO_HOTSPOTS = [
+  { act: 'agent-back', label: '← AI Agent', x: 5.9, y: 14.3, w: 9.2, h: 4.6 },
+  { act: 'agent-primary', label: 'Buka Codex', x: 84.2, y: 13.8, w: 9.3, h: 5.4 },
+  { act: 'agent-module', idx: 0, label: 'MEMORY', x: 30.0, y: 22.3, w: 12.5, h: 9.8 },
+  { act: 'agent-module', idx: 1, label: 'TOOLS', x: 44.0, y: 22.3, w: 12.5, h: 9.8 },
+  { act: 'agent-module', idx: 2, label: 'VECTOR STORE', x: 57.8, y: 22.3, w: 12.5, h: 9.8 },
+  { act: 'agent-action', label: 'Robot Codex — EXECUTE ACTIONS', x: 39.0, y: 32.0, w: 22.0, h: 48.0 },
+  { act: 'agent-provider', idx: 0, label: 'OpenAI', x: 7.0, y: 27.5, w: 18.0, h: 13.5 },
+  { act: 'agent-provider', idx: 1, label: 'Claude', x: 7.0, y: 42.8, w: 18.0, h: 13.5 },
+  { act: 'agent-provider', idx: 2, label: 'Gemini', x: 7.0, y: 57.8, w: 18.0, h: 13.5 },
+  { act: 'agent-provider', idx: 3, label: 'DeepSeek', x: 7.0, y: 72.8, w: 18.0, h: 13.5 },
+  { act: 'agent-replica-integration', idx: 0, label: 'Slack', x: 74.0, y: 28.0, w: 18.0, h: 8.6 },
+  { act: 'agent-replica-integration', idx: 1, label: 'CRM', x: 74.0, y: 38.2, w: 18.0, h: 8.6 },
+  { act: 'agent-replica-integration', idx: 2, label: 'Database', x: 74.0, y: 48.4, w: 18.0, h: 8.6 },
+  { act: 'agent-replica-integration', idx: 3, label: 'Email', x: 74.0, y: 58.6, w: 18.0, h: 8.6 },
+  { act: 'agent-replica-integration', idx: 4, label: 'API', x: 74.0, y: 68.8, w: 18.0, h: 8.6 },
+  { act: 'agent-replica-integration', idx: 5, label: 'Docs', x: 74.0, y: 79.0, w: 18.0, h: 8.6 },
+  { act: 'agent-action', label: 'EXECUTE ACTIONS', x: 39.5, y: 88.5, w: 21.0, h: 4.8 },
+];
+function agentCodexVideoHTML(a) {
+  const hot = CODEX_VIDEO_HOTSPOTS.map((h) => '<button type="button" class="agent-vid-hot" data-prov-act="' + h.act + '" data-agent="' + esc(a.id) + '"'
+    + (h.idx != null ? ' data-idx="' + h.idx + '"' : '') + ' data-label="' + esc(h.label) + '" aria-label="' + esc(h.label) + '" title="' + esc(h.label) + '"'
+    + ' style="left:' + h.x + '%;top:' + h.y + '%;width:' + h.w + '%;height:' + h.h + '%"></button>').join('');
+  return '<div class="agent-vid-stage"><video class="agent-vid" src="assets/agent-codex.mp4" autoplay loop muted playsinline></video>' + hot + '</div>';
+}
 /* Jumlah akun nyata hub Gemini CLI, di bawah video (tidak menutupi
  * tulisan video) — dihitung dari store, bukan angka bawaan video. */
 function agentGeminiCountsHTML(a) {
@@ -7644,7 +7675,7 @@ function agentFeaturePanelHTML(a) {
     ? '<p>Alur + jadwal nyata di daftar Otomasi di bawah hub ini; buat baru lewat chip atau EXECUTE.</p>'
     : '<p>Agent ini tidak dijadwalkan langsung dari hub-nya; jadwalkan lewat n8n (pemicu waktu) atau Group Room. Tombol ini membuka Menu Perintah n8n terisi rencana jadwal untuk ' + esc(a.name) + '.</p>'
       + '<div class="agent-feature-btns"><button type="button" class="agent-feature-btn" data-prov-act="agent-schedule" data-agent="' + esc(a.id) + '">Jadwalkan via n8n<small>Prompt jadwal khas ' + esc(a.name) + '</small></button></div>';
-  return '<details class="agent-feature-panel" open><summary>Fitur khas ' + esc(a.name) + ' — ' + esc(m.route) + '</summary>'
+  return '<details class="agent-feature-panel"><summary>Fitur khas ' + esc(a.name) + ' — ' + esc(m.route) + '</summary>'
     + '<div class="agent-feature-grid">'
     + '<div class="agent-feature-col"><h4>Kemampuan dioptimalkan</h4><p>' + esc(m.cap) + '</p><div class="agent-feature-btns">'
     + m.modules.map((mm, i) => '<button type="button" class="agent-feature-btn" data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" data-label="' + esc(mm.label) + '">' + esc(mm.label) + '<small>' + esc(mm.sub) + '</small></button>').join('')
@@ -7719,12 +7750,7 @@ function agentFlowNodeStatus(a, tplIdx, node) {
   if (act === 'schedule') return { cls: 'ok', text: '● siap • jadwal via n8n' };
   return { cls: 'ok', text: '● siap' };
 }
-function agentFlowPanelHTML(a) {
-  const flows = agentFlowOf(a);
-  if (!flows || !flows.length) return '';
-  const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 };
-  if (st.tpl >= flows.length) st.tpl = 0;
-  const tpl = flows[st.tpl];
+function agentFlowCanvasHTML(a, tpl, tplIdx, zoom) {
   const lay = agentFlowLayout(tpl);
   const kindLabel = { pemicu: 'Pemicu', data: 'Sumber data', ai: 'AI agent', integrasi: 'Integrasi', keluaran: 'Keluaran', jadwal: 'Jadwal' };
   let edges = '';
@@ -7738,32 +7764,108 @@ function agentFlowPanelHTML(a) {
   });
   const nodes = tpl.nodes.map((n, i) => {
     const p = lay.pos[n[0]];
-    const stt = agentFlowNodeStatus(a, st.tpl, n);
-    const logo = n[4] === 'agent' ? agentCenterLogoHTML(a) : '<span class="flow-node-logo">' + agentMenuLogoHTML(n[4]) + '</span>';
+    const stt = agentFlowNodeStatus(a, tplIdx, n);
+    const logo = n[4] === 'agent' ? agentCenterLogoHTML(a) : '<span class="flow-node-logo">' + (n.logoObj ? agentLogoHTML(n.logoObj) : agentMenuLogoHTML(n[4])) + '</span>';
     return '<button type="button" class="flow-node kind-' + esc(n[3]) + (n[3] === 'ai' ? ' is-ai' : '') + '"'
       + ' style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + p.w + 'px;height:' + p.h + 'px;animation-delay:' + (i * 0.45) + 's"'
-      + ' data-prov-act="agent-flow-node" data-agent="' + esc(a.id) + '" data-tpl="' + st.tpl + '" data-node="' + esc(n[0]) + '"'
+      + ' data-prov-act="agent-flow-node" data-agent="' + esc(a.id) + '" data-tpl="' + tplIdx + '" data-node="' + esc(n[0]) + '"'
       + ' title="' + esc(n[1] + ' — ' + n[2] + ' (' + (kindLabel[n[3]] || n[3]) + ')') + '">'
       + logo
       + '<span class="flow-node-text"><b>' + esc(n[1]) + '</b><small>' + esc(n[2]) + '</small>'
       + '<span class="flow-node-status ' + stt.cls + '">' + esc(stt.text) + '</span></span>'
       + '<span class="flow-node-kind">' + esc(kindLabel[n[3]] || n[3]) + '</span></button>';
   }).join('');
-  return '<details class="agent-flow-panel" open><summary>Peta Workflow Canggih ' + esc(a.name) + ' — klik node untuk menjalankan</summary>'
+  return '<div class="agent-flow-view"><div class="agent-flow-spacer" style="width:' + Math.round(lay.W * zoom) + 'px;height:' + Math.round(lay.H * zoom) + 'px">'
+    + '<div class="agent-flow-canvas" style="width:' + lay.W + 'px;height:' + lay.H + 'px;transform:scale(' + zoom + ')">'
+    + '<svg class="agent-flow-edges" width="' + lay.W + '" height="' + lay.H + '" viewBox="0 0 ' + lay.W + ' ' + lay.H + '" aria-hidden="true">' + edges + '</svg>'
+    + nodes + '</div></div></div>';
+}
+function agentFlowPanelHTML(a) {
+  const flows = agentFlowOf(a);
+  if (!flows || !flows.length) return '';
+  const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 };
+  if (st.tpl >= flows.length) st.tpl = 0;
+  const tpl = flows[st.tpl];
+  return '<details class="agent-flow-panel"><summary>Peta Workflow Canggih ' + esc(a.name) + ' — klik node untuk menjalankan</summary>'
     + '<div class="agent-flow-tabs">'
     + flows.map((f, i) => '<button type="button" class="agent-flow-tab' + (i === st.tpl ? ' on' : '') + '" data-prov-act="agent-flow-tab" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(f.name) + '</button>').join('')
     + '<span class="agent-flow-zoom"><button type="button" data-prov-act="agent-flow-zoom" data-agent="' + esc(a.id) + '" data-dir="-1" title="Perkecil">−</button>'
     + '<button type="button" data-prov-act="agent-flow-zoom" data-agent="' + esc(a.id) + '" data-dir="0" title="Ukuran awal">100%</button>'
     + '<button type="button" data-prov-act="agent-flow-zoom" data-agent="' + esc(a.id) + '" data-dir="1" title="Perbesar">+</button></span></div>'
     + '<p class="agent-flow-desc">' + esc(tpl.desc) + ' Geser kanvas untuk pan, tombol +/− untuk zoom. Status node nyata; centang hanya sesudah node benar-benar dibuka/dijalankan.</p>'
-    + '<div class="agent-flow-view"><div class="agent-flow-spacer" style="width:' + Math.round(lay.W * st.zoom) + 'px;height:' + Math.round(lay.H * st.zoom) + 'px">'
-    + '<div class="agent-flow-canvas" style="width:' + lay.W + 'px;height:' + lay.H + 'px;transform:scale(' + st.zoom + ')">'
-    + '<svg class="agent-flow-edges" width="' + lay.W + '" height="' + lay.H + '" viewBox="0 0 ' + lay.W + ' ' + lay.H + '" aria-hidden="true">' + edges + '</svg>'
-    + nodes + '</div></div></div></details>';
+    + agentFlowCanvasHTML(a, tpl, st.tpl, st.zoom) + '</details>';
+}
+/* v1.5.36: tampilan awal hub = video bergerak pola Gemini CLI
+ * (Gemini/n8n video asli byte-identik + lapisan tombol aktif;
+ * agent lain animasi bergerak pola sama: robot lingkar berganti
+ * frame, gelembung kata, chip, kartu menyala bergantian, logo +
+ * nama + menu khas masing-masing). Baru ketika klik fitur/kartu
+ * (Slack, CRM, Database, Email, API, Docs, modul, provider,
+ * EXECUTE, chip) masuk tampilan fitur canggih: peta workflow
+ * node bercabang pulsa cahaya sesuai fitur itu, node bisa diklik
+ * jalan nyata, tombol kembali ke tampilan awal hub. */
+let agentFeatureState = null; /* { agentId, feature, tpl } */
+function agentFeatureOf(a, kind, idx, labelOverride) {
+  const m = agentMenuOf(a);
+  if (kind === 'left' || kind === 'right') { const it = m && m[kind][idx]; return it ? { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo } : null; }
+  if (kind === 'module') { const mm = (m ? m.modules : a.modules)[idx] || {}; const label = labelOverride || mm.label; return label ? { label, sub: mm.sub || 'Modul ' + a.name, act: 'module', arg: label, logo: 'icon:' + (mm.icon || 'doc') } : null; }
+  if (kind === 'provider') { const vp = AGENT_REPLICA_PROVIDERS[idx]; const it = m && m.left[idx]; if (vp && (!it || !it.label.startsWith(vp.label))) return { label: vp.label, sub: 'Akun nyata', act: 'account', arg: vp.names, logoObj: vp.logo }; if (it) return { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo }; const p = a.providers[idx]; return p ? { label: p.label, sub: 'Akun nyata', act: 'account', arg: p.names, logo: p.logo && p.logo.kind ? p.logo.kind : null } : null; }
+  if (kind === 'integration') { const g = a.integrations[idx]; if (!g) return null; return { label: g.label, sub: g.via ? 'Via ' + g.via : (g.svcNames ? 'Akun ' + g.svcNames.join('/') : 'Buka layanan'), act: g.via ? 'primary' : (g.svcNames ? 'account' : 'url'), arg: g.svcNames || g.url || null, logoObj: g.logo }; }
+  if (kind === 'replica-integration') { const g = AGENT_REPLICA_INTEGRATIONS[idx]; const it = m && m.right[idx]; if (g && (!it || it.label !== g.label)) return { label: g.label, sub: g.openLabel || 'Buka layanan', act: g.module ? 'module' : (g.svcNames ? 'account' : (g.docs ? 'docs' : 'url')), arg: g.module || g.svcNames || g.url || null, logoObj: g.logo }; return it ? { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo } : null; }
+  if (kind === 'exec') return { label: 'EXECUTE ACTIONS', sub: m ? m.execLabel : 'Jalankan ' + a.name, act: m ? m.execAct : 'primary', arg: m ? m.execArg : null, logo: 'agent' };
+  if (kind === 'chip') { const c = m && m.chips[idx]; return c ? { label: c.label, sub: 'Tugas khas ' + a.name, act: 'command', arg: c.prompt, logo: 'icon:send' } : null; }
+  return null;
+}
+function agentFeatureTpl(a, f) {
+  const m = agentMenuOf(a);
+  const logo = f.logoObj ? null : (f.logo || 'icon:doc');
+  const prompt = 'Gunakan fitur ' + f.label + ' di ' + a.name + ': ';
+  const nodes = [
+    ['masuk', 'Masuk ' + f.label, f.sub || 'Dari tampilan awal hub', 'pemicu', logo, f.act, f.arg],
+    ['status', 'Status nyata', 'Akun/CLI terdeteksi jujur', 'data', 'icon:check', f.act, f.arg],
+    ['ai', a.name, m ? m.route : a.sub, 'ai', 'agent', 'command', prompt],
+    ['jalan', 'Jalankan ' + f.label, f.sub || 'Jalur nyata fitur ini', 'integrasi', logo, f.act, f.arg],
+    ['perintah', 'Suruh ' + a.name, 'Prompt khas fitur ini', 'keluaran', 'icon:send', 'command', prompt],
+    ['grup', 'Group Room', 'Peserta ' + a.name, 'keluaran', 'icon:send', 'group', prompt],
+    ['jadwal', 'Jadwalkan', a.id === 'n8n' ? 'Otomasi n8n terjadwal' : 'Via n8n terjadwal', 'jadwal', 'icon:check', a.id === 'n8n' ? 'automation' : 'schedule', 'Buat otomasi n8n terjadwal untuk fitur ' + f.label + ' di ' + a.name + ': '],
+    ['docs', 'Dokumentasi resmi', a.name, 'data', 'icon:doc', 'docs', null],
+  ];
+  if (f.logoObj) { nodes[0][4] = null; nodes[3][4] = null; nodes[0].logoObj = f.logoObj; nodes[3].logoObj = f.logoObj; }
+  return { name: f.label, desc: 'Peta workflow fitur ' + f.label + ' di ' + a.name + ' — klik node untuk menjalankan jalur nyatanya.', nodes,
+    edges: [['masuk', 'status'], ['masuk', 'ai'], ['status', 'ai'], ['ai', 'jalan'], ['ai', 'perintah'], ['ai', 'grup'], ['ai', 'jadwal'], ['status', 'docs']] };
+}
+function openAgentFeature(a, kind, idx, labelOverride) {
+  const f = agentFeatureOf(a, kind, idx, labelOverride);
+  if (!a || !f) return;
+  renderAgentHubPage(a.id, f);
+}
+function agentFeatureViewHTML(a, f) {
+  const tpl = agentFeatureTpl(a, f);
+  agentFeatureState = { agentId: a.id, feature: f, tpl };
+  const openPanel = (html) => html.replace('<details class="agent-feature-panel">', '<details class="agent-feature-panel" open>')
+    .replace('<details class="agent-flow-panel">', '<details class="agent-flow-panel" open>');
+  let out = '<div class="agent-feature-head">'
+    + '<button type="button" class="agent-feature-back" data-prov-act="agent-feature-back" data-agent="' + esc(a.id) + '">← Kembali ke tampilan awal ' + esc(a.name) + '</button>'
+    + '<div class="agent-feature-title"><b>' + esc(a.name) + ' — ' + esc(f.label) + '</b><span>' + esc(f.sub || '') + ' • Peta Workflow Canggih fitur ini, klik node untuk menjalankan</span></div></div>';
+  out += '<section class="agent-flow-panel agent-feature-view" aria-label="Peta Workflow ' + esc(f.label) + '">'
+    + '<p class="agent-flow-desc">' + esc(tpl.desc) + ' Status node nyata; centang hanya sesudah node benar-benar dibuka/dijalankan.</p>'
+    + agentFlowCanvasHTML(a, tpl, 'feature', 1) + '</section>';
+  if (a.id === 'gemini-cli' || a.id === 'codex') out += agentGeminiCountsHTML(a);
+  out += agentMenuStatusHTML(a);
+  out += openPanel(agentFeaturePanelHTML(a));
+  out += openPanel(agentFlowPanelHTML(a));
+  if (a.id === 'n8n' && typeof automationListHTML === 'function') out += automationListHTML();
+  out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
+    + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
+    + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
+    + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
+  if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
+  return out;
 }
 async function agentFlowNodeClick(a, tplIdx, nodeId, el) {
   const flows = agentFlowOf(a);
-  const tpl = flows && flows[tplIdx];
+  const tpl = tplIdx === 'feature' && agentFeatureState && agentFeatureState.agentId === a.id
+    ? agentFeatureState.tpl : (flows && flows[tplIdx]);
   const node = tpl && tpl.nodes.find((n) => n[0] === nodeId);
   if (!node) return;
   const item = { label: node[1], sub: node[2], act: node[5], arg: node[6] };
@@ -7905,13 +8007,15 @@ function agentReplicaStageHTML(a) {
   out += '<div class="agent-replica-title">' + esc(a.center.title + ' AI Agent') + '</div>';
   out += '<div class="agent-replica-sub" id="agentTalkText">' + esc(lines[0]) + '</div>';
   out += '<button type="button" class="agent-replica-primary" data-prov-act="agent-primary" data-agent="' + esc(a.id) + '">' + esc(a.primary.label) + '</button>';
+  /* v1.5.36: gelembung kata bergerak kayak video Gemini CLI. */
+  out += '<div class="agent-replica-bubble">' + esc(lines[1] || lines[0]) + '</div>';
   /* garis putus modul -> lingkar, persis video */
   out += '<svg class="agent-replica-wires" viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true">'
     + '<path d="M445 205 C470 245 540 250 590 262" /><path d="M640 205 L640 258" /><path d="M835 205 C810 245 740 250 690 262" />'
     + '<path class="agent-replica-arrow" d="M640 655 L640 692 M628 680 L640 694 L652 680" /></svg>';
   const menu = agentMenuOf(a);
   const modulePos = AGENT_REPLICA_MODULES;
-  out += (menu ? menu.modules : AGENT_REPLICA_MODULES).map((m, i) => '<button type="button" class="agent-replica-card agent-replica-module" style="' + pos(modulePos[i]) + '" data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" data-label="' + esc(m.label) + '" title="' + esc(m.label + (m.sub ? ' — ' + m.sub : '')) + '">'
+  out += (menu ? menu.modules : AGENT_REPLICA_MODULES).map((m, i) => '<button type="button" class="agent-replica-card agent-replica-module" style="' + pos(modulePos[i]) + ';animation-delay:' + (i * 0.6) + 's" data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" data-label="' + esc(m.label) + '" title="' + esc(m.label + (m.sub ? ' — ' + m.sub : '')) + '">'
     + '<span class="agent-replica-module-ico">' + agentIconSVG(m.icon, '#c084fc') + '</span><span>' + esc(m.label) + '</span>'
     + (m.sub ? '<span class="agent-replica-module-sub">' + esc(m.sub) + '</span>' : '') + '</button>').join('');
   const leftPos = AGENT_REPLICA_PROVIDERS;
@@ -7920,7 +8024,7 @@ function agentReplicaStageHTML(a) {
     const st = p.act === 'account'
       ? (n > 0 ? '<span class="agent-replica-status ok">● ' + n + (n === 1 ? ' account' : ' accounts') + '</span>' : '<span class="agent-replica-status idle">○ No accounts yet</span>')
       : '<span class="agent-replica-status via">' + esc(p.sub || '') + '</span>';
-    return '<button type="button" class="agent-replica-card agent-replica-provider' + (n > 0 ? ' has' : '') + '" style="' + pos(leftPos[i]) + '" data-prov-act="agent-menu-left" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(p.label + (p.sub ? ' — ' + p.sub : '')) + '">'
+    return '<button type="button" class="agent-replica-card agent-replica-provider' + (n > 0 ? ' has' : '') + '" style="' + pos(leftPos[i]) + ';animation-delay:' + (1.8 + i * 0.6) + 's" data-prov-act="agent-menu-left" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(p.label + (p.sub ? ' — ' + p.sub : '')) + '">'
       + '<span class="agent-replica-provider-logo">' + agentMenuLogoHTML(p.logo) + '</span>'
       + '<span class="agent-replica-provider-line"><b>' + esc(p.label) + '</b>' + st + '</span></button>';
   }).join('');
@@ -7930,7 +8034,7 @@ function agentReplicaStageHTML(a) {
     const st = g.act === 'account'
       ? (n > 0 ? '<span class="agent-replica-status ok">● ' + n + (n === 1 ? ' account' : ' accounts') + '</span>' : '<span class="agent-replica-status idle">○ No accounts yet</span>')
       : '<span class="agent-replica-status via">' + esc(g.sub || 'Buka layanan') + '</span>';
-    return '<button type="button" class="agent-replica-card agent-replica-integration' + (n > 0 ? ' has' : '') + '" style="' + pos(rightPos[i]) + '" data-prov-act="agent-menu-right" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(g.label + (g.sub ? ' — ' + g.sub : '')) + '">'
+    return '<button type="button" class="agent-replica-card agent-replica-integration' + (n > 0 ? ' has' : '') + '" style="' + pos(rightPos[i]) + ';animation-delay:' + (4.2 + i * 0.6) + 's" data-prov-act="agent-menu-right" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(g.label + (g.sub ? ' — ' + g.sub : '')) + '">'
       + '<span class="agent-replica-integration-logo">' + agentMenuLogoHTML(g.logo) + '</span>'
       + '<span class="agent-replica-integration-text"><b>' + esc(g.label) + '</b>' + st + '</span></button>';
   }).join('');
@@ -7942,15 +8046,31 @@ function agentReplicaStageHTML(a) {
     + '<span class="agent-replica-center-logo">' + agentCenterLogoHTML(a) + '</span>'
     + '<span class="agent-replica-center-name' + (a.center.title.length > 10 ? ' long' : '') + '">' + esc(a.center.title) + '</span>'
     + '<span class="agent-replica-center-sub">AI AGENT</span></button>';
-  out += '<button type="button" class="agent-replica-exec" data-prov-act="agent-action" data-agent="' + esc(a.id) + '">' + esc(menu ? menu.execLabel : 'EXECUTE ACTIONS') + '</button>';
+  if (menu && menu.chips && menu.chips.length) out += '<div class="agent-replica-chips">' + menu.chips.map((c, i) => '<button type="button" class="agent-replica-chip" data-prov-act="agent-chip" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(c.label) + '</button>').join('') + '</div>';
+  out += '<button type="button" class="agent-replica-exec" data-prov-act="agent-action" data-agent="' + esc(a.id) + '" title="' + esc(menu ? menu.execLabel : 'EXECUTE ACTIONS') + '">EXECUTE ACTIONS</button>';
   out += '</div>';
   return out;
 }
 
-function renderAgentHubPage(id) {
+function renderAgentHubPage(id, feature, forceInitial) {
   const a = window.agentById(id) || window.agentById('n8n');
   const el = $('#page-agent');
   if (!el || !a) return;
+  /* v1.5.36: masuk hub langsung lihat video tampilan awal;
+   * klik fitur masuk peta workflow fitur itu. */
+  if (forceInitial) agentFeatureState = null;
+  const activeFeature = feature || (!forceInitial && agentFeatureState && agentFeatureState.agentId === a.id ? agentFeatureState.feature : null);
+  const scroller = document.getElementById('homeContent');
+  if (scroller && (feature || forceInitial)) scroller.scrollTop = 0;
+  if (activeFeature) {
+    let fout = '<div class="agent-hub" style="--ag-accent:' + esc(a.accent) + '">';
+    fout += agentFeatureViewHTML(a, activeFeature);
+    fout += '</div>';
+    el.innerHTML = fout;
+    bindCustomLogoFallbacks();
+    agentRefreshCliStatus(a);
+    return;
+  }
   const execKey = a.execTarget === 'n8n' ? 'agent.execN8n' : a.execTarget === 'cli' ? 'agent.execCli' : 'agent.execPreset';
   const execNote = execKey === 'agent.execPreset' ? t(execKey).replace('{name}', a.name) : t(execKey);
   let out = '<div class="agent-hub" style="--ag-accent:' + esc(a.accent) + '">';
@@ -7961,11 +8081,8 @@ function renderAgentHubPage(id) {
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
       + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
-    out += agentMenuStatusHTML(a);
-  out += agentFeaturePanelHTML(a);
-    out += agentFlowPanelHTML(a);
+    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, EXECUTE) untuk masuk peta workflow canggih fitur itu.</div>';
     if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
-    if (typeof automationListHTML === 'function') out += automationListHTML();
     out += '</div>';
     el.innerHTML = out;
     bindCustomLogoFallbacks();
@@ -7979,10 +8096,7 @@ function renderAgentHubPage(id) {
      * mirip n8n — robot bergerak, gelembung kata, chip, akhir READY
      * semua dari video identik; klik lewat lapisan transparan. */
     out += agentGeminiVideoHTML(a);
-    out += agentGeminiCountsHTML(a);
-    out += agentMenuStatusHTML(a);
-  out += agentFeaturePanelHTML(a);
-    out += agentFlowPanelHTML(a);
+    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, chip, EXECUTE) untuk masuk peta workflow canggih fitur itu.</div>';
     out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
@@ -7996,11 +8110,27 @@ function renderAgentHubPage(id) {
     if (gv) { const unmute = () => { gv.muted = false; gv.play().catch(() => {}); }; gv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
     return;
   }
+  if (a.id === 'codex') {
+    /* v1.5.36: Codex memakai video asli user, klik fitur masuk
+     * peta workflow canggih Codex, kembali ke video awal. */
+    out += agentCodexVideoHTML(a);
+    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, EXECUTE) untuk masuk peta workflow canggih fitur itu.</div>';
+    out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
+      + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
+      + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
+      + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
+    if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
+    out += '</div>';
+    el.innerHTML = out;
+    bindCustomLogoFallbacks();
+    const cv = el.querySelector('.agent-vid');
+    agentRefreshCliStatus(a);
+    if (cv) { const unmute = () => { cv.muted = false; cv.play().catch(() => {}); }; cv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
+    return;
+  }
   /* v1.4.1: replika 100% video n8n untuk semua agent lain. */
   out += agentReplicaStageHTML(a);
-  out += agentMenuStatusHTML(a);
-  out += agentFeaturePanelHTML(a);
-    out += agentFlowPanelHTML(a);
+  out += '<div class="agent-first-hint">Klik kartu/fitur (modul, provider, integrasi, chip, EXECUTE ACTIONS) untuk masuk peta workflow canggih fitur itu.</div>';
   /* v1.1.33: detail modul — modal diisi showAgentModule() saat modul
    * atas diklik; disembunyikan (hidden) sampai ada yang diklik. */
   out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
@@ -8168,6 +8298,7 @@ function closeAgentModule() {
 }
 function showAgentHub(id) {
   currentAgent = window.agentById(id) ? id : 'n8n';
+  agentFeatureState = null;
   showHomePage('agent');
 }
 function drawAgentWires() {
@@ -8498,29 +8629,30 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-primary') { const a = window.agentById(el.dataset.agent); if (a) await openAgentPrimary(a); return; }
   if (act === 'agent-add-provider') { openServiceModal(); return; }
   if (act === 'agent-add-service') { await addPresetService(el.dataset.preset); return; }
-  if (act === 'agent-provider') { const a = window.agentById(el.dataset.agent); if (a) await openAgentProvider(a, Number(el.dataset.idx)); return; }
-  if (act === 'agent-integration') { const a = window.agentById(el.dataset.agent); if (a) await openAgentIntegration(a, Number(el.dataset.idx)); return; }
-  if (act === 'agent-action') { const a = window.agentById(el.dataset.agent); if (a) await openAgentAction(a); return; }
+  if (act === 'agent-provider') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'provider', Number(el.dataset.idx)); return; }
+  if (act === 'agent-integration') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'integration', Number(el.dataset.idx)); return; }
+  if (act === 'agent-action') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'exec', 0); return; }
   /* v1.1.33: modul atas halaman agen bisa diklik — buka detail isinya. */
-  if (act === 'agent-module') { showAgentModule(el.dataset.agent, Number(el.dataset.idx), el.dataset.label || ''); return; }
+  if (act === 'agent-module') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'module', Number(el.dataset.idx), el.dataset.label || ''); return; }
   if (act === 'agent-module-close') { closeAgentModule(); return; }
   if (act === 'agent-replica-provider') { const t = window.agentById('n8n'); const p = AGENT_REPLICA_PROVIDERS[Number(el.dataset.idx)]; if (t && p) { const svc = agentServiceByNames(p.names); if (!svc && p.preset) await addPresetService(p.preset); else if (svc) await openAgentProvider(t, Number(el.dataset.idx)); } return; }
-  if (act === 'agent-replica-integration') { const a = window.agentById(el.dataset.agent); const g = AGENT_REPLICA_INTEGRATIONS[Number(el.dataset.idx)]; if (a && g) { if (g.module) showAgentModule(a.id, 2, g.module); else if (g.svcNames) await openAgentIntegration(window.agentById('n8n'), Number(el.dataset.idx)); else await openBrowserTabInternal({ url: g.docs ? (AGENT_DOCS_URL[a.id] || g.url || 'https://docs.n8n.io/') : g.url, partition: 'persist:browser', name: g.label, serviceId: 'browser', accountId: 'browser' }); } return; }
+  if (act === 'agent-replica-integration') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'replica-integration', Number(el.dataset.idx)); return; }
   if (act === 'agent-talk-next') { const lines = (window.AGENT_TALK || {})[el.dataset.agent] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); const tx = document.getElementById('agentTalkText'); if (tx) tx.textContent = lines[i]; } return; }
   /* v1.5.33: chip video Gemini CLI — buka Menu Perintah hub terisi
    * prompt chip itu, tinggal lengkapi lalu Jalankan. */
-  if (act === 'agent-menu-left' || act === 'agent-menu-right') { const a = window.agentById(el.dataset.agent); const m = a && agentMenuOf(a); if (a && m) await agentMenuAct(a, (act === 'agent-menu-left' ? m.left : m.right)[Number(el.dataset.idx)]); return; }
-  if (act === 'agent-chip') { const a = window.agentById(el.dataset.agent); const m = a && agentMenuOf(a); if (a && m && m.chips[Number(el.dataset.idx)]) openAgentCommand(a.id, m.chips[Number(el.dataset.idx)].prompt); return; }
+  if (act === 'agent-menu-left' || act === 'agent-menu-right') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, act === 'agent-menu-left' ? 'left' : 'right', Number(el.dataset.idx)); return; }
+  if (act === 'agent-chip') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'chip', Number(el.dataset.idx)); return; }
   if (act === 'agent-schedule') { const a = window.agentById(el.dataset.agent); if (a) { showHomePage('agent-n8n'); setTimeout(() => openAgentCommand('n8n', 'Buat otomasi n8n terjadwal untuk tugas ' + a.name + ': '), 60); } return; }
   /* v1.5.35: Peta Workflow Canggih — tab template, zoom, klik node. */
   if (act === 'agent-flow-tab') { const a = window.agentById(el.dataset.agent); if (a) { const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 }; st.tpl = Number(el.dataset.idx) || 0; const fp = el.closest('.agent-flow-panel'); if (fp) fp.outerHTML = agentFlowPanelHTML(a); } return; }
   if (act === 'agent-flow-zoom') { const a = window.agentById(el.dataset.agent); if (a) { const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 }; const dir = Number(el.dataset.dir); st.zoom = dir === 0 ? 1 : Math.min(1.8, Math.max(0.45, Math.round((st.zoom + dir * 0.15) * 100) / 100)); const fp = el.closest('.agent-flow-panel'); if (fp) fp.outerHTML = agentFlowPanelHTML(a); } return; }
   if (act === 'agent-flow-node') { const a = window.agentById(el.dataset.agent); if (a) await agentFlowNodeClick(a, Number(el.dataset.tpl) || 0, el.dataset.node, el); return; }
+  if (act === 'agent-feature-back') { const a = window.agentById(el.dataset.agent); if (a) renderAgentHubPage(a.id, null, true); return; }
   if (act === 'agent-group') { const a = window.agentById(el.dataset.agent); if (a) agentOpenGroup(a, ''); return; }
   if (act === 'agent-command') { const a = window.agentById(el.dataset.agent); if (a) openAgentCommand(a.id, null); return; }
   if (act === 'agent-cli-run') { const a = window.agentById(el.dataset.agent); if (a) await agentCliRun(a); return; }
   if (act === 'agent-cli-install') { const a = window.agentById(el.dataset.agent); if (a) await agentCliInstall(a); return; }
-  if (act === 'agent-gemini-chip') { openGeminiCommand(GEMINI_CHIP_PROMPTS[Number(el.dataset.idx)] || ''); return; }
+  if (act === 'agent-gemini-chip') { const a = window.agentById('gemini-cli'); if (a) openAgentFeature(a, 'chip', Number(el.dataset.idx)); return; }
   /* v1.5.33: robot video Gemini CLI diklik — bicara (ucapan khas
    * bergantian) + buka Menu Perintah hub yang ada. */
   if (act === 'agent-gemini-robot') { const lines = (window.AGENT_TALK || {})['gemini-cli'] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); toast(lines[i]); } openGeminiCommand(null); return; }
