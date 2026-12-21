@@ -7664,7 +7664,7 @@ function agentGeminiVideoHTML(a) {
 /* v1.5.36: halaman Codex = video asli kiriman user
  * (assets/agent-codex.mp4, byte-identik checksum sama, loop +
  * audio asli) + lapisan klik transparan persis kartu/tombol
- * video. Klik fitur masuk peta workflow canggih Codex, tombol
+ * video. Klik fitur masuk advanced workflow map Codex, tombol
  * kembali ke video awal. Koordinat % frame 1280x720. */
 const CODEX_VIDEO_HOTSPOTS = [
   { act: 'agent-back', label: '← AI Agent', x: 5.9, y: 14.3, w: 9.2, h: 4.6 },
@@ -7696,7 +7696,7 @@ function agentCodexVideoHTML(a) {
 function agentGeminiCountsHTML(a) {
   const parts = a.providers.map((p) => p.label + ' ' + agentAccountCount(p.names));
   parts.push('Email ' + agentAccountCount(['Gmail']));
-  return '<div class="agent-gemini-counts">Akun nyata di AkunHub: ' + esc(parts.join(' • ')) + '</div>';
+  return '<div class="agent-gemini-counts">Live accounts di AkunHub: ' + esc(parts.join(' • ')) + '</div>';
 }
 function openGeminiCommand(prompt) {
   if (typeof commandState !== 'function' || typeof commandRerenderPanel !== 'function') return;
@@ -7713,7 +7713,7 @@ function openGeminiCommand(prompt) {
  * asli agent itu dioptimalkan di AkunHub, bukan templat sama:
  * kartu kiri/kanan/modul/chip/EXECUTE beda per agent, terhubung
  * jalur nyata (CLI terdeteksi + folder proyek persetujuan
- * eksplisit, akun layanan agent itu, Group Room peserta agent
+ * eksplisit, akun layanan agent itu, Group Room · agent
  * itu, Menu Perintah prompt khas). Status nyata di strip bawah
  * stage; yang tidak bisa dari AkunHub jujur + jalan resminya. */
 function agentMenuOf(a) { return (window.AGENT_MENU || {})[a.id] || null; }
@@ -7732,13 +7732,13 @@ function agentMenuStatusHTML(a) {
     : 'Tanpa akun layanan khusus — model dari kartu kiri';
   const cliText = m.cli
     ? '<span id="agentCliStatus">CLI ' + esc(m.cli) + ': memeriksa terpasang…</span>'
-    : 'Tanpa CLI AkunHub — jalan di aplikasi/web resminya, AkunHub membuka akun + prompt khasnya';
+    : 'Tanpa CLI AkunHub — jalan di aplikasi/web resminya, AkunHub membuka akun + expert prompt-nya';
   return '<div class="agent-menu-status"><b>' + esc(a.name) + ' — ' + esc(m.route) + '</b><span>' + esc(m.cap) + '</span>'
     + '<span>' + cliText + ' • ' + esc(ownText) + '</span>'
     + '<span class="agent-menu-status-btns">'
-    + (m.cli ? '<button type="button" class="prov-btn primary" data-prov-act="agent-cli-run" data-agent="' + esc(a.id) + '">▶ Jalankan ' + esc(m.cli) + '</button>'
-      + '<button type="button" class="prov-btn" data-prov-act="agent-cli-install" data-agent="' + esc(a.id) + '">Pasang resmi</button>' : '')
-    + '<button type="button" class="prov-btn" data-prov-act="agent-group" data-agent="' + esc(a.id) + '">Group Room peserta ' + esc(a.name) + '</button>'
+    + (m.cli ? '<button type="button" class="prov-btn primary" data-prov-act="agent-cli-run" data-agent="' + esc(a.id) + '">▶ Run ' + esc(m.cli) + '</button>'
+      + '<button type="button" class="prov-btn" data-prov-act="agent-cli-install" data-agent="' + esc(a.id) + '">Install CLI</button>' : '')
+    + '<button type="button" class="prov-btn" data-prov-act="agent-group" data-agent="' + esc(a.id) + '">Group Room · ' + esc(a.name) + '</button>'
     + '<button type="button" class="prov-btn" data-prov-act="agent-command" data-agent="' + esc(a.id) + '">✦ Suruh AI Agent</button>'
     + '</span></div>'
     + '<div class="agent-menu-chips">' + m.chips.map((c, i) => '<button type="button" class="agent-menu-chip" data-prov-act="agent-chip" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(c.label) + '</button>').join('') + '</div>';
@@ -7754,31 +7754,31 @@ function agentFeaturePanelHTML(a) {
   const jadwal = a.id === 'n8n'
     ? '<p>Alur + jadwal nyata di daftar Otomasi di bawah hub ini; buat baru lewat chip atau EXECUTE.</p>'
     : '<p>Agent ini tidak dijadwalkan langsung dari hub-nya; jadwalkan lewat n8n (pemicu waktu) atau Group Room. Tombol ini membuka Menu Perintah n8n terisi rencana jadwal untuk ' + esc(a.name) + '.</p>'
-      + '<div class="agent-feature-btns"><button type="button" class="agent-feature-btn" data-prov-act="agent-schedule" data-agent="' + esc(a.id) + '">Jadwalkan via n8n<small>Prompt jadwal khas ' + esc(a.name) + '</small></button></div>';
-  return '<details class="agent-feature-panel"><summary>Fitur khas ' + esc(a.name) + ' — ' + esc(m.route) + '</summary>'
+      + '<div class="agent-feature-btns"><button type="button" class="agent-feature-btn" data-prov-act="agent-schedule" data-agent="' + esc(a.id) + '">Schedule via n8n<small>Cron prompt ' + esc(a.name) + '</small></button></div>';
+  return '<details class="agent-feature-panel"><summary>Expert Features — ' + esc(a.name) + ' — ' + esc(m.route) + '</summary>'
     + '<div class="agent-feature-grid">'
-    + '<div class="agent-feature-col"><h4>Kemampuan dioptimalkan</h4><p>' + esc(m.cap) + '</p><div class="agent-feature-btns">'
+    + '<div class="agent-feature-col"><h4>Optimized Capabilities</h4><p>' + esc(m.cap) + '</p><div class="agent-feature-btns">'
     + m.modules.map((mm, i) => '<button type="button" class="agent-feature-btn" data-prov-act="agent-module" data-agent="' + esc(a.id) + '" data-idx="' + i + '" data-label="' + esc(mm.label) + '">' + esc(mm.label) + '<small>' + esc(mm.sub) + '</small></button>').join('')
     + '</div></div>'
-    + '<div class="agent-feature-col"><h4>Contoh tugas satu klik</h4><p>Klik = Menu Perintah terbuka terisi prompt khas; Jalankan mengirim ke jalur nyata agent ini.</p><div class="agent-feature-btns">'
+    + '<div class="agent-feature-col"><h4>Expert Task Templates</h4><p>Klik = Menu Perintah terbuka terisi expert prompt; Jalankan mengirim ke jalur nyata agent ini.</p><div class="agent-feature-btns">'
     + m.chips.map((c, i) => '<button type="button" class="agent-feature-btn" data-prov-act="agent-chip" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(c.label) + '</button>').join('')
     + '</div></div>'
-    + '<div class="agent-feature-col"><h4>Model & akun relevan</h4><div class="agent-feature-btns">'
+    + '<div class="agent-feature-col"><h4>Model Backend & Accounts</h4><div class="agent-feature-btns">'
     + m.left.map((it, i) => itemBtn(it, 'left', i)).join('') + '</div></div>'
-    + '<div class="agent-feature-col"><h4>Integrasi & aksi khas</h4><div class="agent-feature-btns">'
+    + '<div class="agent-feature-col"><h4>Integrations & Expert Actions</h4><div class="agent-feature-btns">'
     + m.right.map((it, i) => itemBtn(it, 'right', i)).join('') + '</div></div>'
-    + '<div class="agent-feature-col"><h4>Status & jalur nyata</h4><p>' + (m.cli
+    + '<div class="agent-feature-col"><h4>Status & Execution Route</h4><p>' + (m.cli
       ? 'CLI ' + esc(m.cli) + ' terdeteksi di status strip di atas (terpasang+versi / belum). Jalankan di folder proyek pilihanmu, perintah persis + persetujuan sebelum install/jalan.'
-      : 'Berjalan di aplikasi/web resminya; AkunHub membuka akun/layanannya di tab sendiri dan mengirim prompt khas lewat Group Room/Menu Perintah bila jalurnya ada.')
+      : 'Berjalan di aplikasi/web resminya; AkunHub membuka akun/layanannya di tab sendiri dan mengirim expert prompt lewat Group Room/Menu Perintah bila jalurnya ada.')
     + '</p><div class="agent-feature-btns">'
-    + (m.cli ? '<button type="button" class="agent-feature-btn" data-prov-act="agent-cli-run" data-agent="' + esc(a.id) + '">▶ Jalankan CLI</button><button type="button" class="agent-feature-btn" data-prov-act="agent-cli-install" data-agent="' + esc(a.id) + '">Pasang resmi</button>' : '')
+    + (m.cli ? '<button type="button" class="agent-feature-btn" data-prov-act="agent-cli-run" data-agent="' + esc(a.id) + '">▶ Run CLI</button><button type="button" class="agent-feature-btn" data-prov-act="agent-cli-install" data-agent="' + esc(a.id) + '">Install CLI</button>' : '')
     + '<button type="button" class="agent-feature-btn" data-prov-act="agent-group" data-agent="' + esc(a.id) + '">Group Room</button>'
     + '<button type="button" class="agent-feature-btn" data-prov-act="agent-command" data-agent="' + esc(a.id) + '">✦ Suruh AI Agent</button>'
     + '</div></div>'
-    + '<div class="agent-feature-col"><h4>Jadwal & otomasi</h4>' + jadwal + '</div>'
+    + '<div class="agent-feature-col"><h4>Cron & Automation</h4>' + jadwal + '</div>'
     + '</div></details>';
 }
-/* v1.5.35: Peta Workflow Canggih per AI agent — kanvas gelap
+/* v1.5.35: Advanced Workflow Map per AI agent — kanvas gelap
  * node+konektor khas agent itu, label Indonesia, logo asli, pulsa
  * cahaya mengalir, node menyala bergantian, zoom/pan ringan, AI di
  * tengah. Node benar-benar bisa diklik: aksi yang sama dengan menu
@@ -7832,7 +7832,7 @@ function agentFlowNodeStatus(a, tplIdx, node) {
 }
 function agentFlowCanvasHTML(a, tpl, tplIdx, zoom) {
   const lay = agentFlowLayout(tpl);
-  const kindLabel = { pemicu: 'Pemicu', data: 'Sumber data', ai: 'AI agent', integrasi: 'Integrasi', keluaran: 'Keluaran', jadwal: 'Jadwal' };
+  const kindLabel = { pemicu: 'Trigger', data: 'Data Source', ai: 'AI Agent', integrasi: 'Integration', keluaran: 'Output', jadwal: 'Cron' };
   let edges = '';
   tpl.edges.forEach(([f, t], i) => {
     const p = lay.pos[f], q = lay.pos[t];
@@ -7866,7 +7866,7 @@ function agentFlowPanelHTML(a) {
   const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 };
   if (st.tpl >= flows.length) st.tpl = 0;
   const tpl = flows[st.tpl];
-  return '<details class="agent-flow-panel"><summary>Peta Workflow Canggih ' + esc(a.name) + ' — klik node untuk menjalankan</summary>'
+  return '<details class="agent-flow-panel"><summary>Advanced Workflow Map ' + esc(a.name) + ' — klik node untuk menjalankan</summary>'
     + '<div class="agent-flow-tabs">'
     + flows.map((f, i) => '<button type="button" class="agent-flow-tab' + (i === st.tpl ? ' on' : '') + '" data-prov-act="agent-flow-tab" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(f.name) + '</button>').join('')
     + '<span class="agent-flow-zoom"><button type="button" data-prov-act="agent-flow-zoom" data-agent="' + esc(a.id) + '" data-dir="-1" title="Perkecil">−</button>'
@@ -7889,9 +7889,9 @@ function agentFeatureOf(a, kind, idx, labelOverride) {
   const m = agentMenuOf(a);
   if (kind === 'left' || kind === 'right') { const it = m && m[kind][idx]; return it ? { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo } : null; }
   if (kind === 'module') { const mm = (m ? m.modules : a.modules)[idx] || {}; const label = labelOverride || mm.label; return label ? { label, sub: mm.sub || 'Modul ' + a.name, act: 'module', arg: label, logo: 'icon:' + (mm.icon || 'doc') } : null; }
-  if (kind === 'provider') { const vp = AGENT_REPLICA_PROVIDERS[idx]; const it = m && m.left[idx]; if (vp && (!it || !it.label.startsWith(vp.label))) return { label: vp.label, sub: 'Akun nyata', act: 'account', arg: vp.names, logoObj: vp.logo }; if (it) return { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo }; const p = a.providers[idx]; return p ? { label: p.label, sub: 'Akun nyata', act: 'account', arg: p.names, logo: p.logo && p.logo.kind ? p.logo.kind : null } : null; }
-  if (kind === 'integration') { const g = a.integrations[idx]; if (!g) return null; return { label: g.label, sub: g.via ? 'Via ' + g.via : (g.svcNames ? 'Akun ' + g.svcNames.join('/') : 'Buka layanan'), act: g.via ? 'primary' : (g.svcNames ? 'account' : 'url'), arg: g.svcNames || g.url || null, logoObj: g.logo }; }
-  if (kind === 'replica-integration') { const g = AGENT_REPLICA_INTEGRATIONS[idx]; const it = m && m.right[idx]; if (g && (!it || it.label !== g.label)) return { label: g.label, sub: g.openLabel || 'Buka layanan', act: g.module ? 'module' : (g.svcNames ? 'account' : (g.docs ? 'docs' : 'url')), arg: g.module || g.svcNames || g.url || null, logoObj: g.logo }; return it ? { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo } : null; }
+  if (kind === 'provider') { const vp = AGENT_REPLICA_PROVIDERS[idx]; const it = m && m.left[idx]; if (vp && (!it || !it.label.startsWith(vp.label))) return { label: vp.label, sub: 'Live account', act: 'account', arg: vp.names, logoObj: vp.logo }; if (it) return { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo }; const p = a.providers[idx]; return p ? { label: p.label, sub: 'Live account', act: 'account', arg: p.names, logo: p.logo && p.logo.kind ? p.logo.kind : null } : null; }
+  if (kind === 'integration') { const g = a.integrations[idx]; if (!g) return null; return { label: g.label, sub: g.via ? 'Via ' + g.via : (g.svcNames ? 'Akun ' + g.svcNames.join('/') : 'Launch Service'), act: g.via ? 'primary' : (g.svcNames ? 'account' : 'url'), arg: g.svcNames || g.url || null, logoObj: g.logo }; }
+  if (kind === 'replica-integration') { const g = AGENT_REPLICA_INTEGRATIONS[idx]; const it = m && m.right[idx]; if (g && (!it || it.label !== g.label)) return { label: g.label, sub: g.openLabel || 'Launch Service', act: g.module ? 'module' : (g.svcNames ? 'account' : (g.docs ? 'docs' : 'url')), arg: g.module || g.svcNames || g.url || null, logoObj: g.logo }; return it ? { label: it.label, sub: it.sub, act: it.act, arg: it.arg, logo: it.logo } : null; }
   if (kind === 'exec') return { label: 'EXECUTE ACTIONS', sub: m ? m.execLabel : 'Jalankan ' + a.name, act: m ? m.execAct : 'primary', arg: m ? m.execArg : null, logo: 'agent' };
   if (kind === 'chip') { const c = m && m.chips[idx]; return c ? { label: c.label, sub: 'Tugas khas ' + a.name, act: 'command', arg: c.prompt, logo: 'icon:send' } : null; }
   return null;
@@ -7905,7 +7905,7 @@ function agentFeatureTpl(a, f) {
     ['status', 'Status nyata', 'Akun/CLI terdeteksi jujur', 'data', 'icon:check', f.act, f.arg],
     ['ai', a.name, m ? m.route : a.sub, 'ai', 'agent', 'command', prompt],
     ['jalan', 'Jalankan ' + f.label, f.sub || 'Jalur nyata fitur ini', 'integrasi', logo, f.act, f.arg],
-    ['perintah', 'Suruh ' + a.name, 'Prompt khas fitur ini', 'keluaran', 'icon:send', 'command', prompt],
+    ['perintah', 'Command ' + a.name, 'Expert prompt fitur ini', 'keluaran', 'icon:send', 'command', prompt],
     ['grup', 'Group Room', 'Peserta ' + a.name, 'keluaran', 'icon:send', 'group', prompt],
     ['jadwal', 'Jadwalkan', a.id === 'n8n' ? 'Otomasi n8n terjadwal' : 'Via n8n terjadwal', 'jadwal', 'icon:check', a.id === 'n8n' ? 'automation' : 'schedule', 'Buat otomasi n8n terjadwal untuk fitur ' + f.label + ' di ' + a.name + ': '],
     ['docs', 'Dokumentasi resmi', a.name, 'data', 'icon:doc', 'docs', null],
@@ -7935,8 +7935,8 @@ function agentFeatureViewHTML(a, f) {
     .replace('<details class="agent-flow-panel">', '<details class="agent-flow-panel" open>');
   let out = '<div class="agent-feature-head">'
     + '<button type="button" class="agent-feature-back" data-prov-act="agent-feature-back" data-agent="' + esc(a.id) + '">← Kembali ke tampilan awal ' + esc(a.name) + '</button>'
-    + '<div class="agent-feature-title"><b>' + esc(a.name) + ' — ' + esc(f.label) + '</b><span>' + esc(f.sub || '') + ' • Peta Workflow Canggih fitur ini, klik node untuk menjalankan</span></div></div>';
-  out += '<section class="agent-flow-panel agent-feature-view" aria-label="Peta Workflow ' + esc(f.label) + '">'
+    + '<div class="agent-feature-title"><b>' + esc(a.name) + ' — ' + esc(f.label) + '</b><span>' + esc(f.sub || '') + ' • Advanced Workflow Map fitur ini, klik node untuk menjalankan</span></div></div>';
+  out += '<section class="agent-flow-panel agent-feature-view" aria-label="Advanced Workflow Map ' + esc(f.label) + '">'
     + '<p class="agent-flow-desc">' + esc(tpl.desc) + ' Status node nyata; centang hanya sesudah node benar-benar dibuka/dijalankan.</p>'
     + agentFlowCanvasHTML(a, tpl, 'feature', 1) + '</section>';
   if (a.id === 'gemini-cli' || a.id === 'codex') out += agentGeminiCountsHTML(a);
@@ -7979,7 +7979,7 @@ function agentRefreshCliStatus(a) {
     const cur = document.getElementById('agentCliStatus');
     if (!cur || !d) return;
     cur.textContent = d.status === 'installed' ? 'CLI ' + m.cli + ': terpasang ✓ ' + (d.version || '')
-      : d.status === 'missing' ? 'CLI ' + m.cli + ': belum terpasang — tombol Pasang resmi (perintah persis + persetujuanmu)'
+      : d.status === 'missing' ? 'CLI ' + m.cli + ': belum terpasang — tombol Install CLI (perintah persis + persetujuanmu)'
       : 'CLI ' + m.cli + ': tidak bisa dideteksi otomatis' + (d.error ? ' (' + d.error + ')' : '');
     /* v1.5.35: status node CLI di Peta Workflow ikut diperbarui. */
     const fp = document.querySelector('.agent-flow-panel');
@@ -8082,7 +8082,7 @@ const AGENT_REPLICA_PROVIDERS = [
 const AGENT_REPLICA_INTEGRATIONS = [
   { label: 'Slack', logo: { kind: 'file', src: 'assets/slack.svg' }, url: 'https://slack.com/', x: 75.2, y: 32.1, w: 19.0, h: 8.5 },
   { label: 'CRM', logo: { kind: 'file', src: 'assets/salesforce.svg' }, url: 'https://www.salesforce.com/', x: 75.2, y: 42.0, w: 19.0, h: 8.5 },
-  { label: 'Database', logo: { kind: 'generic', icon: 'database' }, module: 'VECTOR STORE', openLabel: 'Lihat detail', x: 75.2, y: 51.9, w: 19.0, h: 8.5 },
+  { label: 'Database', logo: { kind: 'generic', icon: 'database' }, module: 'VECTOR STORE', openLabel: 'Inspect Module', x: 75.2, y: 51.9, w: 19.0, h: 8.5 },
   { label: 'Email', logo: { kind: 'file', src: 'assets/gmail.svg' }, svcNames: ['Gmail'], x: 75.2, y: 61.7, w: 19.0, h: 8.5 },
   { label: 'API', logo: { kind: 'generic', icon: 'gear' }, docs: true, x: 75.2, y: 71.6, w: 19.0, h: 8.5 },
   { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, docs: true, x: 75.2, y: 81.4, w: 19.0, h: 8.5 },
@@ -8122,7 +8122,7 @@ function agentReplicaStageHTML(a) {
     const n = g.act === 'account' ? agentAccountCount(g.arg || []) : 0;
     const st = g.act === 'account'
       ? (n > 0 ? '<span class="agent-replica-status ok">● ' + n + (n === 1 ? ' account' : ' accounts') + '</span>' : '<span class="agent-replica-status idle">○ No accounts yet</span>')
-      : '<span class="agent-replica-status via">' + esc(g.sub || 'Buka layanan') + '</span>';
+      : '<span class="agent-replica-status via">' + esc(g.sub || 'Launch Service') + '</span>';
     return '<button type="button" class="agent-replica-card agent-replica-integration' + (n > 0 ? ' has' : '') + '" style="' + pos(rightPos[i]) + ';animation-delay:' + (4.2 + i * 0.6) + 's" data-prov-act="agent-menu-right" data-agent="' + esc(a.id) + '" data-idx="' + i + '" title="' + esc(g.label + (g.sub ? ' — ' + g.sub : '')) + '">'
       + '<span class="agent-replica-integration-logo">' + agentMenuLogoHTML(g.logo) + '</span>'
       + '<span class="agent-replica-integration-text"><b>' + esc(g.label) + '</b>' + st + '</span></button>';
@@ -8170,7 +8170,7 @@ function renderAgentHubPage(id, feature, forceInitial) {
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
       + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
-    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, EXECUTE) untuk masuk peta workflow canggih fitur itu.</div>';
+    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, EXECUTE) untuk masuk advanced workflow map fitur itu.</div>';
     if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
     out += '</div>';
     el.innerHTML = out;
@@ -8185,7 +8185,7 @@ function renderAgentHubPage(id, feature, forceInitial) {
      * mirip n8n — robot bergerak, gelembung kata, chip, akhir READY
      * semua dari video identik; klik lewat lapisan transparan. */
     out += agentGeminiVideoHTML(a);
-    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, chip, EXECUTE) untuk masuk peta workflow canggih fitur itu.</div>';
+    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, chip, EXECUTE) untuk masuk advanced workflow map fitur itu.</div>';
     out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
@@ -8201,9 +8201,9 @@ function renderAgentHubPage(id, feature, forceInitial) {
   }
   if (a.id === 'codex') {
     /* v1.5.36: Codex memakai video asli user, klik fitur masuk
-     * peta workflow canggih Codex, kembali ke video awal. */
+     * advanced workflow map Codex, kembali ke video awal. */
     out += agentCodexVideoHTML(a);
-    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, EXECUTE) untuk masuk peta workflow canggih fitur itu.</div>';
+    out += '<div class="agent-first-hint">Klik kartu/fitur di video (Slack, CRM, Database, Email, API, Docs, modul, provider, EXECUTE) untuk masuk advanced workflow map fitur itu.</div>';
     out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
@@ -8219,7 +8219,7 @@ function renderAgentHubPage(id, feature, forceInitial) {
   }
   /* v1.4.1: replika 100% video n8n untuk semua agent lain. */
   out += agentReplicaStageHTML(a);
-  out += '<div class="agent-first-hint">Klik kartu/fitur (modul, provider, integrasi, chip, EXECUTE ACTIONS) untuk masuk peta workflow canggih fitur itu.</div>';
+  out += '<div class="agent-first-hint">Klik kartu/fitur (modul, provider, integrasi, chip, EXECUTE ACTIONS) untuk masuk advanced workflow map fitur itu.</div>';
   /* v1.1.33: detail modul — modal diisi showAgentModule() saat modul
    * atas diklik; disembunyikan (hidden) sampai ada yang diklik. */
   out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
@@ -8297,7 +8297,7 @@ function agentModuleDetailHTML(a, m) {
   const cli = AGENT_CLI_TOOL[a.id] ? CLI_TOOLS.find((c) => c.name === AGENT_CLI_TOOL[a.id]) : null;
   const cliBlock = cli ? '<p class="agent-module-note">Perintah instal resmi:</p><p><span class="prov-code">' + esc(cli.cmd) + '</span> '
     + '<button type="button" class="prov-btn" data-prov-act="cli-copy" data-cmd="' + esc(cli.cmd) + '">Salin</button></p>' : '';
-  if (label === 'MEMORY') {
+  if (label === 'MEMORY' || label === 'PERSISTENT MEMORY' || label === 'PROJECT MEMORY') {
     const rows = a.providers.map((p, i) => {
       const n = agentAccountCount(p.names);
       return { logo: agentLogoHTML(p.logo), name: p.label, sub: n > 0 ? fmtAccounts(n) + ' — memori & konteks tersimpan di layanan ini' : 'Belum ada akun — tambahkan akun untuk memakai memorinya', btn: openBtn('agent-provider', 'data-agent="' + esc(a.id) + '" data-idx="' + i + '"', n > 0 ? 'Buka' : 'Tambah akun') };
@@ -8305,7 +8305,7 @@ function agentModuleDetailHTML(a, m) {
     return agentModuleNote('AkunHub tidak menyimpan memori agen sendiri — memori & konteks tersimpan di layanan yang terhubung / model AI. Di bawah ini akun nyata yang memegang datanya:')
       + agentModuleRows(rows) + '<p style="margin-top:12px">' + primaryBtn + '</p>';
   }
-  if (label === 'TOOLS') {
+  if (label === 'TOOLS' || label === 'TOOL ORCHESTRATION') {
     const rows = a.integrations.map((g, i) => {
       const n = g.svcNames ? agentAccountCount(g.svcNames) : 0;
       const sub = g.via ? 'Via ' + g.via + ' (diatur di dalam ' + g.via + ', bukan di AkunHub)'
@@ -8318,7 +8318,7 @@ function agentModuleDetailHTML(a, m) {
   if (label === 'VECTOR STORE') {
     const db = a.integrations.findIndex((g) => g.label === 'Database');
     return agentModuleNote('AkunHub tidak punya vector store sendiri. Data vektor tersimpan di database / layanan yang terhubung ke agen ini — bukan di aplikasi ini, jadi tidak ada daftar isi yang bisa ditampilkan di sini.')
-      + (db >= 0 ? agentModuleRows([{ logo: agentLogoHTML(a.integrations[db].logo), name: 'Database', sub: a.id === 'n8n' ? 'Via n8n (diatur di dalam workflow n8n)' : 'Detail vector store ' + a.name + ' — data tersimpan di layanan terhubung, bukan di AkunHub', btn: openBtn('agent-integration', 'data-agent="' + esc(a.id) + '" data-idx="' + db + '"', a.id === 'n8n' ? 'Buka n8n' : 'Lihat detail') }]) : '')
+      + (db >= 0 ? agentModuleRows([{ logo: agentLogoHTML(a.integrations[db].logo), name: 'Database', sub: a.id === 'n8n' ? 'Via n8n (diatur di dalam workflow n8n)' : 'Detail vector store ' + a.name + ' — data tersimpan di layanan terhubung, bukan di AkunHub', btn: openBtn('agent-integration', 'data-agent="' + esc(a.id) + '" data-idx="' + db + '"', a.id === 'n8n' ? 'Buka n8n' : 'Inspect Module') }]) : '')
       + '<p style="margin-top:12px">' + primaryBtn + '</p>';
   }
   if (label === 'TERMINAL') {
@@ -8326,22 +8326,22 @@ function agentModuleDetailHTML(a, m) {
     return agentModuleNote('AkunHub tidak menjalankan terminal di dalam aplikasi — terminal berjalan di PC kamu lewat CLI resmi di bawah ini.')
       + cliBlock + '<p>' + docsBtn + '</p>';
   }
-  if (label === 'FILE') {
+  if (label === 'FILE' || label === 'FILE OPERATIONS') {
     return agentModuleNote('AkunHub tidak membuka / mengedit file proyek kamu — file dikelola oleh CLI agen di PC kamu, di folder proyek masing-masing.')
       + cliBlock + '<p>' + docsBtn + '</p>';
   }
-  if (label === 'GIT') {
+  if (label === 'GIT' || label === 'GIT WORKFLOW') {
     return agentModuleNote('Git berjalan di terminal PC kamu lewat CLI agen — AkunHub tidak menyimpan riwayat git sendiri. Repositori dibuka di tab internal.')
       + cliBlock
       + '<p>' + openBtn('open-provider-site', 'data-url="https://github.com/" data-name="GitHub"', 'Buka GitHub') + ' ' + docsBtn + '</p>';
   }
-  if (label === 'MCP') {
+  if (label === 'MCP' || label === 'MCP INTEGRATION') {
     return agentModuleNote('AkunHub tidak mengelola server MCP — server MCP diatur di file konfigurasi CLI di PC kamu:')
       + '<p class="agent-module-note">File konfigurasi: <span class="prov-code">' + esc(AGENT_MCP_PATH[a.id] || '') + '</span></p>'
       + agentModuleNote('Tidak ada daftar server MCP di AkunHub karena belum ada yang dikonfigurasi di sini — yang tampil di atas adalah lokasi file aslinya, bukan data palsu.')
       + '<p>' + docsBtn + '</p>';
   }
-  if (label === 'SANDBOX') {
+  if (label === 'SANDBOX' || label === 'SANDBOX EXECUTION') {
     return agentModuleNote('Sandbox berjalan di dalam Codex CLI di PC kamu — AkunHub tidak menjalankan sandbox sendiri dan tidak menampilkan status sandbox palsu.')
       + cliBlock + '<p>' + docsBtn + '</p>';
   }
@@ -8355,8 +8355,8 @@ function agentModuleDetailHTML(a, m) {
       + agentModuleRows([{ logo: window.logoForService({ name: 'Gemini', custom: false, id: 'gemini' }), name: 'Gemini', sub: n > 0 ? fmtAccounts(n) + ' — grounding memakai akun ini' : 'Belum ada akun Gemini — tambahkan akun untuk memakai grounding', btn: openBtn('agent-provider', 'data-agent="' + esc(a.id) + '" data-idx="0"', n > 0 ? 'Buka' : 'Tambah akun') }])
       + '<p style="margin-top:12px">' + docsBtn + '</p>';
   }
-  if (label === 'EDITOR' || label === 'BROWSER') {
-    const what = label === 'EDITOR' ? 'editor kode' : 'browser';
+  if (label === 'EDITOR' || label === 'BROWSER' || label === 'AGENT EDITOR' || label === 'BROWSER CONTROL') {
+    const what = (label === 'EDITOR' || label === 'AGENT EDITOR') ? 'editor kode' : 'browser';
     return agentModuleNote('Antigravity punya ' + what + ' sendiri di dalam IDE-nya — AkunHub tidak menjalankan ' + what + ' agen di aplikasi ini. Buka IDE-nya untuk memakai ' + what + 'nya. (AkunHub sendiri membuka layanan di tab internal.)')
       + '<p>' + primaryBtn + ' ' + docsBtn + '</p>';
   }
@@ -8732,7 +8732,7 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-menu-left' || act === 'agent-menu-right') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, act === 'agent-menu-left' ? 'left' : 'right', Number(el.dataset.idx)); return; }
   if (act === 'agent-chip') { const a = window.agentById(el.dataset.agent); if (a) openAgentFeature(a, 'chip', Number(el.dataset.idx)); return; }
   if (act === 'agent-schedule') { const a = window.agentById(el.dataset.agent); if (a) { showHomePage('agent-n8n'); setTimeout(() => openAgentCommand('n8n', 'Buat otomasi n8n terjadwal untuk tugas ' + a.name + ': '), 60); } return; }
-  /* v1.5.35: Peta Workflow Canggih — tab template, zoom, klik node. */
+  /* v1.5.35: Advanced Workflow Map — tab template, zoom, klik node. */
   if (act === 'agent-flow-tab') { const a = window.agentById(el.dataset.agent); if (a) { const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 }; st.tpl = Number(el.dataset.idx) || 0; const fp = el.closest('.agent-flow-panel'); if (fp) fp.outerHTML = agentFlowPanelHTML(a); } return; }
   if (act === 'agent-flow-zoom') { const a = window.agentById(el.dataset.agent); if (a) { const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 }; const dir = Number(el.dataset.dir); st.zoom = dir === 0 ? 1 : Math.min(1.8, Math.max(0.45, Math.round((st.zoom + dir * 0.15) * 100) / 100)); const fp = el.closest('.agent-flow-panel'); if (fp) fp.outerHTML = agentFlowPanelHTML(a); } return; }
   if (act === 'agent-flow-node') { const a = window.agentById(el.dataset.agent); if (a) await agentFlowNodeClick(a, Number(el.dataset.tpl) || 0, el.dataset.node, el); return; }
