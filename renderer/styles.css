@@ -3769,3 +3769,53 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 
 /* v1.5.24 (user: jangan panah ↓ besar, pakai segitiga kecil ▾ di kanan pill): chev kecil saja, ON/OFF. */
 .vpn-pill-chev{font-size:10px;line-height:1;opacity:.85;flex:0 0 auto}
+
+/* v1.5.25 (video user: klik negara berkali-kali macet, panel
+ * berat/scroll, tombol kepotong kanan, "Ameri ka Serikat"
+ * patah): sekali klik langsung ganti + nyala, panel ringan.
+ * Nama negara tidak patah tengah kata (utuh atau ellipsis
+ * rapi satu baris), tombol panel selalu muat di dalam panel,
+ * pill pending amber saat proses jalan di belakang. Pill
+ * final tidak diubah tampilannya selain status pending. */
+.vpn-pill.is-pending .vpn-pill-dot{background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.25),0 0 12px #f59e0b;animation:vpnPulse 1s ease-in-out infinite}
+.vpn-pill-panel{overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
+.vpn-panel-btns{flex-wrap:wrap}
+.vpn-panel-btn{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:break-word;line-height:1.25}
+.vpn-picker-btn{min-width:0;box-sizing:border-box}
+.vpn-picker-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal;line-height:1.25}
+.vpn-picker-mark{white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.vpn-pill-panel .vpn-picker-mark{white-space:nowrap;max-width:46%}
+.vpn-picker-group{font-size:11px;font-weight:900;letter-spacing:.4px;padding:8px 9px 4px;text-transform:uppercase}
+.vpn-picker-group.is-muse{color:#4ade80}
+.vpn-picker-group.is-nonmuse{color:#f87171}
+.vpn-picker-list{max-height:240px;overscroll-behavior:contain}
+.vpn-country-pop{overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
+.vpn-country-list{max-height:52vh;overscroll-behavior:contain}
+.vpn-country-group{font-size:11px;font-weight:900;letter-spacing:.4px;padding:8px 8px 4px;text-transform:uppercase;position:sticky;top:0;background:#0a0f24;z-index:1}
+.vpn-country-group.is-muse{color:#4ade80}
+.vpn-country-group.is-nonmuse{color:#f87171}
+.vpn-country-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal}
+.vpn-country-tag{flex:0 0 auto;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:999px;white-space:nowrap}
+.vpn-country-tag.is-muse{color:#052e16;background:linear-gradient(90deg,#4ade80,#2dd4bf)}
+.vpn-country-tag.is-nonmuse{color:#fecaca;background:rgba(185,28,28,.45);border:1px solid rgba(248,113,113,.55)}
+.vpn-country-mark{white-space:nowrap}
+
+/* v1.5.25 (user screenshot Pengendali: kotak judul "AI
+ * Pengendali v2.1 / 38 AI siap • 20 sesi" gak nyatu, kotak
+ * hitam menutup tulisan di belakangnya, kayak di-blur):
+ * hilangkan efek blur/kotak hitam overlay judul + kolom
+ * status — latar jernih gradasi warna SAMPEL frame video di
+ * belakangnya sendiri (--title-bg-*/--stat-bg-*, disampel
+ * 1x/detik di controller-video.js), tanpa radial accent,
+ * tanpa mask memudar/blur, tepi bersih terkurung di dalam
+ * kolomnya, tulisan overlay tidak tertutup/kepotong, angka
+ * sesi tetap terbaca. Video/robot/warna/karakter tidak
+ * diubah, MP4 checksum identik. */
+@property --title-bg-l{syntax:"<color>";inherits:true;initial-value:rgb(10,14,52)}
+@property --title-bg-r{syntax:"<color>";inherits:true;initial-value:rgb(8,11,44)}
+.ctrl-vid-title-cover{background:linear-gradient(90deg,var(--title-bg-l),var(--title-bg-r));
+  -webkit-mask-image:none;mask-image:none;transition:--title-bg-l .6s ease,--title-bg-r .6s ease}
+.ctrl-vid-subtitle-repair{background:linear-gradient(90deg,var(--title-bg-l),var(--title-bg-r));
+  -webkit-mask-image:none;mask-image:none}
+.ctrl-vid-stat::before{background:linear-gradient(90deg,var(--stat-bg-l,rgb(16,23,54)),var(--stat-bg-r,rgb(21,30,70)));
+  -webkit-mask-image:none;mask-image:none}

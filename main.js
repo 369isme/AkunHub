@@ -79,7 +79,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.24';
+const APP_VERSION = '1.5.25';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -634,7 +634,7 @@ async function findFreeProxyPool(count, countries, excludeList, excludeIps) {
    * kandidat hidup negara Muse tersedia cepat habis dan akun
    * berikutnya tidak kebagian (nyala giliran). Semua unduhan
    * paralel, yang gagal dibiarkan kosong. */
-  const targeted = ['BR', 'CA', 'MX', 'IN', 'JP', 'KR', 'SG', 'TW', 'AU', 'GB', 'DE', 'FR', 'NL', 'IT', 'ES', 'PL'];
+  const targeted = ['CA', 'BR', 'MX', 'IN', 'JP', 'KR', 'SG', 'TW', 'AU', 'GB', 'DE', 'FR', 'NL', 'IT', 'ES', 'PL'];
   const texts = await Promise.all([
     fetchTextTimeout(geoUrl(1, 'US'), 12000), fetchTextTimeout(geoUrl(2, 'US'), 12000), fetchTextTimeout(geoUrl(3, 'US'), 12000),
     fetchTextTimeout('https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=US&ssl=all&anonymity=all', 12000),
@@ -1104,7 +1104,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.24' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.25' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };

@@ -588,6 +588,8 @@ function controllerVideoDom() {
     panel: wrap.querySelector('.ctrl-vid-panel'),
     fade: wrap.querySelector('.ctrl-vid-bottom-fade'),
     runBtn: wrap.querySelector('.ctrl-vid-run'),
+    titleCover: wrap.querySelector('.ctrl-vid-title-cover'),
+    input: document.getElementById('ctrlInput'),
   };
   controllerVideoLastZoomSig = '';
   controllerVideoLastStatsAt = 0;
@@ -638,7 +640,7 @@ function controllerVideoSampleCardColors(dom, cfg, tr) {
       for (let i = 0; i <= 24; i += 1) {
         const x = Math.round(X + W * (0.06 + 0.88 * i / 24));
         if (x < 0 || x >= 320) continue;
-        [0.10, 0.18, 0.84, 0.92].forEach((fy) => {
+        [0.06, 0.14, 0.86, 0.94].forEach((fy) => {
           const y = Math.round(Y + H * fy);
           if (y < 0 || y >= 180) return;
           const p = (y * 320 + x) * 4;
@@ -658,9 +660,40 @@ function controllerVideoSampleCardColors(dom, cfg, tr) {
       const sig = left.join(',') + '|' + right.join(',');
       if (el.dataset.statBg === sig) return;
       el.dataset.statBg = sig;
-      el.style.setProperty('--stat-bg-l', 'rgba(' + left[0] + ',' + left[1] + ',' + left[2] + ',.97)');
-      el.style.setProperty('--stat-bg-r', 'rgba(' + right[0] + ',' + right[1] + ',' + right[2] + ',.97)');
+      el.style.setProperty('--stat-bg-l', 'rgb(' + left[0] + ',' + left[1] + ',' + left[2] + ')');
+      el.style.setProperty('--stat-bg-r', 'rgb(' + right[0] + ',' + right[1] + ',' + right[2] + ')');
     });
+    /* v1.5.25 (user: kotak judul Pengendali kayak di-blur
+     * belakangnya, kotak hitam menutup tulisan): latar penutup
+     * judul/subtitle disampel dari warna video di sekitar area
+     * judul itu sendiri (strip kanan + bawah area judul, piksel
+     * terang teks/border dibuang, median kiri vs kanan), jadi
+     * jernih menyatu warna belakangnya — tanpa kotak hitam,
+     * tanpa efek blur. Video/robot tidak diubah. */
+    const titleCover = dom.titleCover && dom.titleCover.isConnected ? dom.titleCover : null;
+    if (titleCover) {
+      const sides = [[], []];
+      for (let i = 0; i <= 24; i += 1) {
+        const fx = 0.02 + 0.34 * i / 24;
+        [0.015, 0.185].forEach((fy) => {
+          const x = Math.round(fx * 320); const y = Math.round(fy * 180);
+          const pp = (y * 320 + x) * 4;
+          const r0 = img[pp], g0 = img[pp + 1], b0 = img[pp + 2];
+          if (0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0 > 150) return;
+          sides[fx < 0.19 ? 0 : 1].push([r0, g0, b0]);
+        });
+      }
+      const cols = sides.map((pts) => pts.length < 4 ? null : [0, 1, 2].map((ch) => median(pts.map((q) => q[ch]))));
+      if (cols[0] || cols[1]) {
+        const left = cols[0] || cols[1]; const right = cols[1] || cols[0];
+        const sig = left.join(',') + '|' + right.join(',');
+        if (titleCover.dataset.titleBg !== sig) {
+          titleCover.dataset.titleBg = sig;
+          dom.wrap.style.setProperty('--title-bg-l', 'rgb(' + left[0] + ',' + left[1] + ',' + left[2] + ')');
+          dom.wrap.style.setProperty('--title-bg-r', 'rgb(' + right[0] + ',' + right[1] + ',' + right[2] + ')');
+        }
+      }
+    }
   } catch (err) { /* frame belum bisa disampel: warna cadangan CSS */ }
 }
 /* v1.5.20 transform chip terukur per video: panel bawah
@@ -767,7 +800,8 @@ function controllerVideoZoomApply() {
     if (dom.fade.style.opacity !== opacity) dom.fade.style.opacity = opacity;
   }
   if (wrap.dataset.titleRepair !== repairOpacity) wrap.dataset.titleRepair = repairOpacity;
-  const input = document.getElementById('ctrlInput');
+  const input = dom.input && dom.input.isConnected ? dom.input : document.getElementById('ctrlInput');
+  if (input) dom.input = input;
   const runBtn = dom.runBtn;
   if (input) {
     const busy = document.activeElement === input || input.value;
@@ -802,13 +836,26 @@ function controllerVideoZoomApply() {
   }
 }
 let controllerVideoZoomRaf = 0;
+let controllerVideoZoomLastAt = 0;
+/* v1.5.25 (user: Pusat Pengendali kadang sering macet):
+ * penempatan overlay cukup ~30x/detik (video 24fps, zoom tetap
+ * mulus), bukan tiap frame layar; DOM di-cache (query 0/frame),
+ * sampling warna 1x/detik kanvas 320x180, dan loop berhenti
+ * total saat halaman tidak aktif/video pause/tab sembunyi —
+ * klik kartu/chip/Bicara+Telepon/Jalankan tidak antre di
+ * belakang kerja latar. Video/robot tidak diubah. */
 function controllerVideoZoomLoop() {
   if (controllerVideoZoomRaf) return;
-  const step = () => {
+  const step = (now) => {
     controllerVideoZoomRaf = 0;
-    const v = document.querySelector('.ctrl-vid');
-    if (!v || v.paused || document.hidden) return;
-    controllerVideoZoomApply();
+    const dom = controllerVideoDomCache;
+    const v = dom && dom.video;
+    if (!v || !v.isConnected || v.paused || document.hidden) return;
+    if (typeof homePage !== 'undefined' && homePage !== 'pengendali') return;
+    if (now - controllerVideoZoomLastAt >= 32) {
+      controllerVideoZoomLastAt = now;
+      controllerVideoZoomApply();
+    }
     controllerVideoZoomRaf = requestAnimationFrame(step);
   };
   controllerVideoZoomRaf = requestAnimationFrame(step);
