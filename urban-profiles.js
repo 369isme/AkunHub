@@ -1,4 +1,7 @@
 /* AkunHub v1.5.27 — Urban extension per profil Chrome, beda IP.
+ * v1.5.31: Urban desktop dibuka otomatis saat AkunHub dibuka
+ * (sesudah user mengaktifkan sekali) + semua akun Muse connect
+ * otomatis negara tersedia dengan IP keluar beda tiap akun.
  *
  * User memilih jalur ini sesudah jujur dijelaskan: Urban desktop
  * Windows = satu tunnel seluruh Windows, satu IP, tanpa split
@@ -28,6 +31,8 @@ const URBAN_EXTENSION_URL = 'https://chromewebstore.google.com/detail/urban-vpn-
  * hasilnya; AkunHub tidak mengklaim apa pun dari sini). */
 const URBAN_CHECK_IP_URL = 'https://whoer.net/';
 const CHROME_DOWNLOAD_URL = 'https://www.google.com/chrome/';
+/* Halaman resmi unduhan Urban VPN untuk Windows. */
+const URBAN_DESKTOP_URL = 'https://www.urban-vpn.com/free-products/free-windows-vpn/';
 
 function sanitizeAccountId(accountId) {
   return String(accountId || '').replace(/[^a-zA-Z0-9_-]/g, '-').replace(/^-+|-+$/g, '');
@@ -93,10 +98,102 @@ function urbanOpenUrls({ serviceUrl, firstRun, checkIp }) {
   return urls;
 }
 
+/* v1.5.31: kandidat path aplikasi Urban VPN desktop di Windows.
+ * Nama folder/exe Urban berbeda antar versi installer, jadi
+ * beberapa kandidat umum dicek; registry App Paths dicek
+ * terpisah di main. Tidak ketemu = belum terpasang, AkunHub
+ * menampilkan panduan Cara pasang resmi, tidak memasang
+ * diam-diam. */
+function urbanDesktopCandidates(env) {
+  const e = env || {};
+  const out = [];
+  const folders = ['Urban VPN', 'UrbanVPN', 'Urban Cyber Security\\Urban VPN'];
+  const exes = ['Urban VPN.exe', 'UrbanVPN.exe', 'urban-vpn.exe'];
+  const add = (base, sub) => {
+    if (!base) return;
+    for (const f of folders) for (const x of exes) {
+      out.push(sub ? path.win32.join(String(base), sub, f, x) : path.win32.join(String(base), f, x));
+    }
+  };
+  add(e.ProgramFiles); add(e['ProgramFiles(x86)']);
+  add(e.LOCALAPPDATA, 'Programs'); add(e.LOCALAPPDATA);
+  return [...new Set(out)];
+}
+
+/* v1.5.31 setelan "Saat AkunHub dibuka". Urban otomatis:
+ * bawaan MATI sampai user mengaktifkan sekali di panel,
+ * sesudah itu tersimpan dan Urban dibuka tiap AkunHub dibuka.
+ * Muse connect otomatis: bawaan nyala (penjaga nyala yang
+ * sudah ada), bisa dimatikan user di panel. Nilai rusak =
+ * kembali ke bawaan itu, tidak menebak. */
+function normalizeAutoStartSettings(raw) {
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  return {
+    urbanAutoLaunch: r.urbanAutoLaunch === true,
+    museAutoConnect: r.museAutoConnect !== false,
+  };
+}
+
+/* v1.5.31: rencana connect otomatis akun Muse saat aplikasi
+ * dibuka. Akun OFF manual TIDAK pernah jadi target (tetap
+ * mati, tidak dinyalakan paksa); akun Muse lain semua target,
+ * negara tersedia US dulu lalu Kanada (urutan daftar yang
+ * diberikan pemanggil). Murni supaya bisa diuji di verify. */
+function museAutoConnectPlan(accounts, museCountries) {
+  const list = Array.isArray(accounts) ? accounts : [];
+  const muse = list.filter((a) => a && a.serviceId === 'muse');
+  const manualOff = muse.filter((a) => a.manualOff === true);
+  const targets = muse.filter((a) => a.manualOff !== true);
+  return {
+    total: muse.length,
+    manualOff: manualOff.length,
+    targetIds: targets.map((a) => a.id),
+    countries: Array.isArray(museCountries) ? museCountries.slice(0, 2) : ['US', 'CA'],
+  };
+}
+
+/* v1.5.31 bukti IP unik: dari akun yang ON terbukti, hitung
+ * IP keluar uniknya. IP sama dengan akun lain = duplikat,
+ * akun itu belum boleh disebut ON hijau dan harus cari IP
+ * lain. Bukti tampil: "ON N • IP unik N". */
+function uniqueExitIpProof(entries) {
+  const list = (Array.isArray(entries) ? entries : []).filter((e) => e && e.on && e.exitIp);
+  const byIp = new Map();
+  for (const e of list) {
+    const ip = String(e.exitIp);
+    if (!byIp.has(ip)) byIp.set(ip, []);
+    byIp.get(ip).push(e.id);
+  }
+  const duplicateIds = [];
+  for (const ids of byIp.values()) if (ids.length > 1) duplicateIds.push(...ids);
+  return { on: list.length, unique: byIp.size, duplicateIds };
+}
+
+/* v1.5.31 status Urban desktop dari IP sistem nyata: aktif
+ * HANYA kalau IP sistem terbukti negara tersedia; terpasang
+ * tapi IP masih negara tidak tersedia = belum Connect /
+ * negara salah, panduan pilih US/Kanada lalu Connect.
+ * AkunHub tidak bisa menekan tombol Connect Urban dari luar. */
+function urbanDesktopState(input) {
+  const i = input || {};
+  if (!i.installed) return { kind: 'not-installed' };
+  const countries = Array.isArray(i.museCountries) ? i.museCountries : [];
+  if (i.exitCountry && countries.includes(i.exitCountry)) {
+    return { kind: 'active', country: i.exitCountry, exitIp: i.exitIp || '' };
+  }
+  return { kind: 'not-connected', country: i.exitCountry || '', exitIp: i.exitIp || '' };
+}
+
 module.exports = {
   URBAN_EXTENSION_URL,
   URBAN_CHECK_IP_URL,
   CHROME_DOWNLOAD_URL,
+  URBAN_DESKTOP_URL,
+  urbanDesktopCandidates,
+  normalizeAutoStartSettings,
+  museAutoConnectPlan,
+  uniqueExitIpProof,
+  urbanDesktopState,
   sanitizeAccountId,
   urbanProfileDir,
   urbanProfilesRoot,

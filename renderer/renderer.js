@@ -153,6 +153,12 @@ const svcById = (id) => SERVICES.find((s) => s.id === id) || null;
 let accounts = []; // {id, serviceId, name, email, note, url, fav, lastOpened, createdAt}
 /* --- Zoom dashboard (v1.1.9): 50-150%, langkah 10%, default 100%. --- */
 let zoomLevel = 100;
+/* v1.5.31 setelan "Saat AkunHub dibuka": Urban otomatis bawaan
+ * mati sampai user mengaktifkan sekali (sesudah itu tersimpan,
+ * Urban dibuka tiap AkunHub dibuka); Muse connect otomatis
+ * bawaan nyala, bisa dimatikan. OFF manual per akun tetap
+ * dihormati apa pun setelan ini. */
+let autoStartSettings = { urbanAutoLaunch: false, museAutoConnect: true };
 const ZOOM_MIN = 50, ZOOM_MAX = 150, ZOOM_STEP = 10;
 function clampZoom(z) {
   const n = Number(z);
@@ -496,6 +502,12 @@ async function loadAccounts() {
         if (data.settings.providersLang === 'id' || data.settings.providersLang === 'en') providersLang = data.settings.providersLang;
         if (data.settings.contentWidth != null) contentWidth = clampContentWidth(data.settings.contentWidth);
         if (data.settings.vpnAll) vpnAll = vpnAllNormalize(data.settings.vpnAll);
+        if (data.settings.autoStart && typeof data.settings.autoStart === 'object') {
+          autoStartSettings = {
+            urbanAutoLaunch: data.settings.autoStart.urbanAutoLaunch === true,
+            museAutoConnect: data.settings.autoStart.museAutoConnect !== false,
+          };
+        }
       }
       if (Array.isArray(data.combos)) combos = data.combos.filter((c) => c && c.id && c.name && Array.isArray(c.serviceIds));
       if (Array.isArray(data.compatConfigs)) compatConfigs = data.compatConfigs.filter((c) => c && c.id && c.name && c.baseUrl);
@@ -582,7 +594,7 @@ async function persist() {
   persistInFlight = (async () => {
     do {
       persistQueued = false;
-      try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, contentWidth, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen, vpnAll }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory, controllerRuns, emailState }); }
+      try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, contentWidth, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen, vpnAll, autoStart: autoStartSettings }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory, controllerRuns, emailState }); }
       catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
     } while (persistQueued);
   })();
@@ -1911,6 +1923,117 @@ function fillUrbanPanel() {
   });
   refreshVpnPicker(sel);
 }
+
+/* v1.5.31 (user: ketika buka AkunHub langsung nyala semua VPN
+ * pakai Urban, semua akun Muse langsung connect ke negara
+ * tersedia Muse — tapi tetap beda IP): setelan "Saat AkunHub
+ * dibuka" di panel ini.
+ * - Urban otomatis: sesudah user mengaktifkan sekali, tiap
+ *   AkunHub dibuka aplikasi Urban desktop diluncurkan sekali
+ *   di latar belakang. AkunHub TIDAK bisa menekan tombol
+ *   Connect Urban dari luar — status aktif hanya dari IP
+ *   sistem nyata terbukti negara tersedia; belum tersambung =
+ *   panduan pilih US/Kanada lalu Connect di aplikasi Urban.
+ *   Belum terpasang = Cara pasang resmi di dalam AkunHub,
+ *   tidak memasang diam-diam.
+ * - Muse connect otomatis: semua akun Muse (kecuali OFF
+ *   manual, tetap mati) connect barengan negara tersedia
+ *   US dulu Kanada berikutnya, IP keluar BEDA tiap akun
+ *   terverifikasi sendiri — IP sama dengan akun lain belum
+ *   boleh ON hijau, dicari IP lain. Bukti tampil: progres
+ *   ON dari total + jumlah IP unik.
+ * - Ringan: dashboard tampil dulu, Urban + Muse jalan latar
+ *   belakang, progres jujur. Profil Urban Chrome tidak dibuka
+ *   otomatis; tombol Buka semua hanya sesudah user menekan +
+ *   konfirmasi RAM. */
+let urbanDesktopCache = null;
+let autoStartProgress = '';
+async function refreshUrbanDesktop() {
+  try { urbanDesktopCache = await window.istana.urbanDesktopStatus(); }
+  catch (e) { urbanDesktopCache = null; }
+  return urbanDesktopCache;
+}
+function urbanDesktopStatusText() {
+  const d = urbanDesktopCache;
+  if (!d) return 'Status Urban desktop belum dicek.';
+  if (!d.installed) return 'Urban VPN desktop belum terpasang di PC ini — klik Cara pasang Urban, pasang dari halaman resminya, lalu aktifkan lagi.';
+  if (d.country && isMuseCountry(d.country)) {
+    return '● Urban aktif — IP sistem terbukti ' + countryNameOf(d.country) + (d.exitIp ? ' • ' + d.exitIp : '') + ' (negara tersedia).';
+  }
+  return '○ Urban belum tersambung ke negara tersedia — IP sistem sekarang ' + (d.country ? countryNameOf(d.country) : 'belum terbaca') + (d.exitIp ? ' • ' + d.exitIp : '')
+    + '. Buka aplikasi Urban, pilih US/Kanada, klik Connect. AkunHub tidak bisa menekan tombol Connect Urban dari luar.';
+}
+function museAutoStatusText() {
+  const proof = museUniqueIpProof();
+  return 'Akun Muse ON ' + proof.on + ' dari ' + proof.total + ' • IP unik ' + proof.unique
+    + (proof.manualOff ? ' • ' + proof.manualOff + ' OFF manual tetap mati' : '')
+    + (autoStartProgress ? ' • ' + autoStartProgress : '');
+}
+function fillAutoStartPanel() {
+  const box = document.getElementById('vpnPanelAutoStart');
+  if (!box) return;
+  box.innerHTML = '<div class="urban-head"><span class="vpn-provider-logo mi-rose"><img src="assets/vpn/urban.svg" alt="" /></span>'
+    + '<b>Saat AkunHub dibuka</b></div>'
+    + '<label class="autostart-row"><input type="checkbox" id="autoStartUrban"' + (autoStartSettings.urbanAutoLaunch ? ' checked' : '') + ' />'
+    + '<span><b>Nyalakan Urban otomatis</b><small>Sesudah diaktifkan sekali, aplikasi Urban dibuka tiap AkunHub dibuka. Connect tetap kamu klik di aplikasi Urban — AkunHub tidak bisa menekan tombol Connect dari luar.</small></span></label>'
+    + '<label class="autostart-row"><input type="checkbox" id="autoStartMuse"' + (autoStartSettings.museAutoConnect ? ' checked' : '') + ' />'
+    + '<span><b>Semua akun Muse connect otomatis</b><small>Negara tersedia US dulu, Kanada berikutnya, IP keluar beda tiap akun terverifikasi sendiri. Akun yang kamu matikan manual tetap mati.</small></span></label>'
+    + '<div class="urban-state">' + esc(urbanDesktopStatusText()) + '</div>'
+    + '<div class="urban-state">' + esc(museAutoStatusText()) + '</div>'
+    + '<div class="vpn-panel-btns"><button type="button" class="vpn-panel-btn is-urban" data-autostart="urban-now">Buka Urban sekarang</button>'
+    + '<button type="button" class="vpn-panel-btn" data-autostart="urban-install">Cara pasang Urban</button>'
+    + '<button type="button" class="vpn-panel-btn" data-autostart="cek-sistem">Cek IP sistem</button>'
+    + '<button type="button" class="vpn-panel-btn" data-autostart="open-all-profiles">Buka semua profil Urban</button></div>';
+  box.querySelector('#autoStartUrban').addEventListener('change', async (e) => {
+    autoStartSettings.urbanAutoLaunch = !!e.target.checked;
+    await persist();
+    toast(autoStartSettings.urbanAutoLaunch
+      ? 'Urban otomatis aktif — tiap AkunHub dibuka, aplikasi Urban dibuka sekali. Connect tetap kamu klik di aplikasi Urban.'
+      : 'Urban otomatis mati — AkunHub tidak membuka aplikasi Urban saat dibuka.');
+    if (autoStartSettings.urbanAutoLaunch) launchUrbanDesktopNow();
+    fillAutoStartPanel();
+  });
+  box.querySelector('#autoStartMuse').addEventListener('change', async (e) => {
+    autoStartSettings.museAutoConnect = !!e.target.checked;
+    await persist();
+    toast(autoStartSettings.museAutoConnect
+      ? 'Muse connect otomatis aktif — semua akun Muse connect negara tersedia saat AkunHub dibuka, IP beda tiap akun, OFF manual tetap mati.'
+      : 'Muse connect otomatis mati — akun Muse tidak dinyalakan sendiri saat AkunHub dibuka.');
+    if (autoStartSettings.museAutoConnect) keepAllConnectionsOn().then(() => fillAutoStartPanel()).catch(() => {});
+    fillAutoStartPanel();
+  });
+}
+async function launchUrbanDesktopNow() {
+  const r = await window.istana.urbanDesktopLaunch().catch((e) => ({ ok: false, error: cleanNetError(e) }));
+  if (!r || !r.ok) {
+    toast((r && r.error) || 'Urban desktop gagal dibuka.');
+    await refreshUrbanDesktop(); fillAutoStartPanel();
+    return r;
+  }
+  toast(r.alreadyLaunched ? 'Aplikasi Urban sudah dibuka sesi ini — pilih US/Kanada lalu Connect di aplikasi Urban.' : 'Aplikasi Urban dibuka — pilih US/Kanada lalu klik Connect di aplikasi Urban.');
+  /* Cek IP sistem berkala singkat di latar belakang sampai
+   * terbukti negara tersedia atau berhenti sendiri. */
+  let tries = 0;
+  const check = async () => {
+    tries += 1;
+    await refreshUrbanDesktop(); fillAutoStartPanel();
+    const d = urbanDesktopCache;
+    if (d && d.country && isMuseCountry(d.country)) { toast('Urban aktif — IP sistem terbukti ' + countryNameOf(d.country) + '.'); return; }
+    if (tries < 6) setTimeout(check, 10000);
+  };
+  setTimeout(check, 4000);
+  return r;
+}
+async function openAllUrbanProfiles() {
+  if (!urbanStatusCache) await refreshUrbanStatus();
+  const list = aiAccountsForVpn().filter((acc) => urbanProfileCreated(acc));
+  if (!list.length) { toast('Belum ada profil Urban Chrome yang dibuat. Buat dulu lewat tombol Buka di akunnya.'); return; }
+  const c = await window.istana.confirm('Buka semua ' + list.length + ' profil Urban Chrome sekaligus?\n\nMembuka banyak profil Chrome sekaligus makan RAM dan PC bisa lambat. Extension + negara tersimpan di tiap profil; Connect tetap kamu klik di tiap profil.');
+  if (!c || !c.confirmed) return;
+  const r = await window.istana.urbanOpenAll({ items: list.map((acc) => ({ accountId: acc.id, url: accountUrl(acc) })) }).catch((e) => ({ ok: false, error: cleanNetError(e) }));
+  toast(r && r.ok ? ('Membuka ' + r.opened + ' profil Urban Chrome bergantian — Connect di tiap profil, IP tiap profil bisa beda.') : ('Gagal membuka profil Urban: ' + ((r && r.error) || 'tidak diketahui')));
+}
+
 function renderUrbanModalList() {
   const box = $('#urbanProfileList');
   if (!box) return;
@@ -1978,6 +2101,7 @@ function vpnPanelEl() {
     + '<div class="vpn-panel-ipcheck" id="vpnPanelIpCheck" aria-live="polite"></div>'
     + '<div class="vpn-panel-install" id="vpnPanelInstall" hidden><button type="button" class="vpn-panel-btn is-install" data-vpn-panel="install" id="vpnPanelInstallBtn">Unduh aplikasi Windows resmi</button>'
     + '<ol class="vpn-panel-steps" id="vpnPanelSteps"></ol></div>'
+    + '<div class="vpn-panel-urban" id="vpnPanelAutoStart"></div>'
     + '<div class="vpn-panel-urban" id="vpnPanelUrban"></div>'
     + '<div class="vpn-panel-status" id="vpnPanelStatus"></div>'
     + '<div class="vpn-panel-note" id="vpnPanelNote"></div>'
@@ -2023,6 +2147,18 @@ function vpnPanelEl() {
     else fillVpnPanel(true);
   });
   el.addEventListener('click', async (e) => {
+    const ab = e.target.closest('[data-autostart]');
+    if (ab) {
+      const aacc = accounts.find((a) => a.id === vpnPanelAccId);
+      if (ab.dataset.autostart === 'urban-now') await launchUrbanDesktopNow();
+      else if (ab.dataset.autostart === 'cek-sistem') { await refreshUrbanDesktop(); fillAutoStartPanel(); toast(urbanDesktopStatusText()); }
+      else if (ab.dataset.autostart === 'open-all-profiles') await openAllUrbanProfiles();
+      else if (ab.dataset.autostart === 'urban-install' && aacc) {
+        await openVpnSiteInApp(aacc, VPN_PROVIDERS.urban.installUrl, VPN_PROVIDERS.urban.label);
+        toast('Halaman resmi Urban VPN dibuka di tab ' + aacc.name + ' — unduh aplikasi Windows-nya, pasang, lalu aktifkan Nyalakan Urban otomatis.');
+      }
+      return;
+    }
     const ub = e.target.closest('[data-urban-panel]');
     if (ub) {
       const uacc = accounts.find((a) => a.id === vpnPanelAccId);
@@ -2210,6 +2346,8 @@ function fillVpnPanel(keepChoice) {
    * Tersedia/Berbayar/Tidak tersedia, sama seperti menu VPN lain. */
   refreshVpnPicker(countrySel);
   refreshVpnPicker(el.querySelector('#vpnPanelRegion'));
+  fillAutoStartPanel();
+  if (!urbanDesktopCache) refreshUrbanDesktop().then(() => fillAutoStartPanel());
   fillUrbanPanel();
   if (!urbanStatusCache) refreshUrbanStatus().then(() => fillUrbanPanel());
   if (!el.hidden) measureViewerTop(); /* tinggi panel berubah: halaman tab tetap di bawah panel */
@@ -2361,6 +2499,7 @@ function openVpnPillPanel(acc, anchorEl) {
   vpnPanelAccId = acc.id;
   fillVpnPanel(false);
   scheduleAvailSweep(reconnectPlaceOf(acc).country); /* latar belakang sesudah panel tampil, klik tidak menunggu */
+  if (window.istana.warmFreeProxyCache) window.istana.warmFreeProxyCache({ countries: MUSE_COUNTRIES }).catch(() => {}); /* v1.5.30 panaskan kandidat cadangan ringan */
   el.hidden = false;
   const r = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { left: 16, bottom: 16 };
   const w = el.offsetWidth || 320; const h = el.offsetHeight || 380;
@@ -2466,6 +2605,34 @@ function exitIpsInUse(exceptId) {
   for (const [ip, owner] of reservedExitIps) if (owner !== exceptId) ips.add(ip);
   return { ips: [...ips], hosts: [...hosts] };
 }
+/* v1.5.31 (user: tapi tetap beda IP): IP keluar hasil
+ * verifikasi akun ini TIDAK BOLEH sama dengan akun lain yang
+ * sudah ON terbukti / sedang direservasi. Sama = akun ini
+ * belum boleh ON hijau, kandidat itu dibuang dan dicari IP
+ * lain. Ini penjaga sesudah verifikasi, melengkapi exclude +
+ * reservasi sebelum verifikasi. */
+function duplicateExitIpOwner(acc, exitIp) {
+  if (!acc || !exitIp) return null;
+  const ip = String(exitIp);
+  const owner = reservedExitIps.get(ip);
+  if (owner && owner !== acc.id) return owner;
+  for (const other of accounts) {
+    if (!other || other.id === acc.id) continue;
+    const st = vpnStateOf(other);
+    if (st.kind === 'on' && st.verify && String(st.verify.exitIp || '') === ip) return other.id;
+  }
+  return null;
+}
+/* v1.5.31 bukti IP unik akun Muse yang ON terbukti:
+ * "ON N • IP unik N" — N unik harus sama dengan N ON. */
+function museUniqueIpProof() {
+  const muse = accounts.filter((a) => a.serviceId === 'muse');
+  const onEntries = muse.filter((a) => vpnStateOf(a).kind === 'on')
+    .map((a) => ({ id: a.id, ip: String((vpnStateOf(a).verify || {}).exitIp || '') }))
+    .filter((e) => e.ip);
+  const unique = new Set(onEntries.map((e) => e.ip)).size;
+  return { total: muse.length, on: onEntries.length, unique, manualOff: muse.filter((a) => isManualOff(a)).length };
+}
 async function activateBawaanWithRetry(acc, country, region, opts) {
   /* v1.5.20: pilihan ON user dicatat dulu sebelum mencari, jadi
    * walau pencarian ini gagal / aplikasi ditutup di tengah,
@@ -2500,6 +2667,15 @@ async function activateBawaanWithRetry(acc, country, region, opts) {
     acc.vpnCountry = entry.country; acc.vpnRegion = entry.region; acc.freeCountry = entry.country;
     await persist();
     const st = await verifyAccountVpn(acc);
+    if (st.kind === 'on' && duplicateExitIpOwner(acc, (st.verify || {}).exitIp || found.exitIp)) {
+      /* IP sama dengan akun lain: belum boleh ON hijau. */
+      if (found.exitIp) reservedExitIps.delete(String(found.exitIp));
+      reasons.push('IP keluar ' + ((st.verify || {}).exitIp || found.exitIp) + ' sama dengan akun lain, dicari IP lain supaya tiap akun beda');
+      exclude.push(found.host + ':' + found.port);
+      acc.freeProxy = null;
+      acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: country || '', reason: reasons[reasons.length - 1] };
+      continue;
+    }
     if (st.kind === 'on') { if (found.exitIp) reservedExitIps.delete(String(found.exitIp)); return { ok: true, found, attempt, state: st }; }
     if (found.exitIp) reservedExitIps.delete(String(found.exitIp));
     reasons.push(vpnFailReason(acc));
@@ -2560,8 +2736,15 @@ async function activateManyBawaan(items, opts) {
         acc.vpnCountry = hit.country; acc.vpnRegion = ''; acc.freeCountry = hit.country;
         setConnDesired(acc, true, 'free', 'bawaan', hit.country, '');
         const st = await verifyAccountVpn(acc);
+        const dupOwner = st.kind === 'on' ? duplicateExitIpOwner(acc, (st.verify || {}).exitIp || hit.exitIp) : null;
         if (hit.exitIp) reservedExitIps.delete(String(hit.exitIp));
-        if (st.kind === 'on') results.set(acc.id, { ok: true, found: hit, state: st });
+        if (st.kind === 'on' && dupOwner) {
+          /* IP sama dengan akun lain: belum ON, cari IP lain ronde berikutnya. */
+          acc.freeProxy = null;
+          acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: hit.country || '', reason: 'IP keluar ' + ((st.verify || {}).exitIp || hit.exitIp) + ' sama dengan akun lain, dicari IP lain supaya tiap akun beda' };
+          deadHosts.push(hit.host + ':' + hit.port); stillPending.push(item);
+        }
+        else if (st.kind === 'on') results.set(acc.id, { ok: true, found: hit, state: st });
         else { deadHosts.push(hit.host + ':' + hit.port); stillPending.push(item); }
         refreshAccountVpnUi(acc);
         if (opts && opts.onProgress) opts.onProgress(results.size, items.length);
@@ -2978,6 +3161,7 @@ let connKeeperBusy = false;
 let connKeeperTimer = null;
 function museKeepOnTarget(acc) {
   if (!acc || acc.serviceId !== 'muse') return false;
+  if (!autoStartSettings.museAutoConnect) return false; /* v1.5.31: Muse connect otomatis dimatikan user */
   if (isManualOff(acc)) return false; /* v1.5.27: OFF manual tetap mati */
   const st = vpnStateOf(acc);
   const mode = connModeOf(acc);
@@ -3068,11 +3252,27 @@ function startConnRestore() {
   /* Jeda sebentar sesudah dashboard tampil: UI tidak tertahan,
    * jaringan laptop yang baru nyala diberi waktu siap. */
   setTimeout(async () => {
+    /* v1.5.31: Urban otomatis (sesudah user aktifkan sekali)
+     * diluncurkan sekali di latar belakang; dashboard sudah
+     * tampil duluan, start tidak macet. Connect tetap user
+     * klik di aplikasi Urban. */
+    if (autoStartSettings.urbanAutoLaunch) launchUrbanDesktopNow().catch(() => {});
+    else refreshUrbanDesktop().catch(() => {});
     /* v1.5.23: langsung penjaga nyala — semua akun Muse +
      * pilihan-ON dinyalakan barengan dari satu kolam, bukan
-     * pemulihan giliran maks 2. */
+     * pemulihan giliran maks 2. v1.5.31: progres jujur +
+     * bukti IP unik tampil; OFF manual tidak dinyalakan. */
+    autoStartProgress = autoStartSettings.museAutoConnect ? 'connect otomatis jalan di latar belakang…' : 'connect otomatis mati';
+    fillAutoStartPanel();
     const r = await keepAllConnectionsOn().catch(() => null);
-    if (r && r.total) toast('Menjaga semua akun tetap nyala barengan: ' + r.on + ' terbukti ON' + (r.failed ? ', ' + r.failed + ' dicoba lagi otomatis sampai nyala' : '') + ' (akun Muse ke negara tempat Muse tersedia, IP beda tiap akun).');
+    autoStartProgress = '';
+    fillAutoStartPanel();
+    if (r && r.total) {
+      const proof = museUniqueIpProof();
+      toast('Menjaga semua akun tetap nyala barengan: ' + r.on + ' terbukti ON' + (r.failed ? ', ' + r.failed + ' dicoba lagi otomatis sampai nyala' : '')
+        + ' • Akun Muse ON ' + proof.on + ' dari ' + proof.total + ' • IP unik ' + proof.unique
+        + (proof.manualOff ? ' • ' + proof.manualOff + ' OFF manual tetap mati' : '') + '.');
+    }
     if (r && r.failed > 0) scheduleConnRestoreRetry(1);
   }, 1500);
   startConnKeeper();
@@ -3323,6 +3523,7 @@ function openVpnCountryPop(acc, anchorEl) {
   renderVpnCountryPop(acc);
   hookAvailabilityProgress();
   scheduleAvailSweep(reconnectPlaceOf(acc).country);
+  if (window.istana.warmFreeProxyCache) window.istana.warmFreeProxyCache({ countries: MUSE_COUNTRIES }).catch(() => {});
   el.hidden = false;
   const r = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { left: 16, bottom: 16 };
   const w = el.offsetWidth || 300; const h = el.offsetHeight || 420;
@@ -3425,7 +3626,9 @@ function fillVpnAllModal() {
     const byCountry = {};
     aiAccountsForVpn().forEach((acc) => { const s2 = vpnStateOf(acc); if (s2.kind === 'on') { const k = s2.exitCountry || '?'; byCountry[k] = (byCountry[k] || 0) + 1; } });
     const breakdown = Object.keys(byCountry).sort((a, b) => byCountry[b] - byCountry[a]).map((k) => '<span class="vpn-all-country">' + flagImgCls(k, 'vpn-panel-flag') + esc(countryNameOf(k)) + ' ' + byCountry[k] + '</span>').join(' \u2022 ');
-    st.innerHTML = 'ON ' + c.on + ' • OFF ' + c.off + ' dari ' + c.total + ' akun' + (breakdown ? ' — ON: ' + breakdown : '');
+    const proof = museUniqueIpProof();
+    st.innerHTML = 'ON ' + c.on + ' • OFF ' + c.off + ' dari ' + c.total + ' akun' + (breakdown ? ' — ON: ' + breakdown : '')
+      + ' • Akun Muse ON ' + proof.on + ' dari ' + proof.total + ' • IP unik ' + proof.unique;
     st.classList.toggle('on', c.on > 0);
   }
   const rep = $('#vpnAllReport');
@@ -3743,6 +3946,7 @@ $('#urbanProfileList').addEventListener('change', async (e) => {
   toast('Negara Urban profil ' + acc.name + ' disimpan: ' + countryNameOf(sel.value) + ' — pilih negara yang sama di extension Urban profil itu, lalu Connect.');
 });
 $('#urbanPrepareSelected').addEventListener('click', () => { prepareUrbanSelected().catch((err) => toast(cleanNetError(err))); });
+$('#urbanOpenAllProfiles').addEventListener('click', () => { openAllUrbanProfiles().catch((err) => toast(cleanNetError(err))); });
 $('#vpnBulkList').addEventListener('change', (e) => {
   const cb = e.target.closest('[data-vpn-bulk-id]');
   if (!cb) return;

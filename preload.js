@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('istana', {
   closeWindow: () => ipcRenderer.invoke('window:close'),
   findFreeProxy: (payload) => ipcRenderer.invoke('free-proxy:find', payload),
   findFreeProxyPool: (payload) => ipcRenderer.invoke('free-proxy:pool', payload),
+  warmFreeProxyCache: (payload) => ipcRenderer.invoke('free-proxy:warm', payload),
   testFreeProxy: (payload) => ipcRenderer.invoke('free-proxy:test', payload),
   listFreeProxies: (payload) => ipcRenderer.invoke('free-proxy:list', payload),
   checkFreeProxyAvailability: (payload) => ipcRenderer.invoke('free-proxy:availability', payload),
@@ -63,6 +64,10 @@ contextBridge.exposeInMainWorld('istana', {
   urbanOpen: (payload) => ipcRenderer.invoke('urban:open', payload),
   urbanPrepare: (payload) => ipcRenderer.invoke('urban:prepare', payload),
   urbanDelete: (payload) => ipcRenderer.invoke('urban:delete', payload),
+  /* v1.5.31: Urban desktop auto-start + buka semua profil. */
+  urbanDesktopStatus: () => ipcRenderer.invoke('urban:desktop-status'),
+  urbanDesktopLaunch: () => ipcRenderer.invoke('urban:desktop-launch'),
+  urbanOpenAll: (payload) => ipcRenderer.invoke('urban:open-all', payload),
   ensureVpnTunnel: () => ipcRenderer.invoke('vpn-tunnel:ensure'),
   vpnTunnelStatus: () => ipcRenderer.invoke('vpn-tunnel:status'),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', { url }),
