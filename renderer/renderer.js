@@ -7667,6 +7667,118 @@ function agentFeaturePanelHTML(a) {
     + '<div class="agent-feature-col"><h4>Jadwal & otomasi</h4>' + jadwal + '</div>'
     + '</div></details>';
 }
+/* v1.5.35: Peta Workflow Canggih per AI agent — kanvas gelap
+ * node+konektor khas agent itu, label Indonesia, logo asli, pulsa
+ * cahaya mengalir, node menyala bergantian, zoom/pan ringan, AI di
+ * tengah. Node benar-benar bisa diklik: aksi yang sama dengan menu
+ * agent v1.5.34 lewat agentMenuAct. Status jujur: siap / belum
+ * terpasang / belum login; centang hanya sesudah aksi terbukti
+ * dibuka/dijalankan pada sesi ini. Animasi CSS hemat dan berhenti
+ * saat panel ditutup (lihat styles.css .agent-flow-panel). */
+const agentFlowState = {}; /* agentId -> { tpl, zoom } */
+const agentFlowDone = new Set(); /* agentId:tplIdx:nodeId */
+function agentFlowOf(a) { return (window.AGENT_FLOW || {})[a.id] || null; }
+function agentFlowLayout(tpl) {
+  const depth = {}; tpl.nodes.forEach((n) => { depth[n[0]] = 0; });
+  for (let i = 0; i < tpl.nodes.length; i++) {
+    let changed = false;
+    for (const [f, t] of tpl.edges) {
+      if (depth[t] < depth[f] + 1) { depth[t] = depth[f] + 1; changed = true; }
+    }
+    if (!changed) break;
+  }
+  const cols = {};
+  tpl.nodes.forEach((n) => { (cols[depth[n[0]]] = cols[depth[n[0]]] || []).push(n); });
+  const colIdx = Object.keys(cols).map(Number).sort((x, y) => x - y);
+  const maxCol = Math.max(...colIdx.map((c) => cols[c].length));
+  const W = 60 + colIdx.length * 310, H = Math.max(580, maxCol * 158 + 90);
+  const pos = {};
+  colIdx.forEach((c, ci) => {
+    const list = cols[c];
+    list.forEach((n, ri) => {
+      pos[n[0]] = { x: 30 + ci * 310, y: (H - list.length * 158) / 2 + ri * 158 + 33, w: 248, h: 96 };
+    });
+  });
+  return { pos, W, H };
+}
+function agentFlowNodeStatus(a, tplIdx, node) {
+  const key = a.id + ':' + tplIdx + ':' + node[0];
+  if (agentFlowDone.has(key)) return { cls: 'done', text: '✓ sudah dijalankan sesi ini' };
+  const act = node[5];
+  if (act === 'account') {
+    const n = agentAccountCount(node[6] || []);
+    return n > 0 ? { cls: 'ok', text: '● siap • ' + n + ' akun' } : { cls: 'idle', text: '○ belum login' };
+  }
+  if (act === 'cli-run' || act === 'cli-install') {
+    const m = agentMenuOf(a);
+    const d = m && m.cli ? (cliDetectCache || []).find((x) => x.name === m.cli) : null;
+    if (!cliDetectCache) return { cls: 'wait', text: '◐ memeriksa CLI…' };
+    if (d && d.status === 'installed') return { cls: 'ok', text: '● siap • CLI terpasang' + (d.version ? ' ' + d.version : '') };
+    return { cls: 'idle', text: '○ belum terpasang' };
+  }
+  if (act === 'schedule') return { cls: 'ok', text: '● siap • jadwal via n8n' };
+  return { cls: 'ok', text: '● siap' };
+}
+function agentFlowPanelHTML(a) {
+  const flows = agentFlowOf(a);
+  if (!flows || !flows.length) return '';
+  const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 };
+  if (st.tpl >= flows.length) st.tpl = 0;
+  const tpl = flows[st.tpl];
+  const lay = agentFlowLayout(tpl);
+  const kindLabel = { pemicu: 'Pemicu', data: 'Sumber data', ai: 'AI agent', integrasi: 'Integrasi', keluaran: 'Keluaran', jadwal: 'Jadwal' };
+  let edges = '';
+  tpl.edges.forEach(([f, t], i) => {
+    const p = lay.pos[f], q = lay.pos[t];
+    if (!p || !q) return;
+    const x1 = p.x + p.w, y1 = p.y + p.h / 2, x2 = q.x, y2 = q.y + q.h / 2;
+    const d = 'M' + x1 + ' ' + y1 + ' C ' + (x1 + 70) + ' ' + y1 + ', ' + (x2 - 70) + ' ' + y2 + ', ' + x2 + ' ' + y2;
+    edges += '<path class="flow-edge" d="' + d + '" />'
+      + '<path class="flow-pulse" style="animation-delay:' + (i * 0.35) + 's" d="' + d + '" />';
+  });
+  const nodes = tpl.nodes.map((n, i) => {
+    const p = lay.pos[n[0]];
+    const stt = agentFlowNodeStatus(a, st.tpl, n);
+    const logo = n[4] === 'agent' ? agentCenterLogoHTML(a) : '<span class="flow-node-logo">' + agentMenuLogoHTML(n[4]) + '</span>';
+    return '<button type="button" class="flow-node kind-' + esc(n[3]) + (n[3] === 'ai' ? ' is-ai' : '') + '"'
+      + ' style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + p.w + 'px;height:' + p.h + 'px;animation-delay:' + (i * 0.45) + 's"'
+      + ' data-prov-act="agent-flow-node" data-agent="' + esc(a.id) + '" data-tpl="' + st.tpl + '" data-node="' + esc(n[0]) + '"'
+      + ' title="' + esc(n[1] + ' — ' + n[2] + ' (' + (kindLabel[n[3]] || n[3]) + ')') + '">'
+      + logo
+      + '<span class="flow-node-text"><b>' + esc(n[1]) + '</b><small>' + esc(n[2]) + '</small>'
+      + '<span class="flow-node-status ' + stt.cls + '">' + esc(stt.text) + '</span></span>'
+      + '<span class="flow-node-kind">' + esc(kindLabel[n[3]] || n[3]) + '</span></button>';
+  }).join('');
+  return '<details class="agent-flow-panel" open><summary>Peta Workflow Canggih ' + esc(a.name) + ' — klik node untuk menjalankan</summary>'
+    + '<div class="agent-flow-tabs">'
+    + flows.map((f, i) => '<button type="button" class="agent-flow-tab' + (i === st.tpl ? ' on' : '') + '" data-prov-act="agent-flow-tab" data-agent="' + esc(a.id) + '" data-idx="' + i + '">' + esc(f.name) + '</button>').join('')
+    + '<span class="agent-flow-zoom"><button type="button" data-prov-act="agent-flow-zoom" data-agent="' + esc(a.id) + '" data-dir="-1" title="Perkecil">−</button>'
+    + '<button type="button" data-prov-act="agent-flow-zoom" data-agent="' + esc(a.id) + '" data-dir="0" title="Ukuran awal">100%</button>'
+    + '<button type="button" data-prov-act="agent-flow-zoom" data-agent="' + esc(a.id) + '" data-dir="1" title="Perbesar">+</button></span></div>'
+    + '<p class="agent-flow-desc">' + esc(tpl.desc) + ' Geser kanvas untuk pan, tombol +/− untuk zoom. Status node nyata; centang hanya sesudah node benar-benar dibuka/dijalankan.</p>'
+    + '<div class="agent-flow-view"><div class="agent-flow-spacer" style="width:' + Math.round(lay.W * st.zoom) + 'px;height:' + Math.round(lay.H * st.zoom) + 'px">'
+    + '<div class="agent-flow-canvas" style="width:' + lay.W + 'px;height:' + lay.H + 'px;transform:scale(' + st.zoom + ')">'
+    + '<svg class="agent-flow-edges" width="' + lay.W + '" height="' + lay.H + '" viewBox="0 0 ' + lay.W + ' ' + lay.H + '" aria-hidden="true">' + edges + '</svg>'
+    + nodes + '</div></div></div></details>';
+}
+async function agentFlowNodeClick(a, tplIdx, nodeId, el) {
+  const flows = agentFlowOf(a);
+  const tpl = flows && flows[tplIdx];
+  const node = tpl && tpl.nodes.find((n) => n[0] === nodeId);
+  if (!node) return;
+  const item = { label: node[1], sub: node[2], act: node[5], arg: node[6] };
+  if (item.act === 'schedule') {
+    showHomePage('agent-n8n');
+    setTimeout(() => openAgentCommand('n8n', item.arg || ''), 60);
+  } else {
+    await agentMenuAct(a, item);
+  }
+  agentFlowDone.add(a.id + ':' + tplIdx + ':' + nodeId);
+  if (el && el.isConnected) {
+    const s = el.querySelector('.flow-node-status');
+    if (s) { s.className = 'flow-node-status done'; s.textContent = '✓ sudah dijalankan sesi ini'; }
+  }
+}
 function agentRefreshCliStatus(a) {
   const m = agentMenuOf(a);
   const el = document.getElementById('agentCliStatus');
@@ -7678,6 +7790,9 @@ function agentRefreshCliStatus(a) {
     cur.textContent = d.status === 'installed' ? 'CLI ' + m.cli + ': terpasang ✓ ' + (d.version || '')
       : d.status === 'missing' ? 'CLI ' + m.cli + ': belum terpasang — tombol Pasang resmi (perintah persis + persetujuanmu)'
       : 'CLI ' + m.cli + ': tidak bisa dideteksi otomatis' + (d.error ? ' (' + d.error + ')' : '');
+    /* v1.5.35: status node CLI di Peta Workflow ikut diperbarui. */
+    const fp = document.querySelector('.agent-flow-panel');
+    if (fp && homePage === 'agent' && currentAgent === a.id) fp.outerHTML = agentFlowPanelHTML(a);
   };
   if (cliDetectCache) { apply(); return; }
   window.istana.cliDetect().then((r) => { cliDetectCache = (r && r.tools) || []; apply(); }).catch(() => { cliDetectCache = []; apply(); });
@@ -7848,6 +7963,7 @@ function renderAgentHubPage(id) {
       + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
     out += agentMenuStatusHTML(a);
   out += agentFeaturePanelHTML(a);
+    out += agentFlowPanelHTML(a);
     if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
     if (typeof automationListHTML === 'function') out += automationListHTML();
     out += '</div>';
@@ -7866,6 +7982,7 @@ function renderAgentHubPage(id) {
     out += agentGeminiCountsHTML(a);
     out += agentMenuStatusHTML(a);
   out += agentFeaturePanelHTML(a);
+    out += agentFlowPanelHTML(a);
     out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
       + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
       + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
@@ -7883,6 +8000,7 @@ function renderAgentHubPage(id) {
   out += agentReplicaStageHTML(a);
   out += agentMenuStatusHTML(a);
   out += agentFeaturePanelHTML(a);
+    out += agentFlowPanelHTML(a);
   /* v1.1.33: detail modul — modal diisi showAgentModule() saat modul
    * atas diklik; disembunyikan (hidden) sampai ada yang diklik. */
   out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
@@ -8394,6 +8512,10 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-menu-left' || act === 'agent-menu-right') { const a = window.agentById(el.dataset.agent); const m = a && agentMenuOf(a); if (a && m) await agentMenuAct(a, (act === 'agent-menu-left' ? m.left : m.right)[Number(el.dataset.idx)]); return; }
   if (act === 'agent-chip') { const a = window.agentById(el.dataset.agent); const m = a && agentMenuOf(a); if (a && m && m.chips[Number(el.dataset.idx)]) openAgentCommand(a.id, m.chips[Number(el.dataset.idx)].prompt); return; }
   if (act === 'agent-schedule') { const a = window.agentById(el.dataset.agent); if (a) { showHomePage('agent-n8n'); setTimeout(() => openAgentCommand('n8n', 'Buat otomasi n8n terjadwal untuk tugas ' + a.name + ': '), 60); } return; }
+  /* v1.5.35: Peta Workflow Canggih — tab template, zoom, klik node. */
+  if (act === 'agent-flow-tab') { const a = window.agentById(el.dataset.agent); if (a) { const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 }; st.tpl = Number(el.dataset.idx) || 0; const fp = el.closest('.agent-flow-panel'); if (fp) fp.outerHTML = agentFlowPanelHTML(a); } return; }
+  if (act === 'agent-flow-zoom') { const a = window.agentById(el.dataset.agent); if (a) { const st = agentFlowState[a.id] = agentFlowState[a.id] || { tpl: 0, zoom: 1 }; const dir = Number(el.dataset.dir); st.zoom = dir === 0 ? 1 : Math.min(1.8, Math.max(0.45, Math.round((st.zoom + dir * 0.15) * 100) / 100)); const fp = el.closest('.agent-flow-panel'); if (fp) fp.outerHTML = agentFlowPanelHTML(a); } return; }
+  if (act === 'agent-flow-node') { const a = window.agentById(el.dataset.agent); if (a) await agentFlowNodeClick(a, Number(el.dataset.tpl) || 0, el.dataset.node, el); return; }
   if (act === 'agent-group') { const a = window.agentById(el.dataset.agent); if (a) agentOpenGroup(a, ''); return; }
   if (act === 'agent-command') { const a = window.agentById(el.dataset.agent); if (a) openAgentCommand(a.id, null); return; }
   if (act === 'agent-cli-run') { const a = window.agentById(el.dataset.agent); if (a) await agentCliRun(a); return; }

@@ -3423,3 +3423,388 @@ window.AGENT_MENU = {
 window.agentById = function (id) {
   return window.AGENTS.find((a) => a.id === id) || null;
 };
+
+/* v1.5.35: Peta Workflow Canggih per AI agent — kanvas node+konektor
+ * khas tiap agent (pola video contoh user: kanvas gelap, node kotak
+ * membulat label Indonesia, konektor melengkung pulsa cahaya, AI di
+ * tengah, cabang paralel fan-in/fan-out, jadwal). Versi NYATA:
+ * tiap node bisa diklik dan menjalankan aksi yang sama dengan menu
+ * agent v1.5.34 (CLI folder proyek persetujuan eksplisit, akun
+ * layanan tab sendiri, Group Room, Menu Perintah prompt khas,
+ * otomasi n8n, detail status nyata). Status node jujur dihitung di
+ * renderer; centang hanya sesudah aksi terbukti dibuka/dijalankan.
+ * Node: [id, label, sub, kind, logo, act, arg]
+ * kind: pemicu|data|ai|integrasi|keluaran|jadwal
+ * act: account|command|group|primary|automation|docs|url|cli-run|
+ *      cli-install|module|schedule (arg = prompt/nama layanan/url) */
+window.AGENT_FLOW = {
+'n8n': [
+ { name: 'Penjualan Cerdas', desc: 'Pesanan masuk → CRM + katalog → AI menyusun penawaran → faktur, email, WhatsApp, laporan.', nodes: [
+  ['jadwal','Jadwal Harian','Pemicu waktu tiap pagi','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal harian untuk penjualan: cek pesanan baru, buat penawaran, kirim laporan pagi'],
+  ['pesanan','Pesanan Masuk','Webhook dari toko/form','pemicu','icon:bolt','command','Buat otomasi n8n: webhook pesanan masuk, validasi data pembeli dan barang'],
+  ['crm','CRM Pelanggan','Riwayat & status pelanggan','data','file:assets/salesforce.svg','primary',null],
+  ['katalog','Katalog Produk','Harga & stok terbaru','data','icon:doc','command','Buat otomasi n8n: ambil katalog produk dan stok terbaru untuk penawaran'],
+  ['ai','AI n8n','Otak penawaran & keputusan','ai','agent','command','Buat otomasi n8n penjualan cerdas: pesanan masuk, cek CRM dan katalog, AI menyusun penawaran, lalu faktur + email + WhatsApp'],
+  ['faktur','Faktur Otomatis','Invoice siap kirim','keluaran','icon:file','command','Buat otomasi n8n: buat faktur otomatis dari pesanan yang disetujui AI'],
+  ['email','Email Penawaran','Kirim ke Gmail pelanggan','keluaran','file:assets/gmail.svg','account',['Gmail']],
+  ['wa','WhatsApp Pelanggan','Konfirmasi & tindak lanjut','keluaran','file:assets/providers/whatsapp.svg','command','Buat otomasi n8n: kirim konfirmasi pesanan dan penawaran lewat WhatsApp'],
+  ['laporan','Laporan Sheets','Rekap penjualan harian','integrasi','icon:chart','command','Buat otomasi n8n: catat semua penjualan ke spreadsheet dan buat rekap harian'],
+ ], edges: [['pesanan','crm'],['pesanan','katalog'],['crm','ai'],['katalog','ai'],['jadwal','ai'],['ai','faktur'],['ai','email'],['ai','wa'],['faktur','laporan'],['email','laporan'],['wa','laporan']] },
+ { name: 'Keuangan & Briefing', desc: 'WhatsApp masuk → validasi → Sheets → AI CFO → briefing terjadwal ke email dan chat.', nodes: [
+  ['wa','Pesan WhatsApp','Catatan keuangan masuk','pemicu','file:assets/providers/whatsapp.svg','command','Buat otomasi n8n: terima catatan keuangan dari WhatsApp dan parse jumlah/kategorinya'],
+  ['validasi','Validasi Data','Cek format & duplikat','data','icon:shield','command','Buat otomasi n8n: validasi data keuangan, tolak duplikat dan format salah'],
+  ['sheets','Sheets Keuangan','Buku kas spreadsheet','data','icon:chart','command','Buat otomasi n8n: simpan transaksi tervalidasi ke spreadsheet keuangan'],
+  ['ai','AI CFO n8n','Analisis arus kas','ai','agent','command','Buat otomasi n8n AI CFO: baca transaksi, analisis arus kas, beri peringatan dan saran'],
+  ['db','Database Transaksi','Arsip terstruktur','integrasi','icon:database','primary',null],
+  ['briefing','Briefing Pagi','Ringkasan ke email','keluaran','file:assets/gmail.svg','account',['Gmail']],
+  ['ringkas','Ringkasan Chat','Kirim ke WhatsApp/Slack','keluaran','file:assets/slack.svg','command','Buat otomasi n8n: kirim ringkasan keuangan harian ke WhatsApp dan Slack'],
+  ['jadwal','Jadwal Mingguan','Laporan tiap Senin','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal mingguan: laporan keuangan dan briefing AI CFO tiap Senin pagi'],
+ ], edges: [['wa','validasi'],['validasi','sheets'],['sheets','ai'],['ai','db'],['ai','briefing'],['ai','ringkas'],['jadwal','ai']] },
+],
+'claude-code': [
+ { name: 'Alur Kode Lengkap', desc: 'Tugas → repo + CLAUDE.md → Claude Code menulis → MCP, tes, review diff.', nodes: [
+  ['tugas','Tugas / Fitur','Perintah bahasa alami','pemicu','icon:bolt','command','Kerjakan fitur ini di repo saya, baca CLAUDE.md dulu: '],
+  ['repo','Repo GitHub','Kodebase proyek','data','file:assets/github.svg','url','https://github.com/'],
+  ['memori','CLAUDE.md','Ingatan proyek','data','icon:doc','module','CLAUDE.MD'],
+  ['ai','Claude Code','Otak coding di terminal','ai','agent','cli-run',null],
+  ['terminal','Terminal CLI','Folder proyek pilihanmu','integrasi','icon:terminal','cli-run',null],
+  ['mcp','MCP Tools','Perkakas tambahan','integrasi','icon:mcp','module','MCP'],
+  ['review','Review Diff','Periksa perubahan','keluaran','icon:search','command','Review diff terakhir di repo ini, cari bug dan risiko: '],
+  ['tes','Tes & Commit','Uji lalu commit rapi','keluaran','icon:git','command','Jalankan tes proyek ini, perbaiki yang gagal, lalu siapkan commit: '],
+  ['jadwal','Jadwal via n8n','Tugas kode berkala','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal untuk tugas Claude Code berkala: '],
+ ], edges: [['tugas','repo'],['tugas','memori'],['repo','ai'],['memori','ai'],['ai','terminal'],['ai','mcp'],['terminal','review'],['mcp','review'],['review','tes'],['jadwal','ai']] },
+ { name: 'Perbaiki Bug', desc: 'Laporan bug → baca kode → perbaikan → tes → pull request.', nodes: [
+  ['bug','Laporan Bug','Gejala & langkah ulang','pemicu','icon:shield','command','Perbaiki bug ini, mulai dari reproduksi: '],
+  ['kode','Baca Kodebase','Cari akar masalah','data','icon:search','command','Cari akar masalah bug ini di kodebase: '],
+  ['ai','Claude Code','Menulis perbaikan','ai','agent','cli-run',null],
+  ['tes','Jalankan Tes','Bukti perbaikan','integrasi','icon:check','command','Jalankan tes terkait dan tunjukkan hasilnya untuk perbaikan ini: '],
+  ['pr','Pull Request','Siap kamu review','keluaran','file:assets/github.svg','url','https://github.com/'],
+  ['group','Group Room','Diskusi peserta agent','keluaran','icon:send','group','Diskusikan perbaikan bug ini: '],
+ ], edges: [['bug','kode'],['kode','ai'],['ai','tes'],['tes','pr'],['ai','group']] },
+],
+'codex': [
+ { name: 'Tugas Repo', desc: 'Tugas → AGENTS.md + repo → Codex di sandbox → review → merge.', nodes: [
+  ['tugas','Tugas Repo','Instruksi jelas & terukur','pemicu','icon:bolt','command','Kerjakan tugas repo ini sesuai AGENTS.md: '],
+  ['agentsmd','AGENTS.md','Aturan proyek','data','icon:doc','module','AGENTS.MD'],
+  ['repo','Repo GitHub','Sumber kode','data','file:assets/github.svg','url','https://github.com/'],
+  ['ai','Codex','Otak GPT/Codex','ai','agent','cli-run',null],
+  ['sandbox','Sandbox','Ruang kerja aman','integrasi','icon:shield','module','SANDBOX'],
+  ['akun','ChatGPT','Akun OpenAI kamu','integrasi','openai','account',['ChatGPT','OpenAI']],
+  ['review','Review Kode','Periksa hasil Codex','keluaran','icon:search','command','Review hasil perubahan Codex ini sebelum merge: '],
+  ['pr','Siap Merge','Pull request bersih','keluaran','icon:git','url','https://github.com/'],
+ ], edges: [['tugas','agentsmd'],['tugas','repo'],['agentsmd','ai'],['repo','ai'],['ai','sandbox'],['akun','ai'],['sandbox','review'],['review','pr']] },
+ { name: 'Review Pull Request', desc: 'PR masuk → Codex membaca diff → temuan → komentar perbaikan.', nodes: [
+  ['pr','PR Masuk','Diff yang direview','pemicu','file:assets/github.svg','url','https://github.com/'],
+  ['diff','Baca Diff','Perubahan file','data','icon:file','command','Baca diff PR ini dan ringkas perubahannya: '],
+  ['ai','Codex','Reviewer AI','ai','agent','cli-run',null],
+  ['temuan','Temuan Bug','Risiko & saran','keluaran','icon:shield','command','Tulis temuan review PR ini: bug, risiko, saran perbaikan'],
+  ['group','Group Room','Bahas temuan','keluaran','icon:send','group','Bahas hasil review PR ini: '],
+ ], edges: [['pr','diff'],['diff','ai'],['ai','temuan'],['temuan','group']] },
+],
+'gemini-cli': [
+ { name: 'Riset Grounding', desc: 'Pertanyaan → pencarian web → Gemini CLI → ringkasan & dokumen.', nodes: [
+  ['tanya','Pertanyaan','Topik risetmu','pemicu','icon:search','command','Riset topik ini dengan grounding web, sertakan sumber: '],
+  ['web','Pencarian Web','Informasi terbaru','data','icon:globe','module','WEB SEARCH'],
+  ['akun','Akun Gemini','Bahan bakar grounding','data','gemini','account',['Gemini']],
+  ['ai','Gemini CLI','Otak Gemini di terminal','ai','agent','cli-run',null],
+  ['ringkas','Ringkasan','Jawaban bersumber','keluaran','icon:doc','command','Ringkas hasil riset ini jadi poin keputusan: '],
+  ['simpan','Simpan Catatan','Dokumen siap pakai','keluaran','file:assets/gmail.svg','account',['Gmail']],
+  ['jadwal','Jadwal via n8n','Riset berkala','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal untuk riset Gemini berkala: '],
+ ], edges: [['tanya','web'],['web','ai'],['akun','ai'],['ai','ringkas'],['ringkas','simpan'],['jadwal','ai']] },
+ { name: 'Bangun Aplikasi', desc: 'Ide → rencana → Gemini CLI menulis kode → uji → dokumentasi.', nodes: [
+  ['ide','Ide Aplikasi','Tujuan & pengguna','pemicu','icon:bolt','command','Buat rencana aplikasi ini lalu bangun bertahap: '],
+  ['rencana','Rencana Teknis','Arsitektur & langkah','data','icon:doc','command','Susun rencana teknis aplikasi ini: '],
+  ['ai','Gemini CLI','Menulis kode','ai','agent','cli-run',null],
+  ['uji','Uji Aplikasi','Tes fungsi utama','integrasi','icon:check','command','Uji aplikasi ini, laporkan yang gagal dan perbaiki: '],
+  ['docs','Dokumentasi','Panduan resmi Gemini','keluaran','icon:doc','docs',null],
+ ], edges: [['ide','rencana'],['rencana','ai'],['ai','uji'],['uji','docs']] },
+],
+'antigravity': [
+ { name: 'Bangun App di IDE', desc: 'Ide → editor + browser + terminal Antigravity → uji → GitHub.', nodes: [
+  ['ide','Ide App','Perintah bahasa alami','pemicu','icon:bolt','command','Bangun aplikasi ini di Antigravity, rencanakan dulu: '],
+  ['editor','Editor','Kode di IDE agen','data','icon:editor','module','EDITOR'],
+  ['model','Model Gemini','Otak utama IDE','data','gemini','account',['Gemini']],
+  ['ai','Antigravity','IDE agen Google','ai','agent','primary',null],
+  ['browser','Uji Browser','Lihat hasil langsung','integrasi','icon:browser','module','BROWSER'],
+  ['figma','Figma','Desain antarmuka','integrasi','file:assets/figma.svg','url','https://www.figma.com/'],
+  ['github','GitHub','Simpan & kolaborasi','keluaran','file:assets/github.svg','url','https://github.com/'],
+ ], edges: [['ide','editor'],['model','ai'],['editor','ai'],['ai','browser'],['ai','figma'],['browser','github'],['figma','github']] },
+ { name: 'Perbaiki UI', desc: 'Screenshot masalah → Antigravity mengedit → pratinjau browser.', nodes: [
+  ['masalah','Masalah UI','Yang terlihat rusak','pemicu','icon:search','command','Perbaiki tampilan ini, jelaskan penyebabnya: '],
+  ['ai','Antigravity','Mengedit di editor','ai','agent','primary',null],
+  ['pratinjau','Pratinjau Browser','Bukti visual','keluaran','icon:browser','module','BROWSER'],
+  ['group','Group Room','Minta pendapat agent','keluaran','icon:send','group','Nilai perbaikan UI ini: '],
+ ], edges: [['masalah','ai'],['ai','pratinjau'],['ai','group']] },
+],
+'manus': [
+ { name: 'Riset ke Presentasi', desc: 'Tujuan → riset web → Manus menganalisis → presentasi & dokumen.', nodes: [
+  ['tujuan','Tujuan','Hasil akhir yang diminta','pemicu','icon:bolt','command','Riset dan buat presentasi tentang: '],
+  ['riset','Riset Web','Sumber & data pasar','data','icon:globe','command','Riset pasar topik ini dengan sumber terbaru: '],
+  ['ai','Manus','Agen tugas umum','ai','agent','primary',null],
+  ['analisis','Analisis File','Data jadi wawasan','integrasi','icon:chart','command','Analisis file/data ini dan tarik kesimpulannya: '],
+  ['presentasi','Presentasi','Slide siap tampil','keluaran','icon:doc','command','Buat presentasi dari hasil riset ini: '],
+  ['email','Kirim Email','Via Gmail kamu','keluaran','file:assets/gmail.svg','account',['Gmail']],
+ ], edges: [['tujuan','riset'],['riset','ai'],['ai','analisis'],['analisis','presentasi'],['presentasi','email']] },
+ { name: 'Rencana Bisnis', desc: 'Ide bisnis → riset pesaing → Manus menyusun rencana → dokumen.', nodes: [
+  ['ide','Ide Bisnis','Produk & target pasar','pemicu','icon:bolt','command','Buat rencana bisnis untuk ide ini: '],
+  ['pesaing','Riset Pesaing','Harga & posisi pasar','data','icon:search','command','Riset pesaing untuk bisnis ini: '],
+  ['ai','Manus','Menyusun rencana','ai','agent','primary',null],
+  ['dokumen','Dokumen Rencana','Siap dieksekusi','keluaran','icon:doc','command','Tulis dokumen rencana bisnis lengkap dari analisis ini: '],
+  ['jadwal','Jadwal via n8n','Pantau pasar berkala','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal memantau pasar untuk bisnis ini: '],
+ ], edges: [['ide','pesaing'],['pesaing','ai'],['ai','dokumen'],['jadwal','ai']] },
+],
+'openclaw': [
+ { name: 'Agen PC Pribadi', desc: 'Perintah chat → model pilihan → OpenClaw di PC-mu → file, git, perkakas.', nodes: [
+  ['chat','Perintah Chat','Dari kamu langsung','pemicu','icon:send','command','Kerjakan tugas PC ini seizin saya, jelaskan langkahnya: '],
+  ['model','Model AI','OpenAI/Claude/Gemini','data','openai','account',['ChatGPT','OpenAI']],
+  ['ai','OpenClaw','Agen di PC sendiri','ai','agent','cli-run',null],
+  ['perkakas','Perkakas PC','Terminal & aplikasi','integrasi','icon:terminal','command','Pakai perkakas PC untuk tugas ini, minta izin sebelum mengubah: '],
+  ['file','File & Git','Dokumen dan repo','integrasi','icon:git','url','https://github.com/'],
+  ['skill','Skills & MCP','Kemampuan tambahan','integrasi','icon:mcp','docs',null],
+  ['jadwal','Jadwal via n8n','Tugas PC berkala','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal untuk tugas OpenClaw berkala: '],
+ ], edges: [['chat','ai'],['model','ai'],['ai','perkakas'],['ai','file'],['ai','skill'],['jadwal','ai']] },
+ { name: 'Atur PC Seizinmu', desc: 'Permintaan → rencana → persetujuanmu → eksekusi → laporan.', nodes: [
+  ['minta','Permintaan','Atur file/aplikasi','pemicu','icon:bolt','command','Atur PC saya untuk ini, buat rencana dulu: '],
+  ['rencana','Rencana Aksi','Langkah transparan','data','icon:doc','command','Tulis rencana aksi PC ini langkah demi langkah: '],
+  ['ai','OpenClaw','Eksekutor lokal','ai','agent','cli-run',null],
+  ['laporan','Laporan Hasil','Apa yang berubah','keluaran','icon:check','command','Laporkan hasil pengaturan PC ini dan cara membatalkannya'],
+ ], edges: [['minta','rencana'],['rencana','ai'],['ai','laporan']] },
+],
+'hermes-agent': [
+ { name: 'Memori, Skill, Jadwal', desc: 'Pesan → memori persisten → Hermes + 40+ perkakas → skill, jadwal, kirim pesan.', nodes: [
+  ['pesan','Pesan Masuk','Tugas dari kamu','pemicu','icon:send','command','Kerjakan tugas ini dan ingat preferensi saya: '],
+  ['memori','Memori Persisten','Ingat konteks & caramu','data','icon:brain','module','MEMORI'],
+  ['model','OpenRouter','Model apa saja','data','file:assets/providers/openrouter.svg','url','https://openrouter.ai/'],
+  ['ai','Hermes Agent','Otak + memori','ai','agent','cli-run',null],
+  ['perkakas','40+ Perkakas','Terminal, web, file','integrasi','icon:tools','module','PERKAKAS'],
+  ['skill','Belajar Skill','Cara baru tersimpan','integrasi','icon:bolt','command','Pelajari skill baru dari tugas ini dan simpan caranya: '],
+  ['jadwal','Jadwal Otomatis','Tugas berkala','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal untuk tugas Hermes berkala: '],
+  ['kirim','Kirim Pesan','Hasil ke aplikasi chat','keluaran','file:assets/providers/telegram.svg','command','Kirim ringkasan hasil tugas ini ke aplikasi chat saya: '],
+ ], edges: [['pesan','memori'],['memori','ai'],['model','ai'],['ai','perkakas'],['ai','skill'],['jadwal','ai'],['perkakas','kirim'],['skill','kirim']] },
+ { name: 'Belajar Skill Baru', desc: 'Tugas baru → coba cara → simpan skill → pakai lagi makin cepat.', nodes: [
+  ['tugas','Tugas Baru','Belum pernah dikerjakan','pemicu','icon:bolt','command','Kerjakan tugas baru ini, catat cara terbaiknya: '],
+  ['coba','Coba Cara','Eksperimen aman','data','icon:search','command','Coba beberapa cara untuk tugas ini, bandingkan hasilnya: '],
+  ['ai','Hermes Agent','Belajar dari hasil','ai','agent','cli-run',null],
+  ['simpan','Simpan Skill','Prosedur tersimpan','keluaran','icon:doc','command','Simpan prosedur tugas ini sebagai skill Hermes: '],
+  ['ingat','Ingat Preferensi','Gaya kerjamu','keluaran','icon:brain','command','Ingat preferensi saya dari tugas ini: '],
+ ], edges: [['tugas','coba'],['coba','ai'],['ai','simpan'],['ai','ingat']] },
+],
+'devin': [
+ { name: 'Tiket ke Pull Request', desc: 'Tiket → repo → Devin di cloud menulis & menguji → PR untuk kamu review.', nodes: [
+  ['tiket','Tiket Tugas','Bug/fitur terukur','pemicu','icon:doc','command','Buat tiket Devin yang jelas untuk tugas ini: '],
+  ['repo','Repo GitHub','Kode yang dikerjakan','data','file:assets/github.svg','url','https://github.com/'],
+  ['ai','Devin','Engineer cloud','ai','agent','primary',null],
+  ['kode','Tulis Kode','Implementasi lengkap','integrasi','icon:editor','command','Implementasikan tiket ini sampai tes hijau: '],
+  ['tes','Jalankan Tes','Bukti kualitas','integrasi','icon:check','command','Jalankan tes dan laporkan hasilnya untuk tiket ini: '],
+  ['pr','Pull Request','Siap kamu review','keluaran','file:assets/github.svg','url','https://github.com/'],
+  ['slack','Kabari Slack','Status ke tim','keluaran','file:assets/slack.svg','command','Tulis kabar status tiket ini untuk Slack tim: '],
+ ], edges: [['tiket','repo'],['repo','ai'],['ai','kode'],['kode','tes'],['tes','pr'],['pr','slack']] },
+ { name: 'Migrasi Kode', desc: 'Kode lama → rencana migrasi → Devin memindahkan → tes regresi.', nodes: [
+  ['lama','Kode Lama','Yang dimigrasikan','pemicu','icon:file','command','Rencanakan migrasi kode ini: '],
+  ['rencana','Rencana Migrasi','Tahap & risiko','data','icon:doc','command','Susun tahap migrasi dan risikonya: '],
+  ['ai','Devin','Eksekutor migrasi','ai','agent','primary',null],
+  ['regresi','Tes Regresi','Pastikan tidak rusak','keluaran','icon:shield','command','Jalankan tes regresi sesudah migrasi ini: '],
+ ], edges: [['lama','rencana'],['rencana','ai'],['ai','regresi']] },
+],
+'cursor-agent': [
+ { name: 'Fitur di Editor', desc: 'Permintaan → codebase → Cursor Agent edit multi-file → terminal & debug.', nodes: [
+  ['minta','Permintaan Fitur','Bahasa alami','pemicu','icon:bolt','command','Buat prompt Cursor Agent untuk fitur ini: '],
+  ['codebase','Codebase','Konteks seluruh repo','data','icon:search','module','CODEBASE'],
+  ['model','Model AI','GPT/Claude pilihanmu','data','claude','account',['Claude']],
+  ['ai','Cursor Agent','Editor agen','ai','agent','primary',null],
+  ['editor','Edit Multi-File','Perubahan terkoordinasi','integrasi','icon:editor','module','EDITOR'],
+  ['terminal','Terminal','Jalankan & uji','integrasi','icon:terminal','module','TERMINAL'],
+  ['aturan','Aturan Proyek','Konsisten dengan gaya repo','integrasi','icon:doc','command','Tulis aturan proyek Cursor untuk repo ini: '],
+  ['github','GitHub','Commit & PR','keluaran','file:assets/github.svg','url','https://github.com/'],
+ ], edges: [['minta','codebase'],['codebase','ai'],['model','ai'],['ai','editor'],['ai','terminal'],['ai','aturan'],['editor','github'],['terminal','github']] },
+ { name: 'Debug & Refactor', desc: 'Error → Cursor menelusuri → perbaikan → tes di terminal.', nodes: [
+  ['error','Error','Pesan & konteks','pemicu','icon:shield','command','Debug error ini, cari akar masalahnya: '],
+  ['ai','Cursor Agent','Menelusuri kode','ai','agent','primary',null],
+  ['refactor','Refactor Aman','Tanpa ubah perilaku','integrasi','icon:editor','command','Refactor bagian ini tanpa mengubah perilaku: '],
+  ['tes','Tes Terminal','Bukti hijau','keluaran','icon:check','module','TERMINAL'],
+ ], edges: [['error','ai'],['ai','refactor'],['refactor','tes']] },
+],
+'windsurf': [
+ { name: 'Cascade Bangun Fitur', desc: 'Fitur → Cascade memahami konteks → Windsurf menulis → pratinjau.', nodes: [
+  ['fitur','Fitur Baru','Yang mau dibangun','pemicu','icon:bolt','command','Buat prompt Cascade Windsurf untuk fitur ini: '],
+  ['cascade','Cascade','Alur agen berkonteks','data','icon:send','command','Jelaskan konteks proyek ini untuk Cascade: '],
+  ['ai','Windsurf','IDE agen Codeium','ai','agent','primary',null],
+  ['memori','Memori Proyek','Ingat keputusan','integrasi','icon:brain','command','Simpan keputusan proyek ini ke memori Windsurf: '],
+  ['pratinjau','Pratinjau','Lihat hasil di editor','keluaran','icon:browser','primary',null],
+  ['github','GitHub','Simpan hasil','keluaran','file:assets/github.svg','url','https://github.com/'],
+ ], edges: [['fitur','cascade'],['cascade','ai'],['ai','memori'],['ai','pratinjau'],['pratinjau','github']] },
+ { name: 'Perbaiki UI', desc: 'Masalah tampilan → Windsurf mengedit → pratinjau langsung.', nodes: [
+  ['masalah','Masalah UI','Yang terlihat salah','pemicu','icon:search','command','Perbaiki UI ini di Windsurf: '],
+  ['ai','Windsurf','Mengedit kode UI','ai','agent','primary',null],
+  ['pratinjau','Pratinjau Langsung','Bukti visual','keluaran','icon:browser','primary',null],
+ ], edges: [['masalah','ai'],['ai','pratinjau']] },
+],
+'replit-agent': [
+ { name: 'Ide ke Deploy', desc: 'Ide → Replit Agent menulis app → database & login → deploy online.', nodes: [
+  ['ide','Ide App','Ceritakan aplikasimu','pemicu','icon:bolt','command','Buat prompt Replit Agent untuk aplikasi ini: '],
+  ['ai','Replit Agent','Menulis di cloud','ai','agent','primary',null],
+  ['db','Database','Data aplikasi','integrasi','icon:database','command','Rancang database untuk aplikasi Replit ini: '],
+  ['login','Tambah Login','Akun pengguna','integrasi','icon:shield','command','Tambahkan login pengguna ke aplikasi ini: '],
+  ['deploy','Deploy Online','Aplikasi hidup','keluaran','icon:globe','command','Checklist deploy aplikasi Replit ini sampai online: '],
+  ['github','GitHub','Cadangan kode','keluaran','file:assets/github.svg','url','https://github.com/'],
+ ], edges: [['ide','ai'],['ai','db'],['ai','login'],['db','deploy'],['login','deploy'],['deploy','github']] },
+ { name: 'MVP Cepat', desc: 'MVP → fitur inti → perbaiki error → bagikan tautan.', nodes: [
+  ['mvp','MVP','Fitur inti saja','pemicu','icon:bolt','command','Buat MVP aplikasi ini, fitur inti dulu: '],
+  ['ai','Replit Agent','Bangun cepat','ai','agent','primary',null],
+  ['error','Perbaiki Error','Sampai jalan','integrasi','icon:shield','command','Perbaiki error aplikasi Replit ini: '],
+  ['bagikan','Bagikan Tautan','Siap diuji orang','keluaran','icon:send','primary',null],
+ ], edges: [['mvp','ai'],['ai','error'],['error','bagikan']] },
+],
+'crewai': [
+ { name: 'Crew Riset & Konten', desc: 'Tujuan → peneliti + penulis + reviewer bekerja sama → hasil akhir.', nodes: [
+  ['tujuan','Tujuan Crew','Hasil yang diminta','pemicu','icon:bolt','command','Susun crew CrewAI untuk tujuan ini: '],
+  ['peneliti','Peneliti','Kumpulkan fakta','data','icon:search','command','Tulis peran dan tugas peneliti crew untuk: '],
+  ['penulis','Penulis','Susun draf','data','icon:editor','command','Tulis peran dan tugas penulis crew untuk: '],
+  ['ai','CrewAI','Orkestrator tim','ai','agent','cli-run',null],
+  ['reviewer','Reviewer','Periksa kualitas','integrasi','icon:shield','command','Tulis peran reviewer crew untuk memeriksa: '],
+  ['hasil','Hasil Akhir','Konten siap pakai','keluaran','icon:doc','command','Gabungkan hasil crew jadi dokumen akhir: '],
+  ['jadwal','Jadwal via n8n','Crew berkala','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal menjalankan crew ini berkala: '],
+ ], edges: [['tujuan','peneliti'],['tujuan','penulis'],['peneliti','ai'],['penulis','ai'],['ai','reviewer'],['reviewer','hasil'],['jadwal','ai']] },
+ { name: 'Crew Bisnis', desc: 'Masalah bisnis → analis + strategi + eksekutor → rencana aksi.', nodes: [
+  ['masalah','Masalah Bisnis','Yang mau dipecahkan','pemicu','icon:chart','command','Susun crew bisnis CrewAI untuk masalah ini: '],
+  ['analis','Analis','Data & pasar','data','icon:chart','command','Tugas analis crew untuk masalah ini: '],
+  ['strategi','Strategi','Pilihan langkah','data','icon:doc','command','Tugas strategi crew untuk masalah ini: '],
+  ['ai','CrewAI','Koordinasi tim','ai','agent','cli-run',null],
+  ['aksi','Rencana Aksi','Langkah nyata','keluaran','icon:check','command','Ubah hasil crew jadi rencana aksi mingguan: '],
+ ], edges: [['masalah','analis'],['masalah','strategi'],['analis','ai'],['strategi','ai'],['ai','aksi']] },
+],
+'autogen': [
+ { name: 'Tim Agen Berdiskusi', desc: 'Masalah → agen-agen berdebat → kesimpulan → eksekusi terarah.', nodes: [
+  ['masalah','Masalah','Yang dipecahkan','pemicu','icon:bolt','command','Susun tim AutoGen untuk memecahkan masalah ini: '],
+  ['agenA','Agen Pengusul','Ide & solusi','data','icon:send','command','Tulis peran agen pengusul AutoGen untuk: '],
+  ['agenB','Agen Pengkritik','Uji kelemahan ide','data','icon:shield','command','Tulis peran agen pengkritik AutoGen untuk: '],
+  ['ai','AutoGen','Percakapan multi-agen','ai','agent','command','Jalankan diskusi tim AutoGen untuk masalah ini, akhiri dengan kesimpulan: '],
+  ['studio','AutoGen Studio','Susun tim visual','integrasi','icon:editor','docs',null],
+  ['kesimpulan','Kesimpulan','Keputusan akhir','keluaran','icon:doc','command','Ringkas diskusi agen jadi keputusan dan langkah: '],
+  ['pasang','Pasang Resmi','pip AutoGen','integrasi','icon:terminal','cli-install',null],
+ ], edges: [['masalah','agenA'],['masalah','agenB'],['agenA','ai'],['agenB','ai'],['ai','studio'],['ai','kesimpulan'],['pasang','ai']] },
+ { name: 'Debat Solusi', desc: 'Dua pendekatan → debat terstruktur → pilihan terbaik.', nodes: [
+  ['pilihan','Dua Pilihan','Pendekatan A vs B','pemicu','icon:doc','command','Debatkan dua pendekatan ini dengan tim AutoGen: '],
+  ['ai','AutoGen','Moderator debat','ai','agent','command','Moderasi debat solusi ini sampai ada pemenang beralasan: '],
+  ['keputusan','Keputusan','Pilihan + alasan','keluaran','icon:check','command','Tulis keputusan akhir debat ini beserta alasannya: '],
+ ], edges: [['pilihan','ai'],['ai','keputusan']] },
+],
+'langgraph': [
+ { name: 'Graf Agen Terstruktur', desc: 'Input → node rencana → cabang kondisi → persetujuan manusia → hasil terlacak.', nodes: [
+  ['input','Input Tugas','Data awal','pemicu','icon:bolt','command','Rancang graf LangGraph untuk tugas ini: '],
+  ['rencana','Node Rencana','Langkah & state','data','icon:doc','command','Tulis node rencana dan state LangGraph untuk: '],
+  ['ai','LangGraph','Orkestrasi graf','ai','agent','cli-run',null],
+  ['cabang','Cabang Kondisi','Jalur bercabang','integrasi','icon:git','command','Tambahkan cabang kondisi ke graf ini: '],
+  ['setuju','Persetujuan Manusia','Berhenti minta izin','integrasi','icon:shield','command','Tambahkan titik persetujuan manusia di graf ini: '],
+  ['smith','LangSmith','Lacak tiap langkah','integrasi','icon:search','url','https://smith.langchain.com/'],
+  ['hasil','Hasil Akhir','Output terstruktur','keluaran','icon:check','command','Tulis format hasil akhir graf ini: '],
+ ], edges: [['input','rencana'],['rencana','ai'],['ai','cabang'],['cabang','setuju'],['ai','smith'],['setuju','hasil']] },
+ { name: 'Graf Riset', desc: 'Pertanyaan → cari → nilai sumber → tulis jawaban bersumber.', nodes: [
+  ['tanya','Pertanyaan','Topik riset','pemicu','icon:search','command','Rancang graf riset LangGraph untuk pertanyaan ini: '],
+  ['cari','Node Pencarian','Kumpulkan sumber','data','icon:globe','command','Tulis node pencarian graf riset ini: '],
+  ['ai','LangGraph','Alur riset','ai','agent','cli-run',null],
+  ['nilai','Nilai Sumber','Saring yang lemah','integrasi','icon:shield','command','Nilai kualitas sumber riset ini: '],
+  ['jawab','Jawaban Bersumber','Siap dibaca','keluaran','icon:doc','command','Tulis jawaban akhir bersumber dari riset ini: '],
+ ], edges: [['tanya','cari'],['cari','ai'],['ai','nilai'],['nilai','jawab']] },
+],
+'browser-use': [
+ { name: 'Tugas Web Otomatis', desc: 'Tugas → Chrome sungguhan → buka situs, isi form, ekstrak → verifikasi.', nodes: [
+  ['tugas','Tugas Web','Situs & tujuan','pemicu','icon:bolt','command','Kerjakan tugas web ini dengan Browser Use, berhenti sebelum pembayaran/kirim final: '],
+  ['chrome','Chrome Asli','Browser yang dikendalikan','data','icon:browser','url','https://www.google.com/chrome/'],
+  ['model','Model AI','Mata & otak agen','data','openai','account',['ChatGPT','OpenAI']],
+  ['ai','Browser Use','Agen browser','ai','agent','cli-run',null],
+  ['form','Isi Form','Klik & ketik','integrasi','icon:editor','command','Isi form ini langkah demi langkah, tunjukkan sebelum kirim: '],
+  ['ekstrak','Ekstrak Data','Ambil isi halaman','integrasi','icon:doc','command','Ekstrak data dari halaman ini jadi tabel: '],
+  ['verifikasi','Verifikasi Hasil','Cek sebelum selesai','keluaran','icon:shield','command','Verifikasi hasil tugas web ini benar: '],
+  ['simpan','Simpan ke Sheets','Rekap hasil','keluaran','icon:chart','command','Simpan hasil ekstraksi ini ke spreadsheet: '],
+ ], edges: [['tugas','ai'],['chrome','ai'],['model','ai'],['ai','form'],['ai','ekstrak'],['form','verifikasi'],['ekstrak','simpan'],['verifikasi','simpan']] },
+ { name: 'Pantau Harga', desc: 'Jadwal → buka halaman harga → bandingkan → kabari perubahan.', nodes: [
+  ['jadwal','Jadwal Pantau','Cek berkala','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal memantau harga dengan Browser Use: '],
+  ['halaman','Halaman Harga','Situs yang dipantau','data','icon:globe','command','Pantau harga di halaman ini: '],
+  ['ai','Browser Use','Pembaca halaman','ai','agent','cli-run',null],
+  ['kabari','Kabari Perubahan','Email/WhatsApp','keluaran','file:assets/gmail.svg','account',['Gmail']],
+ ], edges: [['jadwal','ai'],['halaman','ai'],['ai','kabari']] },
+],
+'openhands': [
+ { name: 'Issue ke Kode', desc: 'Issue GitHub → sandbox Docker → OpenHands menulis & menguji → PR.', nodes: [
+  ['issue','Issue GitHub','Tugas terdefinisi','pemicu','file:assets/github.svg','url','https://github.com/'],
+  ['sandbox','Sandbox Docker','Ruang kerja aman','data','file:assets/providers/docker.svg','url','https://www.docker.com/'],
+  ['model','Model AI','Otak pilihanmu','data','claude','account',['Claude']],
+  ['ai','OpenHands','Engineer terbuka','ai','agent','cli-run',null],
+  ['kode','Tulis Kode','Implementasi issue','integrasi','icon:editor','command','Kerjakan issue ini sampai tes hijau: '],
+  ['tes','Jalankan Tes','Bukti di sandbox','integrasi','icon:check','command','Jalankan tes repo ini dan laporkan: '],
+  ['pr','Pull Request','Siap review','keluaran','file:assets/github.svg','url','https://github.com/'],
+ ], edges: [['issue','ai'],['sandbox','ai'],['model','ai'],['ai','kode'],['kode','tes'],['tes','pr']] },
+ { name: 'Perbaiki Repo', desc: 'Repo bermasalah → diagnosis → perbaikan → tes ulang.', nodes: [
+  ['repo','Repo Bermasalah','Error yang muncul','pemicu','icon:shield','command','Diagnosis repo ini, cari penyebab error: '],
+  ['ai','OpenHands','Memperbaiki di sandbox','ai','agent','cli-run',null],
+  ['tes','Tes Ulang','Pastikan sembuh','keluaran','icon:check','command','Tes ulang sesudah perbaikan ini: '],
+ ], edges: [['repo','ai'],['ai','tes']] },
+],
+'aider': [
+ { name: 'Pair Coding Terminal', desc: 'Permintaan edit → repo git + model → Aider mengedit → commit rapi.', nodes: [
+  ['minta','Permintaan Edit','Chat bahasa alami','pemicu','icon:send','command','Edit kode ini dengan Aider, jelaskan rencananya: '],
+  ['repo','Repo Git','Konteks file','data','icon:git','url','https://github.com/'],
+  ['model','Model Pilihan','Claude/DeepSeek/GPT','data','file:assets/providers/deepseek.svg','account',['DeepSeek']],
+  ['ai','Aider','Pair programmer','ai','agent','cli-run',null],
+  ['edit','Edit File','Perubahan terarah','integrasi','icon:editor','command','Terapkan edit ini ke file terkait saja: '],
+  ['commit','Commit Git','Riwayat rapi','keluaran','icon:git','command','Buat pesan commit untuk perubahan ini: '],
+  ['tes','Tes Cepat','Cek tidak rusak','keluaran','icon:check','command','Jalankan tes cepat sesudah edit ini: '],
+ ], edges: [['minta','ai'],['repo','ai'],['model','ai'],['ai','edit'],['edit','commit'],['edit','tes']] },
+ { name: 'Refactor Kecil', desc: 'Kode kusut → Aider merapikan → commit per langkah.', nodes: [
+  ['kusut','Kode Kusut','Bagian yang dirapikan','pemicu','icon:file','command','Refactor bagian kode ini jadi lebih sederhana: '],
+  ['ai','Aider','Merapikan bertahap','ai','agent','cli-run',null],
+  ['commit','Commit Bertahap','Mudah dibatalkan','keluaran','icon:git','command','Pecah refactor ini jadi commit kecil: '],
+ ], edges: [['kusut','ai'],['ai','commit']] },
+],
+'cline': [
+ { name: 'Plan lalu Act', desc: 'Tugas → Mode Plan menyusun → kamu setujui → Mode Act mengeksekusi di VS Code.', nodes: [
+  ['tugas','Tugas Coding','Tujuan akhir','pemicu','icon:bolt','command','Susun rencana Cline Mode Plan untuk tugas ini: '],
+  ['plan','Mode Plan','Rencana transparan','data','icon:doc','command','Tulis rencana langkah Cline untuk tugas ini: '],
+  ['model','Model AI','Claude/GPT/Gemini','data','claude','account',['Claude']],
+  ['ai','Cline','Agen di VS Code','ai','agent','primary',null],
+  ['act','Mode Act','Eksekusi seizinmu','integrasi','icon:editor','command','Jalankan rencana ini dengan Mode Act, minta izin tiap langkah berisiko: '],
+  ['vscode','VS Code','Editor tempat kerja','integrasi','file:assets/vscode.svg','url','https://code.visualstudio.com/'],
+  ['mcp','MCP Tools','Perkakas tambahan','integrasi','icon:mcp','docs',null],
+  ['github','GitHub','Hasil akhir','keluaran','file:assets/github.svg','url','https://github.com/'],
+ ], edges: [['tugas','plan'],['plan','ai'],['model','ai'],['ai','act'],['ai','vscode'],['ai','mcp'],['act','github']] },
+ { name: 'Perbaiki dengan Izin', desc: 'Bug → Cline menunjukkan langkah → kamu setujui → perbaikan.', nodes: [
+  ['bug','Bug','Gejala error','pemicu','icon:shield','command','Perbaiki bug ini dengan Cline, tunjukkan langkah dulu: '],
+  ['ai','Cline','Menelusuri & mengusulkan','ai','agent','primary',null],
+  ['setuju','Persetujuanmu','Kamu yang memutuskan','keluaran','icon:check','command','Ringkas usulan perbaikan ini untuk saya setujui: '],
+ ], edges: [['bug','ai'],['ai','setuju']] },
+],
+'autogpt': [
+ { name: 'Agent Otonom Bertahap', desc: 'Tujuan → blok agent AutoGPT → jalan bertahap di Docker → hasil.', nodes: [
+  ['tujuan','Tujuan','Hasil akhir','pemicu','icon:bolt','command','Rancang agent AutoGPT untuk tujuan ini: '],
+  ['blok','Blok Agent','Rangkaian langkah','data','icon:doc','command','Susun blok-blok agent AutoGPT untuk tujuan ini: '],
+  ['model','Model AI','Otak agent','data','openai','account',['ChatGPT','OpenAI']],
+  ['ai','AutoGPT','Platform agent','ai','agent','primary',null],
+  ['docker','Docker Self-Host','Rumah agent','integrasi','file:assets/providers/docker.svg','cli-install',null],
+  ['jalan','Jalan Bertahap','Eksekusi terpantau','integrasi','icon:send','command','Jalankan agent ini bertahap, laporkan tiap tahap: '],
+  ['hasil','Hasil Akhir','Output tujuan','keluaran','icon:check','command','Ringkas hasil akhir agent ini: '],
+  ['jadwal','Jadwal via n8n','Agent berkala','jadwal','icon:check','schedule','Buat otomasi n8n terjadwal menjalankan agent AutoGPT berkala: '],
+ ], edges: [['tujuan','blok'],['blok','ai'],['model','ai'],['ai','docker'],['ai','jalan'],['jalan','hasil'],['jadwal','ai']] },
+ { name: 'Otomasi Blok', desc: 'Proses berulang → blok otomasi → jalan sendiri → laporan.', nodes: [
+  ['proses','Proses Berulang','Yang diotomasi','pemicu','icon:gear','command','Ubah proses berulang ini jadi otomasi blok AutoGPT: '],
+  ['ai','AutoGPT','Perangkai blok','ai','agent','primary',null],
+  ['laporan','Laporan Jalan','Bukti eksekusi','keluaran','icon:doc','command','Buat laporan eksekusi otomasi ini: '],
+ ], edges: [['proses','ai'],['ai','laporan']] },
+],
+'open-interpreter': [
+ { name: 'Perintah Komputer dari Chat', desc: 'Chat → model terbuka → Open Interpreter di terminal → file & git seizinmu.', nodes: [
+  ['chat','Perintah Chat','Bahasa alami','pemicu','icon:send','command','Kerjakan perintah komputer ini, minta konfirmasi sebelum mengubah file: '],
+  ['model','Model Terbuka','Otak pilihanmu','data','openai','account',['ChatGPT','OpenAI']],
+  ['ai','Open Interpreter','Agen terminal','ai','agent','cli-run',null],
+  ['terminal','Terminal','Perintah nyata','integrasi','icon:terminal','cli-run',null],
+  ['file','File PC','Dokumen & folder','integrasi','icon:file','command','Kelola file ini seizin saya, jelaskan dulu: '],
+  ['git','Git','Repo & riwayat','integrasi','icon:git','url','https://github.com/'],
+  ['konfirmasi','Konfirmasi Aksi','Kamu menyetujui','keluaran','icon:shield','command','Ringkas aksi yang akan dijalankan untuk saya setujui: '],
+ ], edges: [['chat','ai'],['model','ai'],['ai','terminal'],['ai','file'],['ai','git'],['terminal','konfirmasi']] },
+ { name: 'Kelola File & Data', desc: 'Folder berantakan → rencana rapi → eksekusi terkonfirmasi.', nodes: [
+  ['folder','Folder Berantakan','Yang dirapikan','pemicu','icon:file','command','Buat rencana merapikan folder ini: '],
+  ['ai','Open Interpreter','Eksekutor lokal','ai','agent','cli-run',null],
+  ['hasil','Folder Rapi','Struktur jelas','keluaran','icon:check','command','Laporkan struktur folder sesudah dirapikan: '],
+ ], edges: [['folder','ai'],['ai','hasil']] },
+],
+};

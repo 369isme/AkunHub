@@ -3993,3 +3993,48 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .agent-feature-btn { border: 1px solid #263244; background: #0d1420; color: #cbd5e1; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; font-weight: 650; cursor: pointer; text-align: left; }
 .agent-feature-btn:hover { border-color: #14b8a6; color: #fff; }
 .agent-feature-btn small { display: block; color: #7c8aa0; font-weight: 600; margin-top: 1px; }
+
+/* v1.5.35: Peta Workflow Canggih per AI agent — kanvas gelap,
+ * node membulat label Indonesia, konektor melengkung pulsa cahaya,
+ * node menyala bergantian, AI di tengah. Animasi CSS hemat dan
+ * berhenti saat panel ditutup / gerak dikurangi. */
+.agent-flow-panel { margin-top: 12px; border: 1px solid #263244; border-radius: 14px; background: #05070d; padding: 12px 14px; }
+.agent-flow-panel > summary { cursor: pointer; color: #e2e8f0; font-weight: 800; font-size: 14px; }
+.agent-flow-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.agent-flow-tab { border: 1px solid #334155; background: #0d1420; color: #cbd5e1; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.agent-flow-tab.on { border-color: var(--ag-accent, #14b8a6); color: #fff; background: #0b2530; box-shadow: 0 0 12px rgba(20,184,166,.35); }
+.agent-flow-zoom { margin-left: auto; display: inline-flex; gap: 6px; }
+.agent-flow-zoom button { border: 1px solid #334155; background: #0d1420; color: #e2e8f0; border-radius: 9px; min-width: 34px; padding: 6px 9px; font-weight: 800; cursor: pointer; }
+.agent-flow-zoom button:hover { border-color: var(--ag-accent, #14b8a6); }
+.agent-flow-desc { color: #94a3b8; font-size: 12.5px; line-height: 1.5; margin: 9px 0; overflow-wrap: anywhere; }
+.agent-flow-view { overflow: auto; max-height: 620px; border: 1px solid #1e293b; border-radius: 14px; background: radial-gradient(900px 480px at 50% 42%, rgba(124,58,237,.20), transparent 62%), radial-gradient(700px 420px at 18% 18%, rgba(20,184,166,.13), transparent 60%), #04060c; }
+.agent-flow-spacer { position: relative; }
+.agent-flow-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.agent-flow-edges { position: absolute; left: 0; top: 0; pointer-events: none; }
+.flow-edge { fill: none; stroke: rgba(148,163,184,.38); stroke-width: 2; }
+.flow-pulse { fill: none; stroke: var(--ag-accent, #2dd4bf); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 3 46; filter: drop-shadow(0 0 5px var(--ag-accent, #2dd4bf)); animation: flowPulse 2.6s linear infinite; }
+@keyframes flowPulse { to { stroke-dashoffset: -98; } }
+.flow-node { position: absolute; display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid #334155; border-radius: 16px; background: linear-gradient(160deg, rgba(30,41,59,.92), rgba(10,15,26,.96)); color: #e2e8f0; padding: 10px 12px; cursor: pointer; animation: flowNodeGlow 4.5s ease-in-out infinite; }
+.flow-node:hover { border-color: var(--ag-accent, #14b8a6); }
+.flow-node.is-ai { border-color: var(--ag-accent, #14b8a6); background: linear-gradient(160deg, rgba(76,29,149,.55), rgba(10,15,26,.97)); box-shadow: 0 0 22px rgba(124,58,237,.45); }
+@keyframes flowNodeGlow { 0%, 100% { box-shadow: 0 0 0 rgba(45,212,191,0); } 50% { box-shadow: 0 0 16px rgba(45,212,191,.38); } }
+.flow-node .agent-center-logo { width: 44px; height: 44px; flex: 0 0 44px; }
+.flow-node-logo { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 11px; background: rgba(255,255,255,.06); overflow: hidden; }
+.flow-node-logo img, .flow-node-logo svg { width: 28px; height: 28px; object-fit: contain; }
+.flow-node-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.flow-node-text b { font-size: 13.5px; line-height: 1.2; overflow-wrap: anywhere; }
+.flow-node-text small { color: #94a3b8; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+.flow-node-status { font-size: 11px; font-weight: 700; margin-top: 2px; }
+.flow-node-status.ok { color: #34d399; }
+.flow-node-status.done { color: #5eead4; }
+.flow-node-status.idle { color: #fbbf24; }
+.flow-node-status.wait { color: #93c5fd; }
+.flow-node-kind { position: absolute; top: -9px; right: 10px; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #0b1220; background: #94a3b8; border-radius: 999px; padding: 2px 8px; }
+.flow-node.kind-pemicu .flow-node-kind { background: #f59e0b; }
+.flow-node.kind-data .flow-node-kind { background: #38bdf8; }
+.flow-node.kind-ai .flow-node-kind { background: #a78bfa; }
+.flow-node.kind-integrasi .flow-node-kind { background: #34d399; }
+.flow-node.kind-keluaran .flow-node-kind { background: #fb7185; }
+.flow-node.kind-jadwal .flow-node-kind { background: #facc15; }
+.agent-flow-panel:not([open]) .flow-pulse, .agent-flow-panel:not([open]) .flow-node { animation: none; }
+@media (prefers-reduced-motion: reduce) { .flow-pulse, .flow-node { animation: none; } }
