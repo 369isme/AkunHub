@@ -4088,3 +4088,162 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .agent-feature-title span { color: #94a3b8; font-size: 12.5px; overflow-wrap: anywhere; }
 .agent-feature-view { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .agent-replica-bubble, .agent-replica-card, .agent-replica-wires path, .agent-replica-center { animation: none; } }
+
+/* v1.5.36: logo ASLI jelas di semua kartu/node hub + tampilan
+ * semenarik gambar Gemini CLI. Logo merek (img) di ubin putih
+ * bersih supaya logo gelap (GitHub, Cursor, Devin, Cline,
+ * AutoGPT, Windsurf, OpenRouter) terbaca di kartu gelap; warna
+ * brand tidak diubah. Ikon generik fitur (svg garis) tetap di
+ * kaca gelap. Chip gradien, peta workflow berkilau, bar loading
+ * tipis. Semua CSS ringan, tanpa animasi berat. */
+.agent-replica-provider-logo img,.agent-replica-integration-logo img{
+  background:rgba(248,250,255,.96);border-radius:22%;padding:9%;box-sizing:border-box;
+  box-shadow:0 0 14px rgba(147,197,253,.35),inset 0 0 0 1px rgba(99,102,241,.35)}
+.agent-replica-center-logo .agent-center-logo.on-white{
+  background:#fff;box-shadow:0 0 18px rgba(147,197,253,.55),0 2px 10px rgba(0,0,0,.35);padding:.35cqw}
+.agent-node-logo img{background:rgba(248,250,255,.96);border-radius:22%;padding:9%;box-sizing:border-box}
+.flow-node-logo{background:rgba(248,250,255,.10)}
+.flow-node-logo img{background:rgba(248,250,255,.96);border-radius:8px;padding:3px;box-sizing:border-box;width:32px;height:32px}
+.agent-replica-chip{background:linear-gradient(90deg,rgba(124,58,237,.55),rgba(30,27,75,.92) 65%);box-shadow:0 0 16px rgba(139,92,246,.45),inset 0 1px 0 rgba(255,255,255,.14)}
+.agent-menu-chip{background:linear-gradient(90deg,rgba(20,184,166,.28),rgba(4,33,30,.95) 70%);border-color:rgba(45,212,191,.55);box-shadow:0 0 10px rgba(20,184,166,.22)}
+.agent-flow-view{background:
+  radial-gradient(rgba(147,197,253,.5) 1px,transparent 1.4px),
+  radial-gradient(900px 480px at 50% 42%,rgba(124,58,237,.24),transparent 62%),
+  radial-gradient(700px 420px at 18% 18%,rgba(20,184,166,.15),transparent 60%),
+  radial-gradient(700px 420px at 86% 82%,rgba(217,70,239,.12),transparent 60%),#04060c;
+  background-size:34px 34px,auto,auto,auto,auto}
+.flow-node{background:linear-gradient(160deg,rgba(49,46,129,.72),rgba(10,15,26,.96) 68%);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 6px 18px rgba(0,0,0,.38)}
+#tabLoadingBar{height:3px;overflow:hidden;background:transparent;opacity:0;transition:opacity .18s ease;pointer-events:none}
+#tabLoadingBar span{display:block;height:100%;width:38%;border-radius:999px;
+  background:linear-gradient(90deg,transparent,#2dd4bf,#8b5cf6,transparent)}
+#tabLoadingBar.on{opacity:1}
+#tabLoadingBar.on span{animation:tabLoadingSlide 1.15s ease-in-out infinite}
+@keyframes tabLoadingSlide{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+@media (prefers-reduced-motion:reduce){#tabLoadingBar.on span{animation:none;width:100%}}
+
+/* v1.5.36 kolom pencarian negara di panel VPN/Proxy */
+.vpn-country-search{width:100%;box-sizing:border-box;margin:2px 0 8px;padding:9px 12px;border-radius:10px;border:1.5px solid rgba(45,212,191,.55);background:rgba(255,255,255,.06);color:#e8f4f2;font:inherit;font-size:13px;font-weight:700;outline:none}
+.vpn-country-search::placeholder{color:#8aa39e;font-weight:600}
+.vpn-country-search:focus{border-color:#2dd4bf;box-shadow:0 0 0 3px rgba(45,212,191,.22)}
+.vpn-country-row[hidden],.vpn-country-group[hidden]{display:none}
+.vpn-country-empty{padding:14px 10px;text-align:center;font-size:12.5px;font-weight:700;color:#9fb3b0}
+.vpn-country-empty[hidden]{display:none}
+
+/* v1.5.36 dibuat ulang jauh lebih menarik, persis rasa gambar
+ * Gemini CLI user: nebula berkilau bintang, kartu kaca gradien
+ * tepi neon warna-warni + bayangan dalam, lingkar robot
+ * bercahaya, gelembung kata gradien, chip pill gradien menyala,
+ * tombol oranye gradien bercahaya, peta fitur node kaca neon.
+ * CSS ringan: gradien + bayangan saja, animasi lama dipertahankan. */
+.agent-replica-stage{
+  background:
+    radial-gradient(58% 72% at 50% 46%,rgba(124,58,237,.34),transparent 64%),
+    radial-gradient(42% 55% at 8% 12%,rgba(56,189,248,.22),transparent 62%),
+    radial-gradient(44% 58% at 94% 16%,rgba(217,70,239,.24),transparent 62%),
+    radial-gradient(46% 55% at 10% 96%,rgba(45,212,191,.16),transparent 62%),
+    radial-gradient(48% 58% at 92% 98%,rgba(59,130,246,.20),transparent 62%),
+    linear-gradient(rgba(3,4,18,.30),rgba(3,4,18,.55)),
+    url('assets/agent-replica-bg.webp') center/cover no-repeat,#03040f;
+  box-shadow:inset 0 0 9cqw rgba(2,3,16,.85),0 1.2cqw 3cqw rgba(0,0,0,.5),0 0 2.4cqw rgba(124,58,237,.35)}
+.agent-replica-frame{border-color:rgba(150,130,255,.75);box-shadow:0 0 1.6cqw rgba(124,58,237,.55),inset 0 0 1.6cqw rgba(56,189,248,.22)}
+.agent-replica-inner{border-color:rgba(99,102,241,.45);background:radial-gradient(70% 90% at 50% 45%,rgba(76,29,149,.14),rgba(5,6,26,.05) 70%)}
+.agent-replica-title{text-shadow:0 0 1.1cqw rgba(167,139,250,.85),0 .15cqw .4cqw rgba(0,0,0,.9)}
+.agent-replica-back{background:linear-gradient(160deg,rgba(76,60,180,.72),rgba(16,14,54,.94));border-color:rgba(167,139,250,.8);box-shadow:0 0 1.2cqw rgba(124,58,237,.5),inset 0 1px 0 rgba(255,255,255,.22)}
+.agent-replica-primary{background:linear-gradient(180deg,#ffb03c,#f97316 55%,#ea580c);border:1px solid rgba(255,205,140,.9);box-shadow:0 0 2.2cqw rgba(249,115,22,.75),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -.5cqw 1cqw rgba(154,52,18,.55)}
+.agent-replica-card{
+  background:
+    linear-gradient(115deg,rgba(255,255,255,.14),rgba(255,255,255,0) 42%),
+    linear-gradient(165deg,rgba(72,58,168,.78),rgba(24,20,78,.92) 55%,rgba(10,10,40,.96));
+  border-width:1.5px;border-color:rgba(150,140,255,.85);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 1.8cqw rgba(124,58,237,.38),0 .7cqw 1.6cqw rgba(0,0,0,.55),0 0 1.4cqw rgba(99,102,241,.45)}
+.agent-replica-module{border-color:rgba(232,121,249,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 1.8cqw rgba(217,70,239,.35),0 .7cqw 1.6cqw rgba(0,0,0,.55),0 0 1.5cqw rgba(217,70,239,.5)}
+.agent-replica-module-ico{filter:drop-shadow(0 0 .8cqw rgba(240,140,255,.95))}
+.agent-replica-provider.has,.agent-replica-integration.has{
+  background:linear-gradient(115deg,rgba(255,255,255,.12),rgba(255,255,255,0) 42%),linear-gradient(165deg,rgba(16,84,66,.82),rgba(8,44,40,.94) 60%,rgba(6,30,28,.96));
+  border-color:rgba(52,230,170,.95);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 1.8cqw rgba(45,230,200,.35),0 .7cqw 1.6cqw rgba(0,0,0,.55),0 0 1.6cqw rgba(45,230,200,.55)}
+.agent-replica-provider-logo img,.agent-replica-integration-logo img{
+  box-shadow:0 0 1.2cqw rgba(147,197,253,.65),inset 0 0 0 1px rgba(99,102,241,.45),0 .3cqw .8cqw rgba(0,0,0,.45)}
+.agent-replica-wires path{stroke:#e879f9;stroke-width:3;filter:drop-shadow(0 0 6px #d946ef)}
+.agent-replica-wires .agent-replica-arrow{stroke:#38e1ff;filter:drop-shadow(0 0 7px #38bdf8)}
+.agent-replica-ring-img{filter:saturate(1.25) contrast(1.08) drop-shadow(0 0 1.6cqw rgba(168,85,247,.65))}
+.agent-replica-center-name{text-shadow:0 0 1.4cqw rgba(167,139,250,.95),0 .15cqw .5cqw rgba(0,0,0,.95)}
+.agent-replica-center-sub{color:#e9d5ff;text-shadow:0 0 1cqw rgba(217,70,239,.9)}
+.agent-replica-bubble{
+  background:linear-gradient(135deg,rgba(139,92,246,.96),rgba(76,29,149,.96) 60%,rgba(49,20,110,.97));
+  color:#fff;border:1.5px solid rgba(232,180,255,.9);
+  box-shadow:0 .8cqw 2cqw rgba(0,0,0,.55),0 0 1.8cqw rgba(217,70,239,.6),inset 0 1px 0 rgba(255,255,255,.35)}
+.agent-replica-bubble::after{border-right-color:rgba(109,64,220,.97)}
+.agent-replica-chip{border-color:rgba(220,210,255,.85);color:#fff;
+  box-shadow:0 0 1.4cqw rgba(139,92,246,.65),inset 0 1px 0 rgba(255,255,255,.35)}
+.agent-replica-chip:nth-child(1){background:linear-gradient(90deg,rgba(14,116,160,.95),rgba(30,27,110,.95))}
+.agent-replica-chip:nth-child(2){background:linear-gradient(90deg,rgba(124,58,237,.95),rgba(49,20,110,.95))}
+.agent-replica-chip:nth-child(3){background:linear-gradient(90deg,rgba(192,38,211,.92),rgba(76,20,110,.95))}
+.agent-replica-chip:nth-child(4){background:linear-gradient(90deg,rgba(13,148,136,.95),rgba(10,60,80,.95))}
+.agent-replica-exec{
+  background:linear-gradient(90deg,rgba(109,64,220,.97),rgba(168,85,247,.97) 52%,rgba(217,70,239,.95));
+  border:1.5px solid rgba(240,225,255,.9);border-radius:999px;
+  box-shadow:0 0 2.4cqw rgba(192,80,255,.8),inset 0 1px 0 rgba(255,255,255,.45),0 .6cqw 1.4cqw rgba(0,0,0,.5)}
+.agent-flow-view{
+  background:
+    radial-gradient(rgba(190,220,255,.55) 1px,transparent 1.5px),
+    radial-gradient(900px 500px at 50% 42%,rgba(124,58,237,.34),transparent 62%),
+    radial-gradient(720px 440px at 12% 10%,rgba(56,189,248,.20),transparent 60%),
+    radial-gradient(760px 460px at 90% 88%,rgba(217,70,239,.20),transparent 60%),
+    radial-gradient(560px 380px at 88% 8%,rgba(45,230,200,.12),transparent 60%),#03040f;
+  background-size:34px 34px,auto,auto,auto,auto;
+  border-color:rgba(129,110,255,.55);box-shadow:inset 0 0 90px rgba(2,3,16,.8),0 0 26px rgba(124,58,237,.28)}
+.flow-edge{stroke:rgba(190,170,255,.55);stroke-width:2.4;filter:drop-shadow(0 0 4px rgba(168,85,247,.7))}
+.flow-pulse{stroke-width:3.2;filter:drop-shadow(0 0 7px var(--ag-accent,#2dd4bf))}
+.flow-node{
+  background:linear-gradient(115deg,rgba(255,255,255,.13),rgba(255,255,255,0) 42%),linear-gradient(160deg,rgba(66,54,150,.85),rgba(14,12,52,.97) 68%);
+  border-width:1.5px;border-color:rgba(150,140,255,.85);border-radius:18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 0 22px rgba(124,58,237,.35),0 10px 24px rgba(0,0,0,.55),0 0 18px rgba(99,102,241,.4)}
+.flow-node.kind-pemicu{border-color:rgba(74,222,128,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 10px 24px rgba(0,0,0,.55),0 0 18px rgba(34,197,94,.5)}
+.flow-node.kind-data{border-color:rgba(56,189,248,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 10px 24px rgba(0,0,0,.55),0 0 18px rgba(56,189,248,.5)}
+.flow-node.kind-integrasi{border-color:rgba(244,114,182,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 10px 24px rgba(0,0,0,.55),0 0 18px rgba(244,114,182,.5)}
+.flow-node.kind-keluaran{border-color:rgba(45,212,191,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 10px 24px rgba(0,0,0,.55),0 0 18px rgba(45,212,191,.5)}
+.flow-node.kind-jadwal{border-color:rgba(250,204,21,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 10px 24px rgba(0,0,0,.55),0 0 18px rgba(245,158,11,.5)}
+.flow-node.is-ai{
+  background:linear-gradient(115deg,rgba(255,255,255,.16),rgba(255,255,255,0) 42%),linear-gradient(160deg,rgba(109,64,220,.88),rgba(40,18,110,.97) 70%);
+  border-color:rgba(216,180,254,.95);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 30px rgba(217,70,239,.4),0 12px 28px rgba(0,0,0,.6),0 0 34px rgba(168,85,247,.75)}
+.flow-node-kind{box-shadow:0 0 12px rgba(168,85,247,.55),inset 0 1px 0 rgba(255,255,255,.5)}
+.flow-node-logo img{box-shadow:0 0 12px rgba(147,197,253,.55)}
+
+/* v1.5.36 colour jiplak persis gambar Gemini CLI user untuk
+ * SEMUA agent: latar hitam-ungu gelap nebula violet, kartu ungu
+ * gelap tepi violet/cyan, kabel cyan-violet, lingkar
+ * cyan-violet-magenta, robot putih-ungu mata cyan, tombol
+ * oranye, EXECUTE ungu gelap, aksen magenta, hijau hanya aktif.
+ * Jangan warna lain menyimpang. */
+.agent-replica-stage{background:
+  radial-gradient(56% 70% at 50% 46%,rgba(76,29,149,.42),transparent 64%),
+  radial-gradient(40% 52% at 8% 12%,rgba(30,80,180,.22),transparent 62%),
+  radial-gradient(42% 55% at 94% 16%,rgba(150,40,190,.24),transparent 62%),
+  linear-gradient(rgba(1,1,16,.62),rgba(1,1,16,.78)),
+  url('assets/agent-replica-bg.webp') center/cover no-repeat,#010112}
+.agent-replica-card{background:
+  linear-gradient(115deg,rgba(255,255,255,.08),rgba(255,255,255,0) 42%),
+  linear-gradient(165deg,rgba(30,27,92,.94),rgba(10,10,48,.97) 60%,rgba(6,6,38,.98));
+  border-color:rgba(129,110,255,.85)}
+.agent-replica-module{border-color:rgba(167,139,250,.9)}
+.agent-replica-provider.has,.agent-replica-integration.has{
+  background:linear-gradient(165deg,rgba(10,52,44,.94),rgba(5,30,28,.97));
+  border-color:rgba(52,211,153,.95)}
+.agent-replica-wires path{stroke:#a78bfa;filter:drop-shadow(0 0 5px #8b5cf6)}
+.agent-replica-wires .agent-replica-arrow{stroke:#38e1ff;filter:drop-shadow(0 0 6px #38bdf8)}
+.agent-replica-primary{background:linear-gradient(180deg,#fb923c,#f37617 60%,#ea580c)}
+.agent-replica-exec{background:linear-gradient(180deg,rgba(76,29,149,.97),rgba(43,7,115,.98));
+  border-color:rgba(192,132,252,.9);border-radius:1cqw}
+.agent-replica-chip:nth-child(1){background:linear-gradient(90deg,rgba(14,90,140,.95),rgba(30,27,92,.95))}
+.agent-replica-chip:nth-child(2){background:linear-gradient(90deg,rgba(109,64,220,.95),rgba(43,16,110,.95))}
+.agent-replica-chip:nth-child(3){background:linear-gradient(90deg,rgba(168,50,200,.92),rgba(60,16,110,.95))}
+.agent-replica-chip:nth-child(4){background:linear-gradient(90deg,rgba(60,60,200,.95),rgba(20,20,92,.95))}
+.agent-flow-view{background:
+  radial-gradient(rgba(190,220,255,.5) 1px,transparent 1.5px),
+  radial-gradient(900px 500px at 50% 42%,rgba(76,29,149,.40),transparent 62%),
+  radial-gradient(720px 440px at 12% 10%,rgba(30,80,180,.20),transparent 60%),
+  radial-gradient(760px 460px at 90% 88%,rgba(150,40,190,.20),transparent 60%),#010112;
+  background-size:34px 34px,auto,auto,auto}
+.flow-node{background:linear-gradient(160deg,rgba(30,27,92,.94),rgba(6,6,38,.98) 68%);
+  border-color:rgba(129,110,255,.85)}

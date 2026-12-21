@@ -89,6 +89,10 @@ contextBridge.exposeInMainWorld('istana', {
   onTabUpdated: (callback) => {
     ipcRenderer.on('viewer:tab-updated', (_event, data) => callback(data));
   },
+  /* v1.5.36: indikator loading tab (bar tipis) dari main. */
+  onTabLoading: (callback) => {
+    ipcRenderer.on('viewer:tab-loading', (_event, data) => callback(data));
+  },
   /* v1.1.29: tab baru yang dibuat dari main process (tautan ke situs
    * luar dari tab akun) — renderer menambahkannya ke tab strip. */
   onTabOpened: (callback) => {

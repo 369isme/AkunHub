@@ -1032,7 +1032,7 @@ window.AGENT_MENU = {
    "ChatGPT",
    "OpenAI"
   ],
-  "cap": "Coding agentik OpenAI: sandbox, AGENTS.md, tugas repo siap merge.",
+  "cap": "Coding agentik OpenAI: repo, ubah kode, tes, review diff, perbaiki bug, buat PR, terminal, MCP, skill, AGENTS.md.",
   "modules": [
    {
     "icon": "terminal",
@@ -1086,64 +1086,65 @@ window.AGENT_MENU = {
   ],
   "right": [
    {
-    "label": "GitHub",
-    "sub": "Repo & PR",
+    "label": "Repo",
+    "sub": "GitHub repo & PR",
     "act": "url",
     "arg": "https://github.com/",
     "logo": "file:assets/github.svg"
    },
    {
-    "label": "Tugas repo",
-    "sub": "Prompt khas",
+    "label": "Ubah Kode",
+    "sub": "Implementasi fitur",
     "act": "command",
-    "arg": "Kerjakan tugas repo ini sampai siap merge, jalankan tes: ",
+    "arg": "Ubah kode repo ini untuk fitur berikut, jalankan tes: ",
     "logo": "icon:bolt"
    },
    {
-    "label": "Review kode",
-    "sub": "Prompt khas",
+    "label": "Review Diff",
+    "sub": "Periksa perubahan",
     "act": "command",
-    "arg": "Review kode ini, temukan bug/risiko dan perbaiki: ",
+    "arg": "Review diff ini, temukan bug/risiko dan perbaiki: ",
     "logo": "icon:search"
    },
    {
-    "label": "Group Room",
-    "sub": "Peserta Codex",
-    "act": "group",
-    "arg": "Kerjakan dengan Codex: ",
+    "label": "Perbaiki Bug",
+    "sub": "Dari gejala ke akar",
+    "act": "command",
+    "arg": "Perbaiki bug ini dari gejala sampai akar masalah, tambah tes regresi: ",
     "logo": "icon:send"
    },
    {
-    "label": "API",
-    "sub": "Platform OpenAI",
-    "act": "url",
-    "arg": "https://platform.openai.com/docs",
+    "label": "Tes",
+    "sub": "Jalankan + tulis tes",
+    "act": "command",
+    "arg": "Jalankan tes repo ini dan tulis tes yang kurang: ",
     "logo": "icon:gear"
    },
    {
-    "label": "Docs",
-    "sub": "Dokumentasi resmi",
-    "act": "docs",
+    "label": "Buat PR",
+    "sub": "Siap merge",
+    "act": "command",
+    "arg": "Siapkan pull request dari perubahan ini: ringkasan, tes, risiko: ",
     "arg": null,
     "logo": "icon:doc"
    }
   ],
   "chips": [
    {
-    "label": "Implementasi fitur",
-    "prompt": "Implementasikan fitur ini + tes: "
+    "label": "Terminal",
+    "prompt": "Jalankan di terminal folder proyek, jelaskan tiap perintah: "
    },
    {
-    "label": "Cari bug",
-    "prompt": "Telusuri bug ini dari gejala sampai akar masalah: "
+    "label": "MCP",
+    "prompt": "Pasang/atur MCP untuk Codex di repo ini: "
    },
    {
-    "label": "Tulis tes",
-    "prompt": "Tulis tes untuk modul ini, fokus kasus tepi: "
+    "label": "Skill",
+    "prompt": "Buat skill Codex untuk tugas berulang ini: "
    },
    {
-    "label": "Migrasi kode",
-    "prompt": "Migrasikan kode ini dengan aman, langkah kecil terverifikasi: "
+    "label": "AGENTS.md",
+    "prompt": "Tulis/perbarui AGENTS.md repo ini: aturan, perintah tes, gaya kode: "
    }
   ]
  },

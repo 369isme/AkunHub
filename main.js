@@ -178,7 +178,7 @@ const SLEEP_CHECK_MS = 30000; /* v1.5.13: periksa tiap 30 detik (loop murah) sup
 const SLEEP_MINUTES_MIN = 0; /* 0 = tidak pernah tidur otomatis */
 const SLEEP_MINUTES_MAX = 120;
 const SLEEP_MINUTES_DEFAULT = 5; /* v1.1.49: profil baru tidur lebih cepat (pengaturan tersimpan user tetap dihormati) */
-const MAX_LIVE_BACKGROUND_TABS = 2; /* v1.5.13 PERFORMA (user: lemot banget, Muse 2 Connecting): batas view latar hidup 4 -> 2, jadi paling banyak 3 halaman SPA hidup (1 aktif + 2 latar), sisanya tidur (sesi tetap login, klik bangun). Tab aktif + tab sibuk Group Room/render tidak pernah ditidurkan; Tab Tidur=Mati tetap dihormati (tanpa batas). */
+const MAX_LIVE_BACKGROUND_TABS = 1; /* v1.5.36 PERFORMA (user screenshot tab Muse putih loading lama, "buat seringan mungkin"): view latar hidup 2 -> 1, jadi paling banyak 2 halaman SPA hidup (1 aktif + 1 sebelumnya supaya tombol kembali/tab terakhir tetap instan), sisanya tidur (view di-destroy, sesi tetap login, klik bangun). Tab aktif + tab sibuk Group Room/render tidak pernah ditidurkan; Tab Tidur=Mati tetap dihormati (tanpa batas). */
 let sleepMinutes = SLEEP_MINUTES_DEFAULT;
 let sleepTimer = null;
 function clampSleepMinutes(v) {
@@ -2565,6 +2565,18 @@ function attachPopupHandlers(contents, partition, isPopup, ownerTab) {
   }
 }
 
+/* v1.5.36: preconnect seperlunya — hangatkan koneksi origin tujuan
+ * di sesi partition akun itu (proxy akun ikut) sesaat sebelum
+ * loadURL, supaya buka/bangun akun terasa instan. Hanya origin
+ * halaman itu sendiri, 2 soket; gagal = abaikan. */
+function preconnectOrigin(partition, url) {
+  try {
+    const ses = session.fromPartition(partition);
+    if (ses && typeof ses.preconnect === 'function') {
+      ses.preconnect({ url: new URL(url).origin, numSockets: 2 });
+    }
+  } catch (err) { /* abaikan */ }
+}
 function createViewForTab(tab) {
   hardenSession(tab.partition);
   const view = new WebContentsView({
@@ -2815,6 +2827,36 @@ async function repairAccountPage(payload) {
 
 function attachTabEvents(tabId, tab) {
   const wc = tab.view.webContents;
+  /* v1.5.36: indikator loading ringan + watchdog halaman putih.
+   * did-start/stop-loading diteruskan ke renderer (bar tipis di
+   * bawah address bar, hanya tab aktif yang ditampilkan). Kalau
+   * halaman masih loading >30 detik tanpa selesai (putih macet),
+   * muat ulang SEKALI otomatis; percobaan berikutnya tidak
+   * diulang supaya tidak loop — user tetap bisa Refresh manual /
+   * Perbaiki halaman. Flag direset tiap halaman berhasil selesai. */
+  const sendLoading = (loading) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      try { mainWindow.webContents.send('viewer:tab-loading', { tabId, loading: !!loading }); } catch (err) { /* abaikan */ }
+    }
+  };
+  wc.on('did-start-loading', () => {
+    sendLoading(true);
+    if (tab.loadWatchdog) clearTimeout(tab.loadWatchdog);
+    tab.loadWatchdog = setTimeout(() => {
+      tab.loadWatchdog = null;
+      try {
+        if (!wc.isDestroyed() && wc.isLoading() && !tab.loadRetried) {
+          tab.loadRetried = true;
+          wc.reload();
+        }
+      } catch (err) { /* abaikan */ }
+    }, 30000);
+    if (tab.loadWatchdog && typeof tab.loadWatchdog.unref === 'function') tab.loadWatchdog.unref();
+  });
+  wc.on('did-stop-loading', () => {
+    sendLoading(false);
+    if (tab.loadWatchdog) { clearTimeout(tab.loadWatchdog); tab.loadWatchdog = null; }
+  });
   const update = (url) => {
     if (url) tab.currentUrl = url;
     sendTabUpdate(tabId);
@@ -2850,6 +2892,7 @@ function attachTabEvents(tabId, tab) {
     sendTabUpdate(tabId);
   });
   wc.on('did-finish-load', () => {
+    tab.loadRetried = false;
     update(wc.getURL());
     scheduleMuseErrorProbe(tabId, tab);
     /* v1.1.56: cadangan favicon tab anak — sebagian halaman tidak
@@ -2989,6 +3032,7 @@ async function wakeTab(tabId) {
   tab.sleeping = false;
   tab.sleepAt = null;
   tab.lastActiveAt = Date.now();
+  preconnectOrigin(tab.partition, tab.currentUrl || tab.url);
   tab.view.webContents.loadURL(tab.currentUrl || tab.url);
   notifySleepState(tabId, false);
   return { ok: true, woken: true };
@@ -3101,6 +3145,7 @@ async function openViewer({ serviceId, accountId, name, url, proxy }) {
   createViewForTab(tab);
 
   await activateTab(tabId);
+  preconnectOrigin(partition, target.toString());
   tab.view.webContents.loadURL(target.toString());
 
   return { ok: true, tabId, partition, existing: false };
@@ -3156,6 +3201,7 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
   createViewForTab(tab);
   /* v1.1.45: Ctrl+klik = tab latar, tidak merebut tampilan. */
   if (!background) await activateTab(tabId);
+  preconnectOrigin(safePartition, target.toString());
   tab.view.webContents.loadURL(target.toString());
   /* v1.1.29: tab yang dibuat dari main (tautan luar dari tab akun)
    * harus muncul di tab strip renderer — kirim event tab-opened.

@@ -2501,6 +2501,7 @@ function openVpnPillPanel(acc, anchorEl) {
   scheduleAvailSweep(reconnectPlaceOf(acc).country); /* latar belakang sesudah panel tampil, klik tidak menunggu */
   if (window.istana.warmFreeProxyCache) window.istana.warmFreeProxyCache({ countries: MUSE_COUNTRIES }).catch(() => {}); /* v1.5.30 panaskan kandidat cadangan ringan */
   el.hidden = false;
+  if (searchInput) searchInput.focus({ preventScroll: true });
   const r = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { left: 16, bottom: 16 };
   const w = el.offsetWidth || 320; const h = el.offsetHeight || 380;
   el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
@@ -3446,6 +3447,27 @@ function refreshVpnCountryPop() {
     }
   });
 }
+
+/* v1.5.36 kolom pencarian negara: ketik nama/kode, daftar
+ * tersaring langsung di tempat (tanpa gambar ulang, ringan);
+ * bendera + Tersedia/Tidak tersedia + Mengecek tetap; klik
+ * hasil sekali = pilih + nyala seperti sebelumnya; Enter =
+ * pilih hasil pertama yang terlihat. */
+function filterVpnCountryPop(query) {
+  const el = document.getElementById('vpnCountryPop');
+  if (!el) return;
+  const q = String(query || '').trim().toLowerCase();
+  let visible = 0; const groupVisible = { muse: 0, nonmuse: 0 };
+  el.querySelectorAll('[data-vpn-country-pick]').forEach((row) => {
+    const hay = row.dataset.vpnCountrySearch || '';
+    const show = !q || hay.includes(q);
+    row.hidden = !show;
+    if (show) { visible++; groupVisible[isMuseCountry(row.dataset.vpnCountryPick) ? 'muse' : 'nonmuse']++; }
+  });
+  el.querySelectorAll('[data-vpn-country-group]').forEach((g) => { g.hidden = groupVisible[g.dataset.vpnCountryGroup] === 0; });
+  const empty = el.querySelector('[data-vpn-country-empty]');
+  if (empty) empty.hidden = visible !== 0;
+}
 function vpnCountryPopEl() {
   let el = document.getElementById('vpnCountryPop');
   if (el) return el;
@@ -3467,6 +3489,17 @@ function vpnCountryPopEl() {
     el.hidden = true; vpnCountryPopAccId = null; measureViewerTop();
     await pickAccountCountrySimple(acc, b.dataset.vpnCountryPick);
   });
+  el.addEventListener('input', (e) => {
+    if (e.target.closest('[data-vpn-country-search-input]')) filterVpnCountryPop(e.target.value);
+  });
+  el.addEventListener('keydown', (e) => {
+    if (!e.target.closest('[data-vpn-country-search-input]')) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const first = el.querySelector('[data-vpn-country-pick]:not([hidden])');
+      if (first) first.click();
+    }
+  });
   document.addEventListener('click', (e) => {
     if (!el.hidden && !el.contains(e.target) && !e.target.closest('[data-vpn-pill-country]')) { el.hidden = true; vpnCountryPopAccId = null; measureViewerTop(); }
   });
@@ -3486,7 +3519,7 @@ function renderVpnCountryPop(acc) {
    * tersedia di bawahnya, tidak pernah dipilih otomatis. */
   if (!el.dataset.built) {
     el.dataset.built = '1';
-    const rowFor = (c) => '<button type="button" class="vpn-country-row" data-vpn-country-pick="' + c.code + '" title="Sekali klik pindah + nyalakan ke ' + esc(c.name) + '">'
+    const rowFor = (c) => '<button type="button" class="vpn-country-row" data-vpn-country-pick="' + c.code + '" data-vpn-country-search="' + esc((c.name + ' ' + c.code).toLowerCase()) + '" title="Sekali klik pindah + nyalakan ke ' + esc(c.name) + '">'
       + flagImgHTML(c.code)
       + '<span class="vpn-country-name">' + esc(c.name) + (c.code === 'US' ? ' ★' : '') + '</span>'
       + '<span class="vpn-country-tag ' + (isMuseCountry(c.code) ? 'is-muse' : 'is-nonmuse') + '">' + (isMuseCountry(c.code) ? 'Tersedia' : 'Tidak tersedia') + '</span>'
@@ -3497,9 +3530,11 @@ function renderVpnCountryPop(acc) {
     const museRows = sorted.filter((c) => isMuseCountry(c.code)).map(rowFor).join('');
     const otherRows = sorted.filter((c) => !isMuseCountry(c.code)).map(rowFor).join('');
     el.innerHTML = '<div class="vpn-country-head"><b></b><span></span></div>'
+      + '<input type="search" class="vpn-country-search" data-vpn-country-search-input="1" placeholder="Cari negara… nama atau kode (mis. Kanada / CA)" aria-label="Cari negara" autocomplete="off" spellcheck="false">'
       + '<div class="vpn-country-list">'
-      + '<div class="vpn-country-group is-muse">● Tersedia — US, Kanada dulu</div>' + museRows
-      + '<div class="vpn-country-group is-nonmuse">✕ Tidak tersedia</div>' + otherRows
+      + '<div class="vpn-country-group is-muse" data-vpn-country-group="muse">● Tersedia — US, Kanada dulu</div>' + museRows
+      + '<div class="vpn-country-group is-nonmuse" data-vpn-country-group="nonmuse">✕ Tidak tersedia</div>' + otherRows
+      + '<div class="vpn-country-empty" data-vpn-country-empty="1" hidden>Tidak ditemukan — coba nama atau kode negara lain.</div>'
       + '</div>'
       + '<div class="vpn-country-note">Sekali klik negara tersedia = langsung pindah + nyala lewat Proxy Bawaan (IP beda tiap akun). VPN Bawaan tunnel negara keluarnya server terdekat, tidak bisa dipilih.</div>'
       + '<button type="button" class="vpn-country-full" data-vpn-country-full="1">Ubah semua (panel lengkap)…</button>';
@@ -3521,6 +3556,8 @@ function openVpnCountryPop(acc, anchorEl) {
   const panel = document.getElementById('vpnPillPanel');
   if (panel && !panel.hidden) { panel.hidden = true; vpnPanelAccId = null; measureViewerTop(); }
   renderVpnCountryPop(acc);
+  const searchInput = el.querySelector('[data-vpn-country-search-input]');
+  if (searchInput) { searchInput.value = ''; filterVpnCountryPop(''); }
   hookAvailabilityProgress();
   scheduleAvailSweep(reconnectPlaceOf(acc).country);
   if (window.istana.warmFreeProxyCache) window.istana.warmFreeProxyCache({ countries: MUSE_COUNTRIES }).catch(() => {});
@@ -4239,6 +4276,7 @@ async function switchTab(tabId) {
    * v1.1.45: tab baru kosong juga menampilkan viewer (address bar
    * siap ketik), hanya view halamannya yang belum ada. */
   showViewer();
+  if (typeof syncTabLoadingBar === 'function') syncTabLoadingBar();
   if (t.isBlank) { const inp = $('#urlInput'); if (inp) { inp.focus(); inp.select(); } }
   renderTabStrip();
   applyWebZoom();
@@ -4659,6 +4697,48 @@ if (window.istana && window.istana.onTabUpdated) {
     if (changed) renderTabStrip();
   });
 }
+
+/* v1.5.36: bar loading tipis di bawah address bar — hanya tab
+ * aktif; halaman putih yang masih memuat terlihat bergerak, bukan
+ * diam membingungkan. Animasi CSS saja (transform), berhenti
+ * sendiri saat did-stop-loading dari main. */
+const tabLoadingState = new Set();
+function syncTabLoadingBar() {
+  const bar = $('#tabLoadingBar');
+  if (!bar) return;
+  bar.classList.toggle('on', !!(activeTabId && tabLoadingState.has(activeTabId)));
+}
+if (window.istana && window.istana.onTabLoading) {
+  window.istana.onTabLoading((data) => {
+    if (!data || !data.tabId) return;
+    if (data.loading) tabLoadingState.add(data.tabId);
+    else tabLoadingState.delete(data.tabId);
+    syncTabLoadingBar();
+  });
+}
+/* v1.5.36 PERFORMA: video hub agent (n8n/Gemini/Codex) dan animasi
+ * replica berhenti saat tidak terlihat — jendela disembunyikan,
+ * tab akun menutupi, atau hub digulir keluar layar. Intersection-
+ * Observer + visibilitychange, tanpa timer berkala. */
+(function hubVideoPerf() {
+  let queued = false;
+  const sync = () => {
+    if (queued) return; queued = true;
+    requestAnimationFrame(() => { queued = false; syncNow(); });
+  };
+  const syncNow = () => {
+    document.querySelectorAll('video.agent-vid').forEach((v) => {
+      const r = v.getBoundingClientRect();
+      const visible = !document.hidden && r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
+      if (visible) { if (v.paused) v.play().catch(() => {}); }
+      else if (!v.paused) v.pause();
+    });
+  };
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('scroll', sync, { passive: true, capture: true });
+  window.addEventListener('resize', sync, { passive: true });
+  new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
+})();
 
 /* v1.1.32: status Tab Tidur dari main process — tab tidur / bangun
  * lagi. Hanya status yang dikirim main yang dipercaya (tanda ☾ tidak
@@ -7831,8 +7911,17 @@ function agentFeatureTpl(a, f) {
     ['docs', 'Dokumentasi resmi', a.name, 'data', 'icon:doc', 'docs', null],
   ];
   if (f.logoObj) { nodes[0][4] = null; nodes[3][4] = null; nodes[0].logoObj = f.logoObj; nodes[3].logoObj = f.logoObj; }
-  return { name: f.label, desc: 'Peta workflow fitur ' + f.label + ' di ' + a.name + ' — klik node untuk menjalankan jalur nyatanya.', nodes,
-    edges: [['masuk', 'status'], ['masuk', 'ai'], ['status', 'ai'], ['ai', 'jalan'], ['ai', 'perintah'], ['ai', 'grup'], ['ai', 'jadwal'], ['status', 'docs']] };
+  /* Node khas agent itu sendiri (modul + kartu kanan + chip),
+   * bukan tempelan umum: Codex Repo/Ubah Kode/Tes/Review Diff/
+   * Perbaiki Bug/Buat PR/Terminal/MCP/Skill/AGENTS.md, Hermes
+   * memori/perkakas/skill, n8n webhook/jadwal, dst. */
+  const edges = [['masuk', 'status'], ['masuk', 'ai'], ['status', 'ai'], ['ai', 'jalan'], ['ai', 'perintah'], ['ai', 'grup'], ['ai', 'jadwal'], ['status', 'docs']];
+  if (m) {
+    m.modules.forEach((mm, i) => { const id = 'modul' + i; nodes.push([id, mm.label, mm.sub || '', 'data', 'icon:' + (mm.icon || 'doc'), 'module', mm.label]); edges.push(['ai', id]); });
+    m.right.forEach((it, i) => { const id = 'khas' + i; nodes.push([id, it.label, it.sub || '', 'integrasi', it.logo || 'icon:doc', it.act, it.arg]); edges.push(['ai', id]); });
+    m.chips.forEach((c, i) => { const id = 'chip' + i; nodes.push([id, c.label, 'Tugas khas ' + a.name, 'keluaran', 'icon:send', 'command', c.prompt]); edges.push(['ai', id]); });
+  }
+  return { name: f.label, desc: 'Peta workflow fitur ' + f.label + ' di ' + a.name + ' — klik node untuk menjalankan jalur nyatanya.', nodes, edges };
 }
 function openAgentFeature(a, kind, idx, labelOverride) {
   const f = agentFeatureOf(a, kind, idx, labelOverride);
