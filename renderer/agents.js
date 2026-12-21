@@ -140,26 +140,32 @@ window.AGENTS = [
   {
     id: 'gemini-cli',
     name: 'Gemini CLI',
-    title: 'Gemini CLI — AI Agent',
-    sub: 'Agen coding Google di terminal — model Gemini, grounding web, MCP.',
+    /* v1.5.33: tampilan hub Gemini CLI persis gambar user, layout sama
+     * kayak hub n8n — judul/subjudul gambar, 3 modul atas, 4 provider
+     * kiri, 6 integrasi kanan. Jumlah akun tetap dihitung nyata. */
+    title: 'Gemini CLI AI Agent',
+    sub: 'Grounding web membuat jawabanku nyambung ke informasi terbaru.',
     accent: '#3b82f6',
     center: { type: 'robot', logo: 'assets/gemini.png', title: 'Gemini CLI', sub: 'AI AGENT' },
     primary: { label: 'Buka Gemini CLI', preset: 'Gemini CLI' },
     providers: [
-      { label: 'Gemini', names: ['Gemini'], logo: { kind: 'gemini' }, color: '#3b82f6', note: 'Model Gemini 2.5 Pro / Flash' },
-      { label: 'Google AI Studio', names: ['Google AI Studio'], logo: { kind: 'gemini' }, color: '#8b5cf6', preset: 'Google AI Studio', note: 'API key AI Studio' },
+      { label: 'OpenAI', names: ['OpenAI', 'ChatGPT'], logo: { kind: 'openai' }, color: '#2dd4bf' },
+      { label: 'Claude', names: ['Claude', 'Anthropic'], logo: { kind: 'claude' }, color: '#fb923c' },
+      { label: 'Gemini', names: ['Gemini', 'Google AI Studio'], logo: { kind: 'gemini' }, color: '#3b82f6' },
+      { label: 'DeepSeek', names: ['DeepSeek'], logo: { kind: 'file', src: 'assets/providers/deepseek.svg' }, color: '#5786FE', preset: 'DeepSeek', addable: true },
     ],
     modules: [
-      { icon: 'terminal', label: 'TERMINAL' },
-      { icon: 'file', label: 'FILE' },
-      { icon: 'search', label: 'WEB SEARCH' },
-      { icon: 'mcp', label: 'MCP' },
+      { icon: 'brain', label: 'MEMORY' },
+      { icon: 'tools', label: 'TOOLS' },
+      { icon: 'vector', label: 'VECTOR STORE' },
     ],
     integrations: [
-      { label: 'AI Studio', logo: { kind: 'gemini' }, svcNames: ['Google AI Studio'], url: 'https://aistudio.google.com/' },
-      { label: 'GitHub', logo: { kind: 'file', src: 'assets/github.svg', invert: true }, url: 'https://github.com/' },
-      { label: 'Terminal', logo: { kind: 'generic', icon: 'terminal' }, url: 'https://github.com/google-gemini/gemini-cli' },
-      { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, url: 'https://github.com/google-gemini/gemini-cli' },
+      { label: 'Slack', logo: { kind: 'file', src: 'assets/slack.svg' }, url: 'https://slack.com/' },
+      { label: 'CRM', logo: { kind: 'file', src: 'assets/salesforce.svg' }, url: 'https://www.salesforce.com/' },
+      { label: 'Database', logo: { kind: 'generic', icon: 'database' }, url: 'https://geminicli.com/docs/' },
+      { label: 'Email', logo: { kind: 'file', src: 'assets/gmail.svg' }, svcNames: ['Gmail'] },
+      { label: 'API', logo: { kind: 'generic', icon: 'gear' }, url: 'https://geminicli.com/docs/' },
+      { label: 'Docs', logo: { kind: 'generic', icon: 'doc' }, url: 'https://geminicli.com/docs/' },
     ],
     actions: [
       { icon: 'bolt', label: 'CODE' },
@@ -733,7 +739,7 @@ window.AGENT_TALK = {
   'n8n': ['Workflow jalan, agenku yang mikir — Memory, Tools, Vector Store siap dihubungkan.','Sambungkan model favoritmu: OpenAI, Claude, Gemini, atau DeepSeek, biar workflow-ku yang mengeksekusi.','Slack, CRM, Database, Email — semua bisa jadi tangan workflow n8n.','Pencet Execute Actions, dan aksi di workflow-mu mulai bergerak.'],
   'claude-code': ['Aku Claude Code: baca codebase-mu, lalu kutulis dan kuuji kodenya di terminal.','Model Claude Sonnet dan Opus yang jadi otakku — file, git, dan MCP jadi tanganku.','Minta aku review diff, perbaiki bug, atau jelaskan repo yang asing buatmu.','CLAUDE.md di proyekmu kubaca sebagai ingatan — makin rapi, makin paham aku.'],
   'codex': ['Aku Codex dari OpenAI: tugas coding kukerjakan di sandbox, kamu yang me-review hasilnya.','AGENTS.md kubaca dulu sebelum menyentuh repo-mu.','Model GPT/Codex jadi otakku, terminal dan file jadi tanganku.','Kasih tugas yang jelas, kukembalikan perubahan yang siap di-merge.'],
-  'gemini-cli': ['Aku Gemini CLI: agen coding Google di terminalmu, model Gemini yang berpikir.','Grounding web membuat jawabanku nyambung ke informasi terbaru.','MCP bisa menambah perkakas baru ke tanganku.','Akun Gemini-mu yang terhubung di AkunHub jadi bahan bakarku.'],
+  'gemini-cli': ['Grounding web membuat jawabanku nyambung ke informasi terbaru.','Aku Gemini CLI: agen coding Google di terminalmu, model Gemini yang berpikir.','MCP bisa menambah perkakas baru ke tanganku.','Akun Gemini-mu yang terhubung di AkunHub jadi bahan bakarku.'],
   'antigravity': ['Aku Antigravity: IDE agen Google — editor, browser, dan terminal dalam satu ruang.','Gemini model utamaku, Claude dan GPT-OSS bisa ikut membantu.','Rencanakan tugas, lalu lihat aku mengerjakan di editor dan browser.','Figma dan GitHub bisa kusambungkan ke alur kerjamu.'],
   'manus': ['Aku Manus: riset, dokumen, dan otomasi tugas dari satu perintah.','Kasih tujuan akhirnya, langkah-langkahnya biar aku yang menyusun.','Gmail dan Outlook bisa jadi jalur kerjaku.','Hasil kerja kusajikan rapi, tinggal kamu periksa.'],
   'openclaw': ['Aku OpenClaw: agen pribadi yang berjalan di PC-mu sendiri.','Model apa saja bisa jadi otakku — OpenAI, Claude, atau Gemini.','Terminal, file, dan git kukerjakan dari chat.','Konfigurasi MCP ada di file OpenClaw-mu, bukan di AkunHub.'],

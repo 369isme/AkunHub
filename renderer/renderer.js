@@ -7535,6 +7535,68 @@ function agentN8nVideoHTML(a) {
   return '<div class="agent-vid-stage"><video class="agent-vid" src="assets/agent-n8n.mp4" autoplay loop muted playsinline></video>' + hot + '</div>';
 }
 
+/* v1.5.33: halaman Gemini CLI = video asli kiriman user
+ * (assets/agent-gemini-cli.mp4, checksum identik, tidak digambar
+ * ulang/crop/ubah kecepatan) + lapisan klik transparan persis di
+ * tiap tombol/kartu/chip/robot video. Layout video statis 1280x720,
+ * koordinat % dari frame. Semua klik ke fungsi nyata yang sama
+ * seperti hub lain; tidak ada tombol dekoratif. Angka akun di video
+ * adalah bawaan video — jumlah nyata ditampilkan di strip bawah
+ * video + detail klik, tanpa menutupi tulisan video. */
+const GEMINI_VIDEO_HOTSPOTS = [
+  { act: 'agent-back', label: '← AI Agent', x: 4.7, y: 7.2, w: 8.6, h: 5.0 },
+  { act: 'agent-primary', label: 'Buka Gemini CLI', x: 85.4, y: 6.1, w: 10.0, h: 6.0 },
+  { act: 'agent-module', idx: 0, label: 'MEMORY', x: 29.8, y: 16.4, w: 12.4, h: 11.1 },
+  { act: 'agent-module', idx: 1, label: 'TOOLS', x: 43.6, y: 16.4, w: 12.4, h: 11.1 },
+  { act: 'agent-module', idx: 2, label: 'VECTOR STORE', x: 57.5, y: 16.4, w: 12.4, h: 11.1 },
+  { act: 'agent-gemini-robot', label: 'Robot Gemini CLI — bicara / perintah', x: 38.7, y: 36.0, w: 22.7, h: 43.7 },
+  { act: 'agent-provider', idx: 0, label: 'OpenAI', x: 5.7, y: 29.2, w: 18.7, h: 13.2 },
+  { act: 'agent-provider', idx: 1, label: 'Claude', x: 5.7, y: 44.2, w: 18.7, h: 13.2 },
+  { act: 'agent-provider', idx: 2, label: 'Gemini', x: 5.7, y: 59.2, w: 18.7, h: 13.2 },
+  { act: 'agent-provider', idx: 3, label: 'DeepSeek', x: 5.7, y: 74.2, w: 18.7, h: 13.2 },
+  { act: 'agent-replica-integration', idx: 0, label: 'Slack', x: 75.2, y: 31.3, w: 18.6, h: 7.7 },
+  { act: 'agent-replica-integration', idx: 1, label: 'CRM', x: 75.2, y: 41.3, w: 18.6, h: 7.7 },
+  { act: 'agent-replica-integration', idx: 2, label: 'Database', x: 75.2, y: 51.3, w: 18.6, h: 7.7 },
+  { act: 'agent-replica-integration', idx: 3, label: 'Email', x: 75.2, y: 61.3, w: 18.6, h: 7.7 },
+  { act: 'agent-replica-integration', idx: 4, label: 'API', x: 75.2, y: 71.3, w: 18.6, h: 7.7 },
+  { act: 'agent-replica-integration', idx: 5, label: 'Docs', x: 75.2, y: 81.3, w: 18.6, h: 7.7 },
+  { act: 'agent-gemini-chip', idx: 0, label: 'Website & Aplikasi', x: 31.2, y: 84.9, w: 8.2, h: 4.3 },
+  { act: 'agent-gemini-chip', idx: 1, label: 'Riset Informasi', x: 39.6, y: 84.9, w: 6.8, h: 4.3 },
+  { act: 'agent-gemini-chip', idx: 2, label: 'Konten & Dokumen', x: 46.6, y: 84.9, w: 8.4, h: 4.3 },
+  { act: 'agent-gemini-chip', idx: 3, label: 'Analisis Data', x: 55.2, y: 84.9, w: 6.4, h: 4.3 },
+  { act: 'agent-gemini-chip', idx: 4, label: 'Otomasi Layanan', x: 61.8, y: 84.9, w: 8.4, h: 4.3 },
+  { act: 'agent-action', label: 'EXECUTE ACTIONS', x: 39.7, y: 90.0, w: 21.9, h: 4.7 },
+];
+const GEMINI_CHIP_PROMPTS = [
+  'Buat website & aplikasi: ',
+  'Riset informasi terbaru tentang: ',
+  'Buat konten & dokumen: ',
+  'Analisis data: ',
+  'Buat otomasi layanan: ',
+];
+function agentGeminiVideoHTML(a) {
+  const hot = GEMINI_VIDEO_HOTSPOTS.map((h) => '<button type="button" class="agent-vid-hot" data-prov-act="' + h.act + '" data-agent="' + esc(a.id) + '"'
+    + (h.idx != null ? ' data-idx="' + h.idx + '"' : '') + ' data-label="' + esc(h.label) + '" aria-label="' + esc(h.label) + '" title="' + esc(h.label) + '"'
+    + ' style="left:' + h.x + '%;top:' + h.y + '%;width:' + h.w + '%;height:' + h.h + '%"></button>').join('');
+  return '<div class="agent-vid-stage"><video class="agent-vid" src="assets/agent-gemini-cli.mp4" autoplay loop muted playsinline></video>' + hot + '</div>';
+}
+/* Jumlah akun nyata hub Gemini CLI, di bawah video (tidak menutupi
+ * tulisan video) — dihitung dari store, bukan angka bawaan video. */
+function agentGeminiCountsHTML(a) {
+  const parts = a.providers.map((p) => p.label + ' ' + agentAccountCount(p.names));
+  parts.push('Email ' + agentAccountCount(['Gmail']));
+  return '<div class="agent-gemini-counts">Akun nyata di AkunHub: ' + esc(parts.join(' • ')) + '</div>';
+}
+function openGeminiCommand(prompt) {
+  if (typeof commandState !== 'function' || typeof commandRerenderPanel !== 'function') return;
+  const st = commandState('agent:gemini-cli');
+  st.open = true;
+  if (prompt != null) st.text = prompt;
+  commandRerenderPanel('agent:gemini-cli');
+  const input = document.querySelector('#cmd-panel-agent-gemini-cli .cmd-input');
+  if (input) { input.focus(); input.scrollIntoView({ block: 'nearest' }); }
+}
+
 /* v1.4.3: perbaikan visual replika — latar nebula dari frame video
  * n8n sendiri (agent-replica-bg.webp, blur+gelap), tepi robot
  * feather, kartu putih robot polos (logo+nama n8n terhapus dari
@@ -7632,6 +7694,24 @@ function renderAgentHubPage(id) {
     bindCustomLogoFallbacks();
     const nv = el.querySelector('.agent-vid');
     if (nv) { const unmute = () => { nv.muted = false; nv.play().catch(() => {}); }; nv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
+    return;
+  }
+  if (a.id === 'gemini-cli') {
+    /* v1.5.33: Gemini CLI memakai video asli user sebagai halamannya,
+     * mirip n8n — robot bergerak, gelembung kata, chip, akhir READY
+     * semua dari video identik; klik lewat lapisan transparan. */
+    out += agentGeminiVideoHTML(a);
+    out += agentGeminiCountsHTML(a);
+    out += '<div class="agent-module-modal" id="agentModuleModal" hidden><div class="agent-module-scrim" data-prov-act="agent-module-close"></div>'
+      + '<div class="agent-module-card" role="dialog" aria-modal="true"><div class="agent-module-head"><h3 id="agentModuleTitle"></h3>'
+      + '<button type="button" class="agent-module-x" data-prov-act="agent-module-close" aria-label="Tutup">✕</button></div>'
+      + '<div class="agent-module-body" id="agentModuleBody"></div></div></div>';
+    if (typeof commandPanelHTML === 'function') out += commandPanelHTML('agent:' + a.id);
+    out += '</div>';
+    el.innerHTML = out;
+    bindCustomLogoFallbacks();
+    const gv = el.querySelector('.agent-vid');
+    if (gv) { const unmute = () => { gv.muted = false; gv.play().catch(() => {}); }; gv.play().catch(() => {}); el.addEventListener('pointerdown', unmute, { once: true }); }
     return;
   }
   /* v1.4.1: replika 100% video n8n untuk semua agent lain. */
@@ -7733,7 +7813,7 @@ function agentModuleDetailHTML(a, m) {
   if (label === 'VECTOR STORE') {
     const db = a.integrations.findIndex((g) => g.label === 'Database');
     return agentModuleNote('AkunHub tidak punya vector store sendiri. Data vektor tersimpan di database / layanan yang terhubung ke agen ini — bukan di aplikasi ini, jadi tidak ada daftar isi yang bisa ditampilkan di sini.')
-      + (db >= 0 ? agentModuleRows([{ logo: agentLogoHTML(a.integrations[db].logo), name: 'Database', sub: 'Via n8n (diatur di dalam workflow n8n)', btn: openBtn('agent-integration', 'data-agent="' + esc(a.id) + '" data-idx="' + db + '"', 'Buka n8n') }]) : '')
+      + (db >= 0 ? agentModuleRows([{ logo: agentLogoHTML(a.integrations[db].logo), name: 'Database', sub: a.id === 'n8n' ? 'Via n8n (diatur di dalam workflow n8n)' : 'Detail vector store ' + a.name + ' — data tersimpan di layanan terhubung, bukan di AkunHub', btn: openBtn('agent-integration', 'data-agent="' + esc(a.id) + '" data-idx="' + db + '"', a.id === 'n8n' ? 'Buka n8n' : 'Lihat detail') }]) : '')
       + '<p style="margin-top:12px">' + primaryBtn + '</p>';
   }
   if (label === 'TERMINAL') {
@@ -8126,6 +8206,12 @@ $('#homeContent').addEventListener('click', async (e) => {
   if (act === 'agent-replica-provider') { const t = window.agentById('n8n'); const p = AGENT_REPLICA_PROVIDERS[Number(el.dataset.idx)]; if (t && p) { const svc = agentServiceByNames(p.names); if (!svc && p.preset) await addPresetService(p.preset); else if (svc) await openAgentProvider(t, Number(el.dataset.idx)); } return; }
   if (act === 'agent-replica-integration') { const a = window.agentById(el.dataset.agent); const g = AGENT_REPLICA_INTEGRATIONS[Number(el.dataset.idx)]; if (a && g) { if (g.module) showAgentModule(a.id, 2, g.module); else if (g.svcNames) await openAgentIntegration(window.agentById('n8n'), Number(el.dataset.idx)); else await openBrowserTabInternal({ url: g.docs ? (AGENT_DOCS_URL[a.id] || g.url || 'https://docs.n8n.io/') : g.url, partition: 'persist:browser', name: g.label, serviceId: 'browser', accountId: 'browser' }); } return; }
   if (act === 'agent-talk-next') { const lines = (window.AGENT_TALK || {})[el.dataset.agent] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); const tx = document.getElementById('agentTalkText'); if (tx) tx.textContent = lines[i]; } return; }
+  /* v1.5.33: chip video Gemini CLI — buka Menu Perintah hub terisi
+   * prompt chip itu, tinggal lengkapi lalu Jalankan. */
+  if (act === 'agent-gemini-chip') { openGeminiCommand(GEMINI_CHIP_PROMPTS[Number(el.dataset.idx)] || ''); return; }
+  /* v1.5.33: robot video Gemini CLI diklik — bicara (ucapan khas
+   * bergantian) + buka Menu Perintah hub yang ada. */
+  if (act === 'agent-gemini-robot') { const lines = (window.AGENT_TALK || {})['gemini-cli'] || []; if (lines.length) { const i = (Number(el.dataset.idx || 0) + 1) % lines.length; el.dataset.idx = String(i); toast(lines[i]); } openGeminiCommand(null); return; }
   if (act === 'toggle-provider') {
     e.stopPropagation();
     const p = window.PRESET_PROVIDERS.find((x) => x.name === el.dataset.name);
