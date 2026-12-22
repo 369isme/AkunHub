@@ -211,6 +211,16 @@ async function renderSyncPage() {
       + '<label class="sync-field"><span>Kata sandi utama</span>'
       + '<input type="password" id="syncMasterOpen" autocomplete="current-password" /></label>'
       + '<button type="button" class="sync-btn sync-btn-primary" data-sync-act="unlock">Buka Brankas</button>'
+      + (st.recoveryReady
+        ? '<h3>Lupa kata sandi utama?</h3>'
+          + '<p>Kirim kode sekali pakai ke Gmail pemulihan <b>' + esc(st.recoveryEmail) + '</b> (kedaluwarsa 10 menit), lalu masukkan kodenya. Kata sandi utama baru boleh diisi sekalian.</p>'
+          + '<button type="button" class="sync-btn" data-sync-act="recovery-send">Kirim kode ke Gmail pemulihan</button>'
+          + '<label class="sync-field"><span>Kode dari Gmail</span>'
+          + '<input type="text" id="syncRecoveryCode" inputmode="numeric" autocomplete="one-time-code" /></label>'
+          + '<label class="sync-field"><span>Kata sandi utama baru (boleh kosong)</span>'
+          + '<input type="password" id="syncRecoveryNewMaster" autocomplete="new-password" /></label>'
+          + '<button type="button" class="sync-btn sync-btn-primary" data-sync-act="recovery-verify">Buka dengan kode</button>'
+        : '<p class="sync-note">Gmail pemulihan belum ditunjuk, jadi brankas lama ini hanya bisa dibuka dengan kata sandi utamanya. Sesudah terbuka, tunjuk Gmail pemulihan di Setelan.</p>')
       + '</div>' + syncHonestHTML() + '</div>';
     el.innerHTML = h;
     return;
@@ -425,6 +435,14 @@ function syncSettingsHTML(st) {
     + '<div class="sync-actions"><button type="button" class="sync-btn sync-btn-primary" data-sync-act="import-chrome">Impor dari Chrome (pilih CSV)</button></div>'
     + '<p class="sync-note">File CSV tidak pernah diunggah ke mana pun dan password tidak ditampilkan.</p>'
     + '</div>'
+    + '<div class="sync-card"><h3>Gmail pemulihan kata sandi utama</h3>'
+    + '<p class="sync-note">Pilih dari akun Gmail yang sudah terdaftar di AkunHub saja. Kalau lupa kata sandi utama, kode sekali pakai dikirim ke Gmail itu. Kunci pemulihan terenkripsi disimpan sekarang selagi brankas terbuka — tanpa ini brankas lama tidak bisa dibuka lewat kode.</p>'
+    + (st.recoveryReady ? '<div class="sync-detail-row"><span>Gmail pemulihan</span><b>' + esc(st.recoveryEmail) + '</b></div>' : '')
+    + '<label class="sync-field"><span>Akun Gmail terdaftar</span><select id="syncRecoveryAccount" class="sync-select">'
+    + (st.accounts || []).filter((a) => a.serviceId === 'gmail').map((a) => '<option value="' + esc(a.accountId) + '">' + esc(a.email || a.name || a.accountId) + '</option>').join('')
+    + '</select></label>'
+    + '<div class="sync-actions"><button type="button" class="sync-btn sync-btn-primary" data-sync-act="recovery-setup">Tunjuk Gmail pemulihan ini</button></div>'
+    + '</div>'
     + '<div class="sync-card"><h3>Pulihkan &amp; ekspor</h3>'
     + '<label class="sync-field"><span>Kata sandi utama lama (hanya kalau file pulihan dari versi lama)</span>'
     + '<input type="password" id="syncRestoreMaster" autocomplete="current-password" /></label>'
@@ -487,6 +505,16 @@ document.addEventListener('click', async (e) => {
     } else if (act === 'unlock') {
       const r = await window.istana.syncUnlock({ masterPassword: val('syncMasterOpen') });
       syncSetMsg(r.ok ? 'Brankas terbuka.' : r.error, r.ok ? 'ok' : 'error');
+      if (r.ok) syncUi.view = 'groups';
+    } else if (act === 'recovery-setup') {
+      const r = await window.istana.syncRecoverySetup({ accountId: val('syncRecoveryAccount') });
+      syncSetMsg(r.ok ? 'Gmail pemulihan tersimpan. Kode lupa kata sandi nanti dikirim ke Gmail itu.' : r.error, r.ok ? 'ok' : 'error');
+    } else if (act === 'recovery-send') {
+      const r = await window.istana.syncRecoverySend();
+      syncSetMsg(r.ok ? 'Kode terkirim ke ' + r.email + ' — cek Gmail itu, kedaluwarsa 10 menit.' : r.error, r.ok ? 'ok' : 'error');
+    } else if (act === 'recovery-verify') {
+      const r = await window.istana.syncRecoveryVerify({ code: val('syncRecoveryCode'), newMasterPassword: val('syncRecoveryNewMaster') });
+      syncSetMsg(r.ok ? 'Brankas terbuka lewat kode Gmail pemulihan.' : r.error, r.ok ? 'ok' : 'error');
       if (r.ok) syncUi.view = 'groups';
     } else if (act === 'lock') {
       await window.istana.syncLock();

@@ -415,6 +415,30 @@ function publicEntry(e) {
   };
 }
 
+/* v1.5.44 pemulihan Gmail: rahasia brankas dibungkus kunci pemulihan
+ * acak saat Gmail ditunjuk selagi brankas terbuka. Tanpa bungkusan
+ * ini brankas lama tetap tidak bisa dibuka — tidak ada jalan pintas. */
+function wrapRecoverySecret(secret) {
+  const recoveryKey = crypto.randomBytes(32).toString('base64');
+  return { recoveryKey, wrapped: encryptPayload({ secret: String(secret) }, recoveryKey) };
+}
+function unwrapRecoverySecret(wrapped, recoveryKey) {
+  const opened = decryptPayload(wrapped, recoveryKey);
+  return String(opened.payload.secret || '');
+}
+function hashRecoveryCode(code, salt) {
+  return crypto.createHash('sha256').update(String(salt) + ':' + String(code)).digest('hex');
+}
+function recoveryCodeValid(rec, code, nowMs) {
+  if (!rec || !rec.codeHash || !rec.codeSalt) return { ok: false, error: 'Kode pemulihan belum dikirim.' };
+  if (Number(rec.expiresAt || 0) < (nowMs || Date.now())) return { ok: false, error: 'Kode pemulihan sudah kedaluwarsa — kirim ulang.' };
+  if (Number(rec.attempts || 0) >= 5) return { ok: false, error: 'Kode pemulihan terkunci — kirim ulang.' };
+  const got = Buffer.from(hashRecoveryCode(code, rec.codeSalt), 'hex');
+  const want = Buffer.from(String(rec.codeHash), 'hex');
+  const ok = got.length === want.length && crypto.timingSafeEqual(got, want);
+  return ok ? { ok: true } : { ok: false, error: 'Kode pemulihan salah.' };
+}
+
 module.exports = {
   FORMAT,
   FORMAT_VERSION,
@@ -436,5 +460,9 @@ module.exports = {
   siteLabelOf,
   groupKeyOfEntry,
   publicEntry,
+  wrapRecoverySecret,
+  unwrapRecoverySecret,
+  hashRecoveryCode,
+  recoveryCodeValid,
   HOST_SERVICE,
 };

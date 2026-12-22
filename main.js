@@ -1815,6 +1815,66 @@ function syncDeviceSecretSave(secret) {
   fs.writeFileSync(syncDeviceKeyPath(), JSON.stringify({ encrypted: true, data: safeStorage.encryptString(String(secret)).toString('base64') }, null, 2), 'utf8');
   return true;
 }
+
+/* v1.5.44 pemulihan kata sandi utama lewat Gmail terdaftar.
+ * Gmail pemulihan HANYA dipilih dari akun Gmail yang sudah ada di
+ * AkunHub (tidak ketik bebas). Saat ditunjuk selagi brankas terbuka,
+ * rahasia brankas dibungkus kunci pemulihan acak terenkripsi;
+ * kunci pemulihan sendiri disimpan terenkripsi safeStorage.
+ * Tanpa bungkusan ini brankas lama tetap tidak bisa dibuka.
+ * Kode 6 digit sekali pakai, kedaluwarsa 10 menit, maks 5 coba,
+ * hanya hash-nya disimpan, kode tidak pernah ditampilkan aplikasi
+ * dan dikirim lewat sesi Gmail akun pemulihan itu sendiri. */
+function syncRecoveryPath() { return path.join(app.getPath('userData'), 'pemulihan-brankas.json'); }
+function syncRecoveryLoad() {
+  try { const d = JSON.parse(fs.readFileSync(syncRecoveryPath(), 'utf8')); return d && typeof d === 'object' ? d : null; }
+  catch (err) { return null; }
+}
+function syncRecoverySave(rec) {
+  fs.mkdirSync(path.dirname(syncRecoveryPath()), { recursive: true });
+  fs.writeFileSync(syncRecoveryPath(), JSON.stringify(rec, null, 2), 'utf8');
+}
+async function syncRecoverySendGmail(rec, code) {
+  const store = loadStore();
+  const accounts = Array.isArray(store.accounts) ? store.accounts : [];
+  const account = accounts.find((a) => a && a.serviceId === 'gmail' && a.id === rec.accountId)
+    || accounts.find((a) => a && a.serviceId === 'gmail' && String(a.email || '').toLowerCase() === String(rec.email || '').toLowerCase());
+  if (!account) return { ok: false, error: 'Akun Gmail pemulihan tidak ketemu di AkunHub.' };
+  const ensured = await ensureGroupTab({ serviceId: 'gmail', accountId: account.id, name: account.name || 'Gmail', url: 'https://mail.google.com/mail/u/0/#inbox?compose=new' });
+  if (!ensured.ok || !ensured.tab) return { ok: false, error: ensured.error || 'Sesi Gmail pemulihan tidak bisa dibuka.' };
+  const tab = ensured.tab;
+  const script = `(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const setVal = (el, v) => { el.focus(); document.execCommand('selectAll', false, null); document.execCommand('insertText', false, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+    for (let i = 0; i < 40; i += 1) {
+      if (/accounts\\.google\\./.test(location.href)) return { ok: false, error: 'Gmail pemulihan belum login di AkunHub.' };
+      const to = document.querySelector('input[aria-label="To recipients"], textarea[aria-label="To"], input[name="to"]');
+      const subj = document.querySelector('input[name="subjectbox"], input[aria-label="Subject"]');
+      const body = document.querySelector('div[aria-label="Message Body"], div[g_editable="true"]');
+      if (to && subj && body) {
+        setVal(to, ${'__TO__'}); await sleep(300);
+        to.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        setVal(subj, 'Kode pemulihan AkunHub'); await sleep(200);
+        body.focus(); document.execCommand('insertText', false, ${'__BODY__'});
+        await sleep(400);
+        const send = Array.from(document.querySelectorAll('div[role="button"], button')).find((b) => /^(send|kirim)$/i.test((b.getAttribute('aria-label') || b.textContent || '').trim()));
+        if (!send) return { ok: false, error: 'Tombol Kirim Gmail tidak ketemu.' };
+        send.click(); await sleep(2500);
+        const still = document.querySelector('input[name="subjectbox"]');
+        return still ? { ok: false, error: 'Gmail belum mengonfirmasi terkirim.' } : { ok: true };
+      }
+      await sleep(500);
+    }
+    return { ok: false, error: 'Form tulis Gmail tidak ketemu — pastikan akun Gmail pemulihan sudah login.' };
+  })()`.replace('__TO__', JSON.stringify(rec.email))
+    .replace('__BODY__', JSON.stringify('Kode pemulihan kata sandi utama AkunHub kamu: ' + code + '\nKode ini sekali pakai dan kedaluwarsa 10 menit. Jangan berikan ke siapa pun.'));
+  try {
+    return await Promise.race([
+      tab.view.webContents.executeJavaScript(script, true),
+      new Promise((r) => setTimeout(() => r({ ok: false, error: 'Kirim kode lewat Gmail timeout.' }), 35000)),
+    ]);
+  } catch (err) { return { ok: false, error: 'Kirim kode gagal: ' + String(err && err.message || err) }; }
+}
 let syncLegacyNeedMaster = false;
 function syncEnsureUnlocked() {
   if (syncKey && syncSalt) return true;
@@ -1930,6 +1990,8 @@ function syncStatus() {
     vaultExists: syncVaultExists(),
     unlocked,
     legacyNeedMaster: syncLegacyNeedMaster,
+    recoveryEmail: (syncRecoveryLoad() || {}).email || '',
+    recoveryReady: !!(syncRecoveryLoad() && syncRecoveryLoad().wrapped),
     enabled: !!c.enabled,
     folder: c.folder || '',
     autoSync: c.autoSync !== false,
@@ -3373,6 +3435,83 @@ ipcMain.handle('sync:unlock', (_event, payload) => {
   }
   syncScheduleAuto();
   return { ok: true, status: syncStatus() };
+});
+
+ipcMain.handle('sync:recovery-setup', (_event, payload) => {
+  syncEnsureUnlocked();
+  if (!syncKey || !syncSalt) return { ok: false, error: 'Buka brankas dulu, baru tunjuk Gmail pemulihan.' };
+  const store = loadStore();
+  const account = (Array.isArray(store.accounts) ? store.accounts : [])
+    .find((a) => a && a.serviceId === 'gmail' && a.id === String(payload && payload.accountId || ''));
+  if (!account) return { ok: false, error: 'Pilih akun Gmail yang sudah terdaftar di AkunHub.' };
+  const email = String(account.email || '').trim();
+  if (!/@(gmail|googlemail)\.com$/i.test(email)) return { ok: false, error: 'Akun Gmail terpilih belum ada alamat Gmail lengkapnya di label akun.' };
+  const secret = syncDeviceSecretLoad();
+  if (!secret) return { ok: false, error: 'Rahasia brankas tidak ketemu — buka brankas sekali dulu.' };
+  if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: 'Enkripsi perangkat tidak tersedia — pemulihan tidak dibuat plaintext.' };
+  const { recoveryKey, wrapped } = syncVault.wrapRecoverySecret(secret);
+  syncRecoverySave({
+    email, accountId: account.id, wrapped,
+    keyEncrypted: safeStorage.encryptString(recoveryKey).toString('base64'),
+    createdAt: new Date().toISOString(),
+  });
+  return { ok: true, status: syncStatus() };
+});
+ipcMain.handle('sync:recovery-send', async () => {
+  const rec = syncRecoveryLoad();
+  if (!rec || !rec.wrapped) return { ok: false, error: 'Gmail pemulihan belum ditunjuk — tanpa itu brankas lama tidak bisa dibuka lewat kode.' };
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const salt = crypto.randomBytes(16).toString('hex');
+  rec.codeHash = syncVault.hashRecoveryCode(code, salt);
+  rec.codeSalt = salt;
+  rec.expiresAt = Date.now() + 10 * 60 * 1000;
+  rec.attempts = 0;
+  syncRecoverySave(rec);
+  const sent = await syncRecoverySendGmail(rec, code);
+  if (!sent.ok) {
+    delete rec.codeHash; delete rec.codeSalt; delete rec.expiresAt; delete rec.attempts;
+    syncRecoverySave(rec);
+    return { ok: false, error: sent.error || 'Kode gagal dikirim.' };
+  }
+  return { ok: true, email: rec.email };
+});
+ipcMain.handle('sync:recovery-verify', (_event, payload) => {
+  const rec = syncRecoveryLoad();
+  if (!rec || !rec.wrapped) return { ok: false, error: 'Gmail pemulihan belum ditunjuk — brankas lama tidak bisa dibuka lewat kode.' };
+  const check = syncVault.recoveryCodeValid(rec, String(payload && payload.code || '').trim());
+  if (!check.ok) {
+    rec.attempts = Number(rec.attempts || 0) + 1;
+    if (rec.attempts >= 5) { delete rec.codeHash; delete rec.codeSalt; delete rec.expiresAt; }
+    syncRecoverySave(rec);
+    return { ok: false, error: check.error };
+  }
+  try {
+    const recoveryKey = safeStorage.decryptString(Buffer.from(rec.keyEncrypted, 'base64'));
+    const secret = syncVault.unwrapRecoverySecret(rec.wrapped, recoveryKey);
+    const opened = syncVault.decryptPayload(JSON.parse(fs.readFileSync(syncVaultPath(), 'utf8')), secret);
+    syncKey = opened.key; syncSalt = opened.salt;
+    syncEntries = Array.isArray(opened.payload.entries) ? opened.payload.entries : [];
+    delete rec.codeHash; delete rec.codeSalt; delete rec.expiresAt; delete rec.attempts;
+    const newMaster = String(payload && payload.newMasterPassword || '');
+    if (newMaster) {
+      const fileObj = syncVault.encryptPayload({ entries: syncEntries }, newMaster);
+      fs.writeFileSync(syncVaultPath(), JSON.stringify(fileObj, null, 2), 'utf8');
+      const reopened = syncVault.decryptPayload(fileObj, newMaster);
+      syncKey = reopened.key; syncSalt = reopened.salt;
+      syncDeviceSecretSave(newMaster);
+      const wrap = syncVault.wrapRecoverySecret(newMaster);
+      rec.wrapped = wrap.wrapped;
+      rec.keyEncrypted = safeStorage.encryptString(wrap.recoveryKey).toString('base64');
+    } else {
+      syncDeviceSecretSave(secret);
+    }
+    syncRecoverySave(rec);
+    syncLegacyNeedMaster = false;
+    syncScheduleAuto();
+    return { ok: true, status: syncStatus() };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
 });
 ipcMain.handle('sync:lock', () => ({ ok: true, status: syncStatus() })); /* v1.5.44 kunci perangkat: tidak ada kunci manual */
 ipcMain.handle('sync:save-entry', (_event, payload) => {

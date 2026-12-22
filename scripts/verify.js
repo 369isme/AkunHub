@@ -2126,6 +2126,20 @@ check('v1.5.44: tawaran Simpan semua akun langsung simpan pending otomatis', mai
 check('v1.5.44: form kata sandi utama simpan hilang, brankas lama sekali migrasi', !read('renderer/sync.js').includes('Buat kata sandi utama') && read('renderer/sync.js').includes('buka sekali saja') && main.includes('syncDeviceSecretSave(master); syncLegacyNeedMaster = false;'));
 check('v1.5.44: versi konsisten + README English tanpa kata sandi utama', pkg.version === '1.5.44' && main.includes("const APP_VERSION = '1.5.44';") && read('README.md').includes('**v1.5.44: the vault error message now simply reads') && read('sync-vault.js').includes("throw new Error('Kata sandi salah')") && !read('sync-vault.js').includes('atau file rusak'));
 
+check('v1.5.44: pemulihan Gmail hanya akun terdaftar, bungkus kunci terenkripsi, kode sekali pakai kedaluwarsa tidak ditampilkan', (function(){
+  const v=require(path.join(root,'sync-vault.js'));
+  const w=v.wrapRecoverySecret('rahasia-uji');
+  const rec={codeHash:v.hashRecoveryCode('123456','garam'),codeSalt:'garam',expiresAt:Date.now()+600000,attempts:0};
+  return v.unwrapRecoverySecret(w.wrapped,w.recoveryKey)==='rahasia-uji'
+    && v.recoveryCodeValid(rec,'123456').ok
+    && !v.recoveryCodeValid(rec,'000000').ok
+    && !v.recoveryCodeValid({...rec,expiresAt:Date.now()-1},'123456').ok
+    && main.includes("a.serviceId === 'gmail' && a.id === String(payload && payload.accountId")
+    && main.includes('10 * 60 * 1000') && main.includes('syncRecoverySendGmail')
+    && read('renderer/sync.js').includes('syncRecoveryAccount')
+    && !read('renderer/sync.js').includes('id="syncRecoveryEmail"');
+})());
+
 process.exit(failures === 0 ? 0 : 1);
 
 check('v1.3.0: download pilih folder+nama dulu seperti Chrome', read('main.js').includes('showSaveDialog') && read('main.js').includes("title:'Simpan unduhan'"));
