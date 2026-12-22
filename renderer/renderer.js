@@ -3262,6 +3262,7 @@ function scheduleConnRestoreRetry(round) {
  * buktinya mau basi; semua nyala + bukti segar = tidak ada
  * request sama sekali. */
 let connKeeperBusy = false;
+const openingAccountIds = new Set(); /* v1.5.52: akun yang sedang dibuka didahulukan; penjaga latar akun lain menunggu sampai halamannya tampil */
 let connKeeperTimer = null;
 function museKeepOnTarget(acc) {
   if (!acc || acc.serviceId !== 'muse') return false;
@@ -3274,6 +3275,7 @@ function museKeepOnTarget(acc) {
 }
 async function keepAllConnectionsOn() {
   if (document.hidden) return { skipped: true, hidden: true }; /* v1.5.40: keeper lokal 60 detik tetap jalan, tes jaringan dilewati saat jendela tersembunyi; manual OFF tetap OFF, reconnect otomatis saat terlihat lagi */
+  if (openingAccountIds.size) return { skipped: true, opening: true }; /* v1.5.52: jangan berebut jaringan dengan akun yang sedang dibuka */
   if (connKeeperBusy || vpnBulkBusy || connRestoreBusy) return { skipped: true };
   connKeeperBusy = true;
   try {
@@ -4014,6 +4016,7 @@ async function proxyAllCheckNow() {
    * barengan tiap menit); di sini hanya bukti akun ON yang
    * diperbarui supaya tidak kedaluwarsa. */
   if (document.hidden) return { checked: false, hidden: true }; /* v1.5.40: watchdog skip saat tersembunyi */
+  if (openingAccountIds.size) return { checked: false, opening: true }; /* v1.5.52 */
   if (st.busy || st.swapping || vpnBulkBusy || connRestoreBusy) return { checked: false };
   keepAllConnectionsOn().catch(() => {});
   const openIds = new Set(tabs.filter((t) => t.accountId && !sleepingTabs.has(t.tabId)).map((t) => t.accountId));
@@ -4391,11 +4394,14 @@ async function switchTab(tabId) {
    * segar diterapkan ke tab tidur, dipakai saat bangun); tab
    * hidup yang belum terbukti ON menyambung lagi di latar. */
   const switchAcc = t.accountId && t.accountId !== 'browser' ? accounts.find((a) => a.id === t.accountId) : null;
+  if (sleepingTabs.has(tabId)) showAccountSkeleton(t.name); /* bangun tab tidur = kerangka seketika, singkat saja */
+  /* v1.5.52: tab ditampilkan DULU, proxy akun ini saja disiapkan di
+   * latar (dulu ditunggu sampai selesai -> skeleton lama tiap buka).
+   * Begitu proxy terbukti, ensureAiEntryConnection menerapkan proxy
+   * segar + reload tab akun ini sendiri. */
   if (switchAcc && proxyAllowedForAccount(switchAcc) && !isManualOff(switchAcc) && vpnStateOf(switchAcc).kind !== 'on') {
-    if (sleepingTabs.has(tabId)) await ensureAiEntryConnection(switchAcc).catch(() => {});
-    else ensureAiEntryConnection(switchAcc).catch(() => {});
+    ensureAiEntryConnection(switchAcc).catch(() => {});
   }
-  if (sleepingTabs.has(tabId)) showAccountSkeleton(t.name); /* v1.5.40: bangun tab tidur = kerangka seketika */
   activeTabId = tabId;
   await window.istana.activateTab(t.isBlank ? null : tabId);
   /* v1.1.29: klik tab dari Dashboard harus menampilkan viewer-nya
@@ -4404,6 +4410,7 @@ async function switchTab(tabId) {
    * v1.1.45: tab baru kosong juga menampilkan viewer (address bar
    * siap ketik), hanya view halamannya yang belum ada. */
   showViewer();
+  hideAccountSkeleton(); /* v1.5.52: tab sudah tampil, skeleton tidak menahan layar */
   if (typeof syncTabLoadingBar === 'function') syncTabLoadingBar();
   if (t.isBlank) { const inp = $('#urlInput'); if (inp) { inp.focus(); inp.select(); } }
   renderTabStrip();
@@ -4544,8 +4551,22 @@ async function ensureAiEntryConnection(acc, opts) {
   setVpnPending(acc, 'menyambung otomatis');
   try {
     const place = reconnectPlaceOf(acc);
-    if (!(opts && opts.retry)) {
-      toast('Menyiapkan ' + acc.name + ': proxy negara tersedia (' + countryNameOf(place.country) + ' dulu, Kanada berikutnya), IP beda dari akun lain, baru halamannya dimuat.');
+    /* v1.5.52: proxy tersimpan akun ini dites DULU (satu tes cepat).
+     * Dulu bukti basi langsung cari proxy baru dari nol (US 3x +
+     * Kanada 3x + kolam) sambil skeleton menahan layar — itu yang
+     * bikin tiap buka lama. Masih hidup + negara tersedia + IP
+     * tidak dipakai akun lain = langsung ON, tanpa pencarian. */
+    const existingPx = effectiveProxyOf(acc);
+    if (existingPx && (mode === 'free' || mode === 'custom') && (!existingPx.country || isMuseCountry(existingPx.country))) {
+      const stExisting = await verifyAccountVpn(acc).catch(() => null);
+      if (stExisting && stExisting.kind === 'on' && isMuseCountry(stExisting.exitCountry)
+        && !duplicateExitIpOwner(acc, (stExisting.verify || {}).exitIp || existingPx.exitIp)) {
+        aiEntryRetryCount.delete(acc.id);
+        for (const tb of tabs.filter((x) => !x.isNewTab && x.accountId === acc.id)) {
+          try { await window.istana.setProxy({ tabId: tb.tabId, proxy: effectiveProxyOf(acc), forceReload: true }); } catch (e) { /* tab tidur */ }
+        }
+        return { ok: true, already: true, exitCountry: stExisting.exitCountry };
+      }
     }
     const r = await activateBawaanMuseFallback(acc, place.country, place.region || '', { quiet: true });
     if (r.ok) {
@@ -4553,11 +4574,14 @@ async function ensureAiEntryConnection(acc, opts) {
       /* Tab akun ini yang sudah terbuka/tertidur dimuat ulang
        * lewat IP barunya (setProxy me-reload view hidup; tab tidur
        * menyimpan proxy segar untuk bangun berikutnya). */
-      for (const t of tabs.filter((x) => !x.isNewTab && x.accountId === acc.id)) {
-        try { await window.istana.setProxy({ tabId: t.tabId, proxy: effectiveProxyOf(acc), forceReload: true }); } catch (e) { /* tab tidur */ }
-      }
-      toast('ON — ' + acc.name + ' masuk lewat ' + countryNameOf(vpnStateOf(acc).exitCountry || place.country) + ' • ' + exitIpInfoOf(acc).label + ' (beda dari akun lain, negara tersedia).');
-      return { ok: true, exitCountry: vpnStateOf(acc).exitCountry };
+      const applyToTabs = async () => {
+        for (const tb of tabs.filter((x) => !x.isNewTab && x.accountId === acc.id)) {
+          try { await window.istana.setProxy({ tabId: tb.tabId, proxy: effectiveProxyOf(acc), forceReload: true }); } catch (e) { /* tab tidur */ }
+        }
+      };
+      if (tabs.some((x) => !x.isNewTab && x.accountId === acc.id)) await applyToTabs();
+      else setTimeout(() => { applyToTabs().catch(() => {}); }, 1500); /* tab akun ini mungkin baru selesai dibuat */
+      return { ok: true, exitCountry: vpnStateOf(acc).exitCountry }; /* v1.5.52: tanpa toast panjang, pill ON + negara/IP sudah bicara */
     }
     /* Belum ketemu kandidat hidup: pilihan ON sudah tersimpan oleh
      * aktivasi, coba lagi sendiri dengan jeda ringan membesar —
@@ -4567,7 +4591,7 @@ async function ensureAiEntryConnection(acc, opts) {
     aiEntryRetryCount.set(acc.id, attempt);
     if (attempt <= 6) scheduleAiEntryRetry(acc, Math.min(15000 * Math.pow(2, attempt - 1), 240000));
     if (!(opts && opts.retry)) {
-      toast('Menyambung… ' + acc.name + ' belum ketemu jalur hidup negara tersedia: ' + r.reason + '. Halaman tetap dibuka, dicoba lagi otomatis sampai nyala.');
+      toast('Menyambung… ' + acc.name + ' dicoba lagi otomatis.'); /* alasan asli tetap ada di panel pill akun ini */
     }
     return { ok: false, reason: r.reason };
   } catch (err) {
@@ -4587,6 +4611,21 @@ async function ensureMuseEntryConnection(acc) {
   return ensureAiEntryConnection(acc);
 }
 
+/* v1.5.52: buka akun tidak menunggu pencarian proxy sampai selesai.
+ * Diberi kesempatan singkat (proxy tersimpan yang masih hidup
+ * biasanya terbukti dalam waktu ini), sesudah itu halaman/tab
+ * langsung tampil dan persiapan proxy akun ini lanjut di latar;
+ * begitu terbukti ON, tab akun ini dimuat ulang lewat IP barunya.
+ * Akun lain tidak ikut disiapkan dan tidak memblokir layar. */
+async function ensureAiEntryConnectionFast(acc, budgetMs) {
+  let timer = null;
+  const pending = ensureAiEntryConnection(acc).catch(() => ({ ok: false }));
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ ok: false, pending: true }), budgetMs || 2500); });
+  const r = await Promise.race([pending, timeout]);
+  if (timer) clearTimeout(timer);
+  return r;
+}
+
 async function openAccount(acc) {
   showAccountSkeleton(acc && acc.name); /* v1.5.40: kerangka seketika, sebelum koneksi */
   const vpnSt0 = vpnStateOf(acc);
@@ -4604,9 +4643,11 @@ async function openAccount(acc) {
   }
   const svc = svcById(acc.serviceId);
   if (!svc) { hideAccountSkeleton(); return; }
-  /* v1.5.49: akun AI/AI agent dipastikan proxy negara tersedia
-   * (US dulu) IP beda SEBELUM halamannya dimuat, kecuali OFF manual. */
-  await ensureAiEntryConnection(acc);
+  /* v1.5.52: hanya akun yang dibuka ini disiapkan (proxy negara
+   * tersedia, IP unik), diberi kesempatan singkat, lalu halaman
+   * langsung dimuat; sisanya lanjut latar tanpa menahan layar. */
+  openingAccountIds.add(acc.id);
+  try { await ensureAiEntryConnectionFast(acc, 2500); } finally { openingAccountIds.delete(acc.id); }
   const url = accountUrl(acc);
   const tabId = tabIdForAccount(svc.id, acc.id);
   // Akun yang sama sudah terbuka: aktifkan tab lamanya, jangan duplikat.
@@ -4642,6 +4683,7 @@ async function openAccount(acc) {
    * akun terasa lemot. Simpan menyusul tanpa memblokir; dashboard
    * di-render ulang saat kembali ke menu (showDashboardKeepTabs). */
   showViewer();
+  hideAccountSkeleton(); /* v1.5.52: halaman/tab sudah tampil */
   renderTabStrip();
   persist();
   /* v1.1.27: tab akun baru ikut level zoom yang sedang aktif —
@@ -4962,7 +5004,7 @@ function syncTabLoadingBar() {
  * seketika saat klik BUKA (sebelum koneksi/halaman selesai, klik
  * tidak diblokir — pointer-events none), hilang saat halaman
  * tab aktif selesai dimuat (did-stop-loading) atau timeout aman
- * 25 detik. Bar loading tipis tab aktif tetap jalan di atasnya. */
+ * 4 detik. Bar loading tipis tab aktif tetap jalan di atasnya. */
 let accountSkeletonTimer = null;
 function showAccountSkeleton(name) {
   const el = $('#accountSkeleton');
@@ -4972,7 +5014,7 @@ function showAccountSkeleton(name) {
   el.hidden = false;
   el.classList.add('on');
   if (accountSkeletonTimer) clearTimeout(accountSkeletonTimer);
-  accountSkeletonTimer = setTimeout(hideAccountSkeleton, 25000);
+  accountSkeletonTimer = setTimeout(hideAccountSkeleton, 4000); /* v1.5.52: skeleton maksimal singkat, lalu halaman/tab yang tampil */
 }
 function hideAccountSkeleton() {
   const el = $('#accountSkeleton');
@@ -5154,12 +5196,14 @@ async function openAccountInNewTab(acc) {
   showAccountSkeleton(acc && acc.name);
   const svc = svcById(acc.serviceId);
   if (!svc) { hideAccountSkeleton(); return; }
-  await ensureAiEntryConnection(acc);
+  openingAccountIds.add(acc.id);
+  try { await ensureAiEntryConnectionFast(acc, 2500); } finally { openingAccountIds.delete(acc.id); }
   await openBrowserTabInternal({
     url: accountUrl(acc), partition: partitionName(svc.id, acc.id),
     name: acc.name, serviceId: svc.id, accountId: acc.id,
     proxy: effectiveProxyOf(acc), kind: 'child',
   });
+  hideAccountSkeleton();
 }
 
 /* v1.1.22: klik tengah pada tab menutup tab itu (seperti Chrome). */
