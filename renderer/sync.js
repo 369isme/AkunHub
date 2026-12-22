@@ -312,7 +312,7 @@ function syncCredCardHTML(c) {
     + (c.entryId
       ? '<button type="button" class="sync-btn sync-btn-small" data-sync-act="edit" data-entry="' + esc(c.entryId) + '">Edit</button>'
         + '<button type="button" class="sync-btn sync-btn-small sync-btn-danger" data-sync-act="delete" data-entry="' + esc(c.entryId) + '">Hapus</button>'
-      : '<button type="button" class="sync-btn sync-btn-small sync-btn-primary" data-sync-act="add-for-account" data-account="' + esc(c.accountId) + '">Simpan login</button>'
+      : '<button type="button" class="sync-btn sync-btn-primary sync-btn-save-big" data-sync-act="add-for-account" data-account="' + esc(c.accountId) + '">Simpan login</button>'
         + (c.accountId ? '<button type="button" class="sync-btn sync-btn-small" data-sync-act="add-for-account" data-account="' + esc(c.accountId) + '">Edit</button>' : ''))
     + '</div></div>';
   return h;
@@ -765,7 +765,7 @@ async function openSyncLoginPanel(acc, tab, opts) {
     const hasPending = Array.isArray(st.pendingAccountIds) && st.pendingAccountIds.includes(acc.id);
     h += '<span class="sync-saved-chip' + (entry ? ' on' : '') + '">' + (entry ? 'Login tersimpan' : 'Belum disimpan') + '</span>'
       + (hasPending ? '<p class="sync-note">Login yang baru dipakai siap disimpan — passwordnya tidak ditampilkan.</p>'
-        + '<div class="sync-actions"><button type="button" class="sync-btn sync-btn-primary" data-sync-panel="save-pending">Simpan login yang baru dipakai</button></div>' : '')
+        + '<div class="sync-actions"><button type="button" class="sync-btn sync-btn-primary sync-btn-save-big" data-sync-panel="save-pending">Simpan login yang baru dipakai</button></div>' : '')
       + '<label class="sync-field"><span>Username</span>'
       + '<input type="text" id="syncPanelUsername" autocomplete="off" value="' + esc(entry ? entry.username : (acc.email || '')) + '" /></label>'
       + '<label class="sync-field"><span>Gmail</span>'
@@ -917,7 +917,7 @@ if (window.istana.onSyncOffer) {
     bar.innerHTML = '<span class="sync-offer-text">🔑 Simpan login ini?'
       + (acc ? ' <b>' + esc(acc.name) + '</b>' : '')
       + (data.username ? ' • ' + esc(data.username) : '') + '</span>'
-      + '<button type="button" class="sync-btn sync-btn-primary sync-btn-small" data-sync-offer="save">Simpan</button>'
+      + '<button type="button" class="sync-btn sync-btn-primary sync-btn-save-big" data-sync-offer="save">Simpan</button>'
       + '<button type="button" class="sync-btn sync-btn-small" data-sync-offer="later">Nanti</button>'
       + '<button type="button" class="sync-btn sync-btn-small" data-sync-offer="never">Jangan tanya lagi untuk akun ini</button>';
     bar.hidden = false;

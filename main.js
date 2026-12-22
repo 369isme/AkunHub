@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.44';
+const APP_VERSION = '1.5.45';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.44' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.45' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1795,7 +1795,7 @@ function syncServicesAll(store) {
 }
 function syncVaultExists() { return fs.existsSync(syncVaultPath()); }
 
-/* v1.5.44: tanpa kata sandi utama — kunci brankas acak perangkat
+/* v1.5.45: tanpa kata sandi utama — kunci brankas acak perangkat
  * disimpan terenkripsi safeStorage OS (DPAPI Windows), tidak pernah
  * plaintext, tidak dikirim ke renderer. Brankas lama berkunci kata
  * sandi utama: sekali dibuka, kata sandinya disimpan terenkripsi
@@ -1816,7 +1816,7 @@ function syncDeviceSecretSave(secret) {
   return true;
 }
 
-/* v1.5.44 pemulihan kata sandi utama lewat Gmail terdaftar.
+/* v1.5.45 pemulihan kata sandi utama lewat Gmail terdaftar.
  * Gmail pemulihan HANYA dipilih dari akun Gmail yang sudah ada di
  * AkunHub (tidak ketik bebas). Saat ditunjuk selagi brankas terbuka,
  * rahasia brankas dibungkus kunci pemulihan acak terenkripsi;
@@ -3513,7 +3513,7 @@ ipcMain.handle('sync:recovery-verify', (_event, payload) => {
     return { ok: false, error: String(err && err.message || err) };
   }
 });
-ipcMain.handle('sync:lock', () => ({ ok: true, status: syncStatus() })); /* v1.5.44 kunci perangkat: tidak ada kunci manual */
+ipcMain.handle('sync:lock', () => ({ ok: true, status: syncStatus() })); /* v1.5.45 kunci perangkat: tidak ada kunci manual */
 ipcMain.handle('sync:save-entry', (_event, payload) => {
   try {
     syncRequireUnlocked();
