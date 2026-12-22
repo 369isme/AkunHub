@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.47';
+const APP_VERSION = '1.5.48';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.47' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.48' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1900,7 +1900,7 @@ function syncEnsureUnlocked() {
   syncLegacyNeedMaster = false;
   return true;
 }
-/* v1.5.47: lupa kata sandi utama brankas lama — mulai brankas baru.
+/* v1.5.48: lupa kata sandi utama brankas lama — mulai brankas baru.
  * Hanya boleh jalan bila brankas lama ADA dan belum terbuka
  * (legacyNeedMaster). Brankas lama TIDAK dihapus: file-nya
  * di-rename apa adanya (tetap terenkripsi) ke nama arsip bertanggal
@@ -3545,7 +3545,7 @@ ipcMain.handle('sync:unlock', (_event, payload) => {
   return { ok: true, status: syncStatus() };
 });
 
-/* v1.5.47: lupa kata sandi utama — arsipkan brankas lama
+/* v1.5.48: lupa kata sandi utama — arsipkan brankas lama
  * terenkripsi, mulai brankas baru kunci perangkat. Guard +
  * urutan aman ada di syncStartFreshVault. */
 ipcMain.handle('sync:start-fresh-vault', () => {

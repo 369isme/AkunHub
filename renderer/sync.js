@@ -616,6 +616,8 @@ document.addEventListener('click', async (e) => {
       } else {
         syncUi.status = r.status;
         const entry = r.entry || {};
+        const linkedAcc = accounts.find((x) => x.id === (entry.accountId || val('syncFAccount')));
+        if (linkedAcc && typeof applyLoginEmailLabel === 'function') applyLoginEmailLabel(linkedAcc, val('syncFGmail') || val('syncFUsername'));
         const text = syncSavedText(r.status, entry.serviceId || val('syncFService'), entry.site || val('syncFSite'), '')
           + (r.merged ? ' Duplikat nama/Gmail lengkap digabung jadi satu kartu.' : '');
         formMsg(text, 'ok');
@@ -892,6 +894,7 @@ document.addEventListener('click', async (e) => {
     if (act === 'fresh-vault-yes') {
       const r = await window.istana.syncStartFreshVault();
       if (!r.ok) { syncPanelShowMsg(r.error, 'error'); return; }
+      if (typeof applyLoginEmailLabel === 'function') applyLoginEmailLabel(acc, val('syncPanelGmail') || val('syncPanelUsername'));
       syncUi.status = r.status;
       /* Login yang baru dipakai langsung tersimpan ke brankas baru,
        * lalu ✓ Tersimpan + close — tidak perlu memasukkan apa pun lagi. */
@@ -989,6 +992,7 @@ if (window.istana.onSyncOffer) {
     if (!bar || !data) return;
     syncOfferCtx = data;
     const acc = accounts.find((a) => a.id === data.accountId);
+    if (acc && typeof applyLoginEmailLabel === 'function') applyLoginEmailLabel(acc, data.username);
     bar.innerHTML = '<span class="sync-offer-text">🔑 Simpan login ini?'
       + (acc ? ' <b>' + esc(acc.name) + '</b>' : '')
       + (data.username ? ' • ' + esc(data.username) : '') + '</span>'

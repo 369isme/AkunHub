@@ -197,6 +197,18 @@ function disableStoredProxyForNonAiAccounts() {
 /* v1.5.9: maskot header dashboard dibuang (logo dobel); satu logo robot teal di sidebar saja. */
 
 let accounts = []; // {id, serviceId, name, email, note, url, fav, lastOpened, createdAt}
+/* v1.5.48: label email terisi persis email yang diloginkan, tetap
+ * bisa diedit; edit manual ditandai emailManual dan tidak ditimpa
+ * otomatis lagi. */
+function applyLoginEmailLabel(acc, loginEmail) {
+  const email = String(loginEmail || '').trim();
+  if (!acc || acc.emailManual || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
+  if (acc.email === email) return false;
+  acc.email = email;
+  if (typeof persistSoon === 'function') persistSoon();
+  if (typeof renderDashboard === 'function') renderDashboard();
+  return true;
+}
 /* --- Zoom dashboard (v1.1.9): 50-150%, langkah 10%, default 100%. --- */
 let zoomLevel = 100;
 /* v1.5.31 setelan "Saat AkunHub dibuka": Urban otomatis bawaan
@@ -5742,7 +5754,7 @@ $('#modalOk').addEventListener('click', async () => {
     accounts.push({
       id: nextId(svc.id), serviceId: svc.id,
       name: $('#fName').value.trim() || nextName(svc),
-      email: $('#fEmail').value.trim(), note: $('#fNote').value.trim(),
+      email: $('#fEmail').value.trim(), emailManual: !!$('#fEmail').value.trim(), note: $('#fNote').value.trim(),
       workLabel: $('#fWorkLabel').value.trim(),
       url: urlVal, fav: false, lastOpened: '', createdAt: new Date().toISOString(),
       proxy, connMode, freeProxy: connMode === 'free' ? pendingFreeProxy : null,
@@ -5769,6 +5781,7 @@ $('#modalOk').addEventListener('click', async () => {
     if (!proxy) return;
     modalCtx.account.name = newName;
     modalCtx.account.email = $('#fEmail').value.trim();
+    modalCtx.account.emailManual = true;
     modalCtx.account.workLabel = $('#fWorkLabel').value.trim();
     modalCtx.account.url = urlVal;
     modalCtx.account.note = $('#fNote').value.trim();
