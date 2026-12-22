@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.41';
+const APP_VERSION = '1.5.42';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.41' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.42' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1700,6 +1700,7 @@ function saveStore(data) {
       accountId: str(m && m.accountId, 80),
       serviceId: str(m && m.serviceId, 80),
       sender: str(m && m.sender, 160),
+      accountEmail: str(m && m.accountEmail, 200),
       subject: str(m && m.subject, 300),
       snippet: str(m && m.snippet, 300),
       timeText: str(m && m.timeText, 80),
@@ -4747,7 +4748,7 @@ async function emailCheckOne(item) {
         ...m,
         timeMs: emailHelpers.parseEmailTime(m.timeText, now),
       }));
-      return { ok: true, status: 'ready', tabId: ensured.tabId, messages,
+      return { ok: true, status: 'ready', tabId: ensured.tabId, messages, accountEmail: String(last.accountEmail || '').slice(0, 200),
         unread: messages.filter((m) => m.unread).length, total: messages.length };
     }
     const d = last && last.diag;

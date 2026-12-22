@@ -191,6 +191,23 @@ function inboxRuntime(kind) {
     if (a && a.href && /^https:/.test(a.href)) return a.href.slice(0, 300);
     return (sender + '|' + subject + '|' + timeText).slice(0, 300);
   }
+  function accountEmailOf() {
+    /* v1.5.42: alamat email sumber akun yang sedang login,
+     * untuk pill pesan (pengganti label '2 Gmail'). Gmail
+     * menaruhnya di judul tab + tombol akun; layanan lain di
+     * aria-label/title elemen akun. Hanya alamat yang memang
+     * tampil di halaman, tidak dikarang. */
+    var re = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+    var m = String(document.title || '').match(re);
+    if (m) return m[0];
+    var els = document.querySelectorAll('[aria-label*="@"], [title*="@"], a[href*="SignOutOptions"], [data-email]');
+    for (var i = 0; i < els.length; i += 1) {
+      var s = (els[i].getAttribute('data-email') || '') + ' ' + (els[i].getAttribute('aria-label') || '') + ' ' + (els[i].getAttribute('title') || '');
+      m = s.match(re);
+      if (m) return m[0];
+    }
+    return '';
+  }
   var passwords = 0;
   try { passwords = document.querySelectorAll('input[type="password"]').length; } catch (err) { passwords = 0; }
   var rows = rowEls();
@@ -227,6 +244,7 @@ function inboxRuntime(kind) {
   return {
     title: norm(document.title).slice(0, 160),
     url: String(location.href || '').slice(0, 300),
+    accountEmail: accountEmailOf(),
     loginPage: loginEvidence(passwords),
     inboxFound: messages.length > 0 || inboxMarkers(),
     messages: messages,

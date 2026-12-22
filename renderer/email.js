@@ -30,6 +30,20 @@ function emailAccounts() {
   return accounts.filter((a) => ids.includes(a.serviceId));
 }
 function emailMsgKey(m) { return m.accountId + '::' + m.id; }
+/* v1.5.42 (user: pill '4 Gmail'/'2 Gmail' saja yang diubah ke
+ * emailnya): teks pill = alamat email sumber pesan itu masuk.
+ * Urutan bukti: alamat terpanen dari sesi login akun itu,
+ * lalu label email akun bila memang alamat lengkap, terakhir
+ * nama akun apa adanya (jujur, tidak dikarang). */
+function emailSourceLabel(m, acc) {
+  const harvested = String((m && m.accountEmail) || '').trim();
+  if (harvested.includes('@')) return harvested;
+  const st = (emailState.accountStatus[m.accountId] || {});
+  if (String(st.accountEmail || '').includes('@')) return st.accountEmail;
+  const label = String((acc && acc.email) || '').trim();
+  if (label.includes('@')) return label;
+  return acc ? acc.name : m.accountId;
+}
 function emailSeenSet() { return new Set(Array.isArray(emailState.seen) ? emailState.seen : []); }
 function emailUnreadCount() {
   const seen = emailSeenSet();
@@ -72,7 +86,7 @@ function emailDashboardPanelHTML() {
           + svcLogoTile(svc)
           + '<span class="email-msg-main"><span class="email-msg-top"><b>' + esc(m.sender || '(pengirim tidak terbaca)') + '</b>'
           + (isUnread ? '<span class="main-notif-dot" title="Belum dibaca"></span>' : '')
-          + '<span class="email-msg-acc">' + esc(acc ? acc.name : m.accountId) + '</span>'
+          + '<span class="email-msg-acc">' + esc(emailSourceLabel(m, acc)) + '</span>'
           + '<span class="email-msg-time">' + esc(m.timeText || fmtLast(new Date(m.timeMs).toISOString())) + '</span></span>'
           + '<span class="email-msg-subject">' + esc(m.subject || '(tanpa subjek)') + '</span></span></button>';
       }).join('') + '</div>'
@@ -154,7 +168,7 @@ function renderEmailPage() {
       + '<span class="email-msg-main">'
       + '<span class="email-msg-top"><b>' + esc(m.sender || '(pengirim tidak terbaca)') + '</b>'
       + (isUnread ? '<span class="main-notif-dot" title="Belum dibaca"></span>' : '')
-      + '<span class="email-msg-acc">' + esc(acc ? acc.name : m.accountId) + '</span>'
+      + '<span class="email-msg-acc">' + esc(emailSourceLabel(m, acc)) + '</span>'
       + '<span class="email-msg-time">' + esc(m.timeText || fmtLast(new Date(m.timeMs).toISOString())) + '</span></span>'
       + '<span class="email-msg-subject">' + esc(m.subject || '(tanpa subjek)') + '</span>'
       + (m.snippet ? '<span class="email-msg-snippet">' + esc(m.snippet) + '</span>' : '')
@@ -191,10 +205,11 @@ async function emailCheckAll(manual) {
         error: res.error || '',
         checkedAt: new Date().toISOString(),
         unread: res.unread || 0,
+        accountEmail: res.accountEmail || (emailState.accountStatus[res.accountId] || {}).accountEmail || '',
         total: res.total || (res.messages || []).length,
       };
       for (const m of res.messages || []) {
-        fresh.push({ ...m, accountId: res.accountId, serviceId: res.serviceId });
+        fresh.push({ ...m, accountId: res.accountId, serviceId: res.serviceId, accountEmail: m.accountEmail || res.accountEmail || '' });
       }
     }
     emailState.messages = [...fresh, ...kept].slice(0, 600);
