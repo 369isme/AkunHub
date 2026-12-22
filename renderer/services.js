@@ -23,7 +23,7 @@ window.SERVICES = [
   { id: 'threads', tab: 'sosial', name: 'Threads', url: 'https://www.threads.net' },
   { id: 'facebook', tab: 'sosial', name: 'Facebook', url: 'https://www.facebook.com' },
   { id: 'tiktok', tab: 'sosial', name: 'TikTok', url: 'https://www.tiktok.com' },
-  { id: 'gmail', tab: 'akun', name: 'Gmail', url: 'https://mail.google.com' },
+  { id: 'gmail', tab: 'akun', name: 'Gmail', url: 'https://mail.google.com/mail/u/0/#inbox' },
   { id: 'outlook', tab: 'akun', name: 'Outlook', url: 'https://outlook.live.com' },
   { id: 'proton', tab: 'akun', name: 'Proton Mail', url: 'https://mail.proton.me' },
   { id: 'shopee', tab: 'akun', name: 'Shopee', url: 'https://shopee.co.id' },

@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.49';
+const APP_VERSION = '1.5.50';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -210,6 +210,31 @@ function partitionFor(serviceId, accountId) {
 
 function tabIdFor(serviceId, accountId) {
   return `tab-${serviceId}-${accountId}`;
+}
+
+/* v1.5.50: Gmail langsung kotak masuk (user video 2026-12-22:
+ * tampilan Gmail nyangkut landing workspace.google.com "AI-powered
+ * email", minta seperti akhir video = kotak masuk). URL layanan
+ * Gmail sekarang mail.google.com/mail/u/0/#inbox; tab lama yang
+ * nyangkut di landing/root Gmail dialihkan ke kotak masuk di tab
+ * yang sama, partition/sesi per akun tidak berubah. Halaman login
+ * accounts.google.com TIDAK disentuh (login tetap jalan, sesudah
+ * login Google mendarat di kotak masuk). */
+const GMAIL_INBOX_URL = 'https://mail.google.com/mail/u/0/#inbox';
+function isGmailLandingUrl(url) {
+  let u;
+  try { u = new URL(String(url || '')); } catch (err) { return false; }
+  const host = u.hostname.toLowerCase();
+  const pathName = u.pathname.toLowerCase();
+  if (host === 'workspace.google.com' && /(^|\/)gmail(\/|$)/.test(pathName)) return true;
+  if ((host === 'www.google.com' || host === 'google.com' || host === 'gmail.com' || host === 'www.gmail.com')
+    && /(^|\/)gmail(\/|$)/.test(pathName)) return true;
+  if (host === 'mail.google.com' && (pathName === '/' || pathName === '/mail' || pathName === '/mail/')) return true;
+  return false;
+}
+function gmailInboxRedirect(serviceId, url) {
+  if (serviceId !== 'gmail') return null;
+  return isGmailLandingUrl(url) ? GMAIL_INBOX_URL : null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1247,7 +1272,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.49' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.50' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1763,7 +1788,7 @@ const SYNC_BUILTIN_SERVICES = [
   { id: 'threads', name: 'Threads', url: 'https://www.threads.net' },
   { id: 'facebook', name: 'Facebook', url: 'https://www.facebook.com' },
   { id: 'tiktok', name: 'TikTok', url: 'https://www.tiktok.com' },
-  { id: 'gmail', name: 'Gmail', url: 'https://mail.google.com' },
+  { id: 'gmail', name: 'Gmail', url: 'https://mail.google.com/mail/u/0/#inbox' },
   { id: 'outlook', name: 'Outlook', url: 'https://outlook.live.com' },
   { id: 'proton', name: 'Proton Mail', url: 'https://mail.proton.me' },
   { id: 'shopee', name: 'Shopee', url: 'https://shopee.co.id' },
@@ -3152,6 +3177,15 @@ function attachTabEvents(tabId, tab) {
      * Google) tidak lewat will-navigate, jadi alur login tetap
      * mendarat di tab yang benar. */
     const current = tab.currentUrl || tab.url || '';
+    /* v1.5.50: tab Gmail menuju landing promosi Gmail = alihkan ke
+     * kotak masuk di tab yang sama (bukan tab anak landing). */
+    const gmailInbox = gmailInboxRedirect(tab.serviceId, url);
+    if (gmailInbox) {
+      e.preventDefault();
+      tab.currentUrl = gmailInbox;
+      try { wc.loadURL(gmailInbox); } catch (err) { /* abaikan */ }
+      return;
+    }
     /* v1.1.50 Group Room satu tab: tab peserta tersembunyi tidak
      * boleh melahirkan tab turunan terlihat (strip banjir). Navigasi
      * situs lain di tab tersembunyi berjalan di tempat — sesi tetap
@@ -3162,7 +3196,25 @@ function attachTabEvents(tabId, tab) {
       openExternalInNewTab(tab, url);
     }
   });
-  wc.on('did-navigate', (_e, url) => { tab.whiteProbeSends = 0; update(url); });
+  wc.on('did-navigate', (_e, url) => {
+    tab.whiteProbeSends = 0;
+    /* v1.5.50: redirect server mendarat di landing Gmail (tab lama
+     * nyangkut) = langsung kotak masuk, sesi akun sama. Berbatas
+     * 3 kali/menit supaya tidak loop kalau Google memantul. */
+    const gmailInbox = gmailInboxRedirect(tab.serviceId, url);
+    if (gmailInbox) {
+      const now = Date.now();
+      if (!tab.gmailRedirectAt || now - tab.gmailRedirectAt > 60000) { tab.gmailRedirectAt = now; tab.gmailRedirects = 0; }
+      if ((tab.gmailRedirects || 0) < 3) {
+        tab.gmailRedirects = (tab.gmailRedirects || 0) + 1;
+        tab.currentUrl = gmailInbox;
+        update(gmailInbox);
+        try { wc.loadURL(gmailInbox); } catch (err) { /* abaikan */ }
+        return;
+      }
+    }
+    update(url);
+  });
   wc.on('did-navigate-in-page', (_e, url) => update(url));
   wc.on('page-title-updated', (_e, title) => {
     if (title) tab.title = title;
@@ -3323,8 +3375,12 @@ async function wakeTab(tabId) {
   tab.sleeping = false;
   tab.sleepAt = null;
   tab.lastActiveAt = Date.now();
-  preconnectOrigin(tab.partition, tab.currentUrl || tab.url);
-  tab.view.webContents.loadURL(tab.currentUrl || tab.url);
+  /* v1.5.50: tab Gmail tidur yang terakhir nyangkut landing
+   * dibangunkan langsung ke kotak masuk. */
+  const wakeUrl = gmailInboxRedirect(tab.serviceId, tab.currentUrl || tab.url) || tab.currentUrl || tab.url;
+  tab.currentUrl = wakeUrl;
+  preconnectOrigin(tab.partition, wakeUrl);
+  tab.view.webContents.loadURL(wakeUrl);
   notifySleepState(tabId, false);
   return { ok: true, woken: true };
 }
@@ -3412,11 +3468,24 @@ async function openViewer({ serviceId, accountId, name, url, proxy }) {
     return { ok: false, error: 'URL layanan tidak valid.' };
   }
   if (target.protocol !== 'https:') return { ok: false, error: 'Hanya URL https yang diizinkan.' };
+  /* v1.5.50: buka akun Gmail = langsung kotak masuk. */
+  const gmailInbox = gmailInboxRedirect(serviceId, target.toString());
+  if (gmailInbox) target = new URL(gmailInbox);
 
   const tabId = tabIdFor(serviceId, accountId);
   // Akun yang sama sudah terbuka: aktifkan tab lamanya, jangan duplikat.
   if (views.has(tabId)) {
     const existing = views.get(tabId);
+    /* v1.5.50: tab Gmail lama nyangkut landing/root = alihkan ke
+     * kotak masuk saat dibuka lagi (tidur: wakeTab memuatnya). */
+    const stuckInbox = gmailInboxRedirect(serviceId, existing.currentUrl || existing.url);
+    if (stuckInbox) {
+      existing.url = stuckInbox;
+      existing.currentUrl = stuckInbox;
+      if (existing.view && !existing.sleeping) {
+        try { existing.view.webContents.loadURL(stuckInbox); } catch (err) { /* abaikan */ }
+      }
+    }
     /* v1.1.50: tab peserta Group Room yang tersembunyi dimunculkan
      * hanya saat user sendiri membuka akunnya (Buka Akun / BUKA). */
     existing.hidden = false;
@@ -3478,6 +3547,9 @@ async function openBrowserTab({ url, partition, name, serviceId, accountId, prox
     return { ok: false, error: 'URL tidak valid.' };
   }
   if (target.protocol !== 'https:') return { ok: false, error: 'Hanya URL https yang diizinkan.' };
+  /* v1.5.50: tab anak dari akun Gmail ke landing Gmail = kotak masuk. */
+  const gmailInboxChild = gmailInboxRedirect(serviceId, target.toString());
+  if (gmailInboxChild) target = new URL(gmailInboxChild);
   const safePartition = /^persist:[a-zA-Z0-9_-]+$/.test(String(partition || ''))
     ? String(partition)
     : 'persist:browser';
@@ -4402,6 +4474,9 @@ ipcMain.handle('viewer:navigate', (_event, payload) => {
     return { ok: false, error: 'URL tidak valid.' };
   }
   if (target.protocol !== 'https:') return { ok: false, error: 'Hanya URL https yang diizinkan.' };
+  /* v1.5.50: ketik/navigasi landing Gmail di tab Gmail = kotak masuk. */
+  const gmailInboxNav = gmailInboxRedirect(tab.serviceId, target.toString());
+  if (gmailInboxNav) target = new URL(gmailInboxNav);
   /* v1.1.32: tab tidur tidak punya view — URL baru dicatat, dimuat
    * saat tab dibangunkan. */
   tab.currentUrl = target.toString();
@@ -4666,6 +4741,10 @@ async function ensureGroupTab({ serviceId, accountId, name, url, proxy, forceUrl
   let target;
   try { target = new URL(url); } catch (err) { return { ok: false, error: 'URL layanan tidak valid.' }; }
   if (target.protocol !== 'https:') return { ok: false, error: 'Hanya URL https yang diizinkan.' };
+  /* v1.5.50: peserta Gmail landing/root = kotak masuk (URL compose
+   * ?compose=new bukan landing, tetap utuh). */
+  const gmailInboxGroup = gmailInboxRedirect(serviceId, target.toString());
+  if (gmailInboxGroup) target = new URL(gmailInboxGroup);
   const tabId = tabIdFor(serviceId, accountId);
   if (views.has(tabId)) {
     const tab = views.get(tabId);
