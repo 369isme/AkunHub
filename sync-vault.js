@@ -1,4 +1,4 @@
-/* AkunHub v1.5.28 — Sinkronisasi + Pengelola Sandi (brankas login).
+/* AkunHub v1.5.51 — Sinkronisasi + Pengelola Sandi (brankas login) + Mode Gali.
  * v1.5.28: SEMUA akun AkunHub disatukan ke Pengelola Sandi,
  * berkelompok per layanan/situs (mis. semua akun Facebook di
  * kelompok Facebook, semua Gmail di accounts.google.com), kartu
@@ -400,6 +400,111 @@ function unifiedCards(accounts, entries, services) {
   return cards;
 }
 
+
+/* ---------------- Mode Gali (v1.5.51) ----------------
+ * Menggali berantai identitas (Gmail lama, email lain, username
+ * layanan/sosmed) dari entri brankas yang SUDAH tersimpan: tiap
+ * username/Gmail entri adalah petunjuk akun yang mungkin sudah
+ * terlupa. Hasilnya hanya identitas + situs pemakai + status
+ * password tersimpan + tanda BARU (belum ada di daftar akun
+ * AkunHub) + jumlah akun yang memakai password yang sama.
+ * Password plaintext TIDAK PERNAH ikut keluar dari fungsi ini —
+ * penghitungan password berulang terjadi di sini (sisi main yang
+ * memang memegang entri), yang kembali hanya angkanya.
+ * Jujur batasnya: password yang tidak pernah tersimpan di mana
+ * pun tidak bisa dimunculkan; Mode Gali hanya mengumpulkan yang
+ * tersimpan dan menandai yang belum ketemu. */
+function galiKindOf(identity) {
+  const v = normIdentity(identity);
+  if (gmailLocal(v)) return 'gmail';
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'email';
+  return 'username';
+}
+function galiKeyOf(identity) {
+  const local = gmailLocal(identity);
+  return local ? local + '@gmail.com' : normIdentity(identity);
+}
+function galiCandidatesOf(entry) {
+  const out = [];
+  const push = (v) => {
+    const t = String(v || '').trim();
+    if (!t) return;
+    if (out.some((x) => identitiesEquivalent(x, t))) {
+      /* Gmail lengkap menang atas nama tanpa domain yang setara. */
+      const i = out.findIndex((x) => identitiesEquivalent(x, t));
+      if (gmailLocal(t) && !gmailLocal(out[i])) out[i] = t;
+      return;
+    }
+    out.push(t);
+  };
+  push(entry && entry.gmail);
+  const username = String((entry && entry.username) || '').trim();
+  const host = hostOf(entry && entry.url);
+  if (username && !username.includes('@')
+    && ((entry && entry.serviceId) === 'gmail'
+      || host === 'accounts.google.com' || host === 'mail.google.com')) {
+    /* Baris accounts.google.com di Pengelola Sandi Google: username
+     * tanpa domain adalah Gmail lama itu sendiri. */
+    push(username + '@gmail.com');
+  } else {
+    push(username);
+  }
+  return out;
+}
+function galiIdentities(entries, accounts) {
+  const list = Array.isArray(entries) ? entries : [];
+  const accs = Array.isArray(accounts) ? accounts : [];
+  const passwordCounts = new Map();
+  for (const e of list) {
+    const pw = String((e && e.password) || '');
+    if (pw) passwordCounts.set(pw, (passwordCounts.get(pw) || 0) + 1);
+  }
+  const map = new Map();
+  for (const e of list) {
+    if (!e) continue;
+    const site = siteLabelOf(e.serviceId, e.url, []) || String(e.site || 'Situs');
+    for (const identity of galiCandidatesOf(e)) {
+      const key = galiKeyOf(identity);
+      if (!key) continue;
+      let rec = map.get(key);
+      if (!rec) {
+        rec = {
+          key, identity, kind: galiKindOf(identity),
+          sites: [], entryIds: [], hasPassword: false, reusedCount: 0,
+        };
+        map.set(key, rec);
+      }
+      if (gmailLocal(identity) && !gmailLocal(rec.identity)) rec.identity = identity;
+      const siteKey = (e.serviceId || '') + '|' + site.toLowerCase();
+      if (!rec.sites.some((x) => x.key === siteKey)) {
+        rec.sites.push({ key: siteKey, site, serviceId: e.serviceId || '', url: e.url || '' });
+      }
+      if (e.id && !rec.entryIds.includes(e.id)) rec.entryIds.push(e.id);
+      if (e.password) {
+        rec.hasPassword = true;
+        rec.reusedCount = Math.max(rec.reusedCount, passwordCounts.get(String(e.password)) || 0);
+      }
+    }
+  }
+  const kindOrder = { gmail: 0, email: 1, username: 2 };
+  return Array.from(map.values()).map((rec) => {
+    const known = rec.kind === 'username'
+      ? accs.some((a) => a && normIdentity(a.email) === rec.key)
+      : accs.some((a) => a && identitiesEquivalent(rec.identity, a.email));
+    return {
+      key: rec.key,
+      identity: rec.identity,
+      kind: rec.kind,
+      sites: rec.sites.map(({ site, serviceId, url }) => ({ site, serviceId, url })),
+      entryCount: rec.entryIds.length,
+      hasPassword: rec.hasPassword,
+      reusedCount: rec.reusedCount > 1 ? rec.reusedCount : 0,
+      isNew: !known,
+    };
+  }).sort((a, b) => (kindOrder[a.kind] - kindOrder[b.kind])
+    || a.identity.localeCompare(b.identity));
+}
+
 function publicEntry(e) {
   return {
     id: e.id,
@@ -460,6 +565,8 @@ module.exports = {
   siteLabelOf,
   groupKeyOfEntry,
   publicEntry,
+  galiIdentities,
+  galiKindOf,
   wrapRecoverySecret,
   unwrapRecoverySecret,
   hashRecoveryCode,

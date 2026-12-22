@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld('istana', {
   syncSetConfig: (payload) => ipcRenderer.invoke('sync:set-config', payload),
   syncNow: () => ipcRenderer.invoke('sync:now'),
   syncRestore: (payload) => ipcRenderer.invoke('sync:restore', payload),
-  syncImportChrome: () => ipcRenderer.invoke('sync:import-chrome'),
+  syncImportChrome: (payload) => ipcRenderer.invoke('sync:import-chrome', payload),
   syncExportEncrypted: () => ipcRenderer.invoke('sync:export-encrypted'),
   syncAutofill: (payload) => ipcRenderer.invoke('sync:autofill', payload),
   syncOfferAnswer: (payload) => ipcRenderer.invoke('sync:offer-answer', payload),

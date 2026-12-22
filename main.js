@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.50';
+const APP_VERSION = '1.5.51';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1272,7 +1272,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.50' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.51' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2130,6 +2130,11 @@ function syncStatus() {
     lastError: c.lastError || '',
     entries,
     cards,
+    /* v1.5.51 Mode Gali: identitas unik hasil galian entri brankas
+     * (Gmail/email/username + situs pemakai + status sandi + tanda
+     * BARU + jumlah password berulang). Password plaintext tidak
+     * pernah ikut — penghitungan berulang di sync-vault sisi main. */
+    galiIdentities: unlocked ? syncVault.galiIdentities(syncEntries, accounts) : [],
     pendingAccountIds: Array.from(syncPendingLogins.keys()),
     accounts: accountRows,
     services,
@@ -3846,7 +3851,7 @@ ipcMain.handle('sync:restore', async (_event, payload) => {
 });
 /* Impor dari Chrome: file CSV ekspor sandi dibaca lokal saja, tidak
  * diunggah ke mana pun, password tidak ditampilkan/dicatat. */
-ipcMain.handle('sync:import-chrome', async () => {
+ipcMain.handle('sync:import-chrome', async (_event, payload) => {
   try { syncRequireUnlocked(); } catch (err) { return { ok: false, error: String(err.message || err) }; }
   const r = await dialog.showOpenDialog(mainWindow, {
     title: 'Pilih file CSV ekspor sandi Chrome',
@@ -3890,10 +3895,20 @@ ipcMain.handle('sync:import-chrome', async () => {
   const mergedCount = syncMergeDuplicates();
   syncPersistVault();
   syncMarkLocalChanged();
+  /* v1.5.51 Mode Gali: CSV ekspor isinya password plaintext —
+   * sesudah impor berhasil file-nya dihapus aplikasi. Gagal
+   * menghapus dilaporkan jujur supaya user menghapus manual.
+   * Sumber sinkron (email pemilik daftar) hanya dicatat sebagai
+   * riwayat impor di renderer, tidak masuk brankas. */
+  let csvDeleted = false; let csvDeleteError = '';
+  try { fs.unlinkSync(r.filePaths[0]); csvDeleted = true; }
+  catch (err) { csvDeleteError = String((err && err.code) || (err && err.message) || err); }
   return {
     ok: true, imported, updated, matched, merged: mergedCount,
     total: parsed.entries.length, skipped: parsed.skipped,
     fileName: path.basename(r.filePaths[0]),
+    csvDeleted, csvDeleteError,
+    source: String((payload && payload.source) || '').trim(),
     status: syncStatus(),
   };
 });

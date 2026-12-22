@@ -4327,3 +4327,24 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .sync-fresh-vault h3{margin:0 0 6px}
 .sync-fresh-vault p{margin:0 0 10px;line-height:1.55}
 .sync-fresh-confirm{margin:12px 0 0;padding:14px;border:1px dashed rgba(45,255,196,.55);border-radius:14px}
+/* v1.5.51 Mode Gali: daftar identitas hasil galian, chip BARU,
+ * checklist gali, panduan berikutnya. Background hitam + kartu
+ * yang sama dengan Pengelola Sandi, nama tidak terpotong. */
+.gali-list{display:flex;flex-direction:column;gap:14px;margin:0 0 18px}
+.gali-card{margin:0}
+.gali-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gali-identity{font-size:16px;font-weight:700;overflow-wrap:anywhere;min-width:0}
+.gali-chip{flex:0 0 auto;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);font-size:12.5px;font-weight:700;white-space:nowrap}
+.gali-chip-baru{color:#1a1000;background:linear-gradient(135deg,#f59e0b,#fbbf24);border-color:#f59e0b}
+.gali-chip-ada{color:var(--muted)}
+.gali-chip-warn{color:#fca5a5;border-color:var(--danger)}
+.gali-progress{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
+.gali-sites{margin:8px 0 0;color:var(--muted);font-size:13.5px;line-height:1.55;overflow-wrap:anywhere}
+.gali-checks{display:flex;gap:8px 18px;flex-wrap:wrap;margin:12px 0 4px}
+.gali-check{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.gali-check input{width:19px;height:19px;accent-color:var(--teal)}
+.gali-guide{margin:12px 0 4px;padding:14px 16px;border:1px dashed var(--line2);border-radius:14px;line-height:1.55}
+.gali-guide p{margin:6px 0 0}
+.gali-sub{margin:16px 0 8px;font-size:15px}
+.gali-history{margin:0;padding-left:20px;line-height:1.65;font-size:14px;overflow-wrap:anywhere}
+.gali-filter-on{border-color:var(--teal);color:var(--teal);font-weight:700}

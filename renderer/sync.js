@@ -1,4 +1,4 @@
-/* AkunHub v1.5.32 — menu Sinkronisasi: Pengelola Sandi.
+/* AkunHub v1.5.51 — menu Sinkronisasi: Pengelola Sandi + Mode Gali.
  * SEMUA form simpan login di semua tempat (tombol kunci tab,
  * kartu, Edit Akun, Pengelola Sandi Tambah/Edit, tawaran
  * "Simpan login ini?") berlaku sama: isi langsung terkumpul
@@ -36,6 +36,10 @@ let syncUi = {
   search: '',
   filterService: '',
   revealed: {},
+  galiSearch: '',
+  galiFilter: 'semua', /* semua | baru | belum */
+  galiSource: '',
+  galiGuideKey: '',
   msg: '',
   msgKind: '',
   busy: false,
@@ -229,6 +233,7 @@ async function renderSyncPage() {
     + '<h2 class="prov-title">Pengelola Sandi</h2>'
     + '<p class="prov-sub">Sinkronisasi login semua layanan AkunHub — Shopee, X, Instagram, Facebook, Threads, TikTok, YouTube, Gmail, Outlook, Proton, semua AI/AI agent/n8n, dan layanan tambahanmu.</p>'
     + '</div><div class="sync-head-actions">'
+    + '<button type="button" class="sync-btn sync-btn-primary" data-sync-act="goto-gali" title="Gali email/Gmail lama, sosmed, dan password terlupa dari Pengelola Sandi">⛏ Mode Gali</button> '
     + '<button type="button" class="sync-btn" data-sync-act="goto-settings" title="Setelan sinkronisasi, impor Chrome, ekspor terenkripsi, kunci brankas">⚙ Setelan</button>'
     + '</div></div>';
   h += '<div class="sync-status-row">'
@@ -261,7 +266,8 @@ async function renderSyncPage() {
     return;
   }
 
-  if (syncUi.view === 'settings') h += syncSettingsHTML(st);
+  if (syncUi.view === 'gali') h += syncGaliHTML(st);
+  else if (syncUi.view === 'settings') h += syncSettingsHTML(st);
   else if (syncUi.view === 'form') h += syncFormHTML(st);
   else if (syncUi.view === 'detail') h += syncDetailHTML(st);
   else if (syncUi.view === 'site') h += syncSiteHTML(st);
@@ -465,7 +471,7 @@ function syncSettingsHTML(st) {
     + '<li>Pilih <b>Ekspor sandi</b>, simpan file CSV-nya.</li>'
     + '<li>Kembali ke AkunHub, tekan tombol di bawah, pilih file CSV itu.</li>'
     + '<li>AkunHub membaca lokal saja, mencocokkan ke akun Gmail/layanan yang ada, lalu mengenkripsi semuanya masuk brankas.</li>'
-    + '<li>Sesudah impor, <b>hapus file CSV itu</b> — isinya password plaintext.</li>'
+    + '<li>Sesudah impor berhasil, <b>file CSV dihapus aplikasi</b> — isinya password plaintext. Kalau gagal dihapus, AkunHub bilang apa adanya dan kamu hapus manual.</li>'
     + '</ol>'
     + '<div class="sync-actions"><button type="button" class="sync-btn sync-btn-primary" data-sync-act="import-chrome">Impor dari Chrome (pilih CSV)</button></div>'
     + '<p class="sync-note">File CSV tidak pernah diunggah ke mana pun dan password tidak ditampilkan.</p>'
@@ -490,6 +496,288 @@ function syncSettingsHTML(st) {
     + 'Konflik: versi terbaru menang dengan cap waktu. File pulihan versi lama tetap butuh kata sandi utamanya sekali.</p>'
     + '</div>'
     + syncHonestHTML();
+}
+
+
+/* ---------------- Mode Gali (v1.5.51) ----------------
+ * Menggali berantai email/Gmail lama, sosmed, dan password yang
+ * sudah terlupa, berawal dari Pengelola Sandi Google
+ * (passwords.google.com) tiap akun: impor CSV-nya, identitas unik
+ * (Gmail/email/username) diekstrak dari entri brankas nyata,
+ * ditandai BARU bila belum ada di AkunHub, lalu tiap email baru
+ * digali lagi Pengelola Sandinya sampai tidak ada yang baru.
+ * Password tidak pernah ditampilkan di sini; yang tampil hanya
+ * status Tersimpan/Belum dan jumlah password yang dipakai
+ * berulang (dihitung di main, plaintext tidak ke renderer).
+ * Jujur batasnya: password yang tidak pernah tersimpan di mana
+ * pun tidak bisa dimunculkan — Mode Gali mengumpulkan yang
+ * tersimpan + menandai yang belum ketemu untuk dipulihkan
+ * satu-satu. Checklist + riwayat impor tersimpan lokal
+ * (localStorage pola renderer yang ada), tanpa password. */
+const GALI_CHECK_KEY = 'akunhub-gali-checklist-v1';
+const GALI_IMPORT_KEY = 'akunhub-gali-impor-v1';
+const GALI_STEPS = [
+  { id: 'sandi', label: 'Pengelola Sandi' },
+  { id: 'inbox', label: 'Inbox' },
+  { id: 'pemulihan', label: 'Pemulihan' },
+  { id: 'sosmed', label: 'Sosmed terhubung' },
+];
+function galiLoadJson(key, fallback) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return v == null ? fallback : v;
+  } catch (e) { return fallback; }
+}
+function galiSaveJson(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (e) { return false; }
+}
+function galiChecklist() {
+  const v = galiLoadJson(GALI_CHECK_KEY, {});
+  return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+}
+function galiProgress(check, key) {
+  const rec = check[key] || {};
+  return GALI_STEPS.filter((st) => rec[st.id]).length;
+}
+function galiIdentitiesOf(st) {
+  return (st && Array.isArray(st.galiIdentities)) ? st.galiIdentities : [];
+}
+/* Layanan tujuan kartu baru: Gmail -> Gmail, Outlook/Hotmail ->
+ * Outlook, Proton -> Proton Mail; selain itu layanan situs tempat
+ * identitas itu dipakai (mis. username Instagram -> Instagram).
+ * Tidak ketemu = null, tombol Tambah tidak ditampilkan palsu. */
+function galiServiceFor(ident) {
+  const byId = (id) => SERVICES.find((x) => x.id === id) || null;
+  if (ident.kind === 'gmail') return byId('gmail');
+  const domain = String(ident.identity || '').split('@')[1] || '';
+  if (/(^|\.)(outlook|hotmail|live)\./.test(domain)) return byId('outlook');
+  if (/(^|\.)proton(mail)?\./.test(domain)) return byId('proton');
+  for (const site of ident.sites || []) {
+    if (site.serviceId && byId(site.serviceId)) return byId(site.serviceId);
+  }
+  return null;
+}
+function galiCopyBtn(value, label) {
+  return '<button type="button" class="sync-btn sync-btn-small" data-sync-act="gali-copy" data-value="'
+    + esc(value) + '" data-label="' + esc(label) + '">Salin ' + esc(label) + '</button>';
+}
+/* Panduan gali berikutnya per identitas: langkah checklist
+ * pertama yang belum dicentang, dengan tombol salin nyata. */
+function galiGuideHTML(ident, check) {
+  const rec = check[ident.key] || {};
+  const next = GALI_STEPS.find((st) => !rec[st.id]);
+  if (!next) {
+    return '<div class="gali-guide"><b>Selesai digali 4/4</b> — Pengelola Sandi, inbox, pemulihan, '
+      + 'dan sosmed terhubung sudah dicek untuk identitas ini.</div>';
+  }
+  const guides = {
+    sandi: {
+      text: 'Buka Pengelola Sandi akun ini, ekspor daftarnya, lalu impor CSV-nya di kartu Impor berantai di atas. '
+        + 'Baris accounts.google.com di dalamnya biasanya berisi Gmail lama lain — dari situlah galian berantai lanjut.',
+      copy: galiCopyBtn('passwords.google.com', 'alamat Pengelola Sandi Google'),
+    },
+    inbox: {
+      text: 'Cari di inbox email ini kata pendaftaran lama, lalu cek Pengaturan Gmail bagian Akun, Penerusan, dan Filter — '
+        + 'di situ kelihatan email lain yang pernah terhubung.',
+      copy: galiCopyBtn('selamat datang', 'kata cari "selamat datang"') + ' '
+        + galiCopyBtn('verifikasi', 'kata cari "verifikasi"') + ' '
+        + galiCopyBtn('reset password', 'kata cari "reset password"') + ' '
+        + galiCopyBtn('https://mail.google.com/mail/u/0/#settings/accounts', 'alamat Pengaturan Gmail'),
+    },
+    pemulihan: {
+      text: 'Cek email dan nomor HP pemulihan akun ini di halaman keamanan Google, dan daftar layanan yang terhubung '
+        + 'lewat "Login dengan Google".',
+      copy: galiCopyBtn('https://myaccount.google.com/security', 'alamat Keamanan Akun Google') + ' '
+        + galiCopyBtn('https://myaccount.google.com/permissions', 'alamat daftar Login dengan Google'),
+    },
+    sosmed: {
+      text: 'Cek email dan nomor HP yang terhubung di Meta Accounts Center (Facebook/Instagram) — '
+        + 'email lama yang terlupa sering nongol di situ.',
+      copy: galiCopyBtn('https://accountscenter.facebook.com/personal_info/contact_points', 'alamat Meta Accounts Center'),
+    },
+  };
+  const g = guides[next.id];
+  return '<div class="gali-guide"><b>Gali berikutnya: ' + esc(next.label) + '</b><p>' + esc(g.text) + '</p>'
+    + '<div class="sync-actions">' + g.copy + '</div>'
+    + '<p class="sync-note">Tombol di atas menyalin alamat/kata cari — tempel di tab akun yang sesuai. '
+    + 'Sesudah dicek, centang langkahnya di checklist.</p></div>';
+}
+function galiImportHistoryHTML() {
+  const hist = galiLoadJson(GALI_IMPORT_KEY, []);
+  if (!Array.isArray(hist) || hist.length === 0) {
+    return '<p class="sync-note">Belum ada riwayat impor Mode Gali. Impor pertama dari satu akun Google '
+      + 'akan tercatat di sini beserta sumber sinkronnya.</p>';
+  }
+  let h = '<h4 class="gali-sub">Riwayat impor</h4><ul class="gali-history">';
+  for (const r of hist.slice(0, 20)) {
+    h += '<li><b>' + esc(r.source || '(sumber tidak diisi)') + '</b> — '
+      + esc(new Date(r.at).toLocaleString('id-ID')) + ' • ' + Number(r.imported || 0) + ' login baru, '
+      + Number(r.updated || 0) + ' diperbarui'
+      + (r.csvDeleted ? ' • CSV sudah dihapus aplikasi' : ' • CSV belum terhapus, hapus manual')
+      + '</li>';
+  }
+  return h + '</ul>';
+}
+function galiImportCardHTML() {
+  return '<div class="sync-card"><h3>Impor berantai dari Pengelola Sandi Google/Chrome</h3>'
+    + '<ol class="sync-steps">'
+    + '<li>Buka <b>passwords.google.com</b> dengan email yang mau digali (di Chrome bisa juga <b>chrome://password-manager/passwords</b>).</li>'
+    + '<li>Klik ikon gerigi <b>Setelan</b>, pilih <b>Ekspor sandi</b>, simpan file CSV-nya.</li>'
+    + '<li>Baris <b>accounts.google.com</b> di daftar itu biasanya berisi Gmail-Gmail lama beserta passwordnya.</li>'
+    + '<li>Isi sumber sinkron di bawah (email pemilik daftar ini), lalu tekan Impor dan pilih file CSV itu.</li>'
+    + '<li>Sesudah impor berhasil, <b>file CSV dihapus aplikasi</b> karena isinya password terbuka. '
+    + 'CSV jangan diunggah atau dikirim ke siapa pun.</li>'
+    + '<li>Ulangi untuk <b>tiap akun Google dan HP</b> — sinkron tiap akun isinya terpisah. '
+    + 'Tiap email BARU yang ketemu, gali lagi Pengelola Sandinya, begitu berantai sampai tidak ada yang baru.</li>'
+    + '</ol>'
+    + '<label class="sync-field"><span>Sumber sinkron (email pemilik daftar ini)</span>'
+    + '<input type="text" id="galiSource" autocomplete="off" placeholder="mis. email utama yang barusan diekspor" value="'
+    + esc(syncUi.galiSource) + '" /></label>'
+    + '<div class="sync-actions"><button type="button" class="sync-btn sync-btn-primary" data-sync-act="gali-import">Impor CSV Pengelola Sandi (pilih file)</button></div>'
+    + galiImportHistoryHTML()
+    + '</div>';
+}
+function galiGuideCardHTML() {
+  return '<div class="sync-card"><h3>Panduan gali lain</h3>'
+    + '<p class="sync-note">Selain Pengelola Sandi, email lama juga bisa ketemu dari inbox, pengaturan Gmail, '
+    + 'daftar Login dengan Google, dan email terhubung di sosmed. Tombol berikut menyalin kata cari/alamatnya — '
+    + 'tempel di tab akun yang sesuai.</p>'
+    + '<div class="sync-actions">'
+    + galiCopyBtn('selamat datang', 'kata cari inbox "selamat datang"')
+    + galiCopyBtn('verifikasi', 'kata cari inbox "verifikasi"')
+    + galiCopyBtn('reset password', 'kata cari inbox "reset password"')
+    + galiCopyBtn('https://mail.google.com/mail/u/0/#settings/accounts', 'alamat Pengaturan Gmail (Akun/Penerusan/Filter)')
+    + galiCopyBtn('https://myaccount.google.com/permissions', 'alamat daftar Login dengan Google')
+    + galiCopyBtn('https://accountscenter.facebook.com/personal_info/contact_points', 'alamat Meta Accounts Center')
+    + '</div></div>';
+}
+function syncGaliHTML(st) {
+  const idents = galiIdentitiesOf(st);
+  const check = galiChecklist();
+  const total = idents.length;
+  const baru = idents.filter((x) => x.isNew).length;
+  const selesai = idents.filter((x) => galiProgress(check, x.key) === GALI_STEPS.length).length;
+  const berulang = idents.filter((x) => x.reusedCount > 1).length;
+  let h = '<button type="button" class="sync-btn sync-btn-small" data-sync-act="back-groups">‹ Kembali ke Pengelola Sandi</button>'
+    + '<h3 class="sync-section-title">⛏ Mode Gali — email, sosmed &amp; password terlupa</h3>'
+    + '<div class="sync-honest"><b>Jujur batasnya:</b> password yang tidak pernah tersimpan di mana pun '
+    + 'tidak bisa dimunculkan. Mode Gali mengumpulkan identitas dari login yang <b>sudah tersimpan</b> di brankas '
+    + '(termasuk hasil impor Pengelola Sandi Google/Chrome), menandai yang <b>BARU</b> belum ada di AkunHub, '
+    + 'dan memandu galian berikutnya satu-satu. Password tidak ditampilkan di sini.</div>'
+    + '<div class="sync-status-row">'
+    + '<span class="sync-total">Total <b>' + total + ' identitas</b></span>'
+    + '<span class="sync-total"><b>' + baru + ' BARU</b> belum di AkunHub</span>'
+    + '<span class="sync-total"><b>' + (total - baru) + '</b> sudah di AkunHub</span>'
+    + '<span class="sync-total"><b>' + selesai + '</b> selesai digali 4/4</span>'
+    + (berulang ? '<span class="sync-total"><b>' + berulang + '</b> password dipakai berulang</span>' : '')
+    + '</div>'
+    + galiImportCardHTML();
+  if (total === 0) {
+    h += '<div class="sync-card"><h3>Langkah pertama</h3>'
+      + '<p>Brankas masih kosong, jadi belum ada identitas yang bisa digali. Ekspor dulu Pengelola Sandi '
+      + 'salah satu emailmu dari <b>passwords.google.com</b> (ikon gerigi → Ekspor sandi), lalu impor CSV-nya '
+      + 'lewat kartu Impor berantai di atas. Sesudah itu daftar Gmail/email/username hasil galian muncul di sini.</p></div>'
+      + galiGuideCardHTML();
+    return h;
+  }
+  const q = syncUi.galiSearch.trim().toLowerCase();
+  const belum = idents.filter((x) => galiProgress(check, x.key) < GALI_STEPS.length).length;
+  const filterBtn = (id, label) => '<button type="button" class="sync-btn sync-btn-small'
+    + (syncUi.galiFilter === id ? ' gali-filter-on' : '') + '" data-sync-act="gali-filter" data-filter="'
+    + id + '">' + label + '</button>';
+  h += '<div class="sync-toolbar">'
+    + '<label class="sync-search"><input type="search" id="galiSearch" placeholder="Cari identitas / situs" value="'
+    + esc(syncUi.galiSearch) + '" autocomplete="off" /></label>'
+    + filterBtn('semua', 'Semua (' + total + ')')
+    + filterBtn('baru', 'BARU (' + baru + ')')
+    + filterBtn('belum', 'Belum selesai digali (' + belum + ')')
+    + '</div>';
+  const shown = idents.filter((x) => {
+    if (syncUi.galiFilter === 'baru' && !x.isNew) return false;
+    if (syncUi.galiFilter === 'belum' && galiProgress(check, x.key) >= GALI_STEPS.length) return false;
+    if (!q) return true;
+    return x.identity.toLowerCase().includes(q)
+      || (x.sites || []).some((site) => site.site.toLowerCase().includes(q));
+  });
+  if (shown.length === 0) {
+    h += '<div class="sync-card"><p>Tidak ada identitas yang cocok dengan pencarian/saringan ini.</p></div>';
+  }
+  const groups = [
+    { kind: 'gmail', title: 'Gmail' },
+    { kind: 'email', title: 'Email lain' },
+    { kind: 'username', title: 'Username layanan / sosmed' },
+  ];
+  for (const g of groups) {
+    const list = shown.filter((x) => x.kind === g.kind);
+    if (list.length === 0) continue;
+    h += '<h3 class="sync-section-title">' + g.title + ' (' + list.length + ')</h3><div class="gali-list">';
+    for (const ident of list) {
+      const prog = galiProgress(check, ident.key);
+      const rec = check[ident.key] || {};
+      const svc = ident.isNew ? galiServiceFor(ident) : null;
+      h += '<div class="sync-cred-card gali-card">'
+        + '<div class="gali-head"><span class="gali-identity">' + esc(ident.identity) + '</span>'
+        + (ident.isNew
+          ? '<span class="gali-chip gali-chip-baru">BARU</span>'
+          : '<span class="gali-chip gali-chip-ada">Sudah di AkunHub</span>')
+        + '<span class="sync-saved-chip' + (ident.hasPassword ? ' on' : '') + '">'
+        + (ident.hasPassword ? 'Sandi Tersimpan' : 'Sandi Belum') + '</span>'
+        + (ident.reusedCount > 1
+          ? '<span class="gali-chip gali-chip-warn">Password sama dipakai ' + ident.reusedCount + ' akun</span>' : '')
+        + '<span class="gali-progress">Digali ' + prog + '/' + GALI_STEPS.length + '</span></div>'
+        + '<p class="gali-sites">Dipakai di: '
+        + esc((ident.sites || []).map((site) => site.site).join(', ') || '—') + '</p>'
+        + '<div class="gali-checks">'
+        + GALI_STEPS.map((step) => '<label class="gali-check"><input type="checkbox" data-gali-check="1" data-key="'
+          + esc(ident.key) + '" data-step="' + step.id + '"' + (rec[step.id] ? ' checked' : '')
+          + ' /> <span>' + step.label + '</span></label>').join('')
+        + '</div>'
+        + '<div class="sync-actions">'
+        + '<button type="button" class="sync-btn sync-btn-small" data-sync-act="gali-copy" data-value="'
+        + esc(ident.identity) + '" data-label="identitas">Salin ' + (ident.kind === 'username' ? 'username' : 'email') + '</button>'
+        + (ident.isNew && svc
+          ? '<button type="button" class="sync-btn sync-btn-small sync-btn-primary" data-sync-act="gali-add" data-key="'
+            + esc(ident.key) + '">Tambah ke AkunHub (' + esc(svc.name) + ')</button>'
+          : '')
+        + '<button type="button" class="sync-btn sync-btn-small" data-sync-act="gali-guide" data-key="'
+        + esc(ident.key) + '">' + (syncUi.galiGuideKey === ident.key ? 'Tutup panduan' : 'Panduan gali berikutnya') + '</button>'
+        + '</div>'
+        + (ident.isNew && !svc
+          ? '<p class="sync-note">Layanan tujuan kartu ini belum dikenal AkunHub, jadi tombol Tambah tidak ditampilkan — '
+            + 'salin identitasnya, lalu tambah manual dari menu layanannya.</p>' : '')
+        + (syncUi.galiGuideKey === ident.key ? galiGuideHTML(ident, check) : '')
+        + '</div>';
+    }
+    h += '</div>';
+  }
+  h += galiGuideCardHTML();
+  return h;
+}
+/* Pesan hasil impor yang sama di semua tempat impor: angka nyata
+ * dari main + nasib file CSV dilaporkan apa adanya. */
+function syncImportMsg(r) {
+  return 'Impor selesai: ' + r.imported + ' login baru, ' + r.updated + ' diperbarui, '
+    + r.matched + ' cocok ke akun AkunHub'
+    + (r.merged ? ', ' + r.merged + ' duplikat nama/Gmail lengkap digabung' : '')
+    + (r.skipped ? ', ' + r.skipped + ' baris dilewati' : '')
+    + (r.csvDeleted
+      ? '. File CSV "' + r.fileName + '" sudah dihapus aplikasi.'
+      : '. File CSV "' + r.fileName + '" GAGAL dihapus aplikasi (' + (r.csvDeleteError || 'alasan tidak diketahui')
+        + ') — hapus manual sekarang, isinya password plaintext.');
+}
+function galiRecordImport(r) {
+  const hist = galiLoadJson(GALI_IMPORT_KEY, []);
+  const list = Array.isArray(hist) ? hist : [];
+  list.unshift({
+    source: String(r.source || '').trim(),
+    at: new Date().toISOString(),
+    imported: Number(r.imported || 0),
+    updated: Number(r.updated || 0),
+    matched: Number(r.matched || 0),
+    csvDeleted: !!r.csvDeleted,
+  });
+  galiSaveJson(GALI_IMPORT_KEY, list.slice(0, 50));
 }
 
 function syncSetMsg(msg, kind) {
@@ -569,6 +857,57 @@ document.addEventListener('click', async (e) => {
       syncUi.revealed = {};
       syncSetMsg('Brankas terkunci.', 'ok');
       syncUi.view = 'groups';
+    } else if (act === 'goto-gali') {
+      syncUi.view = 'gali';
+    } else if (act === 'gali-filter') {
+      syncUi.galiFilter = btn.dataset.filter || 'semua';
+    } else if (act === 'gali-copy') {
+      await navigator.clipboard.writeText(btn.dataset.value || '');
+      syncSetMsg('Disalin: ' + (btn.dataset.label || btn.dataset.value || ''), 'ok');
+    } else if (act === 'gali-guide') {
+      syncUi.galiGuideKey = syncUi.galiGuideKey === btn.dataset.key ? '' : btn.dataset.key;
+    } else if (act === 'gali-import') {
+      syncUi.galiSource = val('galiSource');
+      const r = await window.istana.syncImportChrome({ source: syncUi.galiSource });
+      if (r.canceled) syncSetMsg('Impor dibatalkan.', 'info');
+      else if (!r.ok) syncSetMsg(r.error, 'error');
+      else {
+        galiRecordImport(r);
+        syncSetMsg(syncImportMsg(r) + ' Identitas BARU hasil galian ditandai di daftar bawah.', 'ok');
+        syncUi.view = 'gali';
+      }
+    } else if (act === 'gali-add') {
+      /* Tambah kartu akun nyata memakai mekanisme daftar akun yang
+       * sama dengan Tambah Akun: label email persis identitasnya
+       * (emailManual, tidak ditimpa otomatis), sesi terpisah per
+       * akun seperti biasa. Login tersimpan yang cocok langsung
+       * terkumpul ke kartu ini di Pengelola Sandi. */
+      const ident = galiIdentitiesOf(syncUi.status).find((x) => x.key === btn.dataset.key);
+      const svc = ident ? galiServiceFor(ident) : null;
+      if (!ident || !svc) {
+        syncSetMsg('Identitas/layanan tujuannya tidak ketemu — kartu tidak dibuat.', 'error');
+      } else if (accounts.some((a) => a.serviceId === svc.id
+        && String(a.email || '').trim().toLowerCase() === ident.identity.toLowerCase())) {
+        syncSetMsg(ident.identity + ' sudah ada di AkunHub (' + svc.name + ') — tidak dibuat dobel.', 'info');
+      } else if (accounts.filter((a) => a.serviceId === svc.id).length >= MAX) {
+        syncSetMsg(svc.name + ' sudah penuh (' + MAX + ' akun) — kartu tidak dibuat.', 'error');
+      } else {
+        accounts.push({
+          id: nextId(svc.id), serviceId: svc.id,
+          name: nextName(svc),
+          email: ident.identity, emailManual: true,
+          note: 'Ditambah dari Mode Gali', workLabel: '',
+          url: '', fav: false, lastOpened: '', createdAt: new Date().toISOString(),
+          proxy: { enabled: false, type: 'http', host: '', port: '', country: '', countryName: '', region: '' },
+          connMode: 'direct', freeProxy: null, freeCountry: '', connDesired: null,
+        });
+        await persist();
+        if (typeof renderDashboard === 'function') renderDashboard();
+        if (typeof logEvent === 'function') logEvent('Akun ditambahkan dari Mode Gali ke ' + svc.name + ': ' + ident.identity);
+        syncSetMsg('✓ ' + ident.identity + ' ditambah ke AkunHub sebagai akun ' + svc.name
+          + ' — label emailnya persis alamat itu. Buka kartunya untuk login; login tersimpan yang cocok terisi otomatis.', 'ok');
+        toast('Akun ditambahkan ke ' + svc.name + ': ' + ident.identity);
+      }
     } else if (act === 'goto-settings') {
       syncUi.view = 'settings';
     } else if (act === 'back-groups') {
@@ -652,15 +991,12 @@ document.addEventListener('click', async (e) => {
     } else if (act === 'hide-password') {
       delete syncUi.revealed[btn.dataset.entry];
     } else if (act === 'import-chrome') {
-      const r = await window.istana.syncImportChrome();
+      const r = await window.istana.syncImportChrome({ source: '' });
       if (r.canceled) syncSetMsg('Impor dibatalkan.', 'info');
       else if (!r.ok) syncSetMsg(r.error, 'error');
       else {
-        syncSetMsg('Impor selesai: ' + r.imported + ' login baru, ' + r.updated + ' diperbarui, '
-          + r.matched + ' cocok ke akun AkunHub'
-          + (r.merged ? ', ' + r.merged + ' duplikat nama/Gmail lengkap digabung' : '')
-          + (r.skipped ? ', ' + r.skipped + ' baris dilewati' : '')
-          + '. Sekarang HAPUS file CSV "' + r.fileName + '" — isinya password plaintext.', 'ok');
+        galiRecordImport(r);
+        syncSetMsg(syncImportMsg(r), 'ok');
         syncUi.view = 'groups';
       }
     } else if (act === 'enable') {
@@ -713,6 +1049,19 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target && e.target.id === 'galiSource') {
+    syncUi.galiSource = e.target.value;
+    return;
+  }
+  if (e.target && e.target.id === 'galiSearch') {
+    syncUi.galiSearch = e.target.value;
+    const pos = e.target.selectionStart;
+    renderSyncPage().then(() => {
+      const n = document.getElementById('galiSearch');
+      if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (err) { /* abaikan */ } }
+    });
+    return;
+  }
   if (e.target && e.target.id === 'syncSearch') {
     syncUi.search = e.target.value;
     const pos = e.target.selectionStart;
@@ -724,6 +1073,20 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', async (e) => {
   if (!e.target) return;
+  if (e.target.dataset && e.target.dataset.galiCheck) {
+    const check = galiChecklist();
+    const key = e.target.dataset.key;
+    const step = e.target.dataset.step;
+    check[key] = { ...(check[key] || {}), [step]: !!e.target.checked };
+    if (!galiSaveJson(GALI_CHECK_KEY, check)) {
+      toast('Checklist gagal disimpan di perangkat ini.');
+    }
+    const focusKey = key; const focusStep = step;
+    await renderSyncPage();
+    const n = document.querySelector('[data-gali-check][data-key="' + CSS.escape(focusKey) + '"][data-step="' + focusStep + '"]');
+    if (n) n.focus();
+    return;
+  }
   if (e.target.id === 'syncFilterService') {
     syncUi.filterService = e.target.value;
     await renderSyncPage();
