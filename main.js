@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.46';
+const APP_VERSION = '1.5.47';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.46' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.47' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1899,6 +1899,112 @@ function syncEnsureUnlocked() {
   syncKey = opened.key; syncSalt = opened.salt; syncEntries = [];
   syncLegacyNeedMaster = false;
   return true;
+}
+/* v1.5.47: lupa kata sandi utama brankas lama — mulai brankas baru.
+ * Hanya boleh jalan bila brankas lama ADA dan belum terbuka
+ * (legacyNeedMaster). Brankas lama TIDAK dihapus: file-nya
+ * di-rename apa adanya (tetap terenkripsi) ke nama arsip bertanggal
+ * unik di folder userData yang sama, tidak pernah menimpa arsip
+ * lama. Catatan pemulihan Gmail lama (bungkusannya hanya membuka
+ * brankas lama) ikut diarsipkan dengan cara yang sama supaya tidak
+ * menyesatkan; sesudah brankas baru jadi, Gmail pemulihan bisa
+ * ditunjuk lagi di Setelan. Urutan aman: kunci perangkat baru
+ * disiapkan + diverifikasi bolak-balik safeStorage dan isi brankas
+ * baru diverifikasi dekripsi DI MEMORI dulu, baru file lama
+ * di-rename. safeStorage tidak tersedia = gagal jujur dan brankas
+ * lama tidak disentuh sama sekali. Gagal di tengah sesudah rename =
+ * nama file lama dikembalikan persis seperti semula. */
+function syncArchivePathFor(baseName) {
+  const dir = app.getPath('userData');
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  let candidate = path.join(dir, baseName + '-' + stamp + '.terenkripsi.json');
+  for (let n = 2; fs.existsSync(candidate); n += 1) {
+    candidate = path.join(dir, baseName + '-' + stamp + '-' + n + '.terenkripsi.json');
+  }
+  return candidate;
+}
+function syncStartFreshVault() {
+  syncEnsureUnlocked();
+  if (syncKey && syncSalt) return { ok: false, error: 'Brankas sudah terbuka — tidak perlu mulai brankas baru.' };
+  if (!syncVaultExists() || !syncLegacyNeedMaster) {
+    return { ok: false, error: 'Tidak ada brankas lama terkunci — mulai brankas baru hanya untuk brankas lama yang lupa kata sandi utamanya.' };
+  }
+  if (!safeStorage.isEncryptionAvailable()) {
+    return { ok: false, error: 'Enkripsi perangkat (safeStorage) tidak tersedia — brankas lama tidak disentuh dan brankas baru tidak dibuat plaintext.' };
+  }
+  /* Siapkan + verifikasi kunci perangkat dan brankas baru dulu,
+   * sebelum file lama disentuh apa pun. */
+  const fresh = crypto.randomBytes(32).toString('base64');
+  let deviceKeyJson;
+  let fileObj;
+  try {
+    const encrypted = safeStorage.encryptString(String(fresh));
+    if (safeStorage.decryptString(encrypted) !== fresh) throw new Error('verifikasi kunci perangkat gagal');
+    deviceKeyJson = JSON.stringify({ encrypted: true, data: encrypted.toString('base64') }, null, 2);
+    fileObj = syncVault.encryptPayload({ entries: [] }, fresh);
+    const check = syncVault.decryptPayload(fileObj, fresh);
+    if (!Array.isArray(check.payload.entries) || check.payload.entries.length !== 0) {
+      throw new Error('verifikasi brankas baru gagal');
+    }
+  } catch (err) {
+    return { ok: false, error: 'Brankas baru gagal disiapkan (' + String(err && err.message || err) + ') — brankas lama tidak disentuh.' };
+  }
+  const vaultPath = syncVaultPath();
+  const archivePath = syncArchivePathFor('brankas-lama-arsip');
+  const recoveryPath = syncRecoveryPath();
+  const recoveryArchivePath = fs.existsSync(recoveryPath)
+    ? syncArchivePathFor('pemulihan-brankas-lama-arsip') : '';
+  const deviceKeyPath = syncDeviceKeyPath();
+  let priorDeviceKey = null;
+  try {
+    priorDeviceKey = fs.existsSync(deviceKeyPath) ? fs.readFileSync(deviceKeyPath) : null;
+  } catch (err) {
+    return { ok: false, error: 'Kunci perangkat lama tidak bisa dibaca (' + String(err && err.message || err) + ') — brankas lama tidak disentuh.' };
+  }
+  let vaultArchived = false;
+  let recoveryArchived = false;
+  try {
+    fs.renameSync(vaultPath, archivePath); /* arsip: rename, bukan hapus */
+    vaultArchived = true;
+    if (recoveryArchivePath) {
+      fs.renameSync(recoveryPath, recoveryArchivePath);
+      recoveryArchived = true;
+    }
+    fs.mkdirSync(path.dirname(deviceKeyPath), { recursive: true });
+    fs.writeFileSync(deviceKeyPath, deviceKeyJson, 'utf8');
+    fs.writeFileSync(vaultPath, JSON.stringify(fileObj, null, 2), 'utf8');
+    /* Bukti akhir dari disk: brankas baru benar-benar terbuka
+     * dengan kunci perangkat yang baru disimpan. */
+    const secret = syncDeviceSecretLoad();
+    const opened = syncVault.decryptPayload(JSON.parse(fs.readFileSync(vaultPath, 'utf8')), secret);
+    syncKey = opened.key; syncSalt = opened.salt; syncEntries = [];
+    syncLegacyNeedMaster = false;
+  } catch (err) {
+    /* Kembalikan persis seperti semula: brankas baru yang mungkin
+     * sudah tertulis diarsipkan (rename, tidak dihapus), lalu nama
+     * file lama dipulihkan. */
+    try {
+      if (vaultArchived && fs.existsSync(vaultPath)) {
+        fs.renameSync(vaultPath, syncArchivePathFor('brankas-baru-gagal-arsip'));
+      }
+    } catch (e) { /* lanjut pulihkan */ }
+    try { if (vaultArchived && fs.existsSync(archivePath)) fs.renameSync(archivePath, vaultPath); } catch (e) { /* alasan asli di bawah */ }
+    try { if (recoveryArchived && fs.existsSync(recoveryArchivePath)) fs.renameSync(recoveryArchivePath, recoveryPath); } catch (e) { /* lanjut pulihkan */ }
+    try {
+      if (priorDeviceKey) fs.writeFileSync(deviceKeyPath, priorDeviceKey);
+      else if (fs.existsSync(deviceKeyPath)) {
+        fs.renameSync(deviceKeyPath, syncArchivePathFor('kunci-perangkat-gagal-arsip'));
+      }
+    } catch (e) { /* lanjut */ }
+    syncKey = null; syncSalt = null; syncEntries = [];
+    syncLegacyNeedMaster = syncVaultExists();
+    return { ok: false, error: 'Mulai brankas baru gagal (' + String(err && err.message || err) + ') — brankas lama dikembalikan seperti semula, tidak ada yang hilang.' };
+  }
+  return {
+    ok: true,
+    archivedFile: path.basename(archivePath),
+    status: syncStatus(),
+  };
 }
 function syncPersistVault() {
   if (!syncKey || !syncSalt) throw new Error('Brankas lama perlu dibuka sekali dengan kata sandi utama, sesudah itu tidak ditanya lagi.');
@@ -3439,6 +3545,13 @@ ipcMain.handle('sync:unlock', (_event, payload) => {
   return { ok: true, status: syncStatus() };
 });
 
+/* v1.5.47: lupa kata sandi utama — arsipkan brankas lama
+ * terenkripsi, mulai brankas baru kunci perangkat. Guard +
+ * urutan aman ada di syncStartFreshVault. */
+ipcMain.handle('sync:start-fresh-vault', () => {
+  try { return syncStartFreshVault(); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
 ipcMain.handle('sync:recovery-setup', (_event, payload) => {
   syncEnsureUnlocked();
   if (!syncKey || !syncSalt) return { ok: false, error: 'Buka brankas dulu, baru tunjuk Gmail pemulihan.' };

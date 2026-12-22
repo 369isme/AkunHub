@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('istana', {
   syncStatus: () => ipcRenderer.invoke('sync:status'),
   syncCreateVault: (payload) => ipcRenderer.invoke('sync:create-vault', payload),
   syncUnlock: (payload) => ipcRenderer.invoke('sync:unlock', payload),
+  syncStartFreshVault: () => ipcRenderer.invoke('sync:start-fresh-vault'),
   syncLock: () => ipcRenderer.invoke('sync:lock'),
   syncSaveEntry: (payload) => ipcRenderer.invoke('sync:save-entry', payload),
   syncDeleteEntry: (payload) => ipcRenderer.invoke('sync:delete-entry', payload),

@@ -4313,3 +4313,9 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 /* v1.5.46 tombol Simpan jelas besar mencolok */
 .sync-btn-save-big{padding:14px 28px!important;font-size:17px!important;font-weight:800!important;border-radius:999px!important;box-shadow:0 0 0 2px rgba(45,255,196,.55),0 6px 22px rgba(20,220,180,.45)!important;letter-spacing:.2px}
 .sync-btn-save-big:hover{filter:brightness(1.12)}
+
+/* v1.5.47 lupa kata sandi utama: mulai brankas baru, jelas besar */
+.sync-fresh-vault{margin:18px 0 4px;padding:16px;border:1px solid rgba(45,255,196,.4);border-radius:16px;background:rgba(20,220,180,.07)}
+.sync-fresh-vault h3{margin:0 0 6px}
+.sync-fresh-vault p{margin:0 0 10px;line-height:1.55}
+.sync-fresh-confirm{margin:12px 0 0;padding:14px;border:1px dashed rgba(45,255,196,.55);border-radius:14px}

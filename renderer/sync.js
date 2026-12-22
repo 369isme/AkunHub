@@ -175,6 +175,40 @@ function syncHonestHTML() {
     + '</div>';
 }
 
+/* v1.5.47: lupa kata sandi utama brankas lama — jalan keluar yang
+ * jelas dan besar di SEMUA tempat brankas lama terkunci muncul
+ * (layar Pengelola Sandi + panel Simpan login, semua akun).
+ * Klik pertama hanya menampilkan konfirmasi di tempat yang sama
+ * (supaya tidak kepencet tidak sengaja); "Ya, mulai brankas baru"
+ * yang menjalankan. Brankas lama diarsipkan terenkripsi, tidak
+ * dihapus — sandi di dalamnya hanya bisa dibuka lagi kalau kata
+ * sandi utamanya ingat, tidak dijanjikan pulih otomatis. */
+function syncFreshVaultHTML(attr) {
+  return '<div class="sync-fresh-vault" data-fresh-vault>'
+    + '<h3>Lupa kata sandi utama?</h3>'
+    + '<p>Tidak apa-apa — mulai brankas baru saja. Sesudah ini sandi baru '
+    + 'langsung tersimpan tanpa kata sandi utama, tidak perlu memasukkan apa pun lagi.</p>'
+    + '<div class="sync-actions"><button type="button" class="sync-btn sync-btn-primary sync-btn-save-big" '
+    + attr + '="fresh-vault-ask">Lupa kata sandi utama? Mulai brankas baru</button></div>'
+    + '<div class="sync-fresh-confirm" hidden>'
+    + '<p><b>Yakin mulai brankas baru?</b> Brankas lama <b>tidak dihapus</b> — file-nya '
+    + 'diarsipkan tetap terenkripsi. Sandi di dalamnya hanya bisa dibuka lagi kalau kata '
+    + 'sandi utamanya ingat. Brankas baru mulai kosong dan langsung siap dipakai.</p>'
+    + '<div class="sync-actions">'
+    + '<button type="button" class="sync-btn sync-btn-primary sync-btn-save-big" '
+    + attr + '="fresh-vault-yes">Ya, mulai brankas baru</button>'
+    + '<button type="button" class="sync-btn" ' + attr + '="fresh-vault-cancel">Batal</button>'
+    + '</div></div></div>';
+}
+function syncFreshVaultToggle(btn, show) {
+  const box = btn.closest && btn.closest('[data-fresh-vault]');
+  const confirm = box && box.querySelector('.sync-fresh-confirm');
+  if (confirm) confirm.hidden = !show;
+}
+const SYNC_FRESH_DONE_TEXT = 'Brankas baru siap dipakai. Brankas lama diarsipkan tetap '
+  + 'terenkripsi — sandi di dalamnya hanya bisa dibuka lagi kalau kata sandi utamanya ingat. '
+  + 'Sandi baru sesudah ini langsung tersimpan tanpa kata sandi utama.';
+
 async function renderSyncPage() {
   const el = $('#page-sinkronisasi');
   if (!el) return;
@@ -220,7 +254,8 @@ async function renderSyncPage() {
           + '<label class="sync-field"><span>Kata sandi utama baru (boleh kosong)</span>'
           + '<input type="password" id="syncRecoveryNewMaster" autocomplete="new-password" /></label>'
           + '<button type="button" class="sync-btn sync-btn-primary" data-sync-act="recovery-verify">Buka dengan kode</button>'
-        : '<p class="sync-note">Gmail pemulihan belum ditunjuk, jadi brankas lama ini hanya bisa dibuka dengan kata sandi utamanya. Sesudah terbuka, tunjuk Gmail pemulihan di Setelan.</p>')
+        : '<p class="sync-note">Gmail pemulihan belum ditunjuk, jadi kode Gmail tidak bisa membuka brankas lama ini. Sesudah terbuka, tunjuk Gmail pemulihan di Setelan.</p>')
+      + (st.vaultExists && st.legacyNeedMaster ? syncFreshVaultHTML('data-sync-act') : '')
       + '</div>' + syncHonestHTML() + '</div>';
     el.innerHTML = h;
     return;
@@ -516,6 +551,19 @@ document.addEventListener('click', async (e) => {
       const r = await window.istana.syncRecoveryVerify({ code: val('syncRecoveryCode'), newMasterPassword: val('syncRecoveryNewMaster') });
       syncSetMsg(r.ok ? 'Brankas terbuka lewat kode Gmail pemulihan.' : r.error, r.ok ? 'ok' : 'error');
       if (r.ok) syncUi.view = 'groups';
+    } else if (act === 'fresh-vault-ask' || act === 'fresh-vault-cancel') {
+      /* Konfirmasi di tempat yang sama; jangan gambar ulang halaman
+       * supaya konfirmasi (dan isian kata sandi utama) tidak hilang. */
+      syncFreshVaultToggle(btn, act === 'fresh-vault-ask');
+      syncUi.deferRefresh = true;
+    } else if (act === 'fresh-vault-yes') {
+      const r = await window.istana.syncStartFreshVault();
+      if (!r.ok) { syncSetMsg(r.error, 'error'); }
+      else {
+        syncUi.status = r.status;
+        syncUi.view = 'groups';
+        syncSetMsg(SYNC_FRESH_DONE_TEXT, 'ok');
+      }
     } else if (act === 'lock') {
       await window.istana.syncLock();
       syncUi.revealed = {};
@@ -760,7 +808,8 @@ async function openSyncLoginPanel(acc, tab, opts) {
       + '<label class="sync-field"><span>Kata sandi utama</span>'
       + '<input type="password" id="syncPanelMaster" autocomplete="current-password" /></label>'
       + '<div class="sync-actions"><button type="button" class="sync-btn sync-btn-primary" data-sync-panel="'
-      + (st.vaultExists ? 'unlock' : 'create') + '">' + (st.vaultExists ? 'Buka Brankas' : 'Buat Brankas') + '</button></div>';
+      + (st.vaultExists ? 'unlock' : 'create') + '">' + (st.vaultExists ? 'Buka Brankas' : 'Buat Brankas') + '</button></div>'
+      + (st.vaultExists && st.legacyNeedMaster ? syncFreshVaultHTML('data-sync-panel') : '');
   } else {
     const hasPending = Array.isArray(st.pendingAccountIds) && st.pendingAccountIds.includes(acc.id);
     h += '<span class="sync-saved-chip' + (entry ? ' on' : '') + '">' + (entry ? 'Login tersimpan' : 'Belum disimpan') + '</span>'
@@ -833,6 +882,32 @@ document.addEventListener('click', async (e) => {
         return;
       }
       toast(act === 'create' ? 'Brankas dibuat dan terbuka.' : 'Brankas terbuka.');
+      await openSyncLoginPanel(acc, tab);
+      return;
+    }
+    if (act === 'fresh-vault-ask' || act === 'fresh-vault-cancel') {
+      syncFreshVaultToggle(btn, act === 'fresh-vault-ask');
+      return;
+    }
+    if (act === 'fresh-vault-yes') {
+      const r = await window.istana.syncStartFreshVault();
+      if (!r.ok) { syncPanelShowMsg(r.error, 'error'); return; }
+      syncUi.status = r.status;
+      /* Login yang baru dipakai langsung tersimpan ke brankas baru,
+       * lalu ✓ Tersimpan + close — tidak perlu memasukkan apa pun lagi. */
+      if (syncPanelCtx.pendingSave) {
+        const saved = await window.istana.syncSavePending({ accountId: acc.id });
+        if (!saved.ok) {
+          await openSyncLoginPanel(acc, tab);
+          syncPanelShowMsg(saved.error, 'error');
+          return;
+        }
+        syncUi.status = saved.status;
+        syncPanelDoneThenClose(syncSavedText(saved.status, acc.serviceId, '', acc.name)
+          + ' Brankas lama diarsipkan tetap terenkripsi.', acc);
+        return;
+      }
+      toast(SYNC_FRESH_DONE_TEXT);
       await openSyncLoginPanel(acc, tab);
       return;
     }
