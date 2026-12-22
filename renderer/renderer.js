@@ -1108,7 +1108,7 @@ function connDesiredOf(acc) {
     region: place.region || '',
   };
 }
-function setConnDesired(acc, on, mode, provider, country, region) {
+function setConnDesired(acc, on, mode, provider, country, region, opts) {
   if (!acc) return;
   if (!proxyAllowedForAccount(acc)) { on = false; mode = 'direct'; } /* v1.5.41: non-AI tidak bisa dinyalakan lagi dari jalur mana pun */
   acc.connDesired = {
@@ -1116,6 +1116,15 @@ function setConnDesired(acc, on, mode, provider, country, region) {
     mode: on ? (mode || 'free') : 'direct',
     provider: provider || (mode === 'tunnel' ? 'tunnel' : 'bawaan'),
     country: country || '', region: region || '',
+    /* v1.5.49 AKAR OFF membingungkan: dulu OFF warisan (akun baru
+     * dibuat / edit nama disimpan dengan mode direct bawaan form)
+     * tertulis persis seperti OFF yang user tekan sendiri, lalu
+     * dianggap OFF manual selamanya — akun Muse/AI tidak pernah
+     * auto-ON saat dibuka, pill merah OFF, halaman putih. Sekarang
+     * hanya OFF yang benar-benar user tekan (pill/panel/menu/pool/
+     * ganti mode di Edit) yang ditandai manual:true. OFF lama tanpa
+     * tanda ini = belum pernah memilih, wajib auto-ON saat dibuka. */
+    manual: !!(opts && opts.manual),
     at: Date.now(),
   };
 }
@@ -1135,7 +1144,10 @@ function hasExplicitConnChoice(acc) {
   return !!(acc && acc.connDesired && typeof acc.connDesired === 'object' && typeof acc.connDesired.on === 'boolean');
 }
 function isManualOff(acc) {
-  return hasExplicitConnChoice(acc) && acc.connDesired.on === false;
+  /* v1.5.49: hanya OFF bertanda manual (user sendiri menekan OFF
+   * di v1.5.49+) yang dihormati selamanya. OFF warisan tanpa tanda
+   * (akun baru/edit nama versi lama) bukan pilihan user. */
+  return hasExplicitConnChoice(acc) && acc.connDesired.on === false && acc.connDesired.manual === true;
 }
 function proxyOfAccount(accId) {
   const a = accounts.find((x) => x.id === accId);
@@ -1831,13 +1843,20 @@ function vpnPillHTML(acc) {
    * hanya terbukti IP keluar negara pilihan, belum terbukti
    * tetap OFF merah lembut), bendera+negara+▾ = panel pilih
    * provider/negara/wilayah. Bukti IP + alasan asli di tooltip. */
-  const stateText = st.kind === 'on' ? 'ON' : 'OFF';
   const kindText = vpnPillKindOf(acc);
   const kindCls = kindText === 'VPN' ? ' vpn-pill-kind-vpn' : ' vpn-pill-kind-proxy';
   const pendingLbl = (typeof vpnPending !== 'undefined' && acc) ? vpnPending.get(acc.id) : '';
-  const cls = (st.kind === 'on' ? ' vpn-pill-on' : ' vpn-pill-off') + (pendingLbl ? ' is-pending' : '');
-  const id = esc(acc ? acc.id : '');
   const desiredPill = connDesiredOf(acc);
+  /* v1.5.49: saat auto-connect/reconnect jalan (checking/failed
+   * pilihan ON, atau proses pending) pill menulis Menyambung…
+   * amber — BUKAN OFF merah membingungkan seolah mati permanen.
+   * OFF merah hanya OFF manual / belum memilih yang memang mati.
+   * ON hijau tetap hanya sesudah IP keluar terbukti. */
+  const connecting = st.kind !== 'on' && !isManualOff(acc)
+    && (st.kind === 'checking' || st.kind === 'failed' || !!pendingLbl);
+  const stateText = st.kind === 'on' ? 'ON' : (connecting ? 'Menyambung…' : 'OFF');
+  const cls = (st.kind === 'on' ? ' vpn-pill-on' : (connecting ? ' vpn-pill-connecting' : ' vpn-pill-off')) + (pendingLbl ? ' is-pending' : '');
+  const id = esc(acc ? acc.id : '');
   const toggleTitle = st.kind === 'on'
     ? 'Klik untuk matikan ' + kindText + ' akun ini (tetap OFF sesudah aplikasi/laptop dibuka lagi)'
     : (desiredPill.on
@@ -2621,10 +2640,10 @@ async function turnOffAccountVpn(acc, opts) {
   /* v1.5.20: OFF pilihan user ikut tersimpan — sesudah aplikasi/
    * laptop mati lalu dibuka lagi akun ini tetap OFF, tidak
    * menyala sendiri. */
-  setConnDesired(acc, false, 'direct', vpnProviderOf(acc), '', '');
+  setConnDesired(acc, false, 'direct', vpnProviderOf(acc), '', '', { manual: true });
   await persist(); render(); renderTabStrip(); updateAddressBar();
   const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
-  if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
+  if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null, forceReload: true });
   if (!(opts && opts.quiet)) toast('VPN/Proxy dimatikan untuk ' + acc.name + ' — OFF manual ini tetap mati, tidak dinyalakan lagi sendiri, termasuk sesudah aplikasi/laptop dibuka lagi. Klik ON kalau mau menyalakan lagi.');
 }
 function refreshVpnPanelIfOpen(acc) { if (vpnPanelAccId === acc.id) fillVpnPanel(false); }
@@ -2638,7 +2657,7 @@ function refreshVpnPanelIfOpen(acc) { if (vpnPanelAccId === acc.id) fillVpnPanel
  * mencoba pengganti hidup tempat Muse tersedia (US dulu). */
 async function releaseDeadProxyFromOpenTabs(acc) {
   for (const t of tabs.filter((x) => !x.isNewTab && x.accountId === acc.id)) {
-    try { await window.istana.setProxy({ tabId: t.tabId, proxy: null }); } catch (e) { /* tab tidur/tutup */ }
+    try { await window.istana.setProxy({ tabId: t.tabId, proxy: null, forceReload: true }); } catch (e) { /* tab tidur/tutup */ }
   }
 }
 
@@ -3195,7 +3214,7 @@ async function restoreSavedConnections(opts) {
       }
     }
     await Promise.all([worker(), worker(), worker(), worker()]);
-    await applyProxyToOpenTabs();
+    await applyProxyToOpenTabs(list.map((a) => a.id));
   } finally { connRestoreBusy = false; }
   const failed = failures.length;
   connRestoreLastReport = 'Pemulihan pilihan ON tersimpan: ON ' + on + ' dari ' + list.length + ' akun'
@@ -3285,12 +3304,12 @@ async function keepAllConnectionsOn() {
       if (d.mode === 'free' || !d.mode) { vpnToggleBusy.add(acc.id); freeItems.push({ acc, country: reconnectPlaceOf(acc).country }); }
       else others.push(acc);
     }
-    let on = 0; let failed = 0;
+    let on = 0; let failed = 0; const newlyOnIds = [];
     if (freeItems.length) {
       const results = await activateManyBawaan(freeItems);
       for (const item of freeItems) {
         const r = results.get(item.acc.id);
-        if (r && r.ok) on += 1; else failed += 1;
+        if (r && r.ok) { on += 1; newlyOnIds.push(item.acc.id); } else failed += 1;
         vpnToggleBusy.delete(item.acc.id);
         refreshAccountVpnUi(item.acc);
       }
@@ -3300,13 +3319,13 @@ async function keepAllConnectionsOn() {
       while (oi < others.length) {
         const acc = others[oi]; oi += 1;
         const r = await restoreAccountConnection(acc).catch(() => ({ ok: false }));
-        if (r && r.ok) on += 1; else if (!r || !r.skipped) failed += 1;
+        if (r && r.ok) { on += 1; newlyOnIds.push(acc.id); } else if (!r || !r.skipped) failed += 1;
         refreshAccountVpnUi(acc);
       }
     }
     if (others.length) await Promise.all(Array.from({ length: Math.min(4, others.length) }, () => otherWorker()));
     if (freeItems.length || others.length) {
-      await applyProxyToOpenTabs();
+      await applyProxyToOpenTabs(newlyOnIds);
       persistSoon(); updateVpnAllButton(); updateAddressBar();
       if (typeof logEvent === 'function') logEvent('Penjaga nyala: ' + on + ' akun terbukti ON barengan' + (failed ? ', ' + failed + ' belum kebagian kandidat hidup (dicoba lagi otomatis tiap menit sampai nyala)' : '') + '.');
     }
@@ -3900,12 +3919,17 @@ function vpnAllReport(text) {
   if (rep) rep.textContent = text;
   toast(text);
 }
-async function applyProxyToOpenTabs() {
+async function applyProxyToOpenTabs(forceAccountIds) {
+  /* v1.5.49: akun yang baru terbukti ON dipaksa reload tabnya
+   * (halamannya tadi termuat direct/putih; aturan proxy sesi sudah
+   * terpasang saat verifikasi IP jadi tanpa paksa tidak reload).
+   * Tab akun lain tidak di-reload kalau proxynya tidak berubah. */
+  const force = forceAccountIds ? new Set(forceAccountIds) : null;
   for (const t of tabs) {
     if (!t.accountId || t.accountId === 'browser') continue;
     const acc = accounts.find((a) => a.id === t.accountId);
     if (!acc) continue;
-    try { await window.istana.setProxy({ tabId: t.tabId, proxy: effectiveProxyOf(acc) }); } catch (e) { /* tab tidur/tutup: proxy tersimpan di akun, dipakai saat dibuka */ }
+    try { await window.istana.setProxy({ tabId: t.tabId, proxy: effectiveProxyOf(acc), forceReload: !!(force && force.has(acc.id)) }); } catch (e) { /* tab tidur/tutup: proxy tersimpan di akun, dipakai saat dibuka */ }
   }
 }
 /* Cek ketersediaan: uji hidup beneran untuk pilihan sekarang.
@@ -4031,7 +4055,7 @@ async function proxyAllCheckNow() {
       else if (!r.skipped) { failed += 1; if (typeof logEvent === 'function') logEvent('OFF — ' + acc.name + ' pengganti belum terbukti: ' + (r.reason || '') + ' (pilihan ON tetap tersimpan, dicoba lagi otomatis)'); }
       refreshAccountVpnUi(acc);
       const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
-      if (openTab) { try { await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) }); } catch (e) { /* tab tidur: proxy tersimpan di akun */ } }
+      if (openTab) { try { await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc), forceReload: true }); } catch (e) { /* tab tidur: proxy tersimpan di akun */ } }
       await new Promise((r) => setTimeout(r, 1000));
     }
     st.lastCheckAt = Date.now();
@@ -4361,6 +4385,16 @@ function layoutViewer() {
 async function switchTab(tabId) {
   const t = tabs.find((x) => x.tabId === tabId);
   if (!t) return;
+  /* v1.5.49: tab tidur dulu bangun memakai proxy basi snapshot
+   * tab (bisa sudah mati / direct warisan) -> halaman putih.
+   * Sekarang akun AI/agent dipastikan proxy hidup dulu (proxy
+   * segar diterapkan ke tab tidur, dipakai saat bangun); tab
+   * hidup yang belum terbukti ON menyambung lagi di latar. */
+  const switchAcc = t.accountId && t.accountId !== 'browser' ? accounts.find((a) => a.id === t.accountId) : null;
+  if (switchAcc && proxyAllowedForAccount(switchAcc) && !isManualOff(switchAcc) && vpnStateOf(switchAcc).kind !== 'on') {
+    if (sleepingTabs.has(tabId)) await ensureAiEntryConnection(switchAcc).catch(() => {});
+    else ensureAiEntryConnection(switchAcc).catch(() => {});
+  }
   if (sleepingTabs.has(tabId)) showAccountSkeleton(t.name); /* v1.5.40: bangun tab tidur = kerangka seketika */
   activeTabId = tabId;
   await window.istana.activateTab(t.isBlank ? null : tabId);
@@ -4471,37 +4505,86 @@ async function closeOtherTabs(tabId) {
  * (tidak dikunci), alasan asli ditampilkan, pilihan ON
  * tersimpan dicoba lagi otomatis oleh pemulihan/watchdog. */
 const museEntryBusy = new Set();
-async function ensureMuseEntryConnection(acc) {
-  if (!acc || acc.serviceId !== 'muse') return { ok: true, skipped: true };
+/* v1.5.49: antrean coba-lagi auto-connect per akun. Dulu akun
+ * yang lagi diproses penjaga (vpnToggleBusy) dilewati begitu saja
+ * saat dibuka — halaman termuat direct/putih dan tidak ada yang
+ * mencoba lagi sampai penjaga berikutnya (bisa 5 menit). Sekarang
+ * percobaan diantrekan dengan jeda ringan membesar, berhenti
+ * begitu terbukti ON / user OFF manual. */
+const aiEntryRetryTimers = new Map(); /* accId -> timer */
+const aiEntryRetryCount = new Map(); /* accId -> percobaan */
+function scheduleAiEntryRetry(acc, delayMs) {
+  if (!acc || aiEntryRetryTimers.has(acc.id)) return;
+  const timer = setTimeout(() => {
+    aiEntryRetryTimers.delete(acc.id);
+    const fresh = accounts.find((a) => a.id === acc.id);
+    if (!fresh || isManualOff(fresh) || vpnStateOf(fresh).kind === 'on') { aiEntryRetryCount.delete(acc.id); return; }
+    ensureAiEntryConnection(fresh, { retry: true }).catch(() => {});
+  }, delayMs);
+  aiEntryRetryTimers.set(acc.id, timer);
+}
+async function ensureAiEntryConnection(acc, opts) {
+  /* v1.5.49: SEMUA akun AI/AI agent (bukan Muse saja) otomatis
+   * nyala proxy negara tersedia (US dulu, Kanada berikutnya, IP
+   * unik) saat dibuka/dibangunkan, selama user belum pernah OFF
+   * manual. Non-AI tetap direct tanpa proxy. */
+  if (!acc || !proxyAllowedForAccount(acc)) return { ok: true, skipped: true };
   if (isManualOff(acc)) return { ok: true, skipped: true, reason: 'OFF manual user, tetap mati' };
-  if (museEntryBusy.has(acc.id) || vpnToggleBusy.has(acc.id)) return { ok: false, skipped: true, reason: 'lagi diproses' };
   const st = vpnStateOf(acc);
   const mode = connModeOf(acc);
-  if (st.kind === 'on' && isMuseCountry(st.exitCountry) && (mode === 'free' || mode === 'custom')) {
-    return { ok: true, already: true, exitCountry: st.exitCountry };
+  const provenOk = st.kind === 'on' && isMuseCountry(st.exitCountry)
+    && (acc.serviceId === 'muse' ? (mode === 'free' || mode === 'custom') : true);
+  if (provenOk) { aiEntryRetryCount.delete(acc.id); return { ok: true, already: true, exitCountry: st.exitCountry }; }
+  if (museEntryBusy.has(acc.id) || vpnToggleBusy.has(acc.id)) {
+    setVpnPending(acc, 'menyambung otomatis');
+    scheduleAiEntryRetry(acc, 4000);
+    return { ok: false, skipped: true, queued: true, reason: 'lagi diproses, diantrekan coba lagi' };
   }
   museEntryBusy.add(acc.id);
+  setVpnPending(acc, 'menyambung otomatis');
   try {
-    const place = priorityPlaceOf(acc);
-    toast('Menyiapkan ' + acc.name + ': IP beda dari akun lain, negara tempat Muse tersedia (' + countryNameOf(place.country) + ' dulu) lewat Proxy Bawaan per akun, baru halamannya dimuat. Urban tidak bisa IP beda-beda (satu IP seluruh Windows), jadi jalur per akunnya ini.');
-    const r = await activateBawaanMuseFallback(acc, place.country, place.region);
-    if (r.ok) {
-      /* Tab akun ini yang sudah terbuka dimuat ulang lewat IP
-       * barunya (setProxy me-reload halaman tab itu). */
-      for (const t of tabs.filter((x) => !x.isNewTab && x.accountId === acc.id)) {
-        try { await window.istana.setProxy({ tabId: t.tabId, proxy: effectiveProxyOf(acc) }); } catch (e) { /* tab tidur */ }
-      }
-      toast('ON — ' + acc.name + ' masuk lewat ' + countryNameOf(r.state.exitCountry) + ' • IP ' + ((r.found && r.found.exitIp) || exitIpInfoOf(acc).ip) + ' (beda dari akun lain, negara tempat Muse tersedia).');
-      return { ok: true, exitCountry: r.state.exitCountry };
+    const place = reconnectPlaceOf(acc);
+    if (!(opts && opts.retry)) {
+      toast('Menyiapkan ' + acc.name + ': proxy negara tersedia (' + countryNameOf(place.country) + ' dulu, Kanada berikutnya), IP beda dari akun lain, baru halamannya dimuat.');
     }
-    toast('OFF — ' + acc.name + ' belum ketemu jalur hidup negara tempat Muse tersedia: ' + r.reason + '. Halaman tetap dibuka, pilihan ON tersimpan dan dicoba lagi otomatis.');
+    const r = await activateBawaanMuseFallback(acc, place.country, place.region || '', { quiet: true });
+    if (r.ok) {
+      aiEntryRetryCount.delete(acc.id);
+      /* Tab akun ini yang sudah terbuka/tertidur dimuat ulang
+       * lewat IP barunya (setProxy me-reload view hidup; tab tidur
+       * menyimpan proxy segar untuk bangun berikutnya). */
+      for (const t of tabs.filter((x) => !x.isNewTab && x.accountId === acc.id)) {
+        try { await window.istana.setProxy({ tabId: t.tabId, proxy: effectiveProxyOf(acc), forceReload: true }); } catch (e) { /* tab tidur */ }
+      }
+      toast('ON — ' + acc.name + ' masuk lewat ' + countryNameOf(vpnStateOf(acc).exitCountry || place.country) + ' • ' + exitIpInfoOf(acc).label + ' (beda dari akun lain, negara tersedia).');
+      return { ok: true, exitCountry: vpnStateOf(acc).exitCountry };
+    }
+    /* Belum ketemu kandidat hidup: pilihan ON sudah tersimpan oleh
+     * aktivasi, coba lagi sendiri dengan jeda ringan membesar —
+     * tidak menyerah jadi OFF permanen. Penjaga nyala tetap jalan
+     * sesudah antrean ini habis. */
+    const attempt = (aiEntryRetryCount.get(acc.id) || 0) + 1;
+    aiEntryRetryCount.set(acc.id, attempt);
+    if (attempt <= 6) scheduleAiEntryRetry(acc, Math.min(15000 * Math.pow(2, attempt - 1), 240000));
+    if (!(opts && opts.retry)) {
+      toast('Menyambung… ' + acc.name + ' belum ketemu jalur hidup negara tersedia: ' + r.reason + '. Halaman tetap dibuka, dicoba lagi otomatis sampai nyala.');
+    }
     return { ok: false, reason: r.reason };
   } catch (err) {
+    const attempt = (aiEntryRetryCount.get(acc.id) || 0) + 1;
+    aiEntryRetryCount.set(acc.id, attempt);
+    if (attempt <= 6) scheduleAiEntryRetry(acc, Math.min(15000 * Math.pow(2, attempt - 1), 240000));
     return { ok: false, reason: cleanNetError(err) };
   } finally {
     museEntryBusy.delete(acc.id);
+    setVpnPending(acc, '');
     refreshAccountVpnUi(acc); updateAddressBar();
   }
+}
+/* Nama lama dipertahankan sebagai pembungkus jalur Muse. */
+async function ensureMuseEntryConnection(acc) {
+  if (!acc || acc.serviceId !== 'muse') return { ok: true, skipped: true };
+  return ensureAiEntryConnection(acc);
 }
 
 async function openAccount(acc) {
@@ -4521,9 +4604,9 @@ async function openAccount(acc) {
   }
   const svc = svcById(acc.serviceId);
   if (!svc) { hideAccountSkeleton(); return; }
-  /* v1.5.23: akun Muse dipastikan IP beda + negara tempat
-   * Muse tersedia SEBELUM halamannya dimuat. */
-  await ensureMuseEntryConnection(acc);
+  /* v1.5.49: akun AI/AI agent dipastikan proxy negara tersedia
+   * (US dulu) IP beda SEBELUM halamannya dimuat, kecuali OFF manual. */
+  await ensureAiEntryConnection(acc);
   const url = accountUrl(acc);
   const tabId = tabIdForAccount(svc.id, acc.id);
   // Akun yang sama sudah terbuka: aktifkan tab lamanya, jangan duplikat.
@@ -4658,6 +4741,25 @@ let pageErrorCtx = null;
 const proxyPageRecoverBusy = new Set();
 const proxyPageRecoverAt = new Map();
 const proxyPageDirectReleaseAt = new Map();
+/* v1.5.49: pemulihan proxy mati tidak berhenti di jeda anti-loop
+ * 60 detik lalu menyerah OFF — percobaan berikutnya diantrekan
+ * sendiri (5→10→20→40→60 detik, maks 8 ronde; sesudah itu penjaga
+ * nyala tetap mencoba terus). Halaman dilepas direct dulu supaya
+ * tidak putih menunggu. */
+const proxyPageRecoverAttempts = new Map();
+const proxyPageRecoverTimers = new Map();
+function scheduleProxyPageRecoverRetry(acc, tabId) {
+  if (!acc || proxyPageRecoverTimers.has(acc.id)) return;
+  const attempt = (proxyPageRecoverAttempts.get(acc.id) || 0) + 1;
+  proxyPageRecoverAttempts.set(acc.id, attempt);
+  if (attempt > 8) return; /* penjaga nyala mengambil alih, tidak OFF permanen */
+  const delay = Math.min(5000 * Math.pow(2, attempt - 1), 60000);
+  const timer = setTimeout(() => {
+    proxyPageRecoverTimers.delete(acc.id);
+    recoverProxyPageError({ accountId: acc.id, serviceId: acc.serviceId, tabId, __retry: true }).catch(() => {});
+  }, delay);
+  proxyPageRecoverTimers.set(acc.id, timer);
+}
 async function recoverProxyPageError(data) {
   const acc = accounts.find((a) => a.id === data.accountId && (!data.serviceId || a.serviceId === data.serviceId))
     || accounts.find((a) => a.id === data.accountId);
@@ -4675,8 +4777,8 @@ async function recoverProxyPageError(data) {
     measureViewerTop();
     return;
   }
-  if (proxyPageRecoverBusy.has(acc.id)) return;
-  if (Date.now() - (proxyPageRecoverAt.get(acc.id) || 0) < 60000) {
+  if (proxyPageRecoverBusy.has(acc.id)) { scheduleProxyPageRecoverRetry(acc, tabId); return; }
+  if (!data.__retry && Date.now() - (proxyPageRecoverAt.get(acc.id) || 0) < 60000) {
     /* Pengganti yang baru dipasang ikut mati dalam jeda anti-loop:
      * jangan tinggalkan halaman putih sampai jeda habis. Lepas
      * proxy mati sekali (direct + reload), tetapi pelepasan direct
@@ -4687,8 +4789,9 @@ async function recoverProxyPageError(data) {
       pageErrorCtx = null;
       const note = $('#viewerNote'); if (note) note.style.display = 'none';
       measureViewerTop();
-      toast('OFF — ' + acc.name + ': proxy pengganti ikut mati, proxy dilepas dan halaman dimuat ulang langsung; pilihan ON tetap tersimpan, dicoba lagi otomatis.');
+      toast('Menyambung lagi… ' + acc.name + ': proxy pengganti ikut mati, proxy dilepas dan halaman dimuat ulang langsung; mencari pengganti hidup berikutnya otomatis.');
     }
+    scheduleProxyPageRecoverRetry(acc, tabId); /* v1.5.49: jangan berhenti OFF di jeda anti-loop */
     return;
   }
   proxyPageRecoverBusy.add(acc.id);
@@ -4700,7 +4803,9 @@ async function recoverProxyPageError(data) {
   };
   try {
     const desired = connDesiredOf(acc);
-    if (isManualOff(acc) || (!desired.on && acc.serviceId !== 'muse')) {
+    /* v1.5.49: hanya OFF manual bertanda yang dilepas direct;
+     * OFF warisan akun AI/agent dicarikan pengganti hidup. */
+    if (isManualOff(acc)) {
       proxyPageDirectReleaseAt.set(acc.id, Date.now());
       await releaseDeadProxyFromOpenTabs(acc);
       hideNote();
@@ -4711,6 +4816,7 @@ async function recoverProxyPageError(data) {
      * otomatis jalan; hanya alasan asli (toast) kalau semua
      * kandidat proxy gagal. */
     hideNote();
+    setVpnPending(acc, 'menyambung lagi');
     /* v1.5.25: proxy mati reconnect WAJIB negara tempat Muse
      * tersedia (US, Kanada, lalu lainnya), IP beda tiap akun —
      * semua mode termasuk tunnel/custom/VPN, tidak pernah
@@ -4728,7 +4834,8 @@ async function recoverProxyPageError(data) {
     }
     if (r && r.ok) {
       const openTab = tabs.find((t) => t.tabId === tabId) || tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
-      if (openTab) { try { await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) }); } catch (e) { /* abaikan */ } }
+      if (openTab) { try { await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc), forceReload: true }); } catch (e) { /* abaikan */ } }
+      proxyPageRecoverAttempts.delete(acc.id);
       hideNote(); refreshAccountVpnUi(acc); updateAddressBar();
       toast('ON — ' + acc.name + ' proxy hidup lagi → ' + countryNameOf(vpnStateOf(acc).exitCountry || priorityPlaceOf(acc).country) + ' • ' + exitIpInfoOf(acc).label + ', halaman dimuat ulang sendiri.');
       return;
@@ -4736,15 +4843,49 @@ async function recoverProxyPageError(data) {
     proxyPageDirectReleaseAt.set(acc.id, Date.now());
     await releaseDeadProxyFromOpenTabs(acc);
     hideNote(); refreshAccountVpnUi(acc); updateAddressBar();
-    toast('OFF — ' + acc.name + ': ' + ((r && r.reason) || 'pengganti proxy belum ketemu yang hidup') + '. Proxy mati dilepas, halaman dimuat ulang langsung; pilihan ON tetap tersimpan, dicoba lagi otomatis.');
+    scheduleProxyPageRecoverRetry(acc, tabId);
+    toast('Menyambung lagi… ' + acc.name + ': ' + ((r && r.reason) || 'pengganti proxy belum ketemu yang hidup') + '. Proxy mati dilepas, halaman dimuat ulang langsung; dicoba lagi otomatis sampai nyala.');
   } catch (err) {
     proxyPageDirectReleaseAt.set(acc.id, Date.now());
     await releaseDeadProxyFromOpenTabs(acc).catch(() => {});
     hideNote();
-    toast('OFF — ' + acc.name + ': ' + cleanNetError(err) + '. Proxy mati dilepas, halaman dimuat ulang langsung.');
+    scheduleProxyPageRecoverRetry(acc, tabId);
+    toast('Menyambung lagi… ' + acc.name + ': ' + cleanNetError(err) + '. Proxy mati dilepas, halaman dimuat ulang langsung; dicoba lagi otomatis.');
   } finally {
     proxyPageRecoverBusy.delete(acc.id);
+    setVpnPending(acc, '');
   }
+}
+/* v1.5.49 watchdog halaman putih selesai-muat: main mendeteksi
+ * body kosong sesudah did-finish-load (dulu hanya loading macet
+ * >20 detik yang diawasi, SPA putih selesai-muat lolos selamanya).
+ * Di sini: akun AI/agent belum terbukti ON -> sambungkan proxy
+ * dulu, reload sesudah proxy terbukti ON; sudah ON / manual OFF /
+ * non-AI -> reload terbatas. Maks 3 ronde per 5 menit per akun,
+ * sesudah itu banner Perbaiki tampil jujur — tidak loop tanpa batas,
+ * tapi ronde berikutnya mencoba proxy baru lagi. */
+const whitePageRecoverAt = new Map(); /* accId -> [timestamps] */
+async function recoverWhitePage(data) {
+  const acc = accounts.find((a) => a.id === data.accountId && (!data.serviceId || a.serviceId === data.serviceId))
+    || accounts.find((a) => a.id === data.accountId);
+  const tabId = data.tabId || activeTabId;
+  const key = acc ? acc.id : String(tabId || '');
+  const now = Date.now();
+  const rounds = (whitePageRecoverAt.get(key) || []).filter((t) => now - t < 5 * 60 * 1000);
+  if (rounds.length >= 3) {
+    showPageErrorNote({ ...data, stage: 'still', detail: 'Halaman masih putih sesudah 3 kali muat ulang otomatis. Tekan "Perbaiki halaman akun ini" untuk membersihkan cache + service worker akun ini saja (login tetap).' });
+    return;
+  }
+  rounds.push(now); whitePageRecoverAt.set(key, rounds);
+  if (acc && proxyAllowedForAccount(acc) && !isManualOff(acc) && vpnStateOf(acc).kind !== 'on') {
+    const r = await ensureAiEntryConnection(acc, { retry: true }).catch(() => ({ ok: false }));
+    if (r && r.ok) return; /* setProxy di ensure sudah me-reload tab lewat proxy terbukti ON */
+    /* Proxy belum terbukti: reload direct sekali supaya tidak
+     * putih diam; antrean ensure/penjaga mencoba proxy baru lagi. */
+    if (tabId) { try { await window.istana.refreshViewer({ tabId }); } catch (e) { /* abaikan */ } }
+    return;
+  }
+  if (tabId) { try { await window.istana.refreshViewer({ tabId }); } catch (e) { /* abaikan */ } }
 }
 function showPageErrorNote(data) {
   const note = $('#viewerNote'); const textEl = $('#viewerNoteText'); const btn = $('#viewerNoteRepair');
@@ -4762,6 +4903,7 @@ if (window.istana && window.istana.onPageError) {
     /* Proxy mati: pulihkan sendiri akun itu (tab latar pun),
      * jangan banner + halaman putih menunggu user. */
     if (data.stage === 'proxy-failed') { recoverProxyPageError(data).catch(() => {}); return; }
+    if (data.stage === 'white-page') { recoverWhitePage(data).catch(() => {}); return; }
     if (data.tabId && activeTabId && data.tabId !== activeTabId) {
       toast((data.name || 'Akun') + ': halaman error terdeteksi — buka tabnya, ada tombol Perbaiki halaman akun ini.');
       return;
@@ -5012,7 +5154,7 @@ async function openAccountInNewTab(acc) {
   showAccountSkeleton(acc && acc.name);
   const svc = svcById(acc.serviceId);
   if (!svc) { hideAccountSkeleton(); return; }
-  await ensureMuseEntryConnection(acc);
+  await ensureAiEntryConnection(acc);
   await openBrowserTabInternal({
     url: accountUrl(acc), partition: partitionName(svc.id, acc.id),
     name: acc.name, serviceId: svc.id, accountId: acc.id,
@@ -5711,6 +5853,7 @@ function openModal(ctx) {
       $('#fNote').value = ctx.account.note || '';
       fillProxyForm(ctx.account.proxy);
       fillConnForm(ctx.account);
+      modalCtx.initialConnMode = connModeOf(ctx.account); /* v1.5.49: bedakan ganti mode vs edit nama saja */
       if (typeof syncEditStatus === 'function') syncEditStatus(ctx.account);
     }
   }
@@ -5759,7 +5902,8 @@ $('#modalOk').addEventListener('click', async () => {
       url: urlVal, fav: false, lastOpened: '', createdAt: new Date().toISOString(),
       proxy, connMode, freeProxy: connMode === 'free' ? pendingFreeProxy : null,
       freeCountry: ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '',
-      connDesired: { on: connMode !== 'direct', mode: connMode, provider: 'bawaan', country: ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '', region: '', at: Date.now() },
+      /* v1.5.49: akun baru mode direct bawaan form = belum pernah memilih (connDesired kosong), BUKAN OFF manual — auto-ON saat pertama dibuka. */
+      connDesired: connMode !== 'direct' ? { on: true, mode: connMode, provider: 'bawaan', country: ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '', region: '', manual: false, at: Date.now() } : null,
     });
     await persist();
     logEvent('Akun ditambahkan ke ' + svc.name);
@@ -5790,7 +5934,15 @@ $('#modalOk').addEventListener('click', async () => {
     if (!proxyAllowedSvc) { modalCtx.account.freeProxy = null; delete modalCtx.account.tunnelProxy; delete modalCtx.account.vpnVerify; }
     if (modalCtx.account.connMode === 'free') modalCtx.account.freeProxy = pendingFreeProxy;
     modalCtx.account.freeCountry = ($('#fFreeCountry') ? $('#fFreeCountry').value : '') || '';
-    setConnDesired(modalCtx.account, modalCtx.account.connMode !== 'direct', modalCtx.account.connMode, 'bawaan', modalCtx.account.freeCountry || '', '');
+    /* v1.5.49: edit nama/email tanpa mengubah mode koneksi TIDAK
+     * boleh menulis OFF eksplisit (akar OFF warisan). Hanya ganti
+     * mode yang dicatat: ke direct = OFF manual user, ke mode lain
+     * = pilihan ON. Mode sama + pilihan ON: negara ikut diperbarui. */
+    if (modalCtx.account.connMode !== (modalCtx.initialConnMode || 'direct')) {
+      setConnDesired(modalCtx.account, modalCtx.account.connMode !== 'direct', modalCtx.account.connMode, 'bawaan', modalCtx.account.freeCountry || '', '', { manual: modalCtx.account.connMode === 'direct' });
+    } else if (modalCtx.account.connDesired && modalCtx.account.connDesired.on) {
+      modalCtx.account.connDesired.country = modalCtx.account.freeCountry || modalCtx.account.connDesired.country || '';
+    }
     await persist();
     logEvent('Akun diubah: ' + newName + ' (' + svc.name + ')');
     // Nama baru langsung menjalar ke tab viewer yang sedang terbuka
@@ -6012,7 +6164,7 @@ menuEl.addEventListener('click', async (e) => {
      * OFF = kembali langsung (tanpa proxy). */
     if (connModeOf(acc) === 'free') {
       acc.connMode = 'direct'; acc.freeProxy = null; delete acc.vpnVerify; delete acc.vpnFallbackFrom;
-      setConnDesired(acc, false, 'direct', 'bawaan', '', '');
+      setConnDesired(acc, false, 'direct', 'bawaan', '', '', { manual: true });
       await persist(); render(); renderTabStrip();
       const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
       if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
@@ -6044,7 +6196,7 @@ menuEl.addEventListener('click', async (e) => {
   else if (act === 'vpn') {
     if (connModeOf(acc) === 'vpn') {
       acc.connMode = 'direct'; delete acc.vpnVerify; delete acc.vpnFallbackFrom;
-      setConnDesired(acc, false, 'direct', vpnProviderOf(acc), '', '');
+      setConnDesired(acc, false, 'direct', vpnProviderOf(acc), '', '', { manual: true });
       await persist(); render(); renderTabStrip();
       const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
       if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
@@ -6071,7 +6223,7 @@ menuEl.addEventListener('click', async (e) => {
     p.enabled = !p.enabled;
     acc.proxy = p;
     if (p.enabled) { acc.connMode = 'custom'; setConnDesired(acc, true, 'custom', 'bawaan', p.country || '', ''); }
-    else { if (connModeOf(acc) === 'custom') acc.connMode = 'direct'; setConnDesired(acc, false, 'direct', 'bawaan', '', ''); delete acc.vpnVerify; }
+    else { if (connModeOf(acc) === 'custom') acc.connMode = 'direct'; setConnDesired(acc, false, 'direct', 'bawaan', '', '', { manual: true }); delete acc.vpnVerify; }
     await persist();
     render();
     /* v1.1.10: tanpa renderTabStrip, lencana PROXY di tab & address bar
@@ -7229,7 +7381,7 @@ async function poolApplyMode(acc, mode) {
     }
     acc.proxy.enabled = true;
   } else if (mode === 'vpn') { acc.connMode = 'vpn'; acc.freeProxy = null; setConnDesired(acc, true, 'vpn', vpnProviderOf(acc), savedPlaceOf(acc).country || '', savedPlaceOf(acc).region || ''); }
-  else { acc.connMode = 'direct'; acc.freeProxy = null; setConnDesired(acc, false, 'direct', 'bawaan', '', ''); delete acc.vpnVerify; }
+  else { acc.connMode = 'direct'; acc.freeProxy = null; setConnDesired(acc, false, 'direct', 'bawaan', '', '', { manual: true }); delete acc.vpnVerify; }
   await persist(); render(); renderTabStrip();
   const openTab = tabs.find((x) => !x.isNewTab && x.accountId === acc.id);
   if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) });
@@ -7242,7 +7394,7 @@ async function togglePoolProxy(accId) {
   const mode = connModeOf(acc);
   if (mode === 'free') {
     acc.connMode = 'direct'; acc.freeProxy = null;
-    setConnDesired(acc, false, 'direct', 'bawaan', '', ''); delete acc.vpnVerify;
+    setConnDesired(acc, false, 'direct', 'bawaan', '', '', { manual: true }); delete acc.vpnVerify;
     await persist(); render(); renderTabStrip();
     const openTab = tabs.find((x) => !x.isNewTab && x.accountId === acc.id);
     if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
@@ -7259,7 +7411,7 @@ async function togglePoolProxy(accId) {
     p.enabled = !p.enabled;
     acc.proxy = p;
     if (p.enabled) { acc.connMode = 'custom'; setConnDesired(acc, true, 'custom', 'bawaan', p.country || '', ''); }
-    else { acc.connMode = 'direct'; setConnDesired(acc, false, 'direct', 'bawaan', '', ''); delete acc.vpnVerify; }
+    else { acc.connMode = 'direct'; setConnDesired(acc, false, 'direct', 'bawaan', '', '', { manual: true }); delete acc.vpnVerify; }
     await persist(); render(); renderTabStrip();
     const openTab = tabs.find((x) => !x.isNewTab && x.accountId === acc.id);
     if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: p });

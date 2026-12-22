@@ -3480,7 +3480,8 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .vpn-pill-failed .vpn-pill-dot,.vpn-pill-off .vpn-pill-dot{background:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.3),0 0 10px #ef4444;animation:none}
 .vpn-pill-off .vpn-pill-state{margin-right:7px}
 .tab-vpn-dot.is-checking{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.22),0 0 8px #f59e0b}
-.tab-vpn-dot.is-failed{background:#ef4444;box-shadow:0 0 10px rgba(239,68,68,.8);animation:none}
+/* v1.5.49: failed pilihan-ON = lagi menyambung lagi (amber berdenyut), bukan mati merah */
+.tab-vpn-dot.is-failed{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.22),0 0 8px #f59e0b;animation:vpnPulse 1s ease-in-out infinite}
 .menu .mpill.off{background:#991b1b;color:#fff}
 .card-proxy-sub.is-failed{color:#fda4af}
 .card-proxy-sub.is-checking{color:#fcd34d}
@@ -3818,6 +3819,13 @@ button.vpn-pill:hover{filter:brightness(1.15)}
  * rapi satu baris), tombol panel selalu muat di dalam panel,
  * pill pending amber saat proses jalan di belakang. Pill
  * final tidak diubah tampilannya selain status pending. */
+/* v1.5.49: pill Menyambung… amber saat auto-connect/reconnect —
+ * bentuk pendek sama seperti OFF, warna proses bukan merah mati. */
+.vpn-pill-connecting{background:linear-gradient(180deg,#92400e,#78350f);border-color:#f59e0b;color:#fff;box-shadow:inset 0 0 0 1px rgba(245,158,11,.45),0 0 12px rgba(245,158,11,.35);width:fit-content;max-width:100%;gap:2px;padding:4px 8px 4px 7px}
+.vpn-pill-connecting .vpn-pill-dot{background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.3),0 0 10px #f59e0b;animation:vpnPulse 1s ease-in-out infinite}
+.vpn-pill-connecting .vpn-pill-state{margin-right:2px}
+.vpn-pill-connecting .vpn-pill-kindbtn{gap:0;padding:4px 2px}
+.vpn-pill-connecting .vpn-pill-mid{gap:0;padding:4px 2px}
 .vpn-pill.is-pending .vpn-pill-dot{background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.25),0 0 12px #f59e0b;animation:vpnPulse 1s ease-in-out infinite}
 .vpn-pill-panel{overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
 .vpn-panel-btns{flex-wrap:wrap}

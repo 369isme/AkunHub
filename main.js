@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.48';
+const APP_VERSION = '1.5.49';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.48' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.49' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -3030,6 +3030,43 @@ function scheduleMuseErrorProbe(tabId, tab) {
     }, ms);
   });
 }
+/* v1.5.49 watchdog halaman putih selesai-muat: SPA yang selesai
+ * dimuat tapi body-nya kosong (putih diam, mis. muse.ai) dulu
+ * tidak terdeteksi sama sekali — watchdog lama hanya mengawasi
+ * loading macet. Probe ringan 3 + 8 detik sesudah did-finish-load:
+ * body tanpa teks berarti + tanpa elemen berarti = putih, kirim
+ * tahap 'white-page' ke renderer (renderer yang memutuskan
+ * sambung proxy dulu / reload terbatas, maks 3 ronde). Probe
+ * berhenti begitu ada isi; cap kirim per tab direset navigasi. */
+async function probeWhitePage(tab) {
+  if (!tab || !tab.view || tab.view.webContents.isDestroyed()) return false;
+  const wc = tab.view.webContents;
+  if (wc.isLoading()) return false;
+  let url = '';
+  try { url = wc.getURL(); } catch (err) { return false; }
+  if (!/^https:/.test(url)) return false;
+  try {
+    return await wc.executeJavaScript(
+      "(()=>{try{var b=document.body;if(!b)return true;var t=(b.innerText||'').trim();"
+      + "var els=b.querySelectorAll('a,button,input,textarea,select,img,video,canvas,svg,[role=button]').length;"
+      + "return t.length<2&&els===0}catch(e){return false}})()", true);
+  } catch (err) { return false; }
+}
+function scheduleWhitePageProbe(tabId, tab) {
+  [3000, 8000].forEach((ms) => {
+    const timer = setTimeout(async () => {
+      if (!views.has(tabId) || views.get(tabId) !== tab || !tab.view) return;
+      if (tab.hidden) return; /* peserta Group Room tersembunyi tidak diutak-atik */
+      const blank = await probeWhitePage(tab);
+      if (!blank) { tab.whiteProbeSends = 0; return; }
+      if ((tab.whiteProbeSends || 0) >= 4) return; /* renderer membatasi reload; jangan spam */
+      tab.whiteProbeSends = (tab.whiteProbeSends || 0) + 1;
+      sendPageError(tabId, tab, 'white-page',
+        'Halaman putih terdeteksi — menyambungkan proxy / memuat ulang sendiri…');
+    }, ms);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  });
+}
 async function repairAccountPage(payload) {
   const p = payload && typeof payload === 'object' ? payload : {};
   let tab = null; let tabId = null;
@@ -3081,12 +3118,16 @@ function attachTabEvents(tabId, tab) {
     tab.loadWatchdog = setTimeout(() => {
       tab.loadWatchdog = null;
       try {
-        if (!wc.isDestroyed() && wc.isLoading() && !tab.loadRetried) {
+        /* v1.5.49: loading macet putih dimuat ulang maks 3 kali
+         * (dulu sekali lalu menyerah putih selamanya), tetap
+         * berbatas supaya tidak loop tanpa henti. */
+        if (!wc.isDestroyed() && wc.isLoading() && (tab.loadWatchdogRetries || 0) < 3) {
+          tab.loadWatchdogRetries = (tab.loadWatchdogRetries || 0) + 1;
           tab.loadRetried = true;
           wc.reload();
         }
       } catch (err) { /* abaikan */ }
-    }, 20000); /* v1.5.40: watchdog halaman putih 20 detik, muat ulang SEKALI (loadRetried), tidak loop */
+    }, 20000); /* watchdog halaman putih 20 detik, muat ulang berbatas maks 3 kali */
     if (tab.loadWatchdog && typeof tab.loadWatchdog.unref === 'function') tab.loadWatchdog.unref();
   });
   wc.on('did-stop-loading', () => {
@@ -3121,7 +3162,7 @@ function attachTabEvents(tabId, tab) {
       openExternalInNewTab(tab, url);
     }
   });
-  wc.on('did-navigate', (_e, url) => update(url));
+  wc.on('did-navigate', (_e, url) => { tab.whiteProbeSends = 0; update(url); });
   wc.on('did-navigate-in-page', (_e, url) => update(url));
   wc.on('page-title-updated', (_e, title) => {
     if (title) tab.title = title;
@@ -3129,8 +3170,10 @@ function attachTabEvents(tabId, tab) {
   });
   wc.on('did-finish-load', () => {
     tab.loadRetried = false;
+    tab.loadWatchdogRetries = 0;
     update(wc.getURL());
     scheduleMuseErrorProbe(tabId, tab);
+    scheduleWhitePageProbe(tabId, tab); /* v1.5.49: putih selesai-muat ikut diawasi */
     /* v1.5.46: simpan sekali, login berikutnya terisi otomatis */
     setTimeout(() => { syncAutoFillTab(tab).catch(() => {}); }, 600);
     /* v1.1.56: cadangan favicon tab anak — sebagian halaman tidak
@@ -4329,8 +4372,11 @@ ipcMain.handle('viewer:set-proxy', async (_event, payload) => {
   if (!r.ok) return r;
   tab.proxy = proxy || null;
   /* v1.1.32: tab tidur tidak punya view — proxy tersimpan di tab,
-   * diterapkan saat tab dibangunkan (wakeTab). */
-  if (tab.view) tab.view.webContents.reload();
+   * diterapkan saat tab dibangunkan (wakeTab).
+   * v1.5.49: reload hanya kalau aturan proxy benar-benar berubah
+   * atau diminta paksa (lepas proxy mati) — dulu applyProxyToOpenTabs
+   * me-reload SEMUA tab tiap ronde penjaga walau proxy sama. */
+  if (tab.view && (!r.cached || (payload && payload.forceReload))) tab.view.webContents.reload();
   return { ok: true, rules: r.rules };
 });
 
