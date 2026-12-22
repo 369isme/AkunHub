@@ -155,7 +155,7 @@ function syncFilteredEntries() {
   return st ? (st.entries || []) : [];
 }
 function syncStatusText(st) {
-  if (!st.vaultExists) return 'Belum aktif — buat kata sandi utama dulu';
+  if (!st.vaultExists) return 'Aktif — kunci perangkat lokal';
   if (!st.enabled) return 'Belum aktif';
   if (st.lastError) return 'Gagal — ' + st.lastError;
   if (st.lastSyncAt) return 'Aktif • terakhir sinkron ' + new Date(st.lastSyncAt).toLocaleString('id-ID');
@@ -169,7 +169,7 @@ function syncHonestHTML() {
   return '<div class="sync-honest">'
     + '<b>Jujur batasnya:</b> password Gmail/Google tidak bisa diambil otomatis dari Google/Chrome, '
     + 'dan sesi/cookie login tidak dipindah antar perangkat. Sekali kamu simpan login di sini '
-    + '(atau impor dari Chrome), login itu tersimpan <b>terenkripsi</b> dengan kata sandi utama, '
+    + '(atau impor dari Chrome), login itu tersimpan <b>terenkripsi</b> dengan kunci perangkat lokal, '
     + 'bisa <b>diisi otomatis</b> di tab akunnya, dan <b>tersinkron otomatis</b> ke folder pilihanmu. '
     + 'Di PC lain kamu login sekali lagi per akun — dibantu isi otomatis dari brankas ini.'
     + '</div>';
@@ -205,21 +205,9 @@ async function renderSyncPage() {
     + '</div>';
   h += syncMsgHTML();
 
-  if (!st.vaultExists) {
-    h += '<div class="sync-card"><h3>Buat kata sandi utama</h3>'
-      + '<p>Satu kata sandi utama membuka brankas login terenkripsi ini. Kalau lupa, brankas tidak bisa dibuka — tidak ada jalan pintas.</p>'
-      + '<label class="sync-field"><span>Kata sandi utama (minimal 8 karakter)</span>'
-      + '<input type="password" id="syncMasterNew" autocomplete="new-password" /></label>'
-      + '<label class="sync-field"><span>Ulangi kata sandi utama</span>'
-      + '<input type="password" id="syncMasterNew2" autocomplete="new-password" /></label>'
-      + '<button type="button" class="sync-btn sync-btn-primary" data-sync-act="create-vault">Aktifkan Sinkronisasi</button>'
-      + '</div>' + syncHonestHTML() + '</div>';
-    el.innerHTML = h;
-    return;
-  }
   if (!st.unlocked) {
-    h += '<div class="sync-card"><h3>Brankas terkunci</h3>'
-      + '<p>Masukkan kata sandi utama untuk melihat dan memakai login tersimpan. Brankas terkunci lagi saat aplikasi ditutup.</p>'
+    h += '<div class="sync-card"><h3>Brankas lama — buka sekali saja</h3>'
+      + '<p>Brankas ini dibuat versi lama dengan kata sandi utama. Masukkan sekali, sesudah itu kunci perangkat lokal yang membuka — tidak ditanya lagi.</p>'
       + '<label class="sync-field"><span>Kata sandi utama</span>'
       + '<input type="password" id="syncMasterOpen" autocomplete="current-password" /></label>'
       + '<button type="button" class="sync-btn sync-btn-primary" data-sync-act="unlock">Buka Brankas</button>'
@@ -414,7 +402,7 @@ function syncSettingsHTML(st) {
     + '<div class="sync-detail-row"><span>Folder sinkron</span><b class="sync-path">' + esc(st.folder || 'belum dipilih') + '</b></div>'
     + '<p class="sync-note">Pilih folder yang ikut tersinkron ke PC lain, misalnya folder Google Drive di PC ini. '
     + 'AkunHub menulis satu file terenkripsi di folder itu tiap ada perubahan; di PC lain pilih folder yang sama, '
-    + 'masukkan kata sandi utama, lalu Pulihkan.</p>'
+    + 'lalu Pulihkan — tanpa kata sandi utama.</p>'
     + '<div class="sync-actions">'
     + (st.enabled
       ? '<button type="button" class="sync-btn" data-sync-act="disable">Matikan Sinkronisasi</button>'
@@ -438,7 +426,7 @@ function syncSettingsHTML(st) {
     + '<p class="sync-note">File CSV tidak pernah diunggah ke mana pun dan password tidak ditampilkan.</p>'
     + '</div>'
     + '<div class="sync-card"><h3>Pulihkan &amp; ekspor</h3>'
-    + '<label class="sync-field"><span>Kata sandi utama (untuk Pulihkan)</span>'
+    + '<label class="sync-field"><span>Kata sandi utama lama (hanya kalau file pulihan dari versi lama)</span>'
     + '<input type="password" id="syncRestoreMaster" autocomplete="current-password" /></label>'
     + '<div class="sync-actions">'
     + '<button type="button" class="sync-btn" data-sync-act="restore">Pulihkan</button>'
@@ -446,7 +434,7 @@ function syncSettingsHTML(st) {
     + '<button type="button" class="sync-btn" data-sync-act="lock">Kunci brankas</button>'
     + '</div>'
     + '<p class="sync-note">Pulihkan membuat cadangan data sekarang dulu, tidak menghapus tanpa konfirmasi. '
-    + 'Konflik: versi terbaru menang dengan cap waktu. Kata sandi utama salah = gagal pulihkan, tidak ada jalan pintas.</p>'
+    + 'Konflik: versi terbaru menang dengan cap waktu. File pulihan versi lama tetap butuh kata sandi utamanya sekali.</p>'
     + '</div>'
     + syncHonestHTML();
 }
@@ -739,8 +727,8 @@ async function openSyncLoginPanel(acc, tab, opts) {
     + '<div id="syncPanelMsg" class="sync-msg" role="status" hidden></div>';
   if (!st.vaultExists || !st.unlocked) {
     h += '<p class="sync-note">' + (st.vaultExists
-      ? 'Brankas terkunci — masukkan kata sandi utama untuk menyimpan/mengisi login akun ini.'
-      : 'Buat kata sandi utama dulu — login akun ini akan tersimpan terenkripsi di brankas Sinkronisasi.') + '</p>'
+      ? 'Brankas lama — masukkan kata sandi utama sekali saja, sesudah itu login semua akun langsung tersimpan tanpa ditanya lagi.'
+      : 'Login akun ini tersimpan terenkripsi di Sinkronisasi dengan kunci perangkat lokal.') + '</p>'
       + '<label class="sync-field"><span>Kata sandi utama</span>'
       + '<input type="password" id="syncPanelMaster" autocomplete="current-password" /></label>'
       + '<div class="sync-actions"><button type="button" class="sync-btn sync-btn-primary" data-sync-panel="'
@@ -923,7 +911,7 @@ document.addEventListener('click', async (e) => {
       syncOfferCtx = null;
       if (typeof measureViewerTop === 'function') measureViewerTop();
       if (acc) await openSyncLoginPanel(acc, t && t.accountId === accountId ? t : null, { pendingSave: true });
-      toast('Masukkan kata sandi utama — sesudah brankas terbuka login ini langsung tersimpan.');
+      toast('Brankas lama dibuka sekali — sesudah itu login ini langsung tersimpan.');
       return;
     }
     if (r && r.ok) {

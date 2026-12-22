@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.42';
+const APP_VERSION = '1.5.43';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.42' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.43' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1794,8 +1794,54 @@ function syncServicesAll(store) {
   return SYNC_BUILTIN_SERVICES.concat(custom.map((s) => ({ id: s.id, name: s.name, url: s.url })));
 }
 function syncVaultExists() { return fs.existsSync(syncVaultPath()); }
+
+/* v1.5.43: tanpa kata sandi utama — kunci brankas acak perangkat
+ * disimpan terenkripsi safeStorage OS (DPAPI Windows), tidak pernah
+ * plaintext, tidak dikirim ke renderer. Brankas lama berkunci kata
+ * sandi utama: sekali dibuka, kata sandinya disimpan terenkripsi
+ * perangkat yang sama supaya tidak pernah ditanya lagi. */
+function syncDeviceKeyPath() { return path.join(app.getPath('userData'), 'kunci-brankas-perangkat.json'); }
+function syncDeviceSecretLoad() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return '';
+    const d = JSON.parse(fs.readFileSync(syncDeviceKeyPath(), 'utf8'));
+    if (d && d.encrypted && typeof d.data === 'string') return safeStorage.decryptString(Buffer.from(d.data, 'base64'));
+  } catch (err) { /* belum ada */ }
+  return '';
+}
+function syncDeviceSecretSave(secret) {
+  if (!safeStorage.isEncryptionAvailable()) return false;
+  fs.mkdirSync(path.dirname(syncDeviceKeyPath()), { recursive: true });
+  fs.writeFileSync(syncDeviceKeyPath(), JSON.stringify({ encrypted: true, data: safeStorage.encryptString(String(secret)).toString('base64') }, null, 2), 'utf8');
+  return true;
+}
+let syncLegacyNeedMaster = false;
+function syncEnsureUnlocked() {
+  if (syncKey && syncSalt) return true;
+  const secret = syncDeviceSecretLoad();
+  if (syncVaultExists()) {
+    if (!secret) { syncLegacyNeedMaster = true; return false; }
+    try {
+      const opened = syncVault.decryptPayload(JSON.parse(fs.readFileSync(syncVaultPath(), 'utf8')), secret);
+      syncKey = opened.key; syncSalt = opened.salt;
+      syncEntries = Array.isArray(opened.payload.entries) ? opened.payload.entries : [];
+      if (syncMergeDuplicates() > 0) syncPersistVault();
+      syncLegacyNeedMaster = false;
+      return true;
+    } catch (err) { syncLegacyNeedMaster = true; return false; }
+  }
+  const fresh = secret || crypto.randomBytes(32).toString('base64');
+  if (!syncDeviceSecretSave(fresh)) return false;
+  const fileObj = syncVault.encryptPayload({ entries: [] }, fresh);
+  fs.mkdirSync(path.dirname(syncVaultPath()), { recursive: true });
+  fs.writeFileSync(syncVaultPath(), JSON.stringify(fileObj, null, 2), 'utf8');
+  const opened = syncVault.decryptPayload(fileObj, fresh);
+  syncKey = opened.key; syncSalt = opened.salt; syncEntries = [];
+  syncLegacyNeedMaster = false;
+  return true;
+}
 function syncPersistVault() {
-  if (!syncKey || !syncSalt) throw new Error('Brankas terkunci — buka dulu dengan kata sandi utama.');
+  if (!syncKey || !syncSalt) throw new Error('Brankas lama perlu dibuka sekali dengan kata sandi utama, sesudah itu tidak ditanya lagi.');
   const fileObj = syncVault.encryptPayloadWithKey({ entries: syncEntries }, syncKey, syncSalt);
   fs.mkdirSync(path.dirname(syncVaultPath()), { recursive: true });
   fs.writeFileSync(syncVaultPath(), JSON.stringify(fileObj, null, 2), 'utf8');
@@ -1821,9 +1867,10 @@ async function syncNow() {
   const c = syncConfigLoad();
   if (!c.enabled) return { ok: false, error: 'Sinkronisasi belum aktif.' };
   if (!c.folder) { syncConfigSave({ lastError: 'Folder sinkron belum dipilih.' }); return { ok: false, error: 'Folder sinkron belum dipilih.' }; }
+  syncEnsureUnlocked();
   if (!syncKey || !syncSalt) {
-    syncConfigSave({ lastError: 'Brankas terkunci — buka dulu dengan kata sandi utama, lalu sinkron jalan lagi.' });
-    return { ok: false, error: 'Brankas terkunci — buka dulu dengan kata sandi utama.' };
+    syncConfigSave({ lastError: 'Brankas lama perlu dibuka sekali — buka dulu dengan kata sandi utama, lalu sinkron jalan lagi.' });
+    return { ok: false, error: 'Brankas lama perlu dibuka sekali dengan kata sandi utama.' };
   }
   const target = path.join(c.folder, SYNC_FILE_NAME);
   try {
@@ -1853,6 +1900,7 @@ async function syncNow() {
   }
 }
 function syncStatus() {
+  syncEnsureUnlocked();
   const c = syncConfigLoad();
   const store = loadStore();
   const services = syncServicesAll(store);
@@ -1881,6 +1929,7 @@ function syncStatus() {
     ok: true,
     vaultExists: syncVaultExists(),
     unlocked,
+    legacyNeedMaster: syncLegacyNeedMaster,
     enabled: !!c.enabled,
     folder: c.folder || '',
     autoSync: c.autoSync !== false,
@@ -1901,7 +1950,8 @@ function syncMergeDuplicates() {
   return r.merged;
 }
 function syncRequireUnlocked() {
-  if (!syncKey || !syncSalt) throw new Error('Brankas terkunci — buka dulu dengan kata sandi utama.');
+  syncEnsureUnlocked();
+  if (!syncKey || !syncSalt) throw new Error('Brankas lama perlu dibuka sekali dengan kata sandi utama, sesudah itu tidak ditanya lagi.');
 }
 function syncCleanEntry(input, existing) {
   const store = loadStore();
@@ -3297,9 +3347,9 @@ ipcMain.handle('store:save', (_event, data) => {
 /* v1.5.27: Sinkronisasi + Pengelola Sandi. */
 ipcMain.handle('sync:status', () => syncStatus());
 ipcMain.handle('sync:create-vault', (_event, payload) => {
-  const master = String(payload && payload.masterPassword || '');
-  if (master.length < 8) return { ok: false, error: 'Kata sandi utama minimal 8 karakter.' };
-  if (syncVaultExists()) return { ok: false, error: 'Brankas sudah ada — buka dengan kata sandi utama, jangan buat baru.' };
+  const master = String(payload && payload.masterPassword || '') || crypto.randomBytes(32).toString('base64');
+  if (syncVaultExists()) { syncEnsureUnlocked(); return syncKey ? { ok: true, status: syncStatus() } : { ok: false, legacyNeedMaster: true, error: 'Brankas lama perlu dibuka sekali dengan kata sandi utama.' }; }
+  if (!syncDeviceSecretSave(master)) return { ok: false, error: 'Enkripsi perangkat (safeStorage) tidak tersedia — brankas tidak dibuat plaintext.' };
   const fileObj = syncVault.encryptPayload({ entries: [] }, master);
   fs.mkdirSync(path.dirname(syncVaultPath()), { recursive: true });
   fs.writeFileSync(syncVaultPath(), JSON.stringify(fileObj, null, 2), 'utf8');
@@ -3310,24 +3360,21 @@ ipcMain.handle('sync:create-vault', (_event, payload) => {
 });
 ipcMain.handle('sync:unlock', (_event, payload) => {
   const master = String(payload && payload.masterPassword || '');
-  if (!syncVaultExists()) return { ok: false, error: 'Brankas belum dibuat — buat kata sandi utama dulu.' };
+  if (!syncVaultExists()) { syncEnsureUnlocked(); return { ok: !!syncKey, status: syncStatus() }; }
   try {
     const fileObj = JSON.parse(fs.readFileSync(syncVaultPath(), 'utf8'));
     const opened = syncVault.decryptPayload(fileObj, master);
     syncKey = opened.key; syncSalt = opened.salt;
     syncEntries = Array.isArray(opened.payload.entries) ? opened.payload.entries : [];
     if (syncMergeDuplicates() > 0) syncPersistVault();
+    syncDeviceSecretSave(master); syncLegacyNeedMaster = false;
   } catch (err) {
     return { ok: false, error: String(err && err.message || err) };
   }
   syncScheduleAuto();
   return { ok: true, status: syncStatus() };
 });
-ipcMain.handle('sync:lock', () => {
-  if (syncKey) syncKey.fill(0);
-  syncKey = null; syncSalt = null; syncEntries = [];
-  return { ok: true, status: syncStatus() };
-});
+ipcMain.handle('sync:lock', () => ({ ok: true, status: syncStatus() })); /* v1.5.43 kunci perangkat: tidak ada kunci manual */
 ipcMain.handle('sync:save-entry', (_event, payload) => {
   try {
     syncRequireUnlocked();
@@ -3390,8 +3437,8 @@ ipcMain.handle('sync:now', async () => {
   return { ...r, status: syncStatus() };
 });
 ipcMain.handle('sync:restore', async (_event, payload) => {
-  const master = String(payload && payload.masterPassword || '');
-  if (!master) return { ok: false, error: 'Masukkan kata sandi utama untuk memulihkan.' };
+  const master = String(payload && payload.masterPassword || '') || syncDeviceSecretLoad();
+  if (!master) return { ok: false, error: 'File pulihan ini berkunci kata sandi utama lama — masukkan sekali untuk memulihkan.' };
   const c = syncConfigLoad();
   let file = c.folder ? path.join(c.folder, SYNC_FILE_NAME) : '';
   if (!file || !fs.existsSync(file)) {
@@ -3424,6 +3471,7 @@ ipcMain.handle('sync:restore', async (_event, payload) => {
   syncEntries = Array.isArray(data.entries) ? data.entries : [];
   syncMergeDuplicates();
   syncPersistVault();
+  syncDeviceSecretSave(master); syncLegacyNeedMaster = false;
   syncConfigSave({ lastSyncAt: new Date().toISOString(), lastError: '', localUpdatedAt: new Date().toISOString() });
   return { ok: true, backupDir, accountCount: data.store.accounts.length, entryCount: syncEntries.length, status: syncStatus() };
 });
@@ -3603,7 +3651,8 @@ ipcMain.handle('sync:offer-answer', (_event, payload) => {
     return { ok: true };
   }
   if (action === 'save') {
-    if (!syncKey || !syncSalt) return { ok: false, needUnlock: true, error: 'Buka brankas dulu untuk menyimpan login ini.' };
+    syncEnsureUnlocked();
+    if (!syncKey || !syncSalt) return { ok: false, needUnlock: true, error: 'Brankas lama perlu dibuka sekali, sesudah itu login langsung tersimpan.' };
     try {
       const entry = syncSavePending(accountId);
       return { ok: true, entry: syncVault.publicEntry(entry), status: syncStatus() };
