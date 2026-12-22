@@ -98,7 +98,7 @@ function decryptPayload(fileObj, masterPassword) {
     return { payload: JSON.parse(plain), key, salt };
   } catch (err) {
     key.fill(0);
-    throw new Error('Kata sandi utama salah atau file rusak — tidak bisa dibuka.');
+    throw new Error('Kata sandi salah');
   }
 }
 

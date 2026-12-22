@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.43';
+const APP_VERSION = '1.5.44';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.43' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.44' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1795,7 +1795,7 @@ function syncServicesAll(store) {
 }
 function syncVaultExists() { return fs.existsSync(syncVaultPath()); }
 
-/* v1.5.43: tanpa kata sandi utama — kunci brankas acak perangkat
+/* v1.5.44: tanpa kata sandi utama — kunci brankas acak perangkat
  * disimpan terenkripsi safeStorage OS (DPAPI Windows), tidak pernah
  * plaintext, tidak dikirim ke renderer. Brankas lama berkunci kata
  * sandi utama: sekali dibuka, kata sandinya disimpan terenkripsi
@@ -3374,7 +3374,7 @@ ipcMain.handle('sync:unlock', (_event, payload) => {
   syncScheduleAuto();
   return { ok: true, status: syncStatus() };
 });
-ipcMain.handle('sync:lock', () => ({ ok: true, status: syncStatus() })); /* v1.5.43 kunci perangkat: tidak ada kunci manual */
+ipcMain.handle('sync:lock', () => ({ ok: true, status: syncStatus() })); /* v1.5.44 kunci perangkat: tidak ada kunci manual */
 ipcMain.handle('sync:save-entry', (_event, payload) => {
   try {
     syncRequireUnlocked();

@@ -1,3 +1,5 @@
+**v1.5.44: the vault error message now simply reads "Kata sandi salah".** Nothing else changed.
+
 **v1.5.43: saving a login no longer asks for a master password.** After a successful login on any account (not just Gmail), pressing Save stores it straight into Synchronization / Password Manager like Google, encrypted with a random local device key held by OS safeStorage (DPAPI on Windows) — never plaintext, never shown. The old master-password save form is gone and a pending save runs automatically. A vault created by an older version asks for its master password one last time, then the device key takes over. Nothing else changed.
 
 **v1.5.42: Unified Email pills now show the source email address.** In Email Terpadu, the pill on every message that used to read like "2 Gmail" or "4 Gmail" now shows the actual email address that message arrived in, harvested from that account's own logged-in session (falling back to the account's email label only when it is a full address, otherwise the account name as-is — never invented). The address wraps inside the pill instead of being cut off. Nothing else changed.
