@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.45';
+const APP_VERSION = '1.5.46';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1247,7 +1247,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.45' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.46' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -1795,7 +1795,7 @@ function syncServicesAll(store) {
 }
 function syncVaultExists() { return fs.existsSync(syncVaultPath()); }
 
-/* v1.5.45: tanpa kata sandi utama — kunci brankas acak perangkat
+/* v1.5.46: tanpa kata sandi utama — kunci brankas acak perangkat
  * disimpan terenkripsi safeStorage OS (DPAPI Windows), tidak pernah
  * plaintext, tidak dikirim ke renderer. Brankas lama berkunci kata
  * sandi utama: sekali dibuka, kata sandinya disimpan terenkripsi
@@ -1816,7 +1816,7 @@ function syncDeviceSecretSave(secret) {
   return true;
 }
 
-/* v1.5.45 pemulihan kata sandi utama lewat Gmail terdaftar.
+/* v1.5.46 pemulihan kata sandi utama lewat Gmail terdaftar.
  * Gmail pemulihan HANYA dipilih dari akun Gmail yang sudah ada di
  * AkunHub (tidak ketik bebas). Saat ditunjuk selagi brankas terbuka,
  * rahasia brankas dibungkus kunci pemulihan acak terenkripsi;
@@ -3025,6 +3025,8 @@ function attachTabEvents(tabId, tab) {
     tab.loadRetried = false;
     update(wc.getURL());
     scheduleMuseErrorProbe(tabId, tab);
+    /* v1.5.46: simpan sekali, login berikutnya terisi otomatis */
+    setTimeout(() => { syncAutoFillTab(tab).catch(() => {}); }, 600);
     /* v1.1.56: cadangan favicon tab anak — sebagian halaman tidak
      * memicu page-favicon-updated; ambil /favicon.ico asal situs. */
     if (tab.isBrowser && !tab.favicon) {
@@ -3513,7 +3515,7 @@ ipcMain.handle('sync:recovery-verify', (_event, payload) => {
     return { ok: false, error: String(err && err.message || err) };
   }
 });
-ipcMain.handle('sync:lock', () => ({ ok: true, status: syncStatus() })); /* v1.5.45 kunci perangkat: tidak ada kunci manual */
+ipcMain.handle('sync:lock', () => ({ ok: true, status: syncStatus() })); /* v1.5.46 kunci perangkat: tidak ada kunci manual */
 ipcMain.handle('sync:save-entry', (_event, payload) => {
   try {
     syncRequireUnlocked();
@@ -3683,6 +3685,41 @@ ipcMain.handle('sync:export-encrypted', async () => {
 /* Isi login tersimpan: hanya domain+akun yang cocok, user tetap
  * menekan tombol login layanannya sendiri. Password jalan dari main
  * langsung ke halaman akun itu, tidak lewat renderer. */
+
+/* v1.5.46: isi otomatis login tersimpan semua akun. Hanya akun+
+ * domain cocok, kolom sandi kosong, tanpa submit otomatis. */
+async function syncAutoFillTab(tab) {
+  if (!tab || !tab.view || tab.hidden || !tab.accountId || !syncKey) return;
+  const store = loadStore();
+  const account = (store.accounts || []).find((a) => a.id === tab.accountId);
+  if (!account) return;
+  const entry = syncEntries.find((e) => e.accountId && e.accountId === tab.accountId)
+    || syncEntries.find((e) => e.serviceId === tab.serviceId && String(account.email || '').trim()
+      && [e.gmail, e.username].some((v) => syncVault.identitiesEquivalent(v, account.email)));
+  if (!entry || !entry.password) return;
+  const pageUrl = tab.view.webContents.getURL();
+  if (!syncVault.autofillAllowed(entry, pageUrl, syncServicesAll(store))) return;
+  const script = `(function(){
+    var user = ${JSON.stringify(entry.gmail || entry.username || '')};
+    var pass = ${JSON.stringify(entry.password || '')};
+    function setVal(el, v){ if(!el||!v||el.value) return false;
+      var d=Object.getOwnPropertyDescriptor(el.constructor.prototype,'value');
+      if(d&&d.set)d.set.call(el,v); else el.value=v;
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+      el.dispatchEvent(new Event('change',{bubbles:true})); return true; }
+    function visible(el){ var r=el.getBoundingClientRect(),st=getComputedStyle(el);
+      return r.width>0&&r.height>0&&st.display!=='none'&&st.visibility!=='hidden'&&!el.disabled&&!el.readOnly; }
+    var inputs=Array.prototype.slice.call(document.querySelectorAll('input')).filter(visible);
+    var passEl=inputs.filter(function(el){return el.type==='password';})[0]||null;
+    if(!passEl) return false;
+    var userEl=inputs.filter(function(el){ var t=(el.type||'text').toLowerCase();
+      if(['password','hidden','checkbox','radio','submit','button','file','search'].indexOf(t)>=0)return false;
+      var hint=((el.name||'')+' '+(el.id||'')+' '+(el.autocomplete||'')+' '+(el.placeholder||'')).toLowerCase();
+      return t==='email'||/user|email|login|phone|akun|nama/.test(hint); })[0]||null;
+    setVal(userEl,user); return setVal(passEl,pass);
+  })()`;
+  await tab.view.webContents.executeJavaScript(script, true);
+}
 ipcMain.handle('sync:autofill', async (_event, payload) => {
   try { syncRequireUnlocked(); } catch (err) { return { ok: false, error: String(err.message || err) }; }
   const { tabId, tab } = resolveTab(payload || {});

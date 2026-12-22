@@ -4310,6 +4310,6 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 @keyframes accountSkeletonShimmer{0%{background-position:120% 0}100%{background-position:-80% 0}}
 @media (prefers-reduced-motion:reduce){.account-skeleton .sk-line,.account-skeleton .sk-card{animation:none}}
 
-/* v1.5.45 tombol Simpan jelas besar mencolok */
+/* v1.5.46 tombol Simpan jelas besar mencolok */
 .sync-btn-save-big{padding:14px 28px!important;font-size:17px!important;font-weight:800!important;border-radius:999px!important;box-shadow:0 0 0 2px rgba(45,255,196,.55),0 6px 22px rgba(20,220,180,.45)!important;letter-spacing:.2px}
 .sync-btn-save-big:hover{filter:brightness(1.12)}

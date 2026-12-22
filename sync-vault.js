@@ -415,7 +415,7 @@ function publicEntry(e) {
   };
 }
 
-/* v1.5.45 pemulihan Gmail: rahasia brankas dibungkus kunci pemulihan
+/* v1.5.46 pemulihan Gmail: rahasia brankas dibungkus kunci pemulihan
  * acak saat Gmail ditunjuk selagi brankas terbuka. Tanpa bungkusan
  * ini brankas lama tetap tidak bisa dibuka — tidak ada jalan pintas. */
 function wrapRecoverySecret(secret) {
