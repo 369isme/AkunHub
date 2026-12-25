@@ -4348,3 +4348,11 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .gali-sub{margin:16px 0 8px;font-size:15px}
 .gali-history{margin:0;padding-left:20px;line-height:1.65;font-size:14px;overflow-wrap:anywhere}
 .gali-filter-on{border-color:var(--teal);color:var(--teal);font-weight:700}
+
+/* v1.5.54 (user: jangan dibuat buram — semua label Pengendali
+ * termasuk Skill dan Kuota): tanpa mask memudar, tanpa semburat
+ * radial, tanpa kotak gelap. Latar label gradasi warna sampel
+ * bagian dalam kartunya sendiri persis di sekitar label,
+ * jernih menyatu seperti Otomasi n8n. */
+.ctrl-vid-stat::before{background:linear-gradient(180deg,var(--stat-bg-t,rgb(24,30,72)) 0%,transparent 45%),linear-gradient(180deg,transparent 55%,var(--stat-bg-b,rgb(14,18,48)) 100%),linear-gradient(90deg,var(--stat-bg-l,rgb(16,23,54)),var(--stat-bg-r,rgb(21,30,70)));-webkit-mask-image:none;mask-image:none}
+.ctrl-vid-title-cover{-webkit-mask-image:none;mask-image:none}

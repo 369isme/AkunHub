@@ -651,7 +651,7 @@ function controllerVideoSampleCardColors(dom, cfg, tr) {
       /* Rect bagian dalam kartu kanan logo, sudah termasuk zoom. */
       const X = (tr[0] * (card.x + 4.35) + tr[1]) / 100 * 320;
       const W = tr[0] * (card.w - 4.7) / 100 * 320;
-      const rows = [0.5, 1.3, 2.1, 3.0, 3.8, 9.3, 10.0]; /* % frame dari atas kartu: di atas + di bawah baris status bawaan */
+      const rows = [4.5, 4.9, 9.4, 9.9]; /* v1.5.54: strip persis di atas+bawah kolom label di dalam kartu, bukan area judul/tepi bawah yang gelap */
       const sides = [[], []]; const tops = []; const bots = [];
       for (let i = 0; i <= 24; i += 1) {
         const x = Math.round(X + W * (0.04 + 0.92 * i / 24));
@@ -661,7 +661,7 @@ function controllerVideoSampleCardColors(dom, cfg, tr) {
           if (y < 0 || y >= 180) return;
           const pp = (y * 320 + x) * 4;
           const r0 = img[pp], g0 = img[pp + 1], b0 = img[pp + 2];
-          if (0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0 > 115) return;
+          if (0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0 > 175) return; /* v1.5.54: interior teal kartu ikut tersampel, hanya teks putih dibuang */
           sides[x < X + W / 2 ? 0 : 1].push([r0, g0, b0]);
           (dy < 5 ? tops : bots).push([r0, g0, b0]);
         });

@@ -1609,7 +1609,17 @@ function vpnStateOf(acc) {
   /* v1.5.20: pilihan ON tersimpan tapi jalur belum terbukti
    * (baru dibuka lagi / pemulihan gagal) = OFF jujur dengan
    * alasan aslinya, bukan OFF polos seolah user mematikan. */
-  if (!px && mode !== 'vpn' && !desired.on) return { kind: 'off' };
+  if (!px && mode !== 'vpn' && !desired.on) {
+    /* v1.5.54 (user: semua kartu Muse OFF): akun Muse yang
+     * connect-otomatisnya nyala dan tidak dimatikan manual
+     * sedang dijaga penjaga nyala — statusnya Menyambung…,
+     * bukan OFF merah polos seolah mati permanen. OFF merah
+     * hanya OFF manual user / connect otomatis dimatikan. */
+    if (acc.serviceId === 'muse' && autoStartSettings.museAutoConnect && !isManualOff(acc)) {
+      return { kind: 'checking', wanted: vpnWantedCountry(acc) || 'US', verify: (acc.vpnVerify && typeof acc.vpnVerify === 'object') ? acc.vpnVerify : null, stale: true };
+    }
+    return { kind: 'off' };
+  }
   const wanted = vpnWantedCountry(acc) || (desired.on ? desired.country : '');
   const v = (acc.vpnVerify && typeof acc.vpnVerify === 'object') ? acc.vpnVerify : null;
   if (v && v.status === 'checking') return { kind: 'checking', wanted, verify: v };
@@ -2803,6 +2813,18 @@ async function activateBawaanWithRetry(acc, country, region, opts) {
 async function activateManyBawaan(items, opts) {
   const results = new Map();
   let pending = items.filter((item) => proxyAllowedForAccount(item.acc)); /* v1.5.41: non-AI tidak ikut kolam */
+  /* v1.5.54 (user: semua kartu Muse OFF): tandai SEMUA akun
+   * target Menyambung… + pilihan ON tersimpan SEBELUM pindaian
+   * kolam dimulai — dulu tanda itu baru dipasang sesudah dapat
+   * kandidat/gagal, jadi selama pindaian lama semua pill
+   * tampil OFF merah seolah tidak ada yang dikerjakan. */
+  for (const item of pending) {
+    const acc = item.acc;
+    setConnDesired(acc, true, 'free', 'bawaan', item.country || 'US', '');
+    const prevVerify = (acc.vpnVerify && typeof acc.vpnVerify === 'object') ? acc.vpnVerify : {};
+    acc.vpnVerify = { ...prevVerify, status: 'checking', at: Date.now(), wanted: item.country || 'US' };
+    setVpnPending(acc, 'menyambung otomatis');
+  }
   const deadHosts = [];
   /* v1.5.23: ronde ditambah 2 -> 4 dengan kandidat segar tiap
    * ronde — yang belum kebagian tidak berhenti OFF, dicoba lagi
@@ -2861,6 +2883,10 @@ async function activateManyBawaan(items, opts) {
     results.set(acc.id, { ok: false, reason: acc.vpnVerify.reason });
     refreshAccountVpnUi(acc);
   }
+  /* v1.5.54: proses selesai — pending dibersihkan; yang gagal
+   * tetap Menyambung… dari status failed + pilihan ON, yang
+   * berhasil ON hijau terbukti. */
+  for (const item of items) if (item && item.acc) setVpnPending(item.acc, '');
   await persist();
   return results;
 }
