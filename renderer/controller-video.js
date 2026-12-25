@@ -651,7 +651,7 @@ function controllerVideoSampleCardColors(dom, cfg, tr) {
       /* Rect bagian dalam kartu kanan logo, sudah termasuk zoom. */
       const X = (tr[0] * (card.x + 4.35) + tr[1]) / 100 * 320;
       const W = tr[0] * (card.w - 4.7) / 100 * 320;
-      const rows = [4.5, 4.9, 9.4, 9.9]; /* v1.5.54: strip persis di atas+bawah kolom label di dalam kartu, bukan area judul/tepi bawah yang gelap */
+      const rows = [5.4, 5.6, 8.7, 9.1]; /* v1.5.55 revisi: strip persis di celah bawah judul + tepat di bawah baris label (terukur frame: judul s.d. +5,2, tulisan bawaan +6,1 s.d. +8,0), warna kartu di sekitar label itu sendiri */
       const sides = [[], []]; const tops = []; const bots = [];
       for (let i = 0; i <= 24; i += 1) {
         const x = Math.round(X + W * (0.04 + 0.92 * i / 24));
@@ -663,7 +663,7 @@ function controllerVideoSampleCardColors(dom, cfg, tr) {
           const r0 = img[pp], g0 = img[pp + 1], b0 = img[pp + 2];
           if (0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0 > 175) return; /* v1.5.54: interior teal kartu ikut tersampel, hanya teks putih dibuang */
           sides[x < X + W / 2 ? 0 : 1].push([r0, g0, b0]);
-          (dy < 5 ? tops : bots).push([r0, g0, b0]);
+          (dy < 7 ? tops : bots).push([r0, g0, b0]);
         });
       }
       const med = (pts) => pts.length < 4 ? null : lift([0, 1, 2].map((ch) => median(pts.map((q) => q[ch]))));
@@ -778,19 +778,20 @@ function controllerVideoZoomApply() {
   /* Angka asli ketujuh kartu mengikuti zoom tiap video:
    * penempatan per kind yang sama (terukur menutup angka
    * bawaan video di semua 9 video, judul kartu tetap asli).
-   * v1.5.34 (user video: tempelan kolom status masih kacau,
-   * kotak gelap, tulisan terlalu kanan): kolom mulai di
-   * x+4,35 (tepat kanan logo, logo tidak tertutup), teks
-   * sejajar judul kartu lewat padding kiri 0,68cqw di CSS,
-   * kolom lebih tinggi (h 5,85) supaya tepi memudar di CSS
-   * berada di atas/bawah tulisan bawaan video — pusat kolom
-   * tetap pekat menutup tulisan bawaan sampai bersih tanpa
-   * dobel/berbayang, tepinya menyatu ke dalam kartu. */
+   * v1.5.34: kolom mulai di x+4,35 (tepat kanan logo, logo
+   * tidak tertutup), teks sejajar judul kartu lewat padding kiri
+   * 0,68cqw di CSS.
+   * v1.5.55 revisi (pratinjau tanpa background ditolak user,
+   * tulisan bawaan tembus dobel): strip latar pekat hanya
+   * setinggi baris label (y+5,8, h2,6) tepat di bawah judul,
+   * menutup tulisan bawaan video sampai bersih, judul tidak
+   * disentuh; latarnya gradasi warna sampel kartu itu
+   * sendiri di CSS, jernih tanpa blur/kotak gelap. */
   const statFont = (0.95 * Math.min(tr[0], 1.3)).toFixed(3) + 'cqw';
   dom.stats.forEach((el) => {
     const card = cfg.overlay.find((o) => o.kind === el.dataset.stat);
     if (!card) return;
-    controllerVideoPlace(el, { x: card.x + 4.35, y: card.y + 4.3, w: card.w - 4.7, h: 5.85 }, tr);
+    controllerVideoPlace(el, { x: card.x + 4.35, y: card.y + 5.8, w: card.w - 4.7, h: 2.6 }, tr); /* v1.5.55 revisi: strip latar hanya setinggi baris label di bawah judul, menutup tulisan bawaan video, judul tidak disentuh */
     if (el.style.fontSize !== statFont) el.style.fontSize = statFont;
   });
   const repairOpacity = repair.toFixed(3);

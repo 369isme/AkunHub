@@ -4356,3 +4356,20 @@ button.vpn-pill:hover{filter:brightness(1.15)}
  * jernih menyatu seperti Otomasi n8n. */
 .ctrl-vid-stat::before{background:linear-gradient(180deg,var(--stat-bg-t,rgb(24,30,72)) 0%,transparent 45%),linear-gradient(180deg,transparent 55%,var(--stat-bg-b,rgb(14,18,48)) 100%),linear-gradient(90deg,var(--stat-bg-l,rgb(16,23,54)),var(--stat-bg-r,rgb(21,30,70)));-webkit-mask-image:none;mask-image:none}
 .ctrl-vid-title-cover{-webkit-mask-image:none;mask-image:none}
+
+/* v1.5.55 revisi (user menolak pratinjau tanpa background:
+ * tambah kocar kacir, tulisan bawaan video tembus dobel):
+ * latar label ketujuh kartu Pengendali menyatu warna kartu
+ * persis hanya setinggi baris label di bawah judul
+ * (penempatan y+5,8 h2,6 di controller-video.js) — strip
+ * pekat gradasi warna sampel strip tepat di atas+bawah
+ * baris label kartunya sendiri (--stat-bg-t/b/l/r), tanpa
+ * mask memudar, tanpa semburat radial, tanpa blur, tanpa
+ * kotak gelap. Strip menutup tulisan bawaan video sampai
+ * bersih, judul di atasnya tidak disentuh kebaca penuh,
+ * teks label jernih di atas stripnya. */
+.ctrl-vid-stat{padding:0 .45cqw 0 .68cqw;background:transparent;border-radius:.35cqw;overflow:hidden;isolation:isolate;
+  text-shadow:0 1px 1px rgba(0,0,0,.9)}
+.ctrl-vid-stat::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,var(--stat-bg-t,rgb(24,30,72)) 0%,transparent 45%),linear-gradient(180deg,transparent 55%,var(--stat-bg-b,rgb(14,18,48)) 100%),linear-gradient(90deg,var(--stat-bg-l,rgb(16,23,54)),var(--stat-bg-r,rgb(21,30,70)));
+  -webkit-mask-image:none;mask-image:none}
