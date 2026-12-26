@@ -4383,3 +4383,24 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .fastopen-switch .fastopen-knob{width:16px;height:16px;border-radius:50%;background:#94a3b8;transition:transform .15s,background .15s}
 .fastopen-switch.is-on{background:rgba(20,184,166,.35);border-color:#2dd4bf}
 .fastopen-switch.is-on .fastopen-knob{background:#2dd4bf;transform:translateX(4px)}
+
+/* v1.5.59: warna di sekitar tombol Suruh AI kartu Muse AI +
+ * tab AI aktif selaras gradasi biru-ungu logo perisai AkunHub
+ * (#0060f0 -> #4040f0 -> #8020f0 dari build/icon.png).
+ * Hanya kartu/grup Muse AI dan tab AI; label ungu email tetap,
+ * pill Menyambung/ON/OFF VPN-Proxy tetap warna statusnya,
+ * layanan lain tetap teal seperti semula. */
+.card-muse{border-color:rgba(96,64,240,.60);background:linear-gradient(165deg,rgba(0,96,240,.12),rgba(128,32,240,.08) 45%,var(--card) 70%);box-shadow:0 1px 3px rgba(0,0,0,.28),0 0 14px rgba(80,48,240,.22)}
+.card-muse.card-proxy-on{border-color:rgba(128,80,255,.80);background:linear-gradient(165deg,rgba(0,96,240,.16),rgba(128,32,240,.11) 45%,var(--card) 70%)}
+.card-muse .open-btn{background:linear-gradient(135deg,#0060f0,#4040f0 55%,#8020f0);color:#fff;box-shadow:0 4px 14px rgba(80,48,240,.40)}
+.card-muse .dots-btn{border-color:rgba(128,80,255,.65);color:#a78bfa;background:rgba(96,64,240,.10)}
+.card-muse .card-proxy-sub{color:#9db4ff}
+.card-muse .card-proxy-sub.is-ip-off{color:var(--muted)}
+.group-muse .add-btn{border-color:#6040f0;color:#a78bfa;background:rgba(96,64,240,.08)}
+.group-muse .add-btn:hover{background:rgba(96,64,240,.22)}
+.tab[data-tab="ai"].active{background:linear-gradient(135deg,#0060f0,#4040f0 55%,#8020f0);color:#fff;box-shadow:0 4px 14px rgba(80,48,240,.45)}
+html[data-theme="light"] .card-muse{border-color:rgba(80,48,240,.50);background:linear-gradient(165deg,rgba(0,96,240,.09),rgba(128,32,240,.06) 45%,#ffffff 70%);box-shadow:0 2px 10px rgba(15,23,42,.09),0 0 12px rgba(80,48,240,.16)}
+html[data-theme="light"] .card-muse .dots-btn{color:#5030d6}
+html[data-theme="light"] .card-muse .card-proxy-sub{color:#4040d6}
+html[data-theme="light"] .card-muse .card-proxy-sub.is-ip-off{color:var(--muted)}
+html[data-theme="light"] .group-muse .add-btn{color:#5030d6}

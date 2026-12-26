@@ -964,7 +964,9 @@ function renderDashboard() {
         const openLabel = svc.tab === 'ai'
           ? ((window.AGENT_IDS || []).includes(svc.id) ? '✦ Suruh AI Agent' : '✦ Suruh AI')
           : 'BUKA';
-        return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '" data-account-id="' + a.id + '" data-vpn-sig="' + esc(dashboardCardVolatileSig(a)) + '">' + '<div class="card-top"><span class="logo-tile sm">' + logoOf(svc) + '</span>'
+        /* v1.5.59: kartu Muse AI berwarna selaras biru logo Muse
+         * (class card-muse, gaya di styles.css); layanan lain tetap. */
+        return '<article class="card' + (svc.id === 'muse' ? ' card-muse' : '') + (pxOn ? ' card-proxy-on' : '') + '" data-account-id="' + a.id + '" data-vpn-sig="' + esc(dashboardCardVolatileSig(a)) + '">' + '<div class="card-top"><span class="logo-tile sm">' + logoOf(svc) + '</span>'
           + '<span title="' + esc(a.name) + '" class="card-name">' + esc(a.name).replace(/([/._-])/g, '$1<wbr>') + '</span>'
           + '<button class="star' + (a.fav ? ' on' : '') + '" data-fav="' + a.id + '" aria-label="Favorit">' + starSVG(a.fav) + '</button></div>'
           + pillRow + proxyRow + noteRow + lastRow
@@ -995,7 +997,7 @@ function renderDashboard() {
      * tampilan ini sampe bawah gk perlu ada suruh AI") — pill +
      * bar perintah dihapus dari semua grup layanan Dashboard.
      * Menu perintah tetap di hub AI Agent, Providers, Pengendali. */
-    htmlParts.push('<section class="group' + (state.closed[svc.id] ? ' closed' : '') + '">' + head + body + '</section>');
+    htmlParts.push('<section class="group' + (svc.id === 'muse' ? ' group-muse' : '') + (state.closed[svc.id] ? ' closed' : '') + '">' + head + body + '</section>');
   });
   /* v1.1.30: layanan yang belum ada akun dikumpulkan jadi satu grid
    * kotak kecil yang rapi (gaya kartu Providers, tapi lebih padat:
