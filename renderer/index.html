@@ -508,17 +508,11 @@
   <script src="services.js"></script>
   <script src="countries.js"></script>
   <script src="presets.js"></script>
-  <script src="agents.js"></script>
+  <!-- v1.5.56 ENTENG: hanya dashboard yang dimuat di awal.
+       Script menu lain (sync/group/media/work/main-menu/command/
+       controller/email/agents) tidur total dan baru dimuat
+       lazy.js saat menunya diklik pertama kali. -->
+  <script src="lazy.js"></script>
   <script src="renderer.js"></script>
-  <script src="sync.js"></script>
-  <script src="group.js"></script>
-  <script src="media.js"></script>
-  <script src="work.js"></script>
-  <script src="main-menu.js"></script>
-  <script src="command.js"></script>
-  <script src="voice-index.js"></script>
-  <script src="controller-video.js"></script>
-  <script src="controller.js"></script>
-  <script src="email.js"></script>
 </body>
 </html>

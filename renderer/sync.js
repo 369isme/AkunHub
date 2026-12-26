@@ -1349,8 +1349,7 @@ if (syncEditBtn) {
  * form login benar-benar hilang (dicek main process). Tidak ada
  * klaim berhasil — teksnya cukup "Simpan login ini?". */
 let syncOfferCtx = null;
-if (window.istana.onSyncOffer) {
-  window.istana.onSyncOffer((data) => {
+window.__akunhubSyncOffer = (data) => {
     const bar = document.getElementById('syncOfferBar');
     if (!bar || !data) return;
     syncOfferCtx = data;
@@ -1364,8 +1363,8 @@ if (window.istana.onSyncOffer) {
       + '<button type="button" class="sync-btn sync-btn-small" data-sync-offer="never">Jangan tanya lagi untuk akun ini</button>';
     bar.hidden = false;
     if (typeof measureViewerTop === 'function') measureViewerTop();
-  });
-}
+};
+if (window.istana.onSyncOffer) window.istana.onSyncOffer(window.__akunhubSyncOffer);
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest && e.target.closest('[data-sync-offer]');
   if (!btn || !syncOfferCtx) return;

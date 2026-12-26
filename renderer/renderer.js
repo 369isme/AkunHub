@@ -761,16 +761,14 @@ function dashboardSignature(q) {
   try { parts.push(localStorage.getItem(FAV_LIPAT_KEY) || ''); } catch (e) { parts.push(''); }
   parts.push(SERVICES.map((s) => [s.id, s.name, s.tab, s.custom ? 1 : 0, s.logo || '', s.slug || ''].join(':')).join('|'));
   for (const a of accounts) {
-    const st = vpnStateOf(a);
+    /* v1.5.56 ENTENG: tanda tangan hanya STRUKTUR kartu. Status
+     * proxy/IP yang berubah tiap cek tidak lagi membangun ulang
+     * semua kartu — kartu yang berubah saja diperbarui di tempat
+     * oleh updateDashboardVolatile(). Panel email juga begitu. */
     parts.push([a.id, a.serviceId, a.name, a.email || '', a.note || '', a.workLabel || '',
-      a.fav ? 1 : 0, a.lastOpened || '', connModeOf(a), st.kind, st.wanted || '', st.exitCountry || '',
-      JSON.stringify(a.freeProxy || null), JSON.stringify(a.tunnelProxy || null),
-      JSON.stringify(a.proxy || null), a.vpnProvider || '', JSON.stringify(a.vpnPlaces || null),
-      JSON.stringify(a.connDesired || null), a.vpnFallbackFrom || '',
-      a.vpnVerify ? [a.vpnVerify.status, a.vpnVerify.exitCountry, a.vpnVerify.city, a.vpnVerify.exitIp].join(':') : '',
+      a.fav ? 1 : 0, a.lastOpened || '',
     ].join('\x1f'));
   }
-  if (state.tab === 'akun' && !q) { try { parts.push(JSON.stringify(emailState)); } catch (e) { /* abaikan */ } }
   return parts.join('\x1e');
 }
 /* v1.5.22 (user: "udah 5 menit masih gini" — menu AI kosong):
@@ -779,6 +777,41 @@ function dashboardSignature(q) {
  * basi), cache dibuang dan dibangun ulang dari nol; kalau
  * masih gagal, alasannya ditampilkan jujur, bukan layar
  * kosong diam. Tampilan kartu tidak diubah sama sekali. */
+/* v1.5.56: perbarui HANYA kartu yang status proxy/IP-nya berubah
+ * (pill + baris IP + kelas kartu) dan panel Email Terpadu bila
+ * isinya berubah. Kartu lain tidak disentuh sama sekali. */
+function dashboardCardVolatileSig(a) {
+  const st = vpnStateOf(a);
+  const ii = exitIpInfoOf(a);
+  return [st.kind, st.wanted || '', st.exitCountry || '', ii.ip || '', ii.on ? 1 : 0,
+    effectiveProxyOf(a) ? 1 : 0].join(':');
+}
+function updateDashboardVolatile() {
+  const wrap = $('#groups');
+  if (!wrap || !wrap.childNodes.length) return;
+  wrap.querySelectorAll('.card[data-account-id]').forEach((card) => {
+    const a = accounts.find((x) => x.id === card.dataset.accountId);
+    if (!a) return;
+    const sig = dashboardCardVolatileSig(a);
+    if (card.dataset.vpnSig === sig) return;
+    card.dataset.vpnSig = sig;
+    card.classList.toggle('card-proxy-on', !!effectiveProxyOf(a));
+    const row = card.querySelector('.card-vpn-row');
+    if (row) row.innerHTML = vpnPillHTML(a);
+    const sub = card.querySelector('.card-proxy-sub');
+    if (sub) {
+      const ii = exitIpInfoOf(a);
+      sub.textContent = ii.ip ? ((ii.on ? 'IP saat ini ' : 'IP terakhir ') + ii.ip) : ii.label;
+      sub.classList.toggle('is-ip-off', !ii.on);
+      sub.title = accountVpnLabel(a);
+    }
+  });
+  const panel = wrap.querySelector('.email-dash-panel');
+  if (panel && typeof emailDashboardPanelHTML === 'function') {
+    const html = emailDashboardPanelHTML();
+    if (panel.dataset.emailSig !== html) { panel.dataset.emailSig = html; panel.innerHTML = html; }
+  }
+}
 function render() {
   try { renderDashboard(); return; }
   catch (e) {
@@ -819,6 +852,7 @@ function renderDashboard() {
         $('#noResult').style.display = hit.noResult;
         if (scroller) scroller.scrollTop = hit.scrollTop || 0;
       }
+      updateDashboardVolatile(); /* v1.5.56: hanya kartu berubah */
       const widthChanged = hit.width !== wrap.clientWidth;
       hit.width = wrap.clientWidth;
       fitLayout(widthChanged);
@@ -919,7 +953,7 @@ function renderDashboard() {
         const openLabel = svc.tab === 'ai'
           ? ((window.AGENT_IDS || []).includes(svc.id) ? '✦ Suruh AI Agent' : '✦ Suruh AI')
           : 'BUKA';
-        return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '">' + '<div class="card-top"><span class="logo-tile sm">' + logoOf(svc) + '</span>'
+        return '<article class="card' + (pxOn ? ' card-proxy-on' : '') + '" data-account-id="' + a.id + '" data-vpn-sig="' + esc(dashboardCardVolatileSig(a)) + '">' + '<div class="card-top"><span class="logo-tile sm">' + logoOf(svc) + '</span>'
           + '<span title="' + esc(a.name) + '" class="card-name">' + esc(a.name).replace(/([/._-])/g, '$1<wbr>') + '</span>'
           + '<button class="star' + (a.fav ? ' on' : '') + '" data-fav="' + a.id + '" aria-label="Favorit">' + starSVG(a.fav) + '</button></div>'
           + pillRow + proxyRow + noteRow + lastRow
@@ -1778,10 +1812,10 @@ let vpnVerifyTimerStarted = false;
 let vpnVerifySweepBusy = false;
 async function verifyOpenAccountVpn() {
   if (vpnVerifySweepBusy || document.hidden) return;
-  const openIds = new Set(tabs.filter((t) => t.accountId && !sleepingTabs.has(t.tabId)).map((t) => t.accountId));
+  const activeId = activeAccountId(); /* v1.5.56: hanya akun aktif */
   const list = accounts.filter((acc) => {
     if (!proxyAllowedForAccount(acc)) return false;
-    if (!openIds.has(acc.id)) return false;
+    if (acc.id !== activeId) return false;
     const st = vpnStateOf(acc);
     return st.kind === 'failed' || (st.kind === 'checking' && st.stale);
   });
@@ -3288,6 +3322,27 @@ function scheduleConnRestoreRetry(round) {
  * buktinya mau basi; semua nyala + bukti segar = tidak ada
  * request sama sekali. */
 let connKeeperBusy = false;
+let connKeeperCursor = 0; /* v1.5.56: giliran cek latar satu akun */
+/* v1.5.56 ENTENG: cek proxy berkala hanya untuk akun yang sedang
+ * aktif dibuka, ditambah SATU akun latar bergiliran per ronde
+ * (5 menit) supaya pilihan ON tetap dijaga tanpa memindai kolam
+ * semua akun tiap menit. Akun lain dibuktikan saat dibuka, atau
+ * saat user menekan ON massal manual (jalur itu tidak diubah). */
+function activeAccountId() {
+  const t = (typeof activeTab === 'function') ? activeTab() : null;
+  return (t && t.accountId) || '';
+}
+function keeperScopeIds(candidates) {
+  const activeId = activeAccountId();
+  const ids = new Set();
+  if (activeId && candidates.some((a) => a.id === activeId)) ids.add(activeId);
+  const rest = candidates.filter((a) => a.id !== activeId);
+  if (rest.length) {
+    ids.add(rest[connKeeperCursor % rest.length].id);
+    connKeeperCursor += 1;
+  }
+  return ids;
+}
 const openingAccountIds = new Set(); /* v1.5.52: akun yang sedang dibuka didahulukan; penjaga latar akun lain menunggu sampai halamannya tampil */
 let connKeeperTimer = null;
 function museKeepOnTarget(acc) {
@@ -3315,7 +3370,13 @@ async function keepAllConnectionsOn() {
     async function refreshWorker() {
       while (ei < expiring.length) { const acc = expiring[ei]; ei += 1; await verifyAccountVpn(acc).catch(() => {}); }
     }
-    if (expiring.length) await Promise.all(Array.from({ length: Math.min(6, expiring.length) }, () => refreshWorker()));
+    const expiringScope = keeperScopeIds(expiring);
+    const expiringScoped = expiring.filter((a) => expiringScope.has(a.id));
+    ei = 0;
+    async function refreshWorkerScoped() {
+      while (ei < expiringScoped.length) { const acc = expiringScoped[ei]; ei += 1; await verifyAccountVpn(acc).catch(() => {}); }
+    }
+    if (expiringScoped.length) await refreshWorkerScoped();
     const freeItems = [];
     const others = [];
     for (const acc of accounts) {
@@ -3331,6 +3392,15 @@ async function keepAllConnectionsOn() {
       if (!d.on || vpnStateOf(acc).kind === 'on') continue;
       if (d.mode === 'free' || !d.mode) { vpnToggleBusy.add(acc.id); freeItems.push({ acc, country: reconnectPlaceOf(acc).country }); }
       else others.push(acc);
+    }
+    /* v1.5.56: hanya akun aktif + satu giliran latar per ronde;
+     * kandidat lain dilepas kuncinya dan menunggu giliran/dibuka. */
+    const scopeIds = keeperScopeIds([...freeItems.map((i) => i.acc), ...others]);
+    for (let i = freeItems.length - 1; i >= 0; i -= 1) {
+      if (!scopeIds.has(freeItems[i].acc.id)) { vpnToggleBusy.delete(freeItems[i].acc.id); freeItems.splice(i, 1); }
+    }
+    for (let i = others.length - 1; i >= 0; i -= 1) {
+      if (!scopeIds.has(others[i].id)) others.splice(i, 1);
     }
     let on = 0; let failed = 0; const newlyOnIds = [];
     if (freeItems.length) {
@@ -3351,7 +3421,7 @@ async function keepAllConnectionsOn() {
         refreshAccountVpnUi(acc);
       }
     }
-    if (others.length) await Promise.all(Array.from({ length: Math.min(4, others.length) }, () => otherWorker()));
+    if (others.length) await otherWorker(); /* v1.5.56: satu-satu, sangat ringan */
     if (freeItems.length || others.length) {
       await applyProxyToOpenTabs(newlyOnIds);
       persistSoon(); updateVpnAllButton(); updateAddressBar();
@@ -3365,14 +3435,14 @@ async function keepAllConnectionsOn() {
  * dijadwalkan; jeda ringan membesar 1→2→5 menit (maks) supaya
  * tidak lemot, dan kembali 1 menit begitu semua nyala. Jaringan
  * kembali online = langsung coba lagi (lihat startConnRestore). */
-let connKeeperDelayMs = 60 * 1000;
+let connKeeperDelayMs = 5 * 60 * 1000; /* v1.5.56: ronde latar 5 menit, bukan tiap menit */
 function scheduleConnKeeper() {
   if (connKeeperTimer) return;
   connKeeperTimer = setTimeout(async () => {
     connKeeperTimer = null;
     const r = await keepAllConnectionsOn().catch(() => null);
-    if (r && r.failed > 0) connKeeperDelayMs = Math.min(connKeeperDelayMs * 2, 5 * 60 * 1000);
-    else connKeeperDelayMs = 60 * 1000;
+    if (r && r.failed > 0) connKeeperDelayMs = Math.min(connKeeperDelayMs * 2, 15 * 60 * 1000);
+    else connKeeperDelayMs = 5 * 60 * 1000;
     scheduleConnKeeper();
   }, connKeeperDelayMs);
 }
@@ -3403,18 +3473,18 @@ function startConnRestore() {
     fillAutoStartPanel();
     if (r && r.total) {
       const proof = museUniqueIpProof();
-      toast('Menjaga semua akun tetap nyala barengan: ' + r.on + ' terbukti ON' + (r.failed ? ', ' + r.failed + ' dicoba lagi otomatis sampai nyala' : '')
+      toast('Proxy ringan: akun aktif + giliran latar dijaga, ' + r.on + ' terbukti ON' + (r.failed ? ', ' + r.failed + ' dicoba lagi otomatis' : '')
         + ' • Akun Muse ON ' + proof.on + ' dari ' + proof.total + ' • IP unik ' + proof.unique
         + (proof.manualOff ? ' • ' + proof.manualOff + ' OFF manual tetap mati' : '') + '.');
     }
-    if (r && r.failed > 0) scheduleConnRestoreRetry(1);
+    /* v1.5.56: gagal latar menunggu ronde keeper berikutnya,
+     * tidak ada pindaian ulang semua akun. */
   }, 1500);
   startConnKeeper();
   window.addEventListener('online', () => {
     /* Jaringan kembali: langsung coba lagi, jeda direset. */
-    connKeeperDelayMs = 60 * 1000;
-    keepAllConnectionsOn().catch(() => {});
-    restoreSavedConnections({ announce: false }).catch(() => {});
+    connKeeperDelayMs = 5 * 60 * 1000;
+    keepAllConnectionsOn().catch(() => {}); /* v1.5.56: online = akun aktif + satu giliran, bukan pindai semua */
   });
 }
 
@@ -4044,16 +4114,14 @@ async function proxyAllCheckNow() {
   if (document.hidden) return { checked: false, hidden: true }; /* v1.5.40: watchdog skip saat tersembunyi */
   if (openingAccountIds.size) return { checked: false, opening: true }; /* v1.5.52 */
   if (st.busy || st.swapping || vpnBulkBusy || connRestoreBusy) return { checked: false };
-  keepAllConnectionsOn().catch(() => {});
-  const openIds = new Set(tabs.filter((t) => t.accountId && !sleepingTabs.has(t.tabId)).map((t) => t.accountId));
+  const openIds = new Set([activeAccountId()].filter(Boolean)); /* v1.5.56: watchdog hanya akun aktif */
   /* v1.5.20: watchdog juga memulihkan akun pilihan-ON yang
    * belum terbukti (walau tabnya tertutup) supaya pilihan user
    * tidak berubah diam-diam sesudah gagal sesaat; tetap ringan:
    * maks 2 tindakan per putaran 5 menit, akun pilihan-OFF tidak
    * pernah disentuh. */
   const live = accounts.filter((a) => proxyAllowedForAccount(a) && !vpnToggleBusy.has(a.id) && connDesiredOf(a).on
-    && ((openIds.has(a.id) && connModeOf(a) === 'free' && a.freeProxy && a.freeProxy.host && vpnStateOf(a).kind === 'on')
-      || vpnStateOf(a).kind !== 'on'));
+    && openIds.has(a.id)); /* v1.5.56: akun latar tidak dicek watchdog */
   if (!live.length) return { checked: false };
   st.swapping = true;
   let swapped = 0; let failed = 0;
@@ -4380,6 +4448,7 @@ function updateNavButtons(t) {
 }
 
 function showViewer() {
+  if (typeof sleepHomePage === 'function' && homePage !== 'dashboard') sleepHomePage(homePage); /* v1.5.56 */
   /* v1.1.28: yang disembunyikan adalah SELURUH tampilan menu utama
    * (#homeView = sidebar + dashboard/halaman) — viewer Chrome
    * v1.1.27 tampil TANPA sidebar, persis seperti sebelumnya. */
@@ -6226,7 +6295,10 @@ menuEl.addEventListener('click', async (e) => {
     else toast('Gagal menidurkan tab: ' + String((r && r.error) || 'tidak diketahui'));
   }
   else if (act === 'edit') openModal({ mode: 'edit', service: svc, account: acc });
-  else if (act === 'savelogin') { if (typeof openSyncLoginPanel === 'function') openSyncLoginPanel(acc, null); }
+  else if (act === 'savelogin') {
+    if (typeof openSyncLoginPanel === 'function') openSyncLoginPanel(acc, null);
+    else if (typeof window.ensureFeature === 'function') window.ensureFeature('sync').then(() => openSyncLoginPanel(acc, null)).catch(() => {});
+  }
   else if (act === 'fav') { acc.fav = !acc.fav; await persist(); render(); }
   else if (act === 'freeproxy') {
     /* v1.1.22: Proxy ON/OFF sekali klik. ON = cari proxy
@@ -6375,6 +6447,10 @@ $('#tabs').addEventListener('click', (e) => {
   state.tab = t.dataset.tab;
   document.querySelectorAll('.tab').forEach((el) => el.classList.toggle('active', el === t));
   render();
+  /* v1.5.56: Email Terpadu baru hidup saat tab Akun dibuka. */
+  if (state.tab === 'akun' && typeof window.ensureFeature === 'function' && !window.lazyFeatureLoaded('email')) {
+    window.ensureFeature('email').then(() => { if (state.tab === 'akun') render(); }).catch(() => {});
+  }
 });
 $('#search').addEventListener('input', function onSearch() { state.query = this.value; render(); });
 $('#refresh').addEventListener('click', () => { dashboardDomCache.clear(); dashboardDomKey = ''; render(); toast('Daftar dimuat ulang'); });
@@ -6852,9 +6928,34 @@ function updateSideStatus() {
   if (!el) return;
   el.textContent = t('side.running') + ' • ' + SERVICES.length + ' ' + t('side.services') + ' • ' + accounts.length + ' ' + t('side.accounts');
 }
+/* v1.5.56 ENTENG: halaman menu yang ditinggal ditidurkan —
+ * DOM-nya dibuang (video berhenti, foto lepas, timer halaman
+ * tidak lagi menggambar), state-nya tetap di variabel dan
+ * halaman dibangun ulang dari state saat diklik lagi.
+ * Dashboard tidak pernah ditidurkan. */
+function sleepHomePage(page) {
+  if (!page || page === 'dashboard') return;
+  const el = document.getElementById('page-' + page);
+  if (!el || !el.childNodes.length) return;
+  el.querySelectorAll('video').forEach((v) => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* abaikan */ } });
+  el.innerHTML = '';
+}
+let lazyWantedPage = '';
 function showHomePage(page) {
   if (page === 'shutdown') { shutdownApp(); return; }
+  /* v1.5.56: menu tidur dimuat dulu script-nya saat diklik,
+   * baru halamannya dirender. Klik terakhir yang menang. */
+  const lazyFeat = (typeof window.lazyPageFeature === 'function') ? window.lazyPageFeature(page) : null;
+  if (lazyFeat && !window.lazyFeatureLoaded(lazyFeat)) {
+    lazyWantedPage = page;
+    window.ensureFeature(lazyFeat).then(() => {
+      if (lazyWantedPage === page) showHomePage(page);
+    }).catch((e) => toast('Menu gagal dimuat: ' + cleanNetError(e)));
+    return;
+  }
+  lazyWantedPage = page;
   const prevPage = homePage;
+  if (prevPage !== page) sleepHomePage(prevPage);
   homePage = page;
   if (page !== prevPage && typeof controllerScriptCancelPending === 'function') controllerScriptCancelPending(); /* v1.1.93: jadwal ucapan halaman lama tidak bocor ke halaman baru */
   if (page !== 'pengendali' && prevPage === 'pengendali' && typeof controllerVideoStop === 'function') controllerVideoStop(); /* v1.3.0 tidak ada audio ganda di belakang */ /* v1.1.94: klip sambutan berhenti saat keluar Pengendali */
@@ -8817,6 +8918,10 @@ function closeAgentModule() {
   if (modal) modal.hidden = true;
 }
 function showAgentHub(id) {
+  if (typeof window.agentById !== 'function' && typeof window.ensureFeature === 'function') {
+    window.ensureFeature('command').then(() => showAgentHub(id)).catch(() => {});
+    return;
+  }
   currentAgent = window.agentById(id) ? id : 'n8n';
   agentFeatureState = null;
   showHomePage('agent');
@@ -9395,13 +9500,25 @@ document.addEventListener('keydown', (e) => {
   applySidebarLabels();
   applyMediaGroup();
   applyWorkGroup();
-  /* v1.1.47: lencana notifikasi + cek tugas jatuh tempo/lewat. */
-  if (typeof updateNotifBadge === 'function') updateNotifBadge();
-  if (typeof checkTugasNotifications === 'function') checkTugasNotifications();
-  /* v1.1.58: seed 5 otomasi + timer jadwal lokal. */
-  if (typeof commandInit === 'function') commandInit();
-  /* v1.1.66: Email Terpadu — badge + cek berkala ringan. */
-  if (typeof emailInit === 'function') emailInit();
+  /* v1.5.56 ENTENG: menu tidur tidak dibangunkan di awal.
+   * Lencana notifikasi cukup dihitung dari state; script fitur
+   * hanya dimuat di awal bila ada kerja nyata yang menunggu:
+   * otomasi aktif (timer jadwal) atau tugas jatuh tempo.
+   * Email Terpadu hidup saat tab Akun/menu Email dibuka. */
+  (function () {
+    const badge = $('#notifBadge');
+    if (badge) {
+      const n = (notifications || []).filter((x) => !x.read).length;
+      badge.textContent = n > 99 ? '99+' : String(n);
+      badge.style.display = n > 0 ? '' : 'none';
+      badge.title = n + ' notifikasi belum dibaca';
+    }
+  })();
+  if (typeof window.ensureFeature === 'function') {
+    if ((automations || []).some((a) => a && a.enabled)) window.ensureFeature('command').catch(() => {});
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if ((tugasList || []).some((x) => x && !x.done && x.due && x.due <= todayStr)) window.ensureFeature('work').catch(() => {});
+  }
   /* v1.1.35: log router (gagal start, fallback, dsb.) diteruskan ke
    * Console Log — tanpa token/key (modul router menjamin itu). */
   if (window.istana.onRouterStatus) {

@@ -1174,13 +1174,12 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'groupRounds') groupRounds = Number(e.target.value) || 2;
   if (e.target.id === 'groupTarget') groupTarget = e.target.value;
 });
-if (window.istana && window.istana.onBridgeInstruction) {
-  window.istana.onBridgeInstruction(async (d) => {
+window.__akunhubBridge = async (d) => {
     if (!d || !d.text) return;
     groupSay('Instruksi masuk lewat bridge (Antigravity): ' + d.text.slice(0, 120));
     showHomePage('group');
     const input = $('#groupInput');
     if (input) input.value = d.text;
     await groupRun(d.text, d.sessionId);
-  });
-}
+};
+if (window.istana && window.istana.onBridgeInstruction) window.istana.onBridgeInstruction(window.__akunhubBridge);

@@ -615,10 +615,10 @@ function downloadPanel(d){
   const b=document.getElementById('dlOpenFolder'); if(b) b.onclick=()=>window.istana.mediaShowInFolder({path:d.path});
   const c=document.getElementById('dlClose'); if(c) c.onclick=()=>el.remove();
 }
-if(window.istana&&window.istana.onDownloadProgress) window.istana.onDownloadProgress((d)=>downloadPanel(d));
+window.__akunhubDownloadProgress=(d)=>downloadPanel(d);
+if(window.istana&&window.istana.onDownloadProgress) window.istana.onDownloadProgress(window.__akunhubDownloadProgress);
 /* Unduhan dari tab akun selesai -> catat otomatis ke Media Vault. */
-if (window.istana && window.istana.onDownloadDone) {
-  window.istana.onDownloadDone(async (d) => {
+window.__akunhubDownloadDone = async (d) => {
     if (!d || d.state !== 'completed' || !d.path) {
       if (d && d.state && d.state !== 'completed') toast('Unduhan ' + (d.filename || '') + ' tidak selesai (' + d.state + ').');
       return;
@@ -637,5 +637,5 @@ if (window.istana && window.istana.onDownloadDone) {
     if (typeof notifyEvent === 'function') notifyEvent('vault', 'Unduhan masuk Media Vault', d.filename + (d.accountName ? ' dari ' + d.accountName : '') + (svc ? ' (' + svc.name + ')' : '') + '.', 'vault');
     downloadPanel({filename:d.filename,state:'completed',percent:100,path:d.path}); toast('"' + d.filename + '" tersimpan di ' + d.path);
     if (homePage === 'vault') renderVaultPage();
-  });
-}
+};
+if (window.istana && window.istana.onDownloadDone) window.istana.onDownloadDone(window.__akunhubDownloadDone);

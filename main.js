@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.55';
+const APP_VERSION = '1.5.56';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -179,7 +179,7 @@ const SLEEP_MINUTES_MIN = 0; /* 0 = tidak pernah tidur otomatis */
 const SLEEP_MINUTES_MAX = 120;
 const SLEEP_MINUTES_DEFAULT = 5; /* v1.1.49: profil baru tidur lebih cepat (pengaturan tersimpan user tetap dihormati) */
 const MAX_LIVE_BACKGROUND_TABS = 0; /* v1.5.40 RINGAN KAYAK KAPAS (user setuju): hanya tab aktif yang hidup. Tab latar ditidurkan sesudah grace singkat BACKGROUND_SLEEP_GRACE_MS (klik balik cepat tetap instan), view di-destroy, tab + partition/sesi login tetap, klik bangun lagi. Pengecualian: tab sibuk Group Room/render (busyUntil) dan tab dengan unduhan aktif (activeDownloads) tidak pernah ditidurkan. Tab Tidur=Mati tetap dihormati (tanpa batas). */
-const BACKGROUND_SLEEP_GRACE_MS = 12000; /* v1.5.40: grace tab latar 12 detik (<=15 detik) sebelum tidur */
+const BACKGROUND_SLEEP_GRACE_MS = 2500; /* v1.5.56 ENTENG: tab latar tidur total sesudah 2,5 detik (view di-destroy, sesi/partition tetap, klik bangun lagi); pengecualian sibuk Group Room/render + unduhan aktif tetap berlaku */
 let sleepMinutes = SLEEP_MINUTES_DEFAULT;
 let sleepTimer = null;
 function clampSleepMinutes(v) {
@@ -1296,7 +1296,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.55' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.56' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
