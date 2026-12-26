@@ -217,6 +217,16 @@ let zoomLevel = 100;
  * bawaan nyala, bisa dimatikan. OFF manual per akun tetap
  * dihormati apa pun setelan ini. */
 let autoStartSettings = { urbanAutoLaunch: false, museAutoConnect: true };
+/* v1.5.57 Mode Buka Cepat (saklar ON/OFF global, tersimpan):
+ * ON = halaman akun AI/agent langsung tampil tanpa menunggu
+ * bukti proxy, proxy menyambung di latar, sesudah IP terbukti
+ * negara pilihan tab dimuat ulang sekali lewat IP itu, pill
+ * Menyambung… lalu ON hijau hanya sesudah IP terbukti.
+ * OFF = proxy dibuktikan dulu sebelum halaman jalan.
+ * Bawaan ON supaya buka Muse tidak loading parah; user bisa
+ * matikan kapan saja di panel VPN & Proxy. OFF manual proxy
+ * per akun tetap dihormati di kedua mode. */
+let fastOpenMode = true;
 const ZOOM_MIN = 50, ZOOM_MAX = 150, ZOOM_STEP = 10;
 function clampZoom(z) {
   const n = Number(z);
@@ -560,6 +570,7 @@ async function loadAccounts() {
         if (data.settings.providersLang === 'id' || data.settings.providersLang === 'en') providersLang = data.settings.providersLang;
         if (data.settings.contentWidth != null) contentWidth = clampContentWidth(data.settings.contentWidth);
         if (data.settings.vpnAll) vpnAll = vpnAllNormalize(data.settings.vpnAll);
+        if (typeof data.settings.fastOpenMode === 'boolean') fastOpenMode = data.settings.fastOpenMode;
         if (data.settings.autoStart && typeof data.settings.autoStart === 'object') {
           autoStartSettings = {
             urbanAutoLaunch: data.settings.autoStart.urbanAutoLaunch === true,
@@ -657,7 +668,7 @@ async function persist() {
   persistInFlight = (async () => {
     do {
       persistQueued = false;
-      try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, contentWidth, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen, vpnAll, autoStart: autoStartSettings }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory, controllerRuns, emailState }); }
+      try { await window.istana.saveStore({ version: 1, accounts, settings: { zoom: zoomLevel, rowsPerColumn, contentWidth, theme, disabledServices, providersLang, tabSleepMinutes, mediaGroupOpen, workGroupOpen, vpnAll, autoStart: autoStartSettings, fastOpenMode }, customServices, combos, compatConfigs, groupSessions, studioProjects, renderJobs, mediaVault, promptLibrary, catatanList, tugasList, researchReports, activityHistory, notifications, automations, commandHistory, controllerRuns, emailState }); }
       catch (e) { console.error('gagal menyimpan:', e); toast('Gagal menyimpan daftar akun'); }
     } while (persistQueued);
   })();
@@ -2106,6 +2117,28 @@ function museAutoStatusText() {
     + (proof.manualOff ? ' • ' + proof.manualOff + ' OFF manual tetap mati' : '')
     + (autoStartProgress ? ' • ' + autoStartProgress : '');
 }
+/* v1.5.57: saklar Mode Buka Cepat — global semua akun AI/agent,
+ * jelas ON/OFF, tersimpan. Panel ini hanya tampil untuk akun
+ * AI/agent, jadi non-AI tetap tanpa proxy/pill/saklar. */
+function fillFastOpenPanel() {
+  const box = document.getElementById('vpnPanelFastOpen');
+  if (!box) return;
+  box.innerHTML = '<div class="fastopen-row"><span class="fastopen-text"><b>Mode Buka Cepat</b>'
+    + '<small>' + (fastOpenMode
+      ? 'ON — halaman langsung tampil, proxy menyambung di latar, sesudah IP terbukti negara pilihan halaman dimuat ulang sekali lewat IP itu.'
+      : 'OFF — proxy dibuktikan dulu sebelum halaman jalan (lebih lama, IP negara pilihan sejak awal).')
+    + ' Berlaku semua akun AI/agent.</small></span>'
+    + '<button type="button" class="fastopen-switch' + (fastOpenMode ? ' is-on' : '') + '" id="fastOpenSwitch" role="switch" aria-checked="' + fastOpenMode + '" aria-label="Mode Buka Cepat">'
+    + '<span class="fastopen-knob"></span><span class="fastopen-state">' + (fastOpenMode ? 'ON' : 'OFF') + '</span></button></div>';
+  box.querySelector('#fastOpenSwitch').addEventListener('click', async () => {
+    fastOpenMode = !fastOpenMode;
+    await persist();
+    fillFastOpenPanel();
+    toast(fastOpenMode
+      ? 'Mode Buka Cepat ON — buka akun AI/agent halaman langsung tampil, proxy menyusul di latar.'
+      : 'Mode Buka Cepat OFF — proxy dibuktikan dulu sebelum halaman jalan.');
+  });
+}
 function fillAutoStartPanel() {
   const box = document.getElementById('vpnPanelAutoStart');
   if (!box) return;
@@ -2221,6 +2254,7 @@ function vpnPanelEl() {
    * ON hijau hanya terbukti IP keluar. */
   el.innerHTML = '<div class="vpn-panel-head"><b>VPN &amp; Proxy</b><span id="vpnPanelTitle">VPN akun</span>'
     + '<button type="button" class="vpn-panel-x" data-vpn-panel="close" aria-label="Tutup">\u00d7</button></div>'
+    + '<div class="vpn-panel-fastopen" id="vpnPanelFastOpen"></div>'
     + '<div class="vpn-panel-row"><span class="vpn-panel-name"><svg class="vpn-panel-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/></svg>VPN</span>'
     + '<span class="vpn-panel-state" id="vpnPanelVpnState">Mati</span></div>'
     + '<div class="vpn-panel-btns"><button type="button" class="vpn-panel-btn is-vpn" data-vpn-panel="on">Nyalakan VPN</button>'
@@ -2483,6 +2517,7 @@ function fillVpnPanel(keepChoice) {
    * Tersedia/Berbayar/Tidak tersedia, sama seperti menu VPN lain. */
   refreshVpnPicker(countrySel);
   refreshVpnPicker(el.querySelector('#vpnPanelRegion'));
+  fillFastOpenPanel();
   fillAutoStartPanel();
   if (!urbanDesktopCache) refreshUrbanDesktop().then(() => fillAutoStartPanel());
   fillUrbanPanel();
@@ -4712,6 +4747,30 @@ async function ensureMuseEntryConnection(acc) {
  * langsung tampil dan persiapan proxy akun ini lanjut di latar;
  * begitu terbukti ON, tab akun ini dimuat ulang lewat IP barunya.
  * Akun lain tidak ikut disiapkan dan tidak memblokir layar. */
+/* v1.5.57: persiapan buka akun mengikuti saklar Mode Buka Cepat.
+ * ON: tidak ditunggu sama sekali — halaman langsung tampil,
+ * ensureAiEntryConnection jalan latar (pill Menyambung…),
+ * sesudah IP terbukti negara pilihan ia menerapkan proxy +
+ * reload tab akun ini sekali (jalur yang sudah ada), pill ON
+ * hijau hanya sesudah bukti itu. OFF: ditunggu sampai proxy
+ * dibuktikan dulu, baru halaman jalan. Manual OFF proxy dan
+ * non-AI tidak disentuh (ensureAiEntryConnection sendiri
+ * melewati keduanya). */
+async function prepareAccountOpen(acc) {
+  if (!acc || !proxyAllowedForAccount(acc) || isManualOff(acc)) return;
+  if (fastOpenMode) { ensureAiEntryConnection(acc).catch(() => {}); return; }
+  openingAccountIds.add(acc.id);
+  try { await ensureAiEntryConnection(acc).catch(() => ({ ok: false })); }
+  finally { openingAccountIds.delete(acc.id); }
+}
+/* Proxy untuk muatan pertama: Mode Buka Cepat ON + belum terbukti
+ * ON = langsung dulu (proxy basi/mati tidak menahan halaman),
+ * pindah jalur sesudah terbukti. Sudah terbukti ON / mode OFF =
+ * proxy akun dipakai sejak awal seperti biasa. */
+function openProxyFor(acc) {
+  if (fastOpenMode && acc && proxyAllowedForAccount(acc) && !isManualOff(acc) && vpnStateOf(acc).kind !== 'on') return null;
+  return effectiveProxyOf(acc);
+}
 async function ensureAiEntryConnectionFast(acc, budgetMs) {
   let timer = null;
   const pending = ensureAiEntryConnection(acc).catch(() => ({ ok: false }));
@@ -4741,8 +4800,7 @@ async function openAccount(acc) {
   /* v1.5.52: hanya akun yang dibuka ini disiapkan (proxy negara
    * tersedia, IP unik), diberi kesempatan singkat, lalu halaman
    * langsung dimuat; sisanya lanjut latar tanpa menahan layar. */
-  openingAccountIds.add(acc.id);
-  try { await ensureAiEntryConnectionFast(acc, 2500); } finally { openingAccountIds.delete(acc.id); }
+  await prepareAccountOpen(acc); /* v1.5.57: ON langsung tampil, OFF proxy terbukti dulu */
   const url = accountUrl(acc);
   const tabId = tabIdForAccount(svc.id, acc.id);
   // Akun yang sama sudah terbuka: aktifkan tab lamanya, jangan duplikat.
@@ -4752,7 +4810,7 @@ async function openAccount(acc) {
     await switchTab(tabId);
     return;
   }
-  const res = await window.istana.openViewer({ serviceId: svc.id, accountId: acc.id, name: acc.name, url, proxy: effectiveProxyOf(acc) });
+  const res = await window.istana.openViewer({ serviceId: svc.id, accountId: acc.id, name: acc.name, url, proxy: openProxyFor(acc) });
   if (!res || !res.ok) { hideAccountSkeleton(); toast('Gagal membuka akun: ' + (res && res.error ? res.error : 'kesalahan tidak diketahui')); return; }
   const tab = {
     tabId: res.tabId || tabId, accountId: acc.id, serviceId: svc.id,
@@ -5291,12 +5349,11 @@ async function openAccountInNewTab(acc) {
   showAccountSkeleton(acc && acc.name);
   const svc = svcById(acc.serviceId);
   if (!svc) { hideAccountSkeleton(); return; }
-  openingAccountIds.add(acc.id);
-  try { await ensureAiEntryConnectionFast(acc, 2500); } finally { openingAccountIds.delete(acc.id); }
+  await prepareAccountOpen(acc); /* v1.5.57 */
   await openBrowserTabInternal({
     url: accountUrl(acc), partition: partitionName(svc.id, acc.id),
     name: acc.name, serviceId: svc.id, accountId: acc.id,
-    proxy: effectiveProxyOf(acc), kind: 'child',
+    proxy: openProxyFor(acc), kind: 'child',
   });
   hideAccountSkeleton();
 }

@@ -55,7 +55,7 @@
     "extraResources": [
       {
         "from": "build/icon.ico",
-        "to": "akunhub-shield-1.5.56.ico"
+        "to": "akunhub-shield-1.5.57.ico"
       },
       {
         "from": "build/wireproxy.exe",
@@ -85,7 +85,7 @@
     "start": "electron .",
     "verify": "node scripts/verify.js"
   },
-  "version": "1.5.56",
+  "version": "1.5.57",
   "dependencies": {
     "electron-updater": "^6.8.11"
   }

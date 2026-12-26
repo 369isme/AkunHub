@@ -4373,3 +4373,13 @@ button.vpn-pill:hover{filter:brightness(1.15)}
 .ctrl-vid-stat::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,var(--stat-bg-t,rgb(24,30,72)) 0%,transparent 45%),linear-gradient(180deg,transparent 55%,var(--stat-bg-b,rgb(14,18,48)) 100%),linear-gradient(90deg,var(--stat-bg-l,rgb(16,23,54)),var(--stat-bg-r,rgb(21,30,70)));
   -webkit-mask-image:none;mask-image:none}
+
+/* v1.5.57 saklar Mode Buka Cepat di panel VPN & Proxy */
+.vpn-panel-fastopen{margin:8px 0;padding:10px 12px;border:1px solid rgba(45,212,191,.45);border-radius:12px;background:rgba(20,184,166,.08)}
+.fastopen-row{display:flex;align-items:center;gap:12px}
+.fastopen-text{flex:1;display:flex;flex-direction:column;gap:2px;font-size:13px;overflow-wrap:anywhere}
+.fastopen-text small{font-size:11.5px;line-height:1.5;color:#c9d8d3;overflow-wrap:anywhere}
+.fastopen-switch{flex:none;display:flex;align-items:center;gap:7px;min-width:76px;padding:7px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-weight:800;cursor:pointer}
+.fastopen-switch .fastopen-knob{width:16px;height:16px;border-radius:50%;background:#94a3b8;transition:transform .15s,background .15s}
+.fastopen-switch.is-on{background:rgba(20,184,166,.35);border-color:#2dd4bf}
+.fastopen-switch.is-on .fastopen-knob{background:#2dd4bf;transform:translateX(4px)}
