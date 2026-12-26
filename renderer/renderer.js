@@ -1952,13 +1952,18 @@ function vpnPillHTML(acc) {
    * panah ↓ besar. Segitiga kecil ▾ OFF membuka panel lengkap (ubah
    * semua: provider/negara/wilayah), label VPN/Proxy tetap
    * zona ganti jalur, titik+OFF tetap nyala langsung. */
-  /* v1.5.60 (user: menu kebalikannya harus tetap ada): pill
+  /* v1.5.61 (user: menu kebalikannya harus tetap ada): pill
    * selalu menampilkan tombol aksi kebalikannya dengan jelas —
    * saat OFF ada tombol ON (klik langsung menyambung menuju ON),
    * saat ON / Menyambung ada tombol OFF (klik langsung mati).
    * Menu toggle tidak hilang di kedua keadaan. */
   const actionText = (st.kind === 'on' || connecting || desiredPill.on) ? 'OFF' : 'ON';
-  const toggleBtn = '<button type="button" class="vpn-pill-toggle" data-vpn-pill-toggle="' + id + '" aria-pressed="' + (st.kind === 'on' ? 'true' : 'false') + '" title="' + esc(toggleTitle) + '" aria-label="' + esc(toggleTitle) + '"><span class="vpn-pill-dot"></span><span class="vpn-pill-state">' + stateText + '</span><span class="vpn-pill-action ' + (actionText === 'ON' ? 'is-on-action' : 'is-off-action') + '">' + actionText + '</span></button>';
+  /* v1.5.61 (user: dibuat kayak sakelar): sakelar geser beneran —
+   * OFF abu-ungu knob kiri, klik knob geser kanan menyambung
+   * (Menyambung singkat, ON hijau sesudah IP terbukti), ON klik
+   * knob geser balik kiri OFF. Menu negara tetap terpisah. */
+  const switchOn = st.kind === 'on' || connecting || desiredPill.on;
+  const toggleBtn = '<button type="button" role="switch" class="vpn-pill-toggle vpn-switch' + (switchOn ? ' is-on' : ' is-off') + '" data-vpn-pill-toggle="' + id + '" aria-checked="' + (switchOn ? 'true' : 'false') + '" aria-pressed="' + (st.kind === 'on' ? 'true' : 'false') + '" title="' + esc(toggleTitle) + '" aria-label="' + esc(toggleTitle) + '"><span class="vpn-switch-track"><span class="vpn-switch-knob"></span></span><span class="vpn-pill-state">' + stateText + '</span></button>';
   if (st.kind !== 'on') {
     return '<span class="vpn-pill' + cls + '" title="' + esc(kindText + ' • ' + accountVpnLabel(acc)) + '">'
       + toggleBtn
@@ -2361,7 +2366,7 @@ function vpnPanelEl() {
       return;
     }
     if (b.dataset.vpnPanel === 'toggle') {
-      /* v1.5.60: menu kebalikannya selalu ada di panel — OFF ada
+      /* v1.5.61: menu kebalikannya selalu ada di panel — OFF ada
        * tombol ON (klik langsung menyambung menuju ON), ON /
        * Menyambung ada tombol OFF (klik langsung mati). Panel
        * tetap terbuka, tombolnya berganti kebalikannya. */
@@ -2495,7 +2500,7 @@ function fillVpnPanel(keepChoice) {
   const toggleBig = el.querySelector('#vpnPanelToggleBig');
   if (toggleBig) {
     const wantOff = st.kind === 'on' || connDesiredOf(acc).on;
-    toggleBig.textContent = wantOff ? 'OFF \u2014 Matikan VPN/Proxy' : 'ON \u2014 Nyalakan VPN/Proxy';
+    toggleBig.innerHTML = '<span class="vpn-switch-track big"><span class="vpn-switch-knob"></span></span><span>' + (wantOff ? 'ON \u2014 klik sakelar untuk OFF' : 'OFF \u2014 klik sakelar untuk ON') + '</span>'; toggleBig.setAttribute('role','switch'); toggleBig.setAttribute('aria-checked', wantOff ? 'true' : 'false');
     toggleBig.className = 'vpn-panel-toggle-big ' + (wantOff ? 'is-off-action' : 'is-on-action');
     toggleBig.setAttribute('aria-pressed', st.kind === 'on' ? 'true' : 'false');
   }
@@ -3573,7 +3578,7 @@ async function toggleAccountVpn(acc, anchorEl) {
   try {
     const panel = document.getElementById('vpnPillPanel');
     if (panel && !panel.hidden && vpnPanelAccId === acc.id) { panel.hidden = true; vpnPanelAccId = null; measureViewerTop(); }
-    if (vpnStateOf(acc).kind === 'on' || connDesiredOf(acc).on) { await turnOffAccountVpn(acc); return; } /* v1.5.60: tombol OFF saat Menyambung langsung mematikan */
+    if (vpnStateOf(acc).kind === 'on' || connDesiredOf(acc).on) { await turnOffAccountVpn(acc); return; } /* v1.5.61: tombol OFF saat Menyambung langsung mematikan */
     if (acc.vpnToggleRestore === 'custom' && acc.proxy && acc.proxy.enabled && acc.proxy.host) {
       delete acc.vpnToggleRestore;
       acc.connMode = 'custom'; acc.freeProxy = null;

@@ -4405,7 +4405,7 @@ html[data-theme="light"] .card-muse .card-proxy-sub{color:#4040d6}
 html[data-theme="light"] .card-muse .card-proxy-sub.is-ip-off{color:var(--muted)}
 html[data-theme="light"] .group-muse .add-btn{color:#5030d6}
 
-/* v1.5.60: SEMUA aksen dashboard disatukan ke gradasi biru-ungu
+/* v1.5.61: SEMUA aksen dashboard disatukan ke gradasi biru-ungu
  * logo perisai AkunHub (#0060f0 -> #4040f0 -> #8020f0), semua tab
  * (AI/Media Sosial/Akun): toolbar (Tambah Layanan/Terang/Cek
  * Pembaruan/refresh/hamburger/zoom/baris), pill VPN per akun,
@@ -4438,7 +4438,7 @@ html[data-theme="light"] .vpn-all-btn{color:#5030d6}
 html[data-theme="light"] .card{border-color:rgba(80,48,240,.40);box-shadow:0 2px 10px rgba(15,23,42,.09),0 0 10px rgba(80,48,240,.14)}
 html[data-theme="light"] .dots-btn{color:#5030d6}
 
-/* v1.5.60: tombol aksi kebalikannya selalu ada di pill + panel.
+/* v1.5.61: tombol aksi kebalikannya selalu ada di pill + panel.
  * OFF -> tombol ON hijau jelas, ON/Menyambung -> tombol OFF merah
  * jelas; menu toggle tidak hilang di kedua keadaan. */
 .vpn-pill-action{flex:0 0 auto;font-size:10.5px;font-weight:900;letter-spacing:.4px;line-height:1;padding:3px 8px;border-radius:999px;border:1.5px solid transparent}
@@ -4449,7 +4449,7 @@ html[data-theme="light"] .dots-btn{color:#5030d6}
 .vpn-panel-toggle-big.is-off-action{background:linear-gradient(180deg,#dc2626,#991b1b);border-color:#f87171;box-shadow:0 4px 16px rgba(248,113,113,.35)}
 .vpn-panel-toggle-big:hover{filter:brightness(1.12)}
 
-/* v1.5.60 pilihan user: pill OFF abu-ungu gelap (bukan merah),
+/* v1.5.61 pilihan user: pill OFF abu-ungu gelap (bukan merah),
  * ON hijau terang. Berlaku semua pill VPN/Proxy AI/agent.
  * Tombol aksi kebalikannya tetap: OFF ada tombol ON hijau,
  * ON ada tombol OFF merah. */
@@ -4459,3 +4459,19 @@ html[data-theme="light"] .dots-btn{color:#5030d6}
 .vpn-pill-on .vpn-pill-dot{background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.30),0 0 14px #4ade80}
 .menu .mpill.off{background:#2a2438;color:#c9c2dd}
 .vpn-bulk-state.off{background:#2a2438;color:#c9c2dd}
+
+/* v1.5.61 sakelar geser VPN/Proxy: OFF knob kiri abu-ungu,
+ * ON knob kanan hijau, animasi geser halus ringan. */
+.vpn-switch{gap:7px}
+.vpn-switch-track{position:relative;flex:0 0 auto;width:38px;height:21px;border-radius:999px;background:linear-gradient(180deg,#2a2438,#1c1828);border:1.5px solid #4b4266;box-sizing:border-box;transition:background .22s ease,border-color .22s ease,box-shadow .22s ease}
+.vpn-switch-knob{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#c9c2dd;box-shadow:0 1px 4px rgba(0,0,0,.5);transition:transform .22s ease,background .22s ease}
+.vpn-switch.is-on .vpn-switch-track{background:linear-gradient(180deg,#16a34a,#14532d);border-color:#4ade80;box-shadow:0 0 10px rgba(74,222,128,.55)}
+.vpn-switch.is-on .vpn-switch-knob{transform:translateX(17px);background:#fff}
+.vpn-pill-connecting .vpn-switch-track{background:linear-gradient(180deg,#b45309,#78350f);border-color:#f59e0b}
+.vpn-panel-toggle-big{display:flex;align-items:center;gap:12px;text-align:left}
+.vpn-panel-toggle-big .vpn-switch-track.big{width:52px;height:28px}
+.vpn-panel-toggle-big .vpn-switch-track.big .vpn-switch-knob{width:20px;height:20px;top:3px;left:3px}
+.vpn-panel-toggle-big.is-off-action{background:linear-gradient(180deg,#14532d,#052e16);border-color:#4ade80}
+.vpn-panel-toggle-big.is-off-action .vpn-switch-track{background:linear-gradient(180deg,#16a34a,#14532d);border-color:#4ade80}
+.vpn-panel-toggle-big.is-off-action .vpn-switch-knob{transform:translateX(24px);background:#fff}
+.vpn-panel-toggle-big.is-on-action{background:linear-gradient(180deg,#2a2438,#1c1828);border-color:#4b4266;box-shadow:none}
