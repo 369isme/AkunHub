@@ -82,7 +82,7 @@ const mediaHelpers = require('./media.js');
 /* v1.1.66: Email Terpadu (panen kotak masuk semua akun email). */
 const emailHelpers = require('./email.js');
 
-const APP_VERSION = '1.5.57';
+const APP_VERSION = '1.5.58';
 const MAX_ACCOUNTS_PER_SERVICE = 100;
 
 // Nama aplikasi (menentukan folder userData Windows:
@@ -1296,7 +1296,7 @@ async function pingUrl(url, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
   const started = Date.now();
   try {
-    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.57' } });
+    const res = await net.fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'AkunHub/1.5.58' } });
     return { ok: true, status: res.status, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, status: 0, ms: Date.now() - started, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err).slice(0, 120) };
@@ -2553,7 +2553,7 @@ app.whenReady().then(() => {
    * kalau ada update / ada masalah). */
   if (mainWindow) {
     mainWindow.webContents.once('did-finish-load', () => {
-      if (setupAutoUpdater()) setTimeout(() => { checkForUpdates(); }, 3000);
+      if (setupAutoUpdaterOnce()) setTimeout(() => { checkForUpdates(); }, 3000);
     });
   }
 
@@ -2599,6 +2599,8 @@ app.on('before-quit', (e) => {
 let autoUpdater = null;
 try { ({ autoUpdater } = require('electron-updater')); } catch (err) { autoUpdater = null; }
 let updateAvailableInfo = null;
+let autoUpdaterSetupDone = false;
+function setupAutoUpdaterOnce() { if (!autoUpdaterSetupDone) { autoUpdaterSetupDone = setupAutoUpdater(); } return autoUpdaterSetupDone; }
 /* Repo update AkunHub — dipakai hanya sebagai cadangan terakhir kalau
  * app-update.yml maupun package.json tidak terbaca. */
 const UPDATE_OWNER_FALLBACK = '369isme';
@@ -2644,6 +2646,12 @@ function setupAutoUpdater() {
   }
   autoUpdater.autoDownload = false; /* download hanya setelah user klik Update */
   autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.allowPrerelease = false; /* v1.5.58: hanya rilis Latest resmi */
+  /* v1.5.58: feed GitHub dipasang EKSPLISIT — dulu hanya mengandalkan
+   * app-update.yml; kalau file itu tidak ada/terbaca di build
+   * ter-install, cek update diam-diam tidak menemukan rilis Latest
+   * padahal rilisnya ada (user: tidak ada pembaruan muncul). */
+  try { const c = updateRepoConfig(); autoUpdater.setFeedURL({ provider: 'github', owner: c.owner, repo: c.repo }); } catch (err) { /* app-update.yml tetap jadi cadangan */ }
   autoUpdater.on('update-available', (info) => {
     updateAvailableInfo = info;
     sendUpdateStatus('available', { version: info && info.version });
@@ -2666,6 +2674,15 @@ async function checkForUpdates() {
     const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout ' + (UPDATE_CHECK_TIMEOUT_MS / 1000) + ' detik')), UPDATE_CHECK_TIMEOUT_MS); });
     const result = await Promise.race([autoUpdater.checkForUpdates(), timeout]);
     clearTimeout(timer);
+    /* v1.5.58: hasil cek dibaca langsung juga — kalau event
+     * update-available terlewat (renderer belum siap mendengar),
+     * status tetap dikirim dari hasil ini, versi baru tampil. */
+    if (result && result.updateInfo && result.updateInfo.version && result.updateInfo.version !== APP_VERSION) {
+      updateAvailableInfo = result.updateInfo;
+      sendUpdateStatus('available', { version: result.updateInfo.version });
+      return { ok: true, version: result.updateInfo.version };
+    }
+    if (result && result.updateInfo) { sendUpdateStatus('up-to-date', { version: APP_VERSION }); return { ok: true }; }
     if (result === null || result === undefined) {
       /* electron-updater: di build dev (belum di-package, isPackaged=false)
        * checkForUpdates() langsung resolve null TANPA event apa pun —
@@ -2684,7 +2701,7 @@ async function checkForUpdates() {
     return { ok: false, error: msg };
   }
 }
-ipcMain.handle('update:check', () => checkForUpdates());
+ipcMain.handle('update:check', () => { setupAutoUpdaterOnce(); return checkForUpdates(); }); /* v1.5.58: klik Cek Pembaruan selalu menyiapkan updater dulu */
 ipcMain.handle('update:download', async () => {
   if (!autoUpdater || !updateAvailableInfo) return { ok: false, error: 'Belum ada update yang tersedia untuk diunduh.' };
   try { await autoUpdater.downloadUpdate(); return { ok: true }; }

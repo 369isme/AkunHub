@@ -216,7 +216,7 @@ let zoomLevel = 100;
  * Urban dibuka tiap AkunHub dibuka); Muse connect otomatis
  * bawaan nyala, bisa dimatikan. OFF manual per akun tetap
  * dihormati apa pun setelan ini. */
-let autoStartSettings = { urbanAutoLaunch: false, museAutoConnect: true };
+let autoStartSettings = { urbanAutoLaunch: false, museAutoConnect: false }; /* v1.5.58: tidak ada connect otomatis */
 /* v1.5.57 Mode Buka Cepat (saklar ON/OFF global, tersimpan):
  * ON = halaman akun AI/agent langsung tampil tanpa menunggu
  * bukti proxy, proxy menyambung di latar, sesudah IP terbukti
@@ -574,7 +574,7 @@ async function loadAccounts() {
         if (data.settings.autoStart && typeof data.settings.autoStart === 'object') {
           autoStartSettings = {
             urbanAutoLaunch: data.settings.autoStart.urbanAutoLaunch === true,
-            museAutoConnect: data.settings.autoStart.museAutoConnect !== false,
+            museAutoConnect: false, /* v1.5.58: setelan lama connect otomatis diabaikan — proxy hanya nyala kalau user klik ON */
           };
         }
       }
@@ -1098,6 +1098,7 @@ function connModeOf(acc) {
 function effectiveProxyOf(acc) {
   if (!acc) return null;
   if (!proxyAllowedForAccount(acc)) return null; /* v1.5.41: proxy sesi non-AI tidak pernah dipasang */
+  if (!isUserOn(acc)) return null; /* v1.5.58: proxy tersimpan tidak dipasang sebelum user klik ON sendiri */
   const mode = connModeOf(acc);
   if (mode === 'free' && acc.freeProxy && acc.freeProxy.host) {
     return { enabled: true, type: acc.freeProxy.type || 'http', host: acc.freeProxy.host, port: acc.freeProxy.port, country: acc.freeProxy.country || '', countryName: acc.freeProxy.countryName || '', region: acc.freeProxy.region || '', city: acc.freeProxy.city || '', exitIp: acc.freeProxy.exitIp || '', free: true };
@@ -1136,6 +1137,9 @@ function connDesiredOf(acc) {
   if (!proxyAllowedForAccount(acc)) return { on: false, mode: 'direct', provider: 'bawaan', country: '', region: '' }; /* v1.5.41: ON lama non-AI diabaikan */
   const d = (acc.connDesired && typeof acc.connDesired === 'object') ? acc.connDesired : null;
   if (d && typeof d.on === 'boolean') {
+    /* v1.5.58: ON warisan/auto-connect lama (tanpa tanda user klik
+     * sendiri) bukan pilihan user — dianggap OFF, klik ON untuk nyala. */
+    if (d.on && d.manual !== true) return { on: false, mode: 'direct', provider: d.provider || 'bawaan', country: d.country || '', region: d.region || '' };
     return {
       on: d.on,
       mode: ['free', 'custom', 'tunnel', 'vpn'].includes(d.mode) ? d.mode : (d.on ? 'free' : 'direct'),
@@ -1144,7 +1148,9 @@ function connDesiredOf(acc) {
     };
   }
   const mode = connModeOf(acc);
-  if (mode === 'direct') return { on: false, mode: 'direct', provider: 'bawaan', country: '', region: '' };
+  /* v1.5.58: akun lama tanpa pilihan eksplisit user = OFF walau
+   * mode tersimpannya free/custom/tunnel/vpn. */
+  if (mode === 'direct' || true) return { on: false, mode: 'direct', provider: 'bawaan', country: (acc.freeProxy && acc.freeProxy.country) || acc.freeCountry || '', region: '' };
   const place = (typeof savedPlaceOf === 'function') ? savedPlaceOf(acc) : { country: '', region: '' };
   return {
     on: true, mode,
@@ -1169,7 +1175,7 @@ function setConnDesired(acc, on, mode, provider, country, region, opts) {
      * hanya OFF yang benar-benar user tekan (pill/panel/menu/pool/
      * ganti mode di Edit) yang ditandai manual:true. OFF lama tanpa
      * tanda ini = belum pernah memilih, wajib auto-ON saat dibuka. */
-    manual: !!(opts && opts.manual),
+    manual: !!((opts && opts.manual) || (on && acc.connDesired && acc.connDesired.on === true && acc.connDesired.manual === true)), /* v1.5.58: tanda user klik ON tidak hilang oleh aktivasi internal */
     at: Date.now(),
   };
 }
@@ -1187,6 +1193,12 @@ function setConnDesired(acc, on, mode, provider, country, region, opts) {
  * tetap dijaga nyala seperti sebelumnya. */
 function hasExplicitConnChoice(acc) {
   return !!(acc && acc.connDesired && typeof acc.connDesired === 'object' && typeof acc.connDesired.on === 'boolean');
+}
+/* v1.5.58: ON hanya sah kalau user sendiri yang klik ON
+ * (manual:true). Pilihan itu tersimpan per akun; akun yang belum
+ * pernah di-ON user tetap OFF dan tidak dinyalakan sendiri. */
+function isUserOn(acc) {
+  return hasExplicitConnChoice(acc) && acc.connDesired.on === true && acc.connDesired.manual === true;
 }
 function isManualOff(acc) {
   /* v1.5.49: hanya OFF bertanda manual (user sendiri menekan OFF
@@ -1648,6 +1660,7 @@ function vpnWantedCountry(acc) {
 }
 function vpnStateOf(acc) {
   if (!acc) return { kind: 'off' };
+  if (!isUserOn(acc)) return { kind: 'off' }; /* v1.5.58: belum klik ON = OFF jelas, bukan Menyambung… */
   const mode = connModeOf(acc);
   const px = effectiveProxyOf(acc);
   const desired = connDesiredOf(acc);
@@ -1660,9 +1673,6 @@ function vpnStateOf(acc) {
      * sedang dijaga penjaga nyala — statusnya Menyambung…,
      * bukan OFF merah polos seolah mati permanen. OFF merah
      * hanya OFF manual user / connect otomatis dimatikan. */
-    if (acc.serviceId === 'muse' && autoStartSettings.museAutoConnect && !isManualOff(acc)) {
-      return { kind: 'checking', wanted: vpnWantedCountry(acc) || 'US', verify: (acc.vpnVerify && typeof acc.vpnVerify === 'object') ? acc.vpnVerify : null, stale: true };
-    }
     return { kind: 'off' };
   }
   const wanted = vpnWantedCountry(acc) || (desired.on ? desired.country : '');
@@ -2146,8 +2156,7 @@ function fillAutoStartPanel() {
     + '<b>Saat AkunHub dibuka</b></div>'
     + '<label class="autostart-row"><input type="checkbox" id="autoStartUrban"' + (autoStartSettings.urbanAutoLaunch ? ' checked' : '') + ' />'
     + '<span><b>Nyalakan Urban otomatis</b><small>Sesudah diaktifkan sekali, aplikasi Urban dibuka tiap AkunHub dibuka. Connect tetap kamu klik di aplikasi Urban — AkunHub tidak bisa menekan tombol Connect dari luar.</small></span></label>'
-    + '<label class="autostart-row"><input type="checkbox" id="autoStartMuse"' + (autoStartSettings.museAutoConnect ? ' checked' : '') + ' />'
-    + '<span><b>Semua akun Muse connect otomatis</b><small>Negara tersedia US dulu, Kanada berikutnya, IP keluar beda tiap akun terverifikasi sendiri. Akun yang kamu matikan manual tetap mati.</small></span></label>'
+    + '<div class="autostart-row"><span><b>Proxy/VPN hanya nyala kalau kamu klik ON</b><small>Buka akun Muse/AI tanpa VPN/proxy secara bawaan. Klik ON di pill akun untuk menyalakan, klik OFF untuk mematikan dan tetap mati.</small></span></div>'
     + '<div class="urban-state">' + esc(urbanDesktopStatusText()) + '</div>'
     + '<div class="urban-state">' + esc(museAutoStatusText()) + '</div>'
     + '<div class="vpn-panel-btns"><button type="button" class="vpn-panel-btn is-urban" data-autostart="urban-now">Buka Urban sekarang</button>'
@@ -2161,15 +2170,6 @@ function fillAutoStartPanel() {
       ? 'Urban otomatis aktif — tiap AkunHub dibuka, aplikasi Urban dibuka sekali. Connect tetap kamu klik di aplikasi Urban.'
       : 'Urban otomatis mati — AkunHub tidak membuka aplikasi Urban saat dibuka.');
     if (autoStartSettings.urbanAutoLaunch) launchUrbanDesktopNow();
-    fillAutoStartPanel();
-  });
-  box.querySelector('#autoStartMuse').addEventListener('change', async (e) => {
-    autoStartSettings.museAutoConnect = !!e.target.checked;
-    await persist();
-    toast(autoStartSettings.museAutoConnect
-      ? 'Muse connect otomatis aktif — semua akun Muse connect negara tersedia saat AkunHub dibuka, IP beda tiap akun, OFF manual tetap mati.'
-      : 'Muse connect otomatis mati — akun Muse tidak dinyalakan sendiri saat AkunHub dibuka.');
-    if (autoStartSettings.museAutoConnect) keepAllConnectionsOn().then(() => fillAutoStartPanel()).catch(() => {});
     fillAutoStartPanel();
   });
 }
@@ -3142,6 +3142,9 @@ async function activateAccountVpnNow(acc, provider, country, region, opts) {
     return;
   }
   if (!country && provider !== 'tunnel') country = 'US'; /* prioritas US, bukan negara terdekat/Indo */
+  /* v1.5.58: jalur ini hanya dari klik user (pill/panel/negara/
+   * ganti jalur) — catat pilihan ON user supaya tersimpan. */
+  setConnDesired(acc, true, provider === 'bawaan' ? 'free' : provider, provider, country || '', region || '', { manual: true });
   acc.vpnProvider = provider;
   const entry = vpnPlaceEntry(acc, provider);
   entry.country = country; entry.region = region;
@@ -3382,8 +3385,7 @@ const openingAccountIds = new Set(); /* v1.5.52: akun yang sedang dibuka didahul
 let connKeeperTimer = null;
 function museKeepOnTarget(acc) {
   if (!acc || acc.serviceId !== 'muse') return false;
-  if (!autoStartSettings.museAutoConnect) return false; /* v1.5.31: Muse connect otomatis dimatikan user */
-  if (isManualOff(acc)) return false; /* v1.5.27: OFF manual tetap mati */
+  if (!isUserOn(acc)) return false; /* v1.5.58: keeper tidak menyalakan Muse yang belum di-ON user */
   const st = vpnStateOf(acc);
   const mode = connModeOf(acc);
   if (st.kind === 'on' && isMuseCountry(st.exitCountry) && (mode === 'free' || mode === 'custom')) return false;
@@ -3397,7 +3399,7 @@ async function keepAllConnectionsOn() {
   try {
     const expiring = accounts.filter((acc) => {
       const v = acc.vpnVerify;
-      return proxyAllowedForAccount(acc) && !isManualOff(acc) && (acc.serviceId === 'muse' || connDesiredOf(acc).on)
+      return proxyAllowedForAccount(acc) && connDesiredOf(acc).on /* v1.5.58: hanya pilihan ON user */
         && v && v.status === 'verified' && v.at && (Date.now() - v.at) > 15 * 60 * 1000 /* v1.5.40: network hanya bukti stale >15 menit */
         && !vpnToggleBusy.has(acc.id);
     });
@@ -3501,7 +3503,7 @@ function startConnRestore() {
      * pilihan-ON dinyalakan barengan dari satu kolam, bukan
      * pemulihan giliran maks 2. v1.5.31: progres jujur +
      * bukti IP unik tampil; OFF manual tidak dinyalakan. */
-    autoStartProgress = autoStartSettings.museAutoConnect ? 'connect otomatis jalan di latar belakang…' : 'connect otomatis mati';
+    autoStartProgress = 'proxy/VPN hanya nyala kalau kamu klik ON'; /* v1.5.58 */
     fillAutoStartPanel();
     const r = await keepAllConnectionsOn().catch(() => null);
     autoStartProgress = '';
@@ -3549,7 +3551,7 @@ async function toggleAccountVpn(acc, anchorEl) {
     if (acc.vpnToggleRestore === 'custom' && acc.proxy && acc.proxy.enabled && acc.proxy.host) {
       delete acc.vpnToggleRestore;
       acc.connMode = 'custom'; acc.freeProxy = null;
-      setConnDesired(acc, true, 'custom', 'bawaan', (acc.proxy && acc.proxy.country) || '', '');
+      setConnDesired(acc, true, 'custom', 'bawaan', (acc.proxy && acc.proxy.country) || '', '', { manual: true });
       await persist(); render(); renderTabStrip(); updateAddressBar();
       const st = await verifyAccountVpn(acc);
       toast(st.kind === 'on' ? 'Proxy sendiri aktif lagi → ' + countryNameOf(st.exitCountry) + ' (IP keluar terverifikasi).' : 'Proxy sendiri belum terbukti — ' + vpnFailReason(acc) + '.');
@@ -3945,9 +3947,9 @@ async function vpnBulkActivateSelected() {
   for (const acc of selected) {
     const wantPlace = priorityPlaceOf(acc);
     const stNow = vpnStateOf(acc);
-    if (stNow.kind === 'on' && connModeOf(acc) === 'free' && isMuseCountry(stNow.exitCountry)) { setConnDesired(acc, true, 'free', 'bawaan', stNow.exitCountry, ''); alreadyOn += 1; onCount += 1; done += 1; }
+    if (stNow.kind === 'on' && connModeOf(acc) === 'free' && isMuseCountry(stNow.exitCountry)) { setConnDesired(acc, true, 'free', 'bawaan', stNow.exitCountry, '', { manual: true }); alreadyOn += 1; onCount += 1; done += 1; }
     else if (vpnToggleBusy.has(acc.id)) { failures.push(acc.name + ': lagi diproses dari pill kartunya'); done += 1; }
-    else { vpnToggleBusy.add(acc.id); needItems.push({ acc, country: wantPlace.country }); }
+    else { setConnDesired(acc, true, 'free', 'bawaan', wantPlace.country, '', { manual: true }); vpnToggleBusy.add(acc.id); needItems.push({ acc, country: wantPlace.country }); } /* v1.5.58: centang banyak = klik ON user */
   }
   progress();
   try {
@@ -3998,9 +4000,10 @@ async function vpnBulkActivateTunnelSelected() {
   async function worker() {
     while (next < selected.length) {
       const acc = selected[next]; next += 1;
-      if (vpnStateOf(acc).kind === 'on' && connModeOf(acc) === 'tunnel') { setConnDesired(acc, true, 'tunnel', 'tunnel', '', ''); alreadyOn += 1; onCount += 1; }
+      if (vpnStateOf(acc).kind === 'on' && connModeOf(acc) === 'tunnel') { setConnDesired(acc, true, 'tunnel', 'tunnel', '', '', { manual: true }); alreadyOn += 1; onCount += 1; }
       else if (vpnToggleBusy.has(acc.id)) { failures.push(acc.name + ': lagi diproses dari pill kartunya'); }
       else {
+        setConnDesired(acc, true, 'tunnel', 'tunnel', '', '', { manual: true }); /* v1.5.58: klik ON user */
         vpnToggleBusy.add(acc.id);
         try {
           const r = await activateTunnelAccount(acc, { quiet: true });
@@ -4666,6 +4669,7 @@ async function ensureAiEntryConnection(acc, opts) {
    * unik) saat dibuka/dibangunkan, selama user belum pernah OFF
    * manual. Non-AI tetap direct tanpa proxy. */
   if (!acc || !proxyAllowedForAccount(acc)) return { ok: true, skipped: true };
+  if (!isUserOn(acc)) return { ok: true, skipped: true, reason: 'OFF — klik ON untuk menyalakan proxy/VPN' }; /* v1.5.58: buka akun tanpa proxy secara bawaan */
   if (isManualOff(acc)) return { ok: true, skipped: true, reason: 'OFF manual user, tetap mati' };
   const st = vpnStateOf(acc);
   const mode = connModeOf(acc);
@@ -4757,7 +4761,7 @@ async function ensureMuseEntryConnection(acc) {
  * non-AI tidak disentuh (ensureAiEntryConnection sendiri
  * melewati keduanya). */
 async function prepareAccountOpen(acc) {
-  if (!acc || !proxyAllowedForAccount(acc) || isManualOff(acc)) return;
+  if (!acc || !proxyAllowedForAccount(acc) || !isUserOn(acc)) return; /* v1.5.58: belum klik ON = langsung tanpa proxy, Mode Buka Cepat tetap untuk yang ON */
   if (fastOpenMode) { ensureAiEntryConnection(acc).catch(() => {}); return; }
   openingAccountIds.add(acc.id);
   try { await ensureAiEntryConnection(acc).catch(() => ({ ok: false })); }
@@ -4768,7 +4772,7 @@ async function prepareAccountOpen(acc) {
  * pindah jalur sesudah terbukti. Sudah terbukti ON / mode OFF =
  * proxy akun dipakai sejak awal seperti biasa. */
 function openProxyFor(acc) {
-  if (fastOpenMode && acc && proxyAllowedForAccount(acc) && !isManualOff(acc) && vpnStateOf(acc).kind !== 'on') return null;
+  if (fastOpenMode && acc && proxyAllowedForAccount(acc) && isUserOn(acc) && vpnStateOf(acc).kind !== 'on') return null;
   return effectiveProxyOf(acc);
 }
 async function ensureAiEntryConnectionFast(acc, budgetMs) {
@@ -5000,7 +5004,7 @@ async function recoverProxyPageError(data) {
     const desired = connDesiredOf(acc);
     /* v1.5.49: hanya OFF manual bertanda yang dilepas direct;
      * OFF warisan akun AI/agent dicarikan pengganti hidup. */
-    if (isManualOff(acc)) {
+    if (!isUserOn(acc)) { /* v1.5.58: belum klik ON = lepas proxy, jangan cari pengganti sendiri */
       proxyPageDirectReleaseAt.set(acc.id, Date.now());
       await releaseDeadProxyFromOpenTabs(acc);
       hideNote();
@@ -5072,7 +5076,7 @@ async function recoverWhitePage(data) {
     return;
   }
   rounds.push(now); whitePageRecoverAt.set(key, rounds);
-  if (acc && proxyAllowedForAccount(acc) && !isManualOff(acc) && vpnStateOf(acc).kind !== 'on') {
+  if (acc && proxyAllowedForAccount(acc) && isUserOn(acc) && vpnStateOf(acc).kind !== 'on') {
     const r = await ensureAiEntryConnection(acc, { retry: true }).catch(() => ({ ok: false }));
     if (r && r.ok) return; /* setProxy di ensure sudah me-reload tab lewat proxy terbukti ON */
     /* Proxy belum terbukti: reload direct sekali supaya tidak
@@ -5497,8 +5501,9 @@ function setUpdateUI(state, data) {
     st.textContent = 'Mengecek pembaruan…';
     btn.textContent = 'Mengecek…'; btn.disabled = true; updateAction = 'check';
   } else if (state === 'available') {
-    st.textContent = 'Update tersedia — klik Update untuk mengunduh.';
-    btn.textContent = 'Update'; updateAction = 'download';
+    /* v1.5.58: versi baru ditampilkan jelas di tombol + status. */
+    st.textContent = 'Update tersedia' + (data.version ? ' v' + data.version : '') + ' — klik Update untuk mengunduh.';
+    btn.textContent = 'Update' + (data.version ? ' v' + data.version : ''); updateAction = 'download';
   } else if (state === 'downloading') {
     st.textContent = 'Mengunduh update… ' + (data.percent || 0) + '%';
     btn.textContent = 'Mengunduh…'; btn.disabled = true; updateAction = 'download';
@@ -5506,11 +5511,12 @@ function setUpdateUI(state, data) {
     st.textContent = 'Update sudah diunduh, siap di-install.';
     btn.textContent = 'Restart & Install'; updateAction = 'install';
   } else if (state === 'up-to-date') {
-    st.textContent = '';
+    st.textContent = updateCheckByUser ? 'Sudah versi terbaru.' : ''; /* v1.5.58: hasil cek user terlihat, tidak diam */
     if (updateCheckByUser) toast('AkunHub sudah versi terbaru.');
     btn.textContent = 'Cek Pembaruan'; updateAction = 'check';
   } else if (state === 'error') {
-    st.textContent = '';
+    st.textContent = data.message || 'Gagal cek update.'; /* v1.5.58: alasan asli tampil, tidak diam */
+    st.title = st.textContent;
     if (updateCheckByUser) toast(data.message || 'Gagal cek update.');
     btn.textContent = 'Cek Pembaruan'; updateAction = 'check';
   }
@@ -6135,7 +6141,7 @@ $('#modalOk').addEventListener('click', async () => {
      * mode yang dicatat: ke direct = OFF manual user, ke mode lain
      * = pilihan ON. Mode sama + pilihan ON: negara ikut diperbarui. */
     if (modalCtx.account.connMode !== (modalCtx.initialConnMode || 'direct')) {
-      setConnDesired(modalCtx.account, modalCtx.account.connMode !== 'direct', modalCtx.account.connMode, 'bawaan', modalCtx.account.freeCountry || '', '', { manual: modalCtx.account.connMode === 'direct' });
+      setConnDesired(modalCtx.account, modalCtx.account.connMode !== 'direct', modalCtx.account.connMode, 'bawaan', modalCtx.account.freeCountry || '', '', { manual: true }); /* v1.5.58: ganti mode di Edit = pilihan user */
     } else if (modalCtx.account.connDesired && modalCtx.account.connDesired.on) {
       modalCtx.account.connDesired.country = modalCtx.account.freeCountry || modalCtx.account.connDesired.country || '';
     }
@@ -6371,7 +6377,7 @@ menuEl.addEventListener('click', async (e) => {
     } else {
       toast('Mencari proxy yang masih hidup…');
       const wantedFree0 = vpnPlaceEntry(acc, 'bawaan').country || acc.freeCountry || '';
-      setConnDesired(acc, true, 'free', 'bawaan', wantedFree0, vpnPlaceEntry(acc, 'bawaan').region || '');
+      setConnDesired(acc, true, 'free', 'bawaan', wantedFree0, vpnPlaceEntry(acc, 'bawaan').region || '', { manual: true });
       try {
         const wantedFree = wantedFree0;
         const inUseMenu = exitIpsInUse(acc.id); const found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country: wantedFree, region: vpnPlaceEntry(acc, 'bawaan').region || '', exclude: inUseMenu.hosts, excludeIps: inUseMenu.ips });
@@ -6402,7 +6408,7 @@ menuEl.addEventListener('click', async (e) => {
       toast('VPN Sistem dimatikan untuk akun ini (kembali langsung).');
     } else {
       acc.connMode = 'vpn'; acc.freeProxy = null; delete acc.vpnFallbackFrom;
-      setConnDesired(acc, true, 'vpn', vpnProviderOf(acc), savedPlaceOf(acc).country || '', savedPlaceOf(acc).region || '');
+      setConnDesired(acc, true, 'vpn', vpnProviderOf(acc), savedPlaceOf(acc).country || '', savedPlaceOf(acc).region || '', { manual: true });
       await persist(); render(); renderTabStrip();
       const openTab = tabs.find((t) => !t.isNewTab && t.accountId === acc.id);
       if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: null });
@@ -7589,7 +7595,7 @@ async function poolApplyMode(acc, mode) {
   if (!proxyAllowedForAccount(acc)) return;
   if (mode === 'free') {
     toast(t('toast.searchingFree'));
-    setConnDesired(acc, true, 'free', 'bawaan', acc.freeCountry || '', '');
+    setConnDesired(acc, true, 'free', 'bawaan', acc.freeCountry || '', '', { manual: true });
     try {
       const inUsePool = exitIpsInUse(acc.id); const found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country: acc.freeCountry || '', exclude: inUsePool.hosts, excludeIps: inUsePool.ips });
       if (acc.freeCountry && found.country !== acc.freeCountry) throw new Error('tidak ada kandidat ' + countryNameOf(acc.freeCountry) + ' yang hidup (yang hidup ' + (found.countryName || found.country) + ', tidak dipakai diam-diam)');
@@ -7600,7 +7606,7 @@ async function poolApplyMode(acc, mode) {
     } catch (err) { acc.connMode = 'free'; acc.freeProxy = null; acc.vpnVerify = { status: 'failed', at: Date.now(), wanted: acc.freeCountry || '', reason: cleanNetError(err) }; await persist(); toast(t('toast.freeFail') + (err && err.message ? err.message : '') + ' (pilihan ON tersimpan, dicoba lagi otomatis)'); if (typeof notifyEvent === 'function') notifyEvent('proxy', 'Proxy gagal', 'Tidak ada proxy yang merespons untuk ' + acc.name + ': ' + cleanNetError(err), 'proxy-pools'); renderProxyPoolsPage(); return; }
   } else if (mode === 'custom') {
     acc.connMode = 'custom';
-    setConnDesired(acc, true, 'custom', 'bawaan', (acc.proxy && acc.proxy.country) || '', '');
+    setConnDesired(acc, true, 'custom', 'bawaan', (acc.proxy && acc.proxy.country) || '', '', { manual: true });
     if (!acc.proxy || !acc.proxy.host) {
       await persist();
       toast(t('toast.needProxy'));
@@ -7648,7 +7654,7 @@ async function togglePoolProxy(accId) {
   } else {
     /* Akun tanpa proxy: coba nyalakan proxy (sama seperti menu •••). */
     toast(t('toast.searchingFree'));
-    setConnDesired(acc, true, 'free', 'bawaan', acc.freeCountry || '', '');
+    setConnDesired(acc, true, 'free', 'bawaan', acc.freeCountry || '', '', { manual: true });
     try {
       const inUsePool = exitIpsInUse(acc.id); const found = await window.istana.findFreeProxy({ serviceId: acc.serviceId, accountId: acc.id, country: acc.freeCountry || '', exclude: inUsePool.hosts, excludeIps: inUsePool.ips });
       if (acc.freeCountry && found.country !== acc.freeCountry) throw new Error('tidak ada kandidat ' + countryNameOf(acc.freeCountry) + ' yang hidup (yang hidup ' + (found.countryName || found.country) + ', tidak dipakai diam-diam)');
@@ -9419,7 +9425,7 @@ $('#homeContent').addEventListener('click', async (e) => {
     const acc = sel ? accounts.find((a) => a.id === sel.value) : null;
     if (!px || !acc || !proxyAllowedForAccount(acc)) return;
     acc.connMode = 'free'; acc.freeProxy = px; acc.freeCountry = px.country || acc.freeCountry || '';
-    setConnDesired(acc, true, 'free', 'bawaan', acc.freeCountry || '', '');
+    setConnDesired(acc, true, 'free', 'bawaan', acc.freeCountry || '', '', { manual: true });
     await persist(); render(); renderTabStrip();
     const openTab = tabs.find((x) => !x.isNewTab && x.accountId === acc.id);
     if (openTab) await window.istana.setProxy({ tabId: openTab.tabId, proxy: effectiveProxyOf(acc) });
