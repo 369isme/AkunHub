@@ -1952,7 +1952,13 @@ function vpnPillHTML(acc) {
    * panah ↓ besar. Segitiga kecil ▾ OFF membuka panel lengkap (ubah
    * semua: provider/negara/wilayah), label VPN/Proxy tetap
    * zona ganti jalur, titik+OFF tetap nyala langsung. */
-  const toggleBtn = '<button type="button" class="vpn-pill-toggle" data-vpn-pill-toggle="' + id + '" aria-pressed="' + (st.kind === 'on' ? 'true' : 'false') + '" title="' + esc(toggleTitle) + '" aria-label="' + esc(toggleTitle) + '"><span class="vpn-pill-dot"></span><span class="vpn-pill-state">' + stateText + '</span></button>';
+  /* v1.5.60 (user: menu kebalikannya harus tetap ada): pill
+   * selalu menampilkan tombol aksi kebalikannya dengan jelas —
+   * saat OFF ada tombol ON (klik langsung menyambung menuju ON),
+   * saat ON / Menyambung ada tombol OFF (klik langsung mati).
+   * Menu toggle tidak hilang di kedua keadaan. */
+  const actionText = (st.kind === 'on' || connecting || desiredPill.on) ? 'OFF' : 'ON';
+  const toggleBtn = '<button type="button" class="vpn-pill-toggle" data-vpn-pill-toggle="' + id + '" aria-pressed="' + (st.kind === 'on' ? 'true' : 'false') + '" title="' + esc(toggleTitle) + '" aria-label="' + esc(toggleTitle) + '"><span class="vpn-pill-dot"></span><span class="vpn-pill-state">' + stateText + '</span><span class="vpn-pill-action ' + (actionText === 'ON' ? 'is-on-action' : 'is-off-action') + '">' + actionText + '</span></button>';
   if (st.kind !== 'on') {
     return '<span class="vpn-pill' + cls + '" title="' + esc(kindText + ' • ' + accountVpnLabel(acc)) + '">'
       + toggleBtn
@@ -2256,6 +2262,7 @@ function vpnPanelEl() {
    * ON hijau hanya terbukti IP keluar. */
   el.innerHTML = '<div class="vpn-panel-head"><b>VPN &amp; Proxy</b><span id="vpnPanelTitle">VPN akun</span>'
     + '<button type="button" class="vpn-panel-x" data-vpn-panel="close" aria-label="Tutup">\u00d7</button></div>'
+    + '<button type="button" class="vpn-panel-toggle-big" data-vpn-panel="toggle" id="vpnPanelToggleBig">ON \u2014 Nyalakan VPN/Proxy</button>'
     + '<div class="vpn-panel-fastopen" id="vpnPanelFastOpen"></div>'
     + '<div class="vpn-panel-row"><span class="vpn-panel-name"><svg class="vpn-panel-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/></svg>VPN</span>'
     + '<span class="vpn-panel-state" id="vpnPanelVpnState">Mati</span></div>'
@@ -2351,6 +2358,16 @@ function vpnPanelEl() {
       const sel = el.querySelector('#vpnPanelCountry');
       sel.scrollIntoView({ block: 'nearest' });
       sel.focus();
+      return;
+    }
+    if (b.dataset.vpnPanel === 'toggle') {
+      /* v1.5.60: menu kebalikannya selalu ada di panel — OFF ada
+       * tombol ON (klik langsung menyambung menuju ON), ON /
+       * Menyambung ada tombol OFF (klik langsung mati). Panel
+       * tetap terbuka, tombolnya berganti kebalikannya. */
+      if (vpnStateOf(acc).kind === 'on' || connDesiredOf(acc).on) await turnOffAccountVpn(acc);
+      else await activateAccountVpnFromPanel(acc);
+      fillVpnPanel(false);
       return;
     }
     if (b.dataset.vpnPanel === 'off' || (b.dataset.vpnPanel === 'on' && (vpnStateOf(acc).kind === 'on' || connDesiredOf(acc).on))) {
@@ -2475,6 +2492,13 @@ function fillVpnPanel(keepChoice) {
     : provider === 'bawaan'
     ? 'Coba proxy dulu, simpel: Bawaan AkunHub jalan di latar belakang untuk akun ini saja (semua layanan AI, bukan Muse saja), tanpa unduh aplikasi VPN. VPN provider lain tetap ada di pilihan atas. Negara/provider akun lain tidak berubah. ON hijau hanya sesudah IP keluar terbukti negara pilihan. Tanda negara langsung ● Tersedia / ✕ Tidak tersedia dari cek ringan di latar belakang (maks 4 uji bersamaan, hasil disimpan 10 menit, panel tetap bisa diklik ON/OFF kapan saja tanpa menunggu). Negara ✕ Tidak tersedia tetap bisa diklik ON — dicari kandidat lain dari semua sumber, ON hanya kalau IP keluarnya terbukti negara itu. Kota/wilayah pilihan diusahakan dulu; kalau tidak ketemu yang hidup, dipakai kota lain di negara yang sama dan kota aslinya ditampilkan (negara tidak diganti diam-diam). IP keluar tiap akun wajib beda-beda: IP yang sudah dipakai akun lain tidak diberikan ke akun ini. Pilihan ON/OFF tersimpan: sesudah AkunHub ditutup atau laptop dimatikan lalu dibuka lagi, akun ON menyala sendiri ke negara yang sama (proxy tersimpan dicoba dulu, pengganti negara sama kalau mati) dan akun OFF tetap OFF, sampai kamu sendiri mengubahnya. Jujur: proxy terverifikasi, bukan tunnel VPN. Tunnel beneran tanpa aplikasi laptop butuh server + config (mis. WireGuard dari akun Proton) atau WARP yang tidak bisa pilih negara — belum dibundel, jadi jalur ini tidak disebut tunnel.'
     : VPN_PROVIDERS[provider].label + ' adalah VPN seluruh Windows dari aplikasi resminya. AkunHub mengecek IP keluar akun ini; kalau masih negara asal, dicoba jalur Bawaan negara yang sama, kalau tetap gagal tetap OFF dengan alasannya di sini.';
+  const toggleBig = el.querySelector('#vpnPanelToggleBig');
+  if (toggleBig) {
+    const wantOff = st.kind === 'on' || connDesiredOf(acc).on;
+    toggleBig.textContent = wantOff ? 'OFF \u2014 Matikan VPN/Proxy' : 'ON \u2014 Nyalakan VPN/Proxy';
+    toggleBig.className = 'vpn-panel-toggle-big ' + (wantOff ? 'is-off-action' : 'is-on-action');
+    toggleBig.setAttribute('aria-pressed', st.kind === 'on' ? 'true' : 'false');
+  }
   el.querySelector('[data-vpn-panel="on"]').textContent = st.kind === 'on' ? 'Matikan' : (connDesiredOf(acc).on ? 'Matikan (berhenti menyambung lagi)' : (provider === 'bawaan' ? 'Coba Proxy Bawaan Dulu (US)' : (provider === 'tunnel' ? 'Nyalakan VPN Bawaan' : 'Nyalakan VPN')));
   /* v1.5.11 (user nyasar ke ekstensi Chrome yang tidak bisa
    * dipasang di AkunHub): panel pihak ketiga menampilkan tombol
@@ -3549,7 +3573,7 @@ async function toggleAccountVpn(acc, anchorEl) {
   try {
     const panel = document.getElementById('vpnPillPanel');
     if (panel && !panel.hidden && vpnPanelAccId === acc.id) { panel.hidden = true; vpnPanelAccId = null; measureViewerTop(); }
-    if (vpnStateOf(acc).kind === 'on') { await turnOffAccountVpn(acc); return; }
+    if (vpnStateOf(acc).kind === 'on' || connDesiredOf(acc).on) { await turnOffAccountVpn(acc); return; } /* v1.5.60: tombol OFF saat Menyambung langsung mematikan */
     if (acc.vpnToggleRestore === 'custom' && acc.proxy && acc.proxy.enabled && acc.proxy.host) {
       delete acc.vpnToggleRestore;
       acc.connMode = 'custom'; acc.freeProxy = null;
